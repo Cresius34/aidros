@@ -3,9 +3,11 @@
 //
 // Une app s'ouvre dans une iframe sandbox="allow-scripts" SANS allow-same-origin,
 // construite en srcdoc : son document n'a pas d'origine, il ne lit ni la page,
-// ni les cookies, ni le stockage d'AJEAN, et une CSP (meta, nonce tiré à chaque
-// ouverture) lui ferme tout le réseau. Elle ne parle qu'au pont window.ajean,
-// relayé ici par un MessageChannel propre à cette ouverture ; c'est la page qui
+// ni les cookies, ni le stockage d'AIDROS, et une CSP (meta, nonce tiré à chaque
+// ouverture) lui ferme tout le réseau. Elle ne parle qu'au pont window.aidros,
+// relayé ici par un MessageChannel propre à cette ouverture. window.ajean lui est
+// rendu IDENTIQUE : une app écrite avant la campagne du 26/11 a son code EN BASE,
+// sous le nom d'hier — le retirer la casserait sans un mot. C'est la page qui
 // appelle /api/apps/<id>/… (jfetch, donc E2E derrière app.ajean.link) avec l'id
 // de l'app OUVERTE : une app n'atteint que ses propres scripts et sa mémoire.
 
@@ -146,7 +148,7 @@ const APP_BRIDGE_JS = `(function(){
   var port=null, queue=[], seq=0, pend={};
   function send(m){ if(port) port.postMessage(m); else queue.push(m); }
   window.addEventListener('message', function(e){
-    if(port || !e.data || e.data.ajean!=='port' || !e.ports || !e.ports[0]) return;
+    if(port || !e.data || (e.data.aidros||e.data.ajean)!=='port' || !e.ports || !e.ports[0]) return;
     port=e.ports[0];
     port.onmessage=function(ev){ var d=ev.data||{}; var p=pend[d.id]; if(!p) return; delete pend[d.id];
       if(d.ok) p.res(d.value); else { var er=new Error(d.error||'erreur'); er.code=d.code||'error'; p.rej(er); } };
@@ -172,7 +174,7 @@ const APP_BRIDGE_JS = `(function(){
       return Promise.resolve(new TextEncoder().encode(decodeURIComponent(body)).buffer); }
     return Promise.resolve(new TextEncoder().encode(s).buffer);
   }
-  window.ajean={
+  window.ajean=window.aidros={
     app: __APP__,
     scripts:{ run:function(n,i,o){ return call('scripts.run',{name:n,input:i===undefined?null:i,timeout:o&&o.timeout}); }, list:function(){ return call('scripts.list',{}); } },
     files:{ write:function(n,d){ return toBytes(d).then(function(b){ return call('files.write',{name:n,data:b}); }); },
@@ -231,7 +233,7 @@ async function openApp(id, version){
     const ch = new MessageChannel();
     run.port = ch.port1;
     ch.port1.onmessage = (ev)=>appBridgeMsg(run, ev.data);
-    fr.contentWindow.postMessage({ajean:'port'}, '*', [ch.port2]);
+    fr.contentWindow.postMessage({aidros:'port'}, '*', [ch.port2]);
   });
   fr.srcdoc = doc;
   const host = document.getElementById('app-run-body'); host.innerHTML = ''; host.appendChild(fr);

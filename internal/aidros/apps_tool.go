@@ -113,7 +113,7 @@ func appGuide() string {
 	}
 	return `# Aidros apps: how to build one
 
-An app = 3 parts (html, css, js) + optional scripts. It opens full screen inside Aidros, in a sandboxed frame with NO network, NO cookies, NO localStorage, NO popups. Everything goes through the bridge window.ajean (promises).
+An app = 3 parts (html, css, js) + optional scripts. It opens full screen inside Aidros, in a sandboxed frame with NO network, NO cookies, NO localStorage, NO popups. Everything goes through the bridge window.aidros (promises). (window.ajean is the same object, kept for apps written before the rename of 26/11: use window.aidros in new code.)
 
 ## Parts
 - html: the BODY content only. Forbidden: <script>, <meta>, <base>, <iframe>, on…= attributes (onclick…). Put styles in css; style="" and el.style are allowed for dynamic values.
@@ -122,18 +122,18 @@ An app = 3 parts (html, css, js) + optional scripts. It opens full screen inside
 - UI text in the user's language, short and serious. Must work on a phone (fluid layout, inputs 16px, touch targets 44px).
 
 ## Bridge (all return promises; failures reject with an Error that has .code)
-- ajean.scripts.run(name, input, {timeout}) → {ok, exit, data, stdout, stderr, error, ms}. Runs scripts/<name> of THIS app on the user's machine. input (JSON, 4 MB max) arrives on stdin. data = stdout parsed as JSON when stdout is JSON. Check ok AND data.ok before using data. timeout in seconds: 60 by default, 300 max.
-- ajean.scripts.list() → [{name, size}]
-- ajean.files: the app's own files (photos, PDFs, exports), 50 MB per file, 500 MB per app, kept between openings. Its scripts see the same files in the folder given by env AJEAN_APP_FILES (read and write them there).
+- aidros.scripts.run(name, input, {timeout}) → {ok, exit, data, stdout, stderr, error, ms}. Runs scripts/<name> of THIS app on the user's machine. input (JSON, 4 MB max) arrives on stdin. data = stdout parsed as JSON when stdout is JSON. Check ok AND data.ok before using data. timeout in seconds: 60 by default, 300 max.
+- aidros.scripts.list() → [{name, size}]
+- aidros.files: the app's own files (photos, PDFs, exports), 50 MB per file, 500 MB per app, kept between openings. Its scripts see the same files in the folder given by env AIDROS_APP_FILES (read and write them there; a script written before 26/11 still finds AJEAN_APP_FILES, we set both).
   - write(name, data) → {name, size}; data = Blob/File (e.g. from <input type=file> or canvas.toBlob), ArrayBuffer, typed array, data URL or text. name: no folder, e.g. "page-1.jpg".
   - read(name, {as: 'blob'|'dataurl'|'text'}) → Blob by default (URL.createObjectURL works for <img>). list() → [{name, size, modified}]. delete(name).
   - download(name): the user's browser downloads the file. share(name, {title, text}): native share sheet on phones (mail, messaging…), download when not available. Call them from a click.
   - Big data (images, documents) goes through files, NEVER as base64 inside scripts.run input or stdout: write the files, pass their names in the input, let the script write its result file, then read/download/share it.
-- ajean.storage.get(key) / set(key, value) / delete(key) / list(prefix): small JSON memory kept between openings (1 MB max). Not encrypted: no secrets.
-- ajean.ai.complete({system, prompt} or {system, messages:[{role, content}]}, max_tokens) → {text}. Asks the active model, without tools. Slow on local models: show a loading state.
-- ajean.ui.notify(text): small message shown by Aidros.
-- ajean.ui.openUrl(url): opens an http(s) link in a new tab after the user confirms. Plain <a href> links and <a download> do NOT work (sandbox): use openUrl and files.download.
-- ajean.app → {id, name, version}
+- aidros.storage.get(key) / set(key, value) / delete(key) / list(prefix): small JSON memory kept between openings (1 MB max). Not encrypted: no secrets.
+- aidros.ai.complete({system, prompt} or {system, messages:[{role, content}]}, max_tokens) → {text}. Asks the active model, without tools. Slow on local models: show a loading state.
+- aidros.ui.notify(text): small message shown by Aidros.
+- aidros.ui.openUrl(url): opens an http(s) link in a new tab after the user confirms. Plain <a href> links and <a download> do NOT work (sandbox): use openUrl and files.download.
+- aidros.app → {id, name, version}
 
 ## Browser capabilities inside an app
 - Photos: <input type="file" accept="image/*" capture="environment"> opens the camera on a phone and works everywhere: use it as the main way. Live camera (navigator.mediaDevices.getUserMedia) is allowed but only when Aidros is opened in https (app.ajean.link), not on a local http address: offer it as an extra, with the file input as fallback.

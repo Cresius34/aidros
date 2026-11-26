@@ -551,7 +551,7 @@ func runAppScript(parent context.Context, id, name string, input any, timeout ti
 		}
 	}
 	if len(in) > 4<<20 {
-		return res(AppRunResult{Exit: -1, Error: "entrée trop grosse (max 4 Mo) : passe les images et documents par ajean.files, le script les lit dans AJEAN_APP_FILES"})
+		return res(AppRunResult{Exit: -1, Error: "entrée trop grosse (max 4 Mo) : passe les images et documents par aidros.files, le script les lit dans AIDROS_APP_FILES"})
 	}
 	if timeout <= 0 {
 		timeout = appScriptTO
@@ -568,7 +568,11 @@ func runAppScript(parent context.Context, id, name string, input any, timeout ti
 	cmd.Dir = data
 	files, _ := appFilesDir(id)
 	_ = os.MkdirAll(files, 0o755)
-	cmd.Env = append(os.Environ(), "AJEAN_APP_ID="+id, "AJEAN_APP_DATA="+data, "AJEAN_APP_FILES="+files, "PYTHONIOENCODING=utf-8")
+	// Les scripts d'une app lisent leur dossier dans AIDROS_APP_FILES. AJEAN_APP_* reste
+	// pose a cote : une app ecrite avant la campagne du 26/11 a son script EN BASE, qui
+	// lit le nom d'hier — le retirer la casserait sans un mot.
+	cmd.Env = append(os.Environ(), "AIDROS_APP_ID="+id, "AIDROS_APP_DATA="+data, "AIDROS_APP_FILES="+files,
+		"AJEAN_APP_ID="+id, "AJEAN_APP_DATA="+data, "AJEAN_APP_FILES="+files, "PYTHONIOENCODING=utf-8")
 	// Une variable d'environnement de plus de 128 Ko fait échouer le lancement
 	// sous Linux (E2BIG) : au-delà, l'entrée n'arrive que par stdin.
 	if len(in) <= 32<<10 {
@@ -719,7 +723,7 @@ func appNearHint(code, old string) string {
 //
 // Fichiers d'une app (photos, PDF produits, exports…) : data/files/ de l'app.
 // L'app les écrit et les relit par le pont (ajean.files, en morceaux pour
-// passer le relais ajean.link), ses scripts les trouvent dans AJEAN_APP_FILES.
+// passer le relais ajean.link), ses scripts les trouvent dans AIDROS_APP_FILES.
 // C'est ce qui évite de faire transiter des images en base64 dans l'entrée JSON
 // d'un script, et qui permet de télécharger ou partager un PDF produit.
 

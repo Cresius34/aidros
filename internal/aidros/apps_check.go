@@ -133,7 +133,7 @@ const appCheckBridgeJS = `(function(){
   document.addEventListener('securitypolicyviolation',function(e){ if(String(e.blockedURI).indexOf('/call')<0) report('Sandbox','bloqué par le bac à sable (pas de réseau dans une app) : '+e.violatedDirective+' '+(e.blockedURI||''),e.lineNumber); });
   function call(method,args){ return fetch('/call',{method:'POST',body:JSON.stringify({method:method,args:args})}).then(function(r){return r.json();}).then(function(d){
     if(d.ok) return d.value; var er=new Error(d.error||'erreur'); er.code=d.code||'error'; throw er; }); }
-  window.ajean={ app: __APP__,
+  window.ajean=window.aidros={ app: __APP__,
     scripts:{ run:function(n,i,o){ return call('scripts.run',{name:n,input:i===undefined?null:i,timeout:o&&o.timeout}); }, list:function(){ return call('scripts.list',{}); } },
     files:{ write:function(n,d){ var sz=(d&&(d.size||d.byteLength||d.length))||0; return call('files.write',{name:n,size:sz}); },
       read:function(n,o){ return call('files.read',{name:n}).then(function(u){ var as=(o&&o.as)||'blob'; if(as==='dataurl') return u;
