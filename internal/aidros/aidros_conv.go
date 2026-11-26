@@ -32,8 +32,8 @@ const (
 
 // ---- ouvrir / vider la conversation ------------------------------------------
 
-// OpenJean fait de la conversation Jean la conversation active (créée au besoin).
-func (c *Conversation) OpenJean() error {
+// OpenAidros fait de la conversation Jean la conversation active (créée au besoin).
+func (c *Conversation) OpenAidros() error {
 	if c.currentID() == jeanConvID {
 		return nil
 	}
@@ -61,19 +61,19 @@ func (c *Conversation) OpenJean() error {
 	return nil
 }
 
-// handleChatJean (POST) : ouvre la conversation Jean.
-func handleChatJean(w http.ResponseWriter, r *http.Request) {
-	if err := conv.OpenJean(); err != nil {
+// handleChatAidros (POST) : ouvre la conversation Jean.
+func handleChatAidros(w http.ResponseWriter, r *http.Request) {
+	if err := conv.OpenAidros(); err != nil {
 		sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
 	sendJSON(w, 200, map[string]any{"ok": true, "active": jeanConvID})
 }
 
-// ClearJeanContext vide le contexte du MODÈLE dans le fil Jean, sans toucher au
+// ClearAidrosContext vide le contexte du MODÈLE dans le fil Jean, sans toucher au
 // fil affiché : Jean repart léger (profil réinjecté au prochain message), et tout
 // ce qui a été dit reste dans le journal et à l'écran.
-func (c *Conversation) ClearJeanContext() error {
+func (c *Conversation) ClearAidrosContext() error {
 	c.mu.Lock()
 	if c.ID != jeanConvID {
 		c.mu.Unlock()
@@ -95,9 +95,9 @@ func (c *Conversation) ClearJeanContext() error {
 	return nil
 }
 
-// handleChatJeanClear (POST) : « Vider le contexte » du mode Jean.
-func handleChatJeanClear(w http.ResponseWriter, r *http.Request) {
-	if err := conv.ClearJeanContext(); err != nil {
+// handleChatAidrosClear (POST) : « Vider le contexte » du mode Jean.
+func handleChatAidrosClear(w http.ResponseWriter, r *http.Request) {
+	if err := conv.ClearAidrosContext(); err != nil {
 		sendJSON(w, 409, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
@@ -281,15 +281,15 @@ var errOtherConvBusy = fmt.Errorf("une réponse est en cours dans une autre conv
 //
 // Jamais pendant une génération (on ne coupe pas une réponse en cours ailleurs).
 func (c *Conversation) alignConvForMode(want string) error {
-	onJean := c.currentID() == jeanConvID
-	if (want == "jean") == onJean {
+	onAidros := c.currentID() == jeanConvID
+	if (want == "jean") == onAidros {
 		return nil
 	}
 	if c.isGenerating() {
 		return errOtherConvBusy
 	}
 	if want == "jean" {
-		return c.OpenJean()
+		return c.OpenAidros()
 	}
 	c.NewSession()
 	return nil

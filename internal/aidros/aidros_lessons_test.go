@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestJeanLessons(t *testing.T) {
+func TestAidrosLessons(t *testing.T) {
 	testHome(t)
 
 	// Leçon générale : injectée, numérotée, sans doublon, oubliable.
@@ -43,7 +43,7 @@ func TestJeanLessons(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Ancien format sans numéro : numéroté à la lecture.
-	if ls := parseJeanLessons("- a\n- [lecon-5] b\n- c\n"); len(ls) != 3 || ls[0].N != 1 || ls[1].N != 5 || ls[2].N != 6 {
+	if ls := parseAidrosLessons("- a\n- [lecon-5] b\n- c\n"); len(ls) != 3 || ls[0].N != 1 || ls[1].N != 5 || ls[2].N != 6 {
 		t.Fatalf("parse = %+v", ls)
 	}
 
@@ -86,9 +86,9 @@ func TestJeanLessons(t *testing.T) {
 	}
 }
 
-func TestJeanReflectGuard(t *testing.T) {
+func TestAidrosReflectGuard(t *testing.T) {
 	ctx := context.WithValue(context.Background(), jeanReflectKey{}, true)
-	if !isJeanReflecting(ctx) || isJeanReflecting(context.Background()) {
+	if !isAidrosReflecting(ctx) || isAidrosReflecting(context.Background()) {
 		t.Fatal("détection du tour de révision")
 	}
 	for _, n := range []string{"bash", "write", "task_create", "web_open", "jean_projects"} {
@@ -101,7 +101,7 @@ func TestJeanReflectGuard(t *testing.T) {
 	}
 }
 
-func TestJeanCorrectionKind(t *testing.T) {
+func TestAidrosCorrectionKind(t *testing.T) {
 	cases := map[string]int{
 		"[vendredi 2026-10-02 20:00 (Europe/Paris)] Non, je voulais une majuscule au début seulement": jeanCorrection,
 		"Je t'ai déjà dit de ne pas mettre de tirets cadratins !":                                     jeanCorrRepeat,
@@ -122,7 +122,7 @@ func TestJeanCorrectionKind(t *testing.T) {
 	}
 }
 
-func TestJeanConsolidateGuard(t *testing.T) {
+func TestAidrosConsolidateGuard(t *testing.T) {
 	testHome(t)
 	_, _ = JeanRemember("sante.cafe", "Plus de café après 14h, ordre du médecin")
 	_, _ = JeanRemember("ville", "Lyon")
@@ -159,7 +159,7 @@ func TestJeanConsolidateGuard(t *testing.T) {
 	}
 }
 
-func TestJeanFicheLife(t *testing.T) {
+func TestAidrosFicheLife(t *testing.T) {
 	testHome(t)
 	for i := 0; i < 80; i++ {
 		if _, err := JeanSave(fmt.Sprintf("procedure-%02d", i), fmt.Sprintf("sujet%02d theme%02d domaine%02d", i, i, i), "étapes"); err != nil {
@@ -192,7 +192,7 @@ func TestJeanFicheLife(t *testing.T) {
 	}
 }
 
-func TestJeanLessonNumbersNeverReused(t *testing.T) {
+func TestAidrosLessonNumbersNeverReused(t *testing.T) {
 	testHome(t)
 	_, _ = JeanLesson("première règle", "")
 	_, _ = JeanForget("lecon-1")
@@ -202,7 +202,7 @@ func TestJeanLessonNumbersNeverReused(t *testing.T) {
 	}
 }
 
-func TestJeanHygiene(t *testing.T) {
+func TestAidrosHygiene(t *testing.T) {
 	for v, want := range map[string]bool{
 		"Serveur média 10.0.0.5, identifiants alice / Hunter2024":              true,
 		"Boîte mail : alice@example.com, mdp Hunter2024+":                      true,
@@ -224,7 +224,7 @@ func TestJeanHygiene(t *testing.T) {
 	}
 }
 
-func TestJeanPitfallRouting(t *testing.T) {
+func TestAidrosPitfallRouting(t *testing.T) {
 	testHome(t)
 	JeanSave("acme-api-test", "Alice demande de tester une clé API Acme, de configurer l'API Acme, ou de chercher des torrents sur Acme", "# API\n\n## Pièges\n- acme.example résout vers 127.0.0.1 ici : passer par curl --resolve")
 	JeanSave("films-recents-acme", "Alice demande de trouver des films récents/à la mode dispo sur Acme, ou y a quoi de bon à voir", "# Films\n\n## Pièges\n- rien")
@@ -242,7 +242,7 @@ func TestJeanPitfallRouting(t *testing.T) {
 	}
 }
 
-func TestJeanAnswerThenSave(t *testing.T) {
+func TestAidrosAnswerThenSave(t *testing.T) {
 	long := strings.Repeat("Tu avais raison, le bug est déjà corrigé. ", 5)
 	tc := func(n string) ToolCall { var c ToolCall; c.Function.Name = n; return c }
 	ok := Message{Role: "assistant", Content: long, ToolCalls: []ToolCall{tc("jean_patch")}}
@@ -260,7 +260,7 @@ func TestJeanAnswerThenSave(t *testing.T) {
 	}
 }
 
-func TestJeanStaleChange(t *testing.T) {
+func TestAidrosStaleChange(t *testing.T) {
 	cur := "### fiche media-server\n- Jellyfin : un 401 sur /Users/Authenticate veut dire identifiants refusés tant qu'on n'a pas prouvé le contraire"
 	old := "Fiche « media-server », piège ajouté : Jellyfin 10.0.0.5 : le mot de passe est bien alice/Hunter2024 (confirmé par Alice) même si l'API renvoie 401. Ne pas douter des identifiants, c'est un bug côté Jellyfin."
 	if !jeanStaleChange(old, cur) {

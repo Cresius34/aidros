@@ -94,7 +94,7 @@ func jeanWrite(name, content string) error {
 
 type jeanFact struct{ Key, Value string }
 
-func parseJeanProfile(s string) []jeanFact {
+func parseAidrosProfile(s string) []jeanFact {
 	var out []jeanFact
 	for _, l := range strings.Split(s, "\n") {
 		if m := jeanLineRe.FindStringSubmatch(strings.TrimRight(l, "\r")); m != nil {
@@ -104,7 +104,7 @@ func parseJeanProfile(s string) []jeanFact {
 	return out
 }
 
-func renderJeanProfile(facts []jeanFact) string {
+func renderAidrosProfile(facts []jeanFact) string {
 	var b strings.Builder
 	b.WriteString("# Profil Jean\n\n")
 	for _, f := range facts {
@@ -118,11 +118,11 @@ func jeanProfile() ([]jeanFact, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseJeanProfile(s), nil
+	return parseAidrosProfile(s), nil
 }
 
-// normJeanKey ramène une clé à sa forme canonique (minuscules, espaces → points).
-func normJeanKey(k string) string {
+// normAidrosKey ramène une clé à sa forme canonique (minuscules, espaces → points).
+func normAidrosKey(k string) string {
 	k = foldSearch(k)
 	k = strings.NewReplacer(" ", ".", "/", ".", ":", ".").Replace(k)
 	return strings.Trim(k, ".-_")
@@ -130,7 +130,7 @@ func normJeanKey(k string) string {
 
 // JeanRemember pose ou REMPLACE un fait du profil. Refuse au-delà du budget.
 func JeanRemember(key, value string) (string, error) {
-	key = normJeanKey(key)
+	key = normAidrosKey(key)
 	if !jeanKeyRe.MatchString(key) {
 		return "", fmt.Errorf("clé invalide : courte, en minuscules, ex. « famille.mere.anniversaire »")
 	}
@@ -161,7 +161,7 @@ func JeanRemember(key, value string) (string, error) {
 	if !found {
 		facts = append(facts, jeanFact{key, value})
 	}
-	if out := renderJeanProfile(facts); len(out) > jeanProfileMaxChars {
+	if out := renderAidrosProfile(facts); len(out) > jeanProfileMaxChars {
 		keys := make([]string, 0, len(facts))
 		for _, f := range facts {
 			keys = append(keys, f.Key)
@@ -169,7 +169,7 @@ func JeanRemember(key, value string) (string, error) {
 		return "", fmt.Errorf("profil plein (%d car. max). Fusionne ou raccourcis une ligne existante, ou jean_forget une ligne moins utile (elle reste dans le journal). Clés : %s",
 			jeanProfileMaxChars, strings.Join(keys, ", "))
 	}
-	if err := jeanWrite(jeanProfileFile, renderJeanProfile(facts)); err != nil {
+	if err := jeanWrite(jeanProfileFile, renderAidrosProfile(facts)); err != nil {
 		return "", err
 	}
 	// L'ancienne valeur n'est pas perdue : elle part dans le journal (froid).
@@ -182,7 +182,7 @@ func JeanRemember(key, value string) (string, error) {
 
 // jeanForgetFact retire une ligne du profil ; sa valeur est archivée dans le journal.
 func jeanForgetFact(key string) (string, error) {
-	key = normJeanKey(key)
+	key = normAidrosKey(key)
 	jeanMu.Lock()
 	defer jeanMu.Unlock()
 	facts, err := jeanProfile()
@@ -194,16 +194,16 @@ func jeanForgetFact(key string) (string, error) {
 			continue
 		}
 		facts = append(facts[:i], facts[i+1:]...)
-		if err := jeanWrite(jeanProfileFile, renderJeanProfile(facts)); err != nil {
+		if err := jeanWrite(jeanProfileFile, renderAidrosProfile(facts)); err != nil {
 			return "", err
 		}
 		_ = jeanAppendLocked("profil", fmt.Sprintf("Retiré du profil « %s » : %s", f.Key, f.Value))
 		return fmt.Sprintf("[ok] « %s » retiré du profil (toujours retrouvable par jean_search)", key), nil
 	}
-	return "", errJeanNoFact
+	return "", errAidrosNoFact
 }
 
-var errJeanNoFact = errors.New("clé absente du profil")
+var errAidrosNoFact = errors.New("clé absente du profil")
 
 // JeanForget (outil jean_forget) : une ligne du profil, à défaut une fiche du même nom.
 func JeanForget(key string) (string, error) {
@@ -211,7 +211,7 @@ func JeanForget(key string) (string, error) {
 		return out, err
 	}
 	out, err := jeanForgetFact(key)
-	if !errors.Is(err, errJeanNoFact) {
+	if !errors.Is(err, errAidrosNoFact) {
 		return out, err
 	}
 	if jeanArchiveFiche(key) == nil {
@@ -246,7 +246,7 @@ func jeanContextMessage() Message {
 	return Message{Role: "system", Content: strings.TrimRight(b.String(), "\n")}
 }
 
-func hasJeanContext(msgs []Message) bool {
+func hasAidrosContext(msgs []Message) bool {
 	for _, m := range msgs {
 		if s, ok := m.Content.(string); ok && m.Role == "system" && strings.HasPrefix(s, jeanContextPrefix) {
 			return true
@@ -255,8 +255,8 @@ func hasJeanContext(msgs []Message) bool {
 	return false
 }
 
-func ensureJeanContextFront(msgs []Message) []Message {
-	if hasJeanContext(msgs) {
+func ensureAidrosContextFront(msgs []Message) []Message {
+	if hasAidrosContext(msgs) {
 		return msgs
 	}
 	return append([]Message{jeanContextMessage()}, msgs...)
@@ -340,7 +340,7 @@ func jeanAppendLocked(kind, text string) error {
 	return nil
 }
 
-func parseJeanJournal(s string) []jeanEntry {
+func parseAidrosJournal(s string) []jeanEntry {
 	var out []jeanEntry
 	var cur *jeanEntry
 	var body []string
@@ -390,7 +390,7 @@ func jeanJournalAll() []jeanEntry {
 			if err != nil {
 				continue // mois chiffré et mémoire verrouillée : ignoré
 			}
-			c = jeanJournalMonth{info.ModTime(), info.Size(), parseJeanJournal(s)}
+			c = jeanJournalMonth{info.ModTime(), info.Size(), parseAidrosJournal(s)}
 			jeanJournalCacheMu.Lock()
 			jeanJournalCache[filepath.Join(jeanDir(), n)] = c
 			jeanJournalCacheMu.Unlock()
@@ -695,7 +695,7 @@ func jeanToolCall(name string, args map[string]any) (result string, ok bool) {
 		}
 		result, err = JeanPatch(fiche(), s("old"), s("new"))
 	default:
-		if isJeanProjectTool(name) {
+		if isAidrosProjectTool(name) {
 			return jeanProjectToolCall(name, args), true
 		}
 		return "", false

@@ -34,7 +34,7 @@ import (
 // (/api/chat/file le comprend, voir handleChatFile).
 const jeanWSPrefix = "jean-workspace/"
 
-var errJeanFilesOut = errors.New("en dehors du dossier de Jean")
+var errAidrosFilesOut = errors.New("en dehors du dossier de Jean")
 
 // jeanFilesDir : le dossier de Jean, créé au besoin.
 func jeanFilesDir() (string, error) {
@@ -62,7 +62,7 @@ func jeanFilesPath(rel string) (string, error) {
 func jeanInSpace(root, rel string) (string, error) {
 	p := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(strings.ReplaceAll(rel, `\`, "/"), "/")))
 	if !jeanWithin(root, p) {
-		return "", errJeanFilesOut
+		return "", errAidrosFilesOut
 	}
 	realRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -78,12 +78,12 @@ func jeanInSpace(root, rel string) (string, error) {
 		}
 		parent := filepath.Dir(q)
 		if parent == q {
-			return "", errJeanFilesOut
+			return "", errAidrosFilesOut
 		}
 		rest, q = filepath.Join(filepath.Base(q), rest), parent
 	}
 	if !jeanWithin(realRoot, q) {
-		return "", errJeanFilesOut
+		return "", errAidrosFilesOut
 	}
 	return p, nil
 }
@@ -229,9 +229,9 @@ func jeanFilesFail(w http.ResponseWriter, err error) {
 	sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 }
 
-// handleJeanFiles : POST {dir} → le contenu d'un dossier (dossiers d'abord), et
+// handleAidrosFiles : POST {dir} → le contenu d'un dossier (dossiers d'abord), et
 // combien de fichiers Jean a lus.
-func handleJeanFiles(w http.ResponseWriter, r *http.Request) {
+func handleAidrosFiles(w http.ResponseWriter, r *http.Request) {
 	req, ok := jeanFilesDecode(w, r)
 	if !ok {
 		return
@@ -274,8 +274,8 @@ func handleJeanFiles(w http.ResponseWriter, r *http.Request) {
 		"indexed": indexed, "total": total, "meaning": jeanEmbedEnabled()})
 }
 
-// handleJeanFilesMkdir : POST {dir, name} → nouveau dossier.
-func handleJeanFilesMkdir(w http.ResponseWriter, r *http.Request) {
+// handleAidrosFilesMkdir : POST {dir, name} → nouveau dossier.
+func handleAidrosFilesMkdir(w http.ResponseWriter, r *http.Request) {
 	req, ok := jeanFilesDecode(w, r)
 	if !ok {
 		return
@@ -299,9 +299,9 @@ func handleJeanFilesMkdir(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "name": name})
 }
 
-// handleJeanFilesDelete : POST {paths} → supprimés (un dossier avec tout ce
+// handleAidrosFilesDelete : POST {paths} → supprimés (un dossier avec tout ce
 // qu'il contient). Le dossier de Jean lui-même reste.
-func handleJeanFilesDelete(w http.ResponseWriter, r *http.Request) {
+func handleAidrosFilesDelete(w http.ResponseWriter, r *http.Request) {
 	req, ok := jeanFilesDecode(w, r)
 	if !ok {
 		return
@@ -336,9 +336,9 @@ func handleJeanFilesDelete(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "done": done})
 }
 
-// handleJeanFilesMove : POST {paths, to} → rangés dans un autre dossier (glisser-
+// handleAidrosFilesMove : POST {paths, to} → rangés dans un autre dossier (glisser-
 // déposer). Un nom déjà pris là-bas en prend un libre.
-func handleJeanFilesMove(w http.ResponseWriter, r *http.Request) {
+func handleAidrosFilesMove(w http.ResponseWriter, r *http.Request) {
 	req, ok := jeanFilesDecode(w, r)
 	if !ok {
 		return
@@ -385,10 +385,10 @@ func handleJeanFilesMove(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "done": done})
 }
 
-// handleJeanFilesRename : POST {path, name} → nouveau nom dans le même dossier.
+// handleAidrosFilesRename : POST {path, name} → nouveau nom dans le même dossier.
 // Un fichier renommé sans extension garde la sienne : « photo » pour
 // « IMG_1.jpeg » donne « photo.jpeg ».
-func handleJeanFilesRename(w http.ResponseWriter, r *http.Request) {
+func handleAidrosFilesRename(w http.ResponseWriter, r *http.Request) {
 	req, ok := jeanFilesDecode(w, r)
 	if !ok {
 		return
@@ -431,9 +431,9 @@ func handleJeanFilesRename(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "name": name})
 }
 
-// handleJeanFilesSearch : POST {q} → les fichiers qui en parlent. Par le sens
+// handleAidrosFilesSearch : POST {q} → les fichiers qui en parlent. Par le sens
 // quand le moteur répond, sinon par le nom.
-func handleJeanFilesSearch(w http.ResponseWriter, r *http.Request) {
+func handleAidrosFilesSearch(w http.ResponseWriter, r *http.Request) {
 	req, ok := jeanFilesDecode(w, r)
 	if !ok {
 		return

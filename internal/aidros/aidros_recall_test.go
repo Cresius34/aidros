@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func TestJeanExactTokens(t *testing.T) {
+func TestAidrosExactTokens(t *testing.T) {
 	got := strings.Join(jeanExactTokens("Pourquoi app.py renvoie 0x80070005 et ECONNREFUSED sur 192.168.1.10 après 20km ?"), " ")
 	if got != "app.py 0x80070005 econnrefused 192.168.1.10" {
 		t.Errorf("jetons exacts : %q", got)
@@ -29,7 +29,7 @@ func TestErrorSignature(t *testing.T) {
 
 // Une commande ratée puis une variante qui marche : le correctif est gardé, et
 // la même erreur rencontrée plus tard le rappelle en une ligne.
-func TestJeanFixesLoop(t *testing.T) {
+func TestAidrosFixesLoop(t *testing.T) {
 	testHome(t)
 	_ = os.MkdirAll(jeanDir(), 0o700)
 	failed := map[string]jeanFailure{}
@@ -54,7 +54,7 @@ func TestJeanFixesLoop(t *testing.T) {
 // Rappel par mots (moteur d'embeddings coupé) : la fiche dont le BUT correspond
 // est donnée en entier, un échange passé proche revient ; un « merci » ne
 // rappelle rien ; le bloc ne part jamais au journal.
-func TestJeanRecallByWords(t *testing.T) {
+func TestAidrosRecallByWords(t *testing.T) {
 	testHome(t)
 	_ = os.MkdirAll(jeanDir(), 0o700)
 	if _, err := JeanSave("sauvegarde-nas", "sauvegarder les photos sur le NAS", "1. monter le partage\n2. rsync -a photos/ /mnt/nas/photos"); err != nil {
@@ -81,7 +81,7 @@ func TestJeanRecallByWords(t *testing.T) {
 	}
 }
 
-func TestJeanCarryNote(t *testing.T) {
+func TestAidrosCarryNote(t *testing.T) {
 	old := []Message{
 		{Role: "user", Content: "[lundi 2026-10-20 22:00 (Paris)] rappelle-moi le code du portail"},
 		{Role: "assistant", Content: "C'est dans la fiche maison : 4512."},

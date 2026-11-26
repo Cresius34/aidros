@@ -453,7 +453,7 @@ func (c *Conversation) compactAndPublish(ctx context.Context, epoch int, phase s
 	// (ré)ajouter index/contexte/trackers, alors que memIndexMessage se fie à
 	// memMode() (mode du projet) et pas à caps.
 	if caps.Jean {
-		compacted = ensureJeanContextFront(compacted)
+		compacted = ensureAidrosContextFront(compacted)
 	} else if caps.Agent && !caps.Terminal {
 		// Rappel des pages mémoire LUES : après compactage, leur contenu n'est plus
 		// inline (résumé). Une page de règles à suivre était donc oubliée. On n'en
@@ -551,10 +551,10 @@ func (c *Conversation) StartTurn(text string, files []attachInfo, caps Caps, tem
 	recall := ""
 	if caps.Jean {
 		c.mu.Lock()
-		isJean := c.ID == jeanConvID
+		isAidros := c.ID == jeanConvID
 		since := jeanContextSince(c.Log, len(c.Messages) == 0 || jeanIdleExpired(c.Log, time.Now()))
 		c.mu.Unlock()
-		if isJean {
+		if isAidros {
 			recall = jeanRecallFor(text, since)
 		}
 	}
@@ -848,7 +848,7 @@ func (c *Conversation) generate(ctx context.Context, caps Caps, temperature floa
 	// la diffusion. nil hors Jean ou sans règle : le texte passe tel quel.
 	var rulesF *jeanStreamFilter
 	if caps.Jean {
-		rulesF = newJeanStreamFilter(jeanRules())
+		rulesF = newAidrosStreamFilter(jeanRules())
 	}
 	flushRules := func() {
 		if t := rulesF.Flush(); t != "" {
@@ -924,7 +924,7 @@ func (c *Conversation) generate(ctx context.Context, caps Caps, temperature floa
 			// Le retrait ci-dessus emporte aussi les contextes injectés en tête (profil de
 			// Jean, contexte et index du projet) : on les remet, comme compactAndPublish.
 			if caps.Jean {
-				base = ensureJeanContextFront(base)
+				base = ensureAidrosContextFront(base)
 			} else if caps.Agent && !caps.Terminal {
 				base = ensureMemIndexFront(base)
 				base = ensureProjectContextFront(base)

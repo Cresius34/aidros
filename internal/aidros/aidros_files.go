@@ -150,7 +150,7 @@ func jeanFileKind(name string) string {
 	return "other"
 }
 
-var errJeanFilesBusy = errors.New("modèle occupé")
+var errAidrosFilesBusy = errors.New("modèle occupé")
 
 // jeanFileExtract : le texte d'un fichier pour l'index ("" s'il n'en a pas à
 // donner). read=false : connu par son nom seul pour l'instant.
@@ -345,7 +345,7 @@ const jeanDescribePrompt = "Décris cette image pour un index de recherche : ce 
 	"et tout texte visible, recopié tel quel. Trois phrases au plus, sans préambule."
 
 // jeanDescribeImage demande au modèle de chat ce que montre une image. Coupée
-// (errJeanFilesBusy) dès qu'une réponse, une tâche, une révision ou un sommeil
+// (errAidrosFilesBusy) dès qu'une réponse, une tâche, une révision ou un sommeil
 // démarre : l'utilisateur passe avant l'index.
 func jeanDescribeImage(ctx context.Context, path string) (string, error) {
 	b, err := os.ReadFile(path)
@@ -385,7 +385,7 @@ func jeanDescribeImage(ctx context.Context, path string) (string, error) {
 		return true
 	}, nil)
 	if busy.Load() {
-		return "", errJeanFilesBusy
+		return "", errAidrosFilesBusy
 	}
 	d := strings.TrimSpace(out.String())
 	if d == "" {
@@ -612,7 +612,7 @@ func jeanFilesIndexOnce(ctx context.Context, budget int) (int, error) {
 			images++
 		}
 		text, read, err := jeanFileExtract(ctx, w.path, w.kind, w.info.Size())
-		if errors.Is(err, errJeanFilesBusy) {
+		if errors.Is(err, errAidrosFilesBusy) {
 			waiting = true
 			break
 		}

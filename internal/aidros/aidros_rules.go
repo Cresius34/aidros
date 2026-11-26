@@ -185,7 +185,7 @@ type jeanStreamFilter struct {
 	inFence    bool
 }
 
-func newJeanStreamFilter(rs []jeanRule) *jeanStreamFilter {
+func newAidrosStreamFilter(rs []jeanRule) *jeanStreamFilter {
 	f := &jeanStreamFilter{}
 	for _, r := range rs {
 		switch r.Kind {
@@ -341,7 +341,7 @@ func (f *jeanStreamFilter) replaceAll(s string) string {
 
 // jeanApplyRules : version d'un bloc (messages de tâche, textes déjà complets).
 func jeanApplyRules(s string) string {
-	f := newJeanStreamFilter(jeanRules())
+	f := newAidrosStreamFilter(jeanRules())
 	if f == nil {
 		return s
 	}

@@ -160,7 +160,7 @@ func handleChatSend(w http.ResponseWriter, r *http.Request) {
 	rememberChatMode(mode)
 	applyChatMode(&body, mode)
 	if mode == "jean" {
-		files = moveUploadsToJean(files)
+		files = moveUploadsToAidros(files)
 	} else {
 		// Un fichier du dossier de Jean ne part pas dans un projet (espaces
 		// cloisonnés, chat_space.go).

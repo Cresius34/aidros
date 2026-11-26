@@ -317,24 +317,24 @@ func newWebMux() *http.ServeMux {
 	api("/api/chat/upload", handleChatUpload)                  // dépose un fichier dans le workspace agent (joint au message suivant)
 	api("/api/chat/file", handleChatFile)                      // télécharge un fichier produit par l'agent (dossier de travail only)
 	api("/api/chat/stop", handleChatStop)                      // interrompt la génération en cours
-	api("/api/jean/memory", handleJeanMemory)                  // mémoire de Jean : profil, fiches, journal
-	api("/api/jean/embed", handleJeanEmbed)                    // recherche par le sens dans le journal : état, activation
-	api("/api/jean/profile", handleJeanProfile)                // pose / renomme / retire une ligne du profil
-	api("/api/jean/fiche", handleJeanFiche)                    // lit (GET) / enregistre (POST) une fiche
-	api("/api/jean/fiche/delete", handleJeanFicheDelete)       // supprime une fiche
-	api("/api/jean/lesson/delete", handleJeanLessonDelete)     // retire une leçon
-	api("/api/jean/sleeps", handleJeanSleeps)                  // historique des sommeils : changements, retour arrière, archives
-	api("/api/jean/sleep", handleJeanSleep)                    // preset utilisé pour le sommeil (consolidation)
-	api("/api/jean/journal/delete", handleJeanJournalDelete)   // supprime une entrée du journal
-	api("/api/jean/files", handleJeanFiles)                    // gestionnaire de fichiers : contenu d'un dossier de Jean
-	api("/api/jean/files/mkdir", handleJeanFilesMkdir)         // nouveau dossier
-	api("/api/jean/files/delete", handleJeanFilesDelete)       // supprime fichiers et dossiers
-	api("/api/jean/files/move", handleJeanFilesMove)           // range dans un autre dossier
-	api("/api/jean/files/rename", handleJeanFilesRename)       // renomme
-	api("/api/jean/files/search", handleJeanFilesSearch)       // fichiers qui parlent de… (par le sens)
+	api("/api/jean/memory", handleAidrosMemory)                // mémoire de Jean : profil, fiches, journal
+	api("/api/jean/embed", handleAidrosEmbed)                  // recherche par le sens dans le journal : état, activation
+	api("/api/jean/profile", handleAidrosProfile)              // pose / renomme / retire une ligne du profil
+	api("/api/jean/fiche", handleAidrosFiche)                  // lit (GET) / enregistre (POST) une fiche
+	api("/api/jean/fiche/delete", handleAidrosFicheDelete)     // supprime une fiche
+	api("/api/jean/lesson/delete", handleAidrosLessonDelete)   // retire une leçon
+	api("/api/jean/sleeps", handleAidrosSleeps)                // historique des sommeils : changements, retour arrière, archives
+	api("/api/jean/sleep", handleAidrosSleep)                  // preset utilisé pour le sommeil (consolidation)
+	api("/api/jean/journal/delete", handleAidrosJournalDelete) // supprime une entrée du journal
+	api("/api/jean/files", handleAidrosFiles)                  // gestionnaire de fichiers : contenu d'un dossier de Jean
+	api("/api/jean/files/mkdir", handleAidrosFilesMkdir)       // nouveau dossier
+	api("/api/jean/files/delete", handleAidrosFilesDelete)     // supprime fichiers et dossiers
+	api("/api/jean/files/move", handleAidrosFilesMove)         // range dans un autre dossier
+	api("/api/jean/files/rename", handleAidrosFilesRename)     // renomme
+	api("/api/jean/files/search", handleAidrosFilesSearch)     // fichiers qui parlent de… (par le sens)
 	api("/api/chat/cushot", handleCUShot)                      // aperçu en direct du navigateur piloté (RAM, jamais gardé)
-	api("/api/chat/jean/clear", handleChatJeanClear)           // mode Jean : vide le contexte du modèle, garde le fil
-	api("/api/chat/jean", handleChatJean)                      // ouvre la conversation unique du mode Jean
+	api("/api/chat/jean/clear", handleChatAidrosClear)         // mode Jean : vide le contexte du modèle, garde le fil
+	api("/api/chat/jean", handleChatAidros)                    // ouvre la conversation unique du mode Jean
 	api("/api/chat/reset", handleChatReset)                    // nouvelle conversation (archive la courante dans l'historique)
 	api("/api/chat/older", handleChatOlder)                    // lot d'échanges plus anciens (remontée du fil, par pages)
 	api("/api/chat/history", handleChatHistory)                // liste des conversations archivées (?project= pour un autre projet, lecture seule)

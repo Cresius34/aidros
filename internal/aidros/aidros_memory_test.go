@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func TestJeanMemory(t *testing.T) {
+func TestAidrosMemory(t *testing.T) {
 	testHome(t)
 
 	// Écrire une clé existante la REMPLACE, l'ancienne valeur part au journal.
@@ -62,7 +62,7 @@ func TestJeanMemory(t *testing.T) {
 	}
 }
 
-func TestJeanConversation(t *testing.T) {
+func TestAidrosConversation(t *testing.T) {
 	testHome(t)
 	ensureDefaultProject()
 	// conv est global : repartir d'un fil neutre, sinon une exécution précédente
@@ -73,7 +73,7 @@ func TestJeanConversation(t *testing.T) {
 	// Message posté alors que le fil Jean n'est pas affiché : il attend dans l'archive.
 	conv.JeanPost("N'oublie pas d'appeler ta mère.")
 	conv.JeanPost("SILENCE") // rien à dire : rien de posté
-	if err := conv.OpenJean(); err != nil {
+	if err := conv.OpenAidros(); err != nil {
 		t.Fatal(err)
 	}
 	conv.mu.Lock()
@@ -92,7 +92,7 @@ func TestJeanConversation(t *testing.T) {
 	}
 	// Quitter puis revenir : même fil, rien de perdu.
 	conv.NewSession()
-	if err := conv.OpenJean(); err != nil {
+	if err := conv.OpenAidros(); err != nil {
 		t.Fatal(err)
 	}
 	conv.mu.Lock()
@@ -103,7 +103,7 @@ func TestJeanConversation(t *testing.T) {
 	}
 }
 
-func TestJeanOnceTask(t *testing.T) {
+func TestAidrosOnceTask(t *testing.T) {
 	testHome(t)
 	ensureDefaultProject()
 	rememberUserTZ("Europe/Paris") // envoyé par le navigateur avec chaque message
@@ -123,10 +123,10 @@ func TestJeanOnceTask(t *testing.T) {
 	}
 }
 
-func TestJeanJournalTimeZone(t *testing.T) {
+func TestAidrosJournalTimeZone(t *testing.T) {
 	// Nouvelle entrée (décalage explicite) et ancienne (heure serveur) : même instant.
 	now := time.Date(2026, 10, 1, 13, 30, 0, 0, time.UTC)
-	es := parseJeanJournal("## 2026-10-01 15:30 +0200 · a · note\nx\n## " + now.In(time.Local).Format("2006-01-02 15:04") + " · b · note\ny\n")
+	es := parseAidrosJournal("## 2026-10-01 15:30 +0200 · a · note\nx\n## " + now.In(time.Local).Format("2006-01-02 15:04") + " · b · note\ny\n")
 	if len(es) != 2 || !es[0].When.Equal(now) || !es[1].When.Equal(now) {
 		t.Fatalf("heures = %+v", es)
 	}
@@ -135,7 +135,7 @@ func TestJeanJournalTimeZone(t *testing.T) {
 	}
 }
 
-func TestJeanDeleteEntry(t *testing.T) {
+func TestAidrosDeleteEntry(t *testing.T) {
 	testHome(t)
 	_, _ = JeanNote("garde-moi")
 	time.Sleep(2 * time.Millisecond)
@@ -153,7 +153,7 @@ func TestJeanDeleteEntry(t *testing.T) {
 	}
 }
 
-func TestJeanFiches(t *testing.T) {
+func TestAidrosFiches(t *testing.T) {
 	testHome(t)
 	if _, err := JeanSave("Déployer AJEAN", "", "x"); err == nil {
 		t.Fatal("when vide accepté")
@@ -193,7 +193,7 @@ func TestJeanFiches(t *testing.T) {
 }
 
 // La mémoire de Jean est réservée à ses outils : ni bash, ni write/edit directs.
-func TestJeanMemoryGuarded(t *testing.T) {
+func TestAidrosMemoryGuarded(t *testing.T) {
 	testHome(t)
 	if guardToolOnlyPath(filepath.Join(jeanDir(), "profile.md")) == "" {
 		t.Fatal("write/edit dans memory/_jean aurait dû être refusé")
@@ -203,7 +203,7 @@ func TestJeanMemoryGuarded(t *testing.T) {
 	}
 }
 
-func TestJeanIdleExpired(t *testing.T) {
+func TestAidrosIdleExpired(t *testing.T) {
 	now := time.Now()
 	ev := func(h float64, k string) LogEvent {
 		return LogEvent{TS: now.Add(-time.Duration(h * float64(time.Hour))).UnixMilli(), Delta: map[string]any{k: "x"}}

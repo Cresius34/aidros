@@ -36,7 +36,7 @@ func jeanRecurringErrors(all []jeanEntry, now time.Time) string {
 		if e.Kind != jeanFixKind || e.When.Before(since) {
 			continue
 		}
-		f, ok := parseJeanFix(e.Text)
+		f, ok := parseAidrosFix(e.Text)
 		if !ok {
 			continue
 		}

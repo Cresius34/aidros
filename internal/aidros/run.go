@@ -123,7 +123,7 @@ func Main() {
 	case "cu-probe": // banc d'essai des outils du navigateur, sans modèle
 		mustExit(cmdCUProbe(args))
 	case "jean-sleep-test": // banc d'essai du sommeil, sur une copie de la mémoire
-		mustExit(cmdJeanSleepTest(args))
+		mustExit(cmdAidrosSleepTest(args))
 	case "web":
 		mustExit(cmdWeb(args))
 	case "ui":

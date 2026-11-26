@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestJeanConsolidateBrief(t *testing.T) {
+func TestAidrosConsolidateBrief(t *testing.T) {
 	now := time.Now()
 	day := func(d int) time.Time { return now.AddDate(0, 0, -d) }
 	all := []jeanEntry{

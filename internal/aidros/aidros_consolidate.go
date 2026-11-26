@@ -91,7 +91,7 @@ func jeanConsolidateTick(gen uint64) func() {
 			return
 		}
 		jeanReflect.mu.Unlock()
-		runJeanConsolidate()
+		runAidrosConsolidate()
 	}
 }
 
@@ -196,7 +196,7 @@ func jeanUntilSleepWindow(now time.Time) time.Duration {
 	return next.Sub(now)
 }
 
-func runJeanConsolidate() {
+func runAidrosConsolidate() {
 	forced := jeanSleepForce.Load()
 	if !forced && !jeanMemDirty.Load() && !jeanMemChangedSinceConsolidation() {
 		return
@@ -240,7 +240,7 @@ func runJeanConsolidate() {
 	pending := jeanReflect.pending + jeanReflect.orphanN
 	jeanReflect.mu.Unlock()
 	if pending > 0 {
-		runJeanReflect()
+		runAidrosReflect()
 	}
 
 	// Preset du sommeil : la nuit tourne sur le modèle choisi pour ça, pas sur
@@ -265,7 +265,7 @@ func runJeanConsolidate() {
 		}
 	}
 
-	// Ordre des verrous : c.mu jamais sous jeanReflect.mu (voir runJeanReflect).
+	// Ordre des verrous : c.mu jamais sous jeanReflect.mu (voir runAidrosReflect).
 	// (Revu après la bascule : une conversation a pu démarrer pendant le chargement.)
 	c := conv
 	c.mu.Lock()
@@ -291,7 +291,7 @@ func runJeanConsolidate() {
 	jeanReflect.mu.Lock()
 	jeanReflect.cancel = nil
 	if rerr != nil {
-		if rerr == errJeanSleepRetry {
+		if rerr == errAidrosSleepRetry {
 			jeanConsolidateArmLocked(30 * time.Minute) // à retenter, pas perdue (#159)
 		} else {
 			jeanMemDirty.Store(true) // à refaire
@@ -305,7 +305,7 @@ func runJeanConsolidate() {
 	fmt.Fprintf(os.Stderr, "[jean] consolidation : %s\n", sum)
 }
 
-var errJeanSleepRetry = fmt.Errorf("mémoire illisible, à retenter")
+var errAidrosSleepRetry = fmt.Errorf("mémoire illisible, à retenter")
 
 // jeanSleepGroups : groupes de fiches donnés en entier au dernier dump (v2).
 var jeanSleepGroups int
@@ -320,7 +320,7 @@ func jeanConsolidateRun(ctx context.Context, cancel context.CancelFunc, caps Cap
 	before := jeanSnapMemory()
 	dump, err := jeanMemoryDump()
 	if err != nil {
-		return "", errJeanSleepRetry
+		return "", errAidrosSleepRetry
 	}
 	jeanMemDirty.Store(false) // ce que la consolidation écrit la re-salira : normal, on ne relance pas pour ça
 	prompt, maxIter, ver := jeanConsolidatePrompt(), jeanConsolidateMaxIter, "v1"
@@ -562,7 +562,7 @@ func jeanStaleChange(text, current string) bool {
 func jeanSleepPreset() string { return getStr(bkState, "jean_sleep_preset") }
 
 // GET : preset du sommeil + presets disponibles. POST {preset} : le règle.
-func handleJeanSleep(w http.ResponseWriter, r *http.Request) {
+func handleAidrosSleep(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var b struct {
 			Preset *string `json:"preset"`

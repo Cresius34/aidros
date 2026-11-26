@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func TestJeanSleepWindow(t *testing.T) {
+func TestAidrosSleepWindow(t *testing.T) {
 	testHome(t)
 	rememberUserTZ("Europe/Paris")
 	paris := loc("Europe/Paris")

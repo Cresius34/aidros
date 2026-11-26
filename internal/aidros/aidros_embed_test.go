@@ -53,7 +53,7 @@ func fakeEmbedServer(t *testing.T) int {
 	return p
 }
 
-func TestJeanEmbedQuantRoundTrip(t *testing.T) {
+func TestAidrosEmbedQuantRoundTrip(t *testing.T) {
 	v := normVec([]float64{0.3, -0.7, 0.1, 0.05, -0.2})
 	got := dequantVec(quantVec(v))
 	if len(got) != len(v) || dotVec(v, got) < 0.999 {
@@ -75,7 +75,7 @@ func TestJeanEmbedQuantRoundTrip(t *testing.T) {
 
 // Bout en bout : le journal est indexé, puis une question formulée avec d'autres
 // mots retrouve le bon souvenir, que la recherche par mots ratait.
-func TestJeanSearchByMeaning(t *testing.T) {
+func TestAidrosSearchByMeaning(t *testing.T) {
 	testHome(t)
 	jeanEmbedTestPort = fakeEmbedServer(t)
 	t.Cleanup(func() { jeanEmbedTestPort = 0 })

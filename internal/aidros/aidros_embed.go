@@ -93,7 +93,7 @@ func jeanEmbedModelPath() string {
 // risque. Seul un « 0 » enregistré (coupé dans le panneau) la désactive.
 func jeanEmbedEnabled() bool { return getStr(bkState, "jean_embed") != "0" }
 
-func setJeanEmbedEnabled(on bool) error {
+func setAidrosEmbedEnabled(on bool) error {
 	v := "0"
 	if on {
 		v = "1"
@@ -510,7 +510,7 @@ func jeanEmbedIndexOnce(ctx context.Context, budget int) (int, error) {
 			continue
 		}
 		var todo []jeanEntry
-		for _, e := range parseJeanJournal(s) {
+		for _, e := range parseAidrosJournal(s) {
 			if _, ok := idx[e.ID]; !ok && strings.TrimSpace(e.Text) != "" {
 				todo = append(todo, e)
 			}
@@ -801,8 +801,8 @@ func jeanEmbedModelReady(path string) bool {
 	return err == nil && !fi.IsDir() && fi.Size() == jeanEmbedModelSize
 }
 
-// handleJeanEmbed : GET → état ; POST {on} → active (télécharge au besoin) ou coupe.
-func handleJeanEmbed(w http.ResponseWriter, r *http.Request) {
+// handleAidrosEmbed : GET → état ; POST {on} → active (télécharge au besoin) ou coupe.
+func handleAidrosEmbed(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var req struct {
 			On bool `json:"on"`
@@ -811,7 +811,7 @@ func handleJeanEmbed(w http.ResponseWriter, r *http.Request) {
 			sendJSON(w, 400, map[string]any{"ok": false, "error": "requête illisible"})
 			return
 		}
-		if err := setJeanEmbedEnabled(req.On); err != nil {
+		if err := setAidrosEmbedEnabled(req.On); err != nil {
 			sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}

@@ -8,7 +8,7 @@ package aidros
 // les deux sens : Jean n'a pas accès au workspace ni aux scripts des projets, et
 // les projets n'ont pas accès à ceux de Jean.
 //
-// L'espace voyage dans le contexte du tour (withJeanSpace dans runChat) : les
+// L'espace voyage dans le contexte du tour (withAidrosSpace dans runChat) : les
 // outils write/edit/bash/see_image le lisent sans changer leur logique.
 
 import (
@@ -20,12 +20,12 @@ import (
 
 type jeanSpaceKey struct{}
 
-// withJeanSpace marque le contexte comme appartenant au mode Jean.
-func withJeanSpace(ctx context.Context) context.Context {
+// withAidrosSpace marque le contexte comme appartenant au mode Jean.
+func withAidrosSpace(ctx context.Context) context.Context {
 	return context.WithValue(ctx, jeanSpaceKey{}, true)
 }
 
-func isJeanSpace(ctx context.Context) bool {
+func isAidrosSpace(ctx context.Context) bool {
 	if ctx == nil {
 		return false
 	}
@@ -46,7 +46,7 @@ func jeanWorkspace() string {
 func jeanScriptsDir() string { return filepath.Join(AjeanHome(), "jean-scripts") }
 
 func spaceWorkspace(ctx context.Context) string {
-	if isJeanSpace(ctx) {
+	if isAidrosSpace(ctx) {
 		return jeanWorkspace()
 	}
 	return agentWorkspace()
@@ -64,7 +64,7 @@ func scriptsDirFor(jean bool) string {
 // pièces jointes (workspace/uploads) restent lisibles depuis Jean : c'est là que
 // l'UI dépose les fichiers envoyés dans le chat, quel que soit le mode.
 func otherSpaceDirs(ctx context.Context) []string {
-	if isJeanSpace(ctx) {
+	if isAidrosSpace(ctx) {
 		return []string{agentWorkspace(), scriptsDir()}
 	}
 	return []string{jeanWorkspace(), jeanScriptsDir()}
@@ -75,7 +75,7 @@ func spaceExempt(path string) bool {
 }
 
 func spaceRefusal(ctx context.Context, d string) string {
-	if isJeanSpace(ctx) {
+	if isAidrosSpace(ctx) {
 		return fmt.Sprintf("[refusé] %s appartient aux projets Aidros, pas au mode Jean. Travaille dans ton propre espace (%s, scripts dans %s).", d, jeanWorkspace(), jeanScriptsDir())
 	}
 	return fmt.Sprintf("[refusé] %s appartient au mode Jean, pas à ce projet.", d)
@@ -101,7 +101,7 @@ func guardSpaceCommand(ctx context.Context, command string) string {
 	// Jean : pas de remontée relative. Son workspace est voisin de celui des
 	// projets, un « ../workspace » y menait tout droit sans citer le chemin
 	// absolu. Il n'en a pas besoin : son espace s'adresse en chemins absolus.
-	if isJeanSpace(ctx) && hasParentRef(command) {
+	if isAidrosSpace(ctx) && hasParentRef(command) {
 		return fmt.Sprintf("[refusé] pas de « .. » dans tes commandes : utilise des chemins absolus dans ton espace (%s, scripts dans %s).", jeanWorkspace(), jeanScriptsDir())
 	}
 	up := strings.ToLower(normPath(filepath.Join(agentWorkspace(), "uploads")))

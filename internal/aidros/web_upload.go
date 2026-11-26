@@ -94,7 +94,7 @@ func safeUploadName(name string) string {
 // rapport-2.pdf, rapport-3.pdf…
 func uniqueUploadPath(dir, name string) string {
 	// Libre ici ET chez Jean : ses pièces jointes y sont déplacées après coup
-	// (moveUploadsToJean), un même nom écraserait la précédente.
+	// (moveUploadsToAidros), un même nom écraserait la précédente.
 	free := func(n string) bool {
 		_, e1 := os.Stat(filepath.Join(dir, n))
 		_, e2 := os.Stat(filepath.Join(jeanWorkspace(), "uploads", n))
@@ -145,7 +145,7 @@ func readAttach(f attachInfo) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Une pièce jointe peut être passée chez Jean (moveUploadsToJean).
+	// Une pièce jointe peut être passée chez Jean (moveUploadsToAidros).
 	b, err := os.ReadFile(filepath.Join(dir, f.Name))
 	if err != nil {
 		b, err = os.ReadFile(filepath.Join(jeanWorkspace(), "uploads", f.Name))
@@ -189,13 +189,13 @@ func attachFiles(files []string) []attachInfo {
 	return out
 }
 
-// moveUploadsToJean : en mode Jean, les pièces jointes passent dans SON dossier
+// moveUploadsToAidros : en mode Jean, les pièces jointes passent dans SON dossier
 // de travail. Déposées dans celui des projets, « uploads/x.jpg » ne se résolvait
 // pas chez lui (cloisonnement, chat_space.go) : vu en test, il a fouillé tout le
 // disque pour retrouver les photos qu'on venait de lui envoyer. Le chemin
 // relatif annoncé reste « uploads/… », juste chez lui ; /api/chat/file cherche
 // déjà dans les deux dossiers.
-func moveUploadsToJean(files []attachInfo) []attachInfo {
+func moveUploadsToAidros(files []attachInfo) []attachInfo {
 	src, err := uploadsDir()
 	if err != nil || len(files) == 0 {
 		return files

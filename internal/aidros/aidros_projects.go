@@ -41,7 +41,7 @@ func jeanProjectTools() []Tool {
 	}
 }
 
-func isJeanProjectTool(name string) bool {
+func isAidrosProjectTool(name string) bool {
 	return name == "jean_projects" || name == "jean_project_mem" || name == "jean_project_file"
 }
 

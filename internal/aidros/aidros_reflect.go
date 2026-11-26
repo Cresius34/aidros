@@ -17,7 +17,7 @@ package aidros
 //
 // Elle n'occupe pas le gate de génération : un message de l'utilisateur ou une
 // tâche l'annule sur le champ (jeanReflectAbort), et elle sera retentée plus tard.
-// Le modèle n'y a droit qu'aux outils de mémoire de Jean (isJeanReflecting).
+// Le modèle n'y a droit qu'aux outils de mémoire de Jean (isAidrosReflecting).
 // Rien n'est ajouté à la conversation : seuls la mémoire et le journal bougent.
 //
 // JEAN_REFLECT=off dans config.env la désactive.
@@ -60,8 +60,8 @@ var jeanReflectUrgent = func() time.Duration {
 
 type jeanReflectKey struct{}
 
-// isJeanReflecting : le tour en cours est une révision (outils restreints).
-func isJeanReflecting(ctx context.Context) bool {
+// isAidrosReflecting : le tour en cours est une révision (outils restreints).
+func isAidrosReflecting(ctx context.Context) bool {
 	v, _ := ctx.Value(jeanReflectKey{}).(bool)
 	return v
 }
@@ -154,7 +154,7 @@ func jeanReflectArmLocked() {
 	if jeanReflect.timer != nil {
 		jeanReflect.timer.Stop()
 	}
-	jeanReflect.timer = time.AfterFunc(d, runJeanReflect)
+	jeanReflect.timer = time.AfterFunc(d, runAidrosReflect)
 }
 
 // jeanReflectAbort : un tour (utilisateur ou tâche) démarre. On annule une
@@ -174,13 +174,13 @@ func jeanReflectAbort() {
 	}
 }
 
-func runJeanReflect() {
+func runAidrosReflect() {
 	c := conv
 	// Ordre des verrous : JAMAIS c.mu sous jeanReflect.mu. StartTurn et
 	// RunAutonomous appellent jeanReflectAbort en tenant c.mu ; prendre ici
 	// c.mu en tenant jeanReflect.mu pouvait bloquer les deux pour toujours.
 	c.mu.Lock()
-	busy, isJean := c.Generating, c.ID == jeanConvID
+	busy, isAidros := c.Generating, c.ID == jeanConvID
 	msgs := append([]Message(nil), c.Messages...)
 	ctxUsed := c.CtxUsed
 	c.mu.Unlock()
@@ -191,14 +191,14 @@ func runJeanReflect() {
 	orphan := jeanReflect.orphan != nil
 	if orphan {
 		// Contexte vidé avant la révision : on révise l'ancien fil, gardé à part.
-		msgs, pending, isJean, ctxUsed = jeanReflect.orphan, jeanReflect.orphanN, true, 0
+		msgs, pending, isAidros, ctxUsed = jeanReflect.orphan, jeanReflect.orphanN, true, 0
 	}
 	if pending == 0 || jeanReflect.cancel != nil {
 		jeanReflect.mu.Unlock()
 		return
 	}
 	switch {
-	case !isJean || len(msgs) == 0:
+	case !isAidros || len(msgs) == 0:
 		// Conversation Jean plus ouverte (ou contexte vidé) : le fil n'est plus là,
 		// le journal le garde. On n'y revient pas.
 		jeanReflect.pending = 0
@@ -432,7 +432,7 @@ func jeanReflectBeforeClear(old []Message) {
 	if jeanReflect.timer != nil {
 		jeanReflect.timer.Stop()
 	}
-	jeanReflect.timer = time.AfterFunc(2*time.Second, runJeanReflect)
+	jeanReflect.timer = time.AfterFunc(2*time.Second, runAidrosReflect)
 }
 
 // jeanReflectScriptWrite : pendant une révision, écrire ou retoucher un fichier

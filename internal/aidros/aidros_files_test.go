@@ -36,7 +36,7 @@ func writeTestFile(t *testing.T, path, content string) {
 	}
 }
 
-func TestJeanFileChunks(t *testing.T) {
+func TestAidrosFileChunks(t *testing.T) {
 	para := strings.Repeat("Une phrase sur le jardin. ", 30) // ~780 caractères
 	text := para + "\n\n" + para + "\n\n" + para
 	got := jeanFileChunks(text)
@@ -59,7 +59,7 @@ func TestJeanFileChunks(t *testing.T) {
 	}
 }
 
-func TestJeanDecodeText(t *testing.T) {
+func TestAidrosDecodeText(t *testing.T) {
 	if got := jeanDecodeText([]byte{0xFF, 0xFE, 'h', 0, 0xE9, 0}); got != "hé" {
 		t.Fatalf("UTF-16 : %q", got)
 	}
@@ -74,7 +74,7 @@ func TestJeanDecodeText(t *testing.T) {
 	}
 }
 
-func TestJeanInSpace(t *testing.T) {
+func TestAidrosInSpace(t *testing.T) {
 	root := t.TempDir()
 	for _, rel := range []string{"../x", "a/../../x", `..\x`} {
 		if _, err := jeanInSpace(root, rel); err == nil {
@@ -93,7 +93,7 @@ func TestJeanInSpace(t *testing.T) {
 	}
 }
 
-func TestJeanCleanName(t *testing.T) {
+func TestAidrosCleanName(t *testing.T) {
 	for _, bad := range []string{"", ".", "..", ".cache", "a:b", "nul", "con.txt", "photo (2).jpg", "fin."} {
 		if _, err := jeanCleanName(bad); err == nil {
 			t.Errorf("%q accepté", bad)
@@ -107,7 +107,7 @@ func TestJeanCleanName(t *testing.T) {
 // Bout en bout : les fichiers du dossier sont indexés (pas l'environnement
 // Python ni les fichiers cachés), puis jean_search et le rappel retrouvent un
 // fichier par ce qu'il contient, avec d'autres mots.
-func TestJeanFilesIndexSearchRecall(t *testing.T) {
+func TestAidrosFilesIndexSearchRecall(t *testing.T) {
 	root := jeanFilesTestRoot(t)
 	jeanEmbedTestPort = fakeEmbedServer(t)
 	t.Cleanup(func() { jeanEmbedTestPort = 0 })
@@ -162,7 +162,7 @@ func TestJeanFilesIndexSearchRecall(t *testing.T) {
 
 // Sans vision, une image est connue par son nom ; elle sera relue quand le
 // modèle saura voir.
-func TestJeanFilesImageByName(t *testing.T) {
+func TestAidrosFilesImageByName(t *testing.T) {
 	root := jeanFilesTestRoot(t)
 	jeanEmbedTestPort = fakeEmbedServer(t)
 	t.Cleanup(func() { jeanEmbedTestPort = 0 })
@@ -188,50 +188,50 @@ func jeanFilesCall(t *testing.T, h http.HandlerFunc, body any) (int, map[string]
 	return rr.Code, out
 }
 
-func TestJeanFilesHandlers(t *testing.T) {
+func TestAidrosFilesHandlers(t *testing.T) {
 	root := jeanFilesTestRoot(t)
 	writeTestFile(t, filepath.Join(root, "IMG_1.jpeg"), "x")
 	writeTestFile(t, filepath.Join(root, ".cache"), "x")
 
-	if code, out := jeanFilesCall(t, handleJeanFilesMkdir, map[string]any{"dir": "", "name": "Photos"}); code != 200 {
+	if code, out := jeanFilesCall(t, handleAidrosFilesMkdir, map[string]any{"dir": "", "name": "Photos"}); code != 200 {
 		t.Fatalf("mkdir : %d %v", code, out)
 	}
-	if code, _ := jeanFilesCall(t, handleJeanFilesMkdir, map[string]any{"dir": "", "name": "Photos"}); code != 400 {
+	if code, _ := jeanFilesCall(t, handleAidrosFilesMkdir, map[string]any{"dir": "", "name": "Photos"}); code != 400 {
 		t.Fatal("dossier créé deux fois")
 	}
-	code, out := jeanFilesCall(t, handleJeanFiles, map[string]any{"dir": ""})
+	code, out := jeanFilesCall(t, handleAidrosFiles, map[string]any{"dir": ""})
 	ents, _ := out["entries"].([]any)
 	if code != 200 || len(ents) != 2 || ents[0].(map[string]any)["name"] != "Photos" {
 		t.Fatalf("liste (dossiers d'abord, sans fichiers cachés) : %d %v", code, out)
 	}
-	if code, _ := jeanFilesCall(t, handleJeanFiles, map[string]any{"dir": "../"}); code != 400 {
+	if code, _ := jeanFilesCall(t, handleAidrosFiles, map[string]any{"dir": "../"}); code != 400 {
 		t.Fatal("liste hors du dossier acceptée")
 	}
 	// Renommé sans extension : il garde la sienne.
-	if code, out := jeanFilesCall(t, handleJeanFilesRename, map[string]any{"path": "IMG_1.jpeg", "name": "plage"}); code != 200 || out["name"] != "plage.jpeg" {
+	if code, out := jeanFilesCall(t, handleAidrosFilesRename, map[string]any{"path": "IMG_1.jpeg", "name": "plage"}); code != 200 || out["name"] != "plage.jpeg" {
 		t.Fatalf("rename : %d %v", code, out)
 	}
 	writeTestFile(t, filepath.Join(root, "Photos", "plage.jpeg"), "autre")
-	if code, out := jeanFilesCall(t, handleJeanFilesMove, map[string]any{"paths": []string{"plage.jpeg"}, "to": "Photos"}); code != 200 {
+	if code, out := jeanFilesCall(t, handleAidrosFilesMove, map[string]any{"paths": []string{"plage.jpeg"}, "to": "Photos"}); code != 200 {
 		t.Fatalf("move : %d %v", code, out)
 	}
 	if !isFile(filepath.Join(root, "Photos", "plage-2.jpeg")) || !isFile(filepath.Join(root, "Photos", "plage.jpeg")) {
 		t.Fatal("déplacé par-dessus un fichier du même nom")
 	}
-	if code, _ := jeanFilesCall(t, handleJeanFilesMove, map[string]any{"paths": []string{"Photos"}, "to": "Photos"}); code != 400 {
+	if code, _ := jeanFilesCall(t, handleAidrosFilesMove, map[string]any{"paths": []string{"Photos"}, "to": "Photos"}); code != 400 {
 		t.Fatal("dossier déplacé dans lui-même")
 	}
-	if code, _ := jeanFilesCall(t, handleJeanFilesDelete, map[string]any{"paths": []string{""}}); code != 400 || !isDir(root) {
+	if code, _ := jeanFilesCall(t, handleAidrosFilesDelete, map[string]any{"paths": []string{""}}); code != 400 || !isDir(root) {
 		t.Fatal("le dossier de Jean lui-même a été supprimé")
 	}
-	if code, out := jeanFilesCall(t, handleJeanFilesDelete, map[string]any{"paths": []string{"Photos"}}); code != 200 || isDir(filepath.Join(root, "Photos")) {
+	if code, out := jeanFilesCall(t, handleAidrosFilesDelete, map[string]any{"paths": []string{"Photos"}}); code != 200 || isDir(filepath.Join(root, "Photos")) {
 		t.Fatalf("delete : %d %v", code, out)
 	}
 }
 
 // Envoi depuis le gestionnaire : rangé dans le dossier choisi ; le même fichier
 // renvoyé est gardé tel quel, un autre contenu prend un nom libre.
-func TestJeanFilesUpload(t *testing.T) {
+func TestAidrosFilesUpload(t *testing.T) {
 	root := jeanFilesTestRoot(t)
 	if err := os.MkdirAll(filepath.Join(root, "docs"), 0o755); err != nil {
 		t.Fatal(err)
@@ -282,7 +282,7 @@ func TestJeanFilesUpload(t *testing.T) {
 
 // Décrire une image coûte un appel au modèle : jamais en fond sur une API
 // distante (facturée au jeton) ni sur un GPU cloud, seulement en local.
-func TestJeanFilesLocalVision(t *testing.T) {
+func TestAidrosFilesLocalVision(t *testing.T) {
 	testHome(t)
 	set := func(url string) {
 		t.Helper()

@@ -97,7 +97,7 @@ func runScriptTask(t Task) {
 	ctx, cancel := context.WithTimeout(context.Background(), scriptTaskTimeout)
 	defer cancel()
 	if t.Jean {
-		ctx = withJeanSpace(ctx)
+		ctx = withAidrosSpace(ctx)
 	}
 	// Registre : rend la tâche visible « en cours » dans l'UI et arrêtable via
 	// /api/tasks/stop (qui appelle scriptRunStop → cancel).

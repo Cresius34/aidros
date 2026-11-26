@@ -97,7 +97,7 @@ func jeanLogFix(errText, fix string) {
 	defer jeanMu.Unlock()
 	all := jeanJournalAll()
 	for i := len(all) - 1; i >= 0 && all[i].When.After(since); i-- {
-		if f, ok := parseJeanFix(all[i].Text); ok && all[i].Kind == jeanFixKind && f.sig == sig && foldSearch(squashSpaces(f.fix)) == foldSearch(squashSpaces(fix)) {
+		if f, ok := parseAidrosFix(all[i].Text); ok && all[i].Kind == jeanFixKind && f.sig == sig && foldSearch(squashSpaces(f.fix)) == foldSearch(squashSpaces(fix)) {
 			return // déjà connu, et réglé de la même façon
 		}
 	}
@@ -121,7 +121,7 @@ func jeanKnownFix(errText string) string {
 		if all[i].Kind != jeanFixKind {
 			continue
 		}
-		if f, ok := parseJeanFix(all[i].Text); ok && f.sig == sig {
+		if f, ok := parseAidrosFix(all[i].Text); ok && f.sig == sig {
 			return fmt.Sprintf("\n[mémoire] Erreur déjà rencontrée (%s) : %s", all[i].When.In(loc(defaultTaskTZ())).Format("2006-01-02"), clipRunes(squashSpaces(f.fix), jeanFixHint))
 		}
 	}
@@ -130,7 +130,7 @@ func jeanKnownFix(errText string) string {
 
 type jeanFixNote struct{ sig, fix string }
 
-func parseJeanFix(text string) (jeanFixNote, bool) {
+func parseAidrosFix(text string) (jeanFixNote, bool) {
 	var f jeanFixNote
 	head, fix, ok := strings.Cut(text, "\nCorrectif : ")
 	if !ok {

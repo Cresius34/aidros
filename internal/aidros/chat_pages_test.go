@@ -69,7 +69,7 @@ func TestChatPagesInfiniteConversation(t *testing.T) {
 }
 
 // Les autres conversations ne sont jamais découpées.
-func TestChatPagesOnlyJean(t *testing.T) {
+func TestChatPagesOnlyAidros(t *testing.T) {
 	testHome(t)
 	c := &Conversation{ID: "123", Mode: "project"}
 	for i := 0; i < 400; i++ {

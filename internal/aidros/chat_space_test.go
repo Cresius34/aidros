@@ -10,9 +10,9 @@ import (
 )
 
 // Jean et les projets ont chacun leur espace : aucun ne touche à celui de l'autre.
-func TestJeanSpaceIsolation(t *testing.T) {
+func TestAidrosSpaceIsolation(t *testing.T) {
 	bg := context.Background()
-	jc := withJeanSpace(bg)
+	jc := withAidrosSpace(bg)
 
 	if got := resolveSpacePath(jc, "a.txt"); !underDir(got, jeanWorkspace()) {
 		t.Fatalf("Jean : relatif résolu hors de son workspace : %s", got)
@@ -54,7 +54,7 @@ func TestJeanSpaceIsolation(t *testing.T) {
 }
 
 // Jean lit les projets (scripts, mémoire) sans pouvoir les modifier.
-func TestJeanReadsProjectsReadOnly(t *testing.T) {
+func TestAidrosReadsProjectsReadOnly(t *testing.T) {
 	t.Setenv("AJEAN_HOME", t.TempDir())
 	_ = os.MkdirAll(scriptsDir(), 0o755)
 	if err := os.WriteFile(filepath.Join(scriptsDir(), "mail.py"), []byte("print('mail')"), 0o644); err != nil {
@@ -76,7 +76,7 @@ func TestJeanReadsProjectsReadOnly(t *testing.T) {
 
 // La conversation de Jean n'appartient à aucun projet : jamais listée, jamais
 // emportée par un « tout supprimer ».
-func TestJeanHorsHistorique(t *testing.T) {
+func TestAidrosHorsHistorique(t *testing.T) {
 	testHome(t)
 	ensureDefaultProject()
 	if err := saveArchive(&convArchive{ID: jeanConvID, Project: defaultProjectSlug, Title: "Jean", Mode: "jean"}); err != nil {
@@ -97,7 +97,7 @@ func TestJeanHorsHistorique(t *testing.T) {
 }
 
 // Changer de projet depuis l'historique ne quitte pas la conversation de Jean.
-func TestSwitchProjectGardeJean(t *testing.T) {
+func TestSwitchProjectGardeAidros(t *testing.T) {
 	testHome(t)
 	ensureDefaultProject()
 	p, err := createProject("Recherche")
@@ -107,7 +107,7 @@ func TestSwitchProjectGardeJean(t *testing.T) {
 	conv.mu.Lock()
 	conv.ID, conv.Mode, conv.Messages = "", "", nil
 	conv.mu.Unlock()
-	if err := conv.OpenJean(); err != nil {
+	if err := conv.OpenAidros(); err != nil {
 		t.Fatal(err)
 	}
 	if err := conv.SwitchProject(p.Slug); err != nil {

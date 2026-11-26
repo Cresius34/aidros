@@ -11,7 +11,7 @@ import (
 // #175 : la RAM a perdu le fil Jean (lecture ratée au démarrage) alors que le
 // fil vivant enregistré est à jour. Ouvrir Jean ne doit pas le remplacer par
 // l'archive, plus ancienne.
-func TestOpenJeanGardeLeFilVivant(t *testing.T) {
+func TestOpenAidrosGardeLeFilVivant(t *testing.T) {
 	testHome(t)
 	ensureDefaultProject()
 	conv.mu.Lock()
@@ -34,7 +34,7 @@ func TestOpenJeanGardeLeFilVivant(t *testing.T) {
 	conv.mu.Unlock()
 	convLoadSuspect.Store(true)
 
-	if err := conv.OpenJean(); err != nil {
+	if err := conv.OpenAidros(); err != nil {
 		t.Fatal(err)
 	}
 	conv.mu.Lock()

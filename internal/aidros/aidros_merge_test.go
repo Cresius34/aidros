@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestJeanMergeKeepsAllAndTriggers(t *testing.T) {
+func TestAidrosMergeKeepsAllAndTriggers(t *testing.T) {
 	testHome(t)
 	if _, err := JeanSave("newsletter", "Toute demande sur la newsletter", "# Envoi\n- envoyer avec send.py"); err != nil {
 		t.Fatal(err)
@@ -31,7 +31,7 @@ func TestJeanMergeKeepsAllAndTriggers(t *testing.T) {
 }
 
 // Une fiche fusionnée plus grande que la limite ordinaire reste retouchable.
-func TestJeanMergedFicheStaysEditable(t *testing.T) {
+func TestAidrosMergedFicheStaysEditable(t *testing.T) {
 	testHome(t)
 	big := "PASSAGE UNIQUE A RETIRER\n" + strings.Repeat("ligne de procédure utile numéro x\n", 400) // ~14 000 car.
 	if _, err := JeanSave("grosse", "Faire la grosse tâche", big); err != nil {

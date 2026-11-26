@@ -1050,7 +1050,7 @@ func isNetTimeout(err error) bool {
 func runChat(ctx context.Context, messages []Message, temperature float64, caps Caps, cb ChatCallback, injectQueued func() []Message) ([]Message, error) {
 	// Mode Jean : son propre espace (workspace + scripts), cloisonné des projets.
 	if caps.Jean {
-		ctx = withJeanSpace(ctx)
+		ctx = withAidrosSpace(ctx)
 	}
 	var extra []Message
 	// Outils SÉPARÉS : regroupés par domaine (0.18.2, tools_grouped.go), le modèle
@@ -1060,7 +1060,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 	tools := withRecallTools(EnabledTools(caps), messages)
 	// Mode Jean : chaque appel porte une description lisible (chat_tool_desc.go).
 	var descSet map[string]bool
-	if isJeanSpace(ctx) {
+	if isAidrosSpace(ctx) {
 		tools, descSet = withToolDesc(tools)
 	}
 	// Destination des complétions : llama-server local, ou une API OpenAI-compatible
@@ -1833,7 +1833,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				// Arguments illisibles : l'exécuter avec des arguments vides donnait une
 				// erreur trompeuse (« fichier manquant », « commande vide »). On le dit
 				// tel quel au modèle, pour qu'il renvoie un appel complet.
-				if isJeanReflecting(ctx) && !jeanReflectAllowed(tc.Function.Name) && (isJeanSleepCtx(ctx) || !jeanReflectScriptWrite(ctx, tc.Function.Name, args)) && !jeanReflectReadFile(ctx, tc.Function.Name, args) {
+				if isAidrosReflecting(ctx) && !jeanReflectAllowed(tc.Function.Name) && (isAidrosSleepCtx(ctx) || !jeanReflectScriptWrite(ctx, tc.Function.Name, args)) && !jeanReflectReadFile(ctx, tc.Function.Name, args) {
 					result = "[erreur] pendant une révision de la mémoire, seul l'outil jean (mémoire) est permis"
 					cb(StreamEvent{ToolUsed: fillToolResult(&ToolUsedEvent{Name: tc.Function.Name, Desc: desc, Label: label, Done: true, ArgToks: flushArgToks()}, result)})
 					toolMsg := Message{Role: "tool", ToolCallID: tc.ID, Content: result}
@@ -1999,7 +1999,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 						result = fmt.Sprintf("[ok] page '%s' supprimée", label)
 					}
 				case "jean_search", "jean_remember", "jean_forget", "jean_note", "jean_save", "jean_read", "jean_lesson", "jean_patch", "jean_merge", "jean_rule", "jean_projects", "jean_project_mem", "jean_project_file":
-					if isJeanReflecting(ctx) && args != nil {
+					if isAidrosReflecting(ctx) && args != nil {
 						args["_silent"] = true // révision, ménage : une relecture n'est pas un usage
 					}
 					result, _ = jeanToolCall(tc.Function.Name, args)
@@ -2064,7 +2064,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					}
 				}
 				result = capToolResult(result)
-				if caps.Jean && tc.Function.Name == "bash" && !isJeanReflecting(ctx) {
+				if caps.Jean && tc.Function.Name == "bash" && !isAidrosReflecting(ctx) {
 					cmd, _ := args["command"].(string)
 					result = jeanNoteBashResult(jeanFailed, cmd, result)
 				}
@@ -2146,7 +2146,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					messages = c
 					ctxEpoch++
 					tools = withRecallTools(EnabledTools(caps), messages)
-					if isJeanSpace(ctx) {
+					if isAidrosSpace(ctx) {
 						tools, descSet = withToolDesc(tools)
 					}
 					// La nouvelle base contient déjà tout ce tour : on la publie et on

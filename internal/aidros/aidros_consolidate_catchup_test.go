@@ -9,7 +9,7 @@ import (
 
 // Une nuit passée sans consolidation alors que la mémoire avait changé avant :
 // rattrapage. Une mémoire changée après la dernière nuit attend la suivante (#166).
-func TestJeanSleepWindowMissed(t *testing.T) {
+func TestAidrosSleepWindowMissed(t *testing.T) {
 	testHome(t)
 	rememberUserTZ("Europe/Paris")
 	paris := loc("Europe/Paris")
@@ -40,7 +40,7 @@ func TestJeanSleepWindowMissed(t *testing.T) {
 
 // Le minuteur garde une échéance murale : armé, il a un pas en cours et une
 // échéance à l'heure attendue ; réarmé, l'ancien pas ne relance rien.
-func TestJeanConsolidateWallDeadline(t *testing.T) {
+func TestAidrosConsolidateWallDeadline(t *testing.T) {
 	jeanReflect.mu.Lock()
 	defer func() {
 		if jeanConsolidateTimer.t != nil {

@@ -9,7 +9,7 @@ import (
 
 // Après un redémarrage, une mémoire modifiée depuis la dernière consolidation
 // doit suffire à la programmer, sans échange avec Jean.
-func TestJeanConsolidateArmAtStart(t *testing.T) {
+func TestAidrosConsolidateArmAtStart(t *testing.T) {
 	testHome(t)
 	_ = os.MkdirAll(jeanDir(), 0o700)
 	stop := func() {
@@ -44,7 +44,7 @@ func TestJeanConsolidateArmAtStart(t *testing.T) {
 }
 
 // Sans tour Jean depuis le démarrage, la consolidation garde les outils de Jean.
-func TestJeanTurnCapsDefault(t *testing.T) {
+func TestAidrosTurnCapsDefault(t *testing.T) {
 	jeanReflect.mu.Lock()
 	saved, savedT := jeanReflect.caps, jeanReflect.temp
 	jeanReflect.caps, jeanReflect.temp = Caps{}, 0

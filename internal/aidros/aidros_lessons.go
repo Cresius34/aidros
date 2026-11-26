@@ -36,7 +36,7 @@ type jeanLessonT struct {
 	Text string
 }
 
-func parseJeanLessons(s string) []jeanLessonT {
+func parseAidrosLessons(s string) []jeanLessonT {
 	var out []jeanLessonT
 	next := 1
 	for _, l := range strings.Split(s, "\n") {
@@ -63,7 +63,7 @@ func parseJeanLessons(s string) []jeanLessonT {
 	return out
 }
 
-func renderJeanLessons(ls []jeanLessonT) string {
+func renderAidrosLessons(ls []jeanLessonT) string {
 	var b strings.Builder
 	b.WriteString("# Leçons de Jean\n\n")
 	for _, l := range ls {
@@ -77,7 +77,7 @@ func jeanLessons() ([]jeanLessonT, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseJeanLessons(s), nil
+	return parseAidrosLessons(s), nil
 }
 
 // JeanLesson (outil jean_lesson) : une leçon générale, ou attachée à une fiche.
@@ -124,11 +124,11 @@ func JeanLesson(text, fiche string) (string, error) {
 		next = 1
 	}
 	all := append(ls, jeanLessonT{next, text})
-	if len(renderJeanLessons(all)) > jeanLessonsMaxChars {
+	if len(renderAidrosLessons(all)) > jeanLessonsMaxChars {
 		return "", fmt.Errorf("leçons pleines (%d car. max). Fusionne deux leçons proches (jean_forget lecon-N puis une seule jean_lesson qui les résume) ou oublie la moins utile. Leçons :\n%s",
 			jeanLessonsMaxChars, numberedLessons(ls))
 	}
-	if err := jeanWrite(jeanLessonsFile, renderJeanLessons(all)); err != nil {
+	if err := jeanWrite(jeanLessonsFile, renderAidrosLessons(all)); err != nil {
 		return "", err
 	}
 	_ = jeanWrite(jeanLessonsSeqFile, strconv.Itoa(next+1))
@@ -172,7 +172,7 @@ func jeanForgetLesson(key string) (string, bool, error) {
 			continue
 		}
 		ls = append(ls[:i], ls[i+1:]...)
-		if err := jeanWrite(jeanLessonsFile, renderJeanLessons(ls)); err != nil {
+		if err := jeanWrite(jeanLessonsFile, renderAidrosLessons(ls)); err != nil {
 			return "", true, err
 		}
 		_ = jeanAppendLocked("lecon", "Leçon retirée : "+l.Text)

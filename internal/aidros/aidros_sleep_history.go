@@ -235,7 +235,7 @@ func (m jeanSleepMeta) whenText() string {
 // GET : derniers sommeils (récents d'abord) avec leurs changements, et fiches
 // archivées. POST {restore:id} : revenir avant ce sommeil. POST {unarchive:name} :
 // ressortir une fiche des archives.
-func handleJeanSleeps(w http.ResponseWriter, r *http.Request) {
+func handleAidrosSleeps(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var b struct {
 			Restore   string `json:"restore"`

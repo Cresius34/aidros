@@ -21,9 +21,9 @@ type jeanEntryJSON struct {
 	Text string `json:"text"`
 }
 
-// handleJeanMemory (GET ?q=&offset=&limit=) : profil, liste des fiches et journal
+// handleAidrosMemory (GET ?q=&offset=&limit=) : profil, liste des fiches et journal
 // (récent d'abord, filtré sans casse ni accents si q).
-func handleJeanMemory(w http.ResponseWriter, r *http.Request) {
+func handleAidrosMemory(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	jeanMu.Lock()
 	facts, perr := jeanProfile()
@@ -78,17 +78,17 @@ func handleJeanMemory(w http.ResponseWriter, r *http.Request) {
 		for _, l := range ls {
 			lessons = append(lessons, map[string]any{"n": l.N, "text": l.Text})
 		}
-		lused = len(renderJeanLessons(ls))
+		lused = len(renderAidrosLessons(ls))
 	}
 	sendJSON(w, 200, map[string]any{"ok": true, "profile": prof, "profile_used": used, "fiches": fiches,
 		"lessons": lessons, "lessons_used": lused, "lessons_max": jeanLessonsMaxChars,
 		"profile_max": jeanProfileMaxChars, "journal": out, "total": total, "entries": len(all)})
 }
 
-// handleJeanProfile (POST {key, value, old_key}) : pose/remplace une ligne du
+// handleAidrosProfile (POST {key, value, old_key}) : pose/remplace une ligne du
 // profil ; value vide = la retirer ; old_key ≠ key = renommer. Le renommage écrit
 // d'abord la nouvelle ligne : si elle est refusée, l'ancienne reste en place.
-func handleJeanProfile(w http.ResponseWriter, r *http.Request) {
+func handleAidrosProfile(w http.ResponseWriter, r *http.Request) {
 	var b map[string]string
 	if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -98,7 +98,7 @@ func handleJeanProfile(w http.ResponseWriter, r *http.Request) {
 	var err error
 	if strings.TrimSpace(value) == "" {
 		_, err = jeanForgetFact(key)
-	} else if _, err = JeanRemember(key, value); err == nil && oldKey != "" && normJeanKey(oldKey) != normJeanKey(key) {
+	} else if _, err = JeanRemember(key, value); err == nil && oldKey != "" && normAidrosKey(oldKey) != normAidrosKey(key) {
 		_, err = jeanForgetFact(oldKey)
 	}
 	if err != nil {
@@ -108,8 +108,8 @@ func handleJeanProfile(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleJeanJournalDelete (POST {id}) : supprime une entrée du journal.
-func handleJeanJournalDelete(w http.ResponseWriter, r *http.Request) {
+// handleAidrosJournalDelete (POST {id}) : supprime une entrée du journal.
+func handleAidrosJournalDelete(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		ID string `json:"id"`
 	}
@@ -166,9 +166,9 @@ func jeanDeleteEntry(id string) error {
 	return fmt.Errorf("entrée introuvable")
 }
 
-// handleJeanFiche : GET ?name= renvoie une fiche ; POST {name, when, content,
+// handleAidrosFiche : GET ?name= renvoie une fiche ; POST {name, when, content,
 // old_name} l'enregistre (old_name différent = renommage).
-func handleJeanFiche(w http.ResponseWriter, r *http.Request) {
+func handleAidrosFiche(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		name := normFicheName(r.URL.Query().Get("name"))
 		jeanMu.Lock()
@@ -197,8 +197,8 @@ func handleJeanFiche(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "name": normFicheName(b["name"])})
 }
 
-// handleJeanFicheDelete (POST {name}) : supprime une fiche.
-func handleJeanFicheDelete(w http.ResponseWriter, r *http.Request) {
+// handleAidrosFicheDelete (POST {name}) : supprime une fiche.
+func handleAidrosFicheDelete(w http.ResponseWriter, r *http.Request) {
 	var b map[string]string
 	_ = json.NewDecoder(r.Body).Decode(&b)
 	if err := jeanDeleteFiche(b["name"]); err != nil {
@@ -208,8 +208,8 @@ func handleJeanFicheDelete(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleJeanLessonDelete (POST {n}) : retire la leçon lecon-N.
-func handleJeanLessonDelete(w http.ResponseWriter, r *http.Request) {
+// handleAidrosLessonDelete (POST {n}) : retire la leçon lecon-N.
+func handleAidrosLessonDelete(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		N int `json:"n"`
 	}

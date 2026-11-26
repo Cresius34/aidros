@@ -38,7 +38,10 @@ const (
 // fichier écrit (vu au banc : le sommeil « testait » l'outil d'écriture).
 type jeanSleepCtxKey struct{}
 
-func isJeanSleepCtx(ctx context.Context) bool { v, _ := ctx.Value(jeanSleepCtxKey{}).(bool); return v }
+func isAidrosSleepCtx(ctx context.Context) bool {
+	v, _ := ctx.Value(jeanSleepCtxKey{}).(bool)
+	return v
+}
 
 // jeanSleepTimeout : durée max d'un sommeil. La v2 fait jusqu'à 60 actions à
 // ~30 s chacune sur un gros modèle : 15 min coupaient au milieu.

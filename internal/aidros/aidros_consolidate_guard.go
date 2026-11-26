@@ -104,7 +104,7 @@ func jeanGuardCheck(before jeanMemSnap) []string {
 	}
 	hay := all.String()
 	newFacts := map[string]bool{}
-	for _, f := range parseJeanProfile(after[jeanProfileFile]) {
+	for _, f := range parseAidrosProfile(after[jeanProfileFile]) {
 		newFacts[f.Key] = true
 	}
 	var restored []string

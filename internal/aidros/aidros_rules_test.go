@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestJeanStreamFilter(t *testing.T) {
+func TestAidrosStreamFilter(t *testing.T) {
 	rs := []jeanRule{
 		{N: 1, Kind: "replace", From: " — ", To: ", "},
 		{N: 2, Kind: "replace", From: "—", To: ", "},
@@ -18,13 +18,13 @@ func TestJeanStreamFilter(t *testing.T) {
 	want := "Bonjour, voici le plan :\n- Café\n- Code, beaucoup\n  - sous-point\nAnnée 2026. Fin, vraiment.\n```\n1. dans le code — intact\n```\n- après"
 	// Tous les découpages en deux, et un découpage caractère par caractère.
 	for cut := 0; cut <= len(in); cut++ {
-		f := newJeanStreamFilter(rs)
+		f := newAidrosStreamFilter(rs)
 		got := f.Push(in[:cut]) + f.Push(in[cut:]) + f.Flush()
 		if got != want {
 			t.Fatalf("coupure à %d :\n%q\nveut\n%q", cut, got, want)
 		}
 	}
-	f := newJeanStreamFilter(rs)
+	f := newAidrosStreamFilter(rs)
 	var b strings.Builder
 	for _, r := range in {
 		b.WriteString(f.Push(string(r)))
@@ -33,16 +33,16 @@ func TestJeanStreamFilter(t *testing.T) {
 		t.Fatalf("caractère par caractère :\n%q", got)
 	}
 	// Rien ne reste bloqué longtemps : une phrase sans règle part tout de suite.
-	f = newJeanStreamFilter(rs)
+	f = newAidrosStreamFilter(rs)
 	if out := f.Push("Une phrase normale qui s'écrit"); out != "Une phrase normale qui s'écrit" {
 		t.Fatalf("retenue inutile : %q", out)
 	}
-	if newJeanStreamFilter(nil) != nil {
+	if newAidrosStreamFilter(nil) != nil {
 		t.Fatal("aucune règle = aucun filtre")
 	}
 }
 
-func TestJeanRulesToolAndViolations(t *testing.T) {
+func TestAidrosRulesToolAndViolations(t *testing.T) {
 	testHome(t)
 	if _, err := JeanRule("add", "replace", "—", ", ", 0, "Alice déteste"); err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestJeanRulesToolAndViolations(t *testing.T) {
 	}
 }
 
-func TestJeanFicheCorrectedAfterUse(t *testing.T) {
+func TestAidrosFicheCorrectedAfterUse(t *testing.T) {
 	testHome(t)
 	_, _ = JeanSave("courses", "liste de courses", "ajouter en MAJUSCULES")
 	extra := []Message{{Role: "assistant", ToolCalls: []ToolCall{{Function: ToolCallFunc{Name: "jean_read", Arguments: `{"name":"Courses"}`}}}}}
@@ -110,19 +110,19 @@ func TestJeanFicheCorrectedAfterUse(t *testing.T) {
 	}
 }
 
-func TestJeanReplaceSpacing(t *testing.T) {
+func TestAidrosReplaceSpacing(t *testing.T) {
 	rs := []jeanRule{{N: 1, Kind: "replace", From: "—", To: "-"}}
 	in := "Elle ne demande rien — pas même qu'on la regarde — et pourtant. Fin—vraiment. Début —fin."
 	want := "Elle ne demande rien, pas même qu'on la regarde, et pourtant. Fin, vraiment. Début,fin."
 	for cut := 0; cut <= len(in); cut++ {
-		f := newJeanStreamFilter(rs)
+		f := newAidrosStreamFilter(rs)
 		if got := f.Push(in[:cut]) + f.Push(in[cut:]) + f.Flush(); got != want {
 			t.Fatalf("coupure %d : %q", cut, got)
 		}
 	}
 }
 
-func TestJeanReflectBeforeClear(t *testing.T) {
+func TestAidrosReflectBeforeClear(t *testing.T) {
 	jeanReflect.mu.Lock()
 	jeanReflect.pending, jeanReflect.orphan, jeanReflect.orphanN, jeanReflect.work = 3, nil, 0, 0
 	jeanReflect.mu.Unlock()
@@ -141,7 +141,7 @@ func TestJeanReflectBeforeClear(t *testing.T) {
 	}
 }
 
-func TestJeanNoDuplicateFiche(t *testing.T) {
+func TestAidrosNoDuplicateFiche(t *testing.T) {
 	testHome(t)
 	_, _ = JeanSave("youtube-vues", "Quand Alice demande les vues / stats de ses vidéos YouTube (chaîne Alice Demo)", "rss puis watch")
 	_, _ = JeanSave("courses", "Quand Alice demande d'ajouter à sa liste de courses", "x")
@@ -157,7 +157,7 @@ func TestJeanNoDuplicateFiche(t *testing.T) {
 	}
 }
 
-func TestJeanBackgroundNotes(t *testing.T) {
+func TestAidrosBackgroundNotes(t *testing.T) {
 	testHome(t)
 	_, _ = JeanSave("youtube-vues", "Quand Alice demande ses vues YouTube", "rss")
 	jeanQueueNotes([]string{jeanNoteFor("jean_save", "youtube-vues"), jeanNoteFor("jean_lesson", "Ne jamais scraper la page /videos")})
@@ -180,9 +180,9 @@ func TestJeanBackgroundNotes(t *testing.T) {
 	}
 }
 
-func TestJeanReflectScriptWrite(t *testing.T) {
+func TestAidrosReflectScriptWrite(t *testing.T) {
 	testHome(t)
-	ctx := withJeanSpace(context.Background())
+	ctx := withAidrosSpace(context.Background())
 	_ = os.MkdirAll(jeanScriptsDir(), 0o755)
 	_ = os.WriteFile(filepath.Join(jeanScriptsDir(), "ok.py"), []byte("print(1)"), 0o644)
 	cases := []struct {
@@ -204,9 +204,9 @@ func TestJeanReflectScriptWrite(t *testing.T) {
 	}
 }
 
-func TestJeanReflectReadFile(t *testing.T) {
+func TestAidrosReflectReadFile(t *testing.T) {
 	testHome(t)
-	ctx := withJeanSpace(context.Background())
+	ctx := withAidrosSpace(context.Background())
 	ws := jeanWorkspace()
 	for cmd, want := range map[string]bool{
 		`type "` + filepath.Join(ws, "poster.py") + `"`: true,
@@ -226,8 +226,8 @@ func TestJeanReflectReadFile(t *testing.T) {
 	}
 }
 
-func TestJeanRuleTiretSimpleEpargneLesNoms(t *testing.T) {
-	f := newJeanStreamFilter([]jeanRule{{Kind: "replace", From: " - ", To: ", "}})
+func TestAidrosRuleTiretSimpleEpargneLesNoms(t *testing.T) {
+	f := newAidrosStreamFilter([]jeanRule{{Kind: "replace", From: " - ", To: ", "}})
 	in := "Voici la vue - en direct : ![webcam](capture-20261003-182751.png) à Saint-Jean"
 	got := f.Push(in) + f.Flush()
 	want := "Voici la vue, en direct : ![webcam](capture-20261003-182751.png) à Saint-Jean"
