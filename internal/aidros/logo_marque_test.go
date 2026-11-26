@@ -180,8 +180,15 @@ func TestLogoPorteAidros(t *testing.T) {
 		}
 
 		// 4. le mot d'avant ne traîne pas dans le logo. Affirmé ici, et pas « Ajean
-		// nulle part » : Ajean reste légitime ailleurs (AJEAN_*, go.mod, protocole
-		// du pont, commentaires) — voir la page mémoire de l'état des lieux du nom.
+		// nulle part » : il restait légitime ailleurs (AJEAN_*, go.mod, protocole
+		// du pont, commentaires). Le 26/11 l'humain a restreint la tolérance aux
+		// seuls README ; go.mod et les métadonnées Windows sont passés depuis à
+		// cresius34/aidros. Ce qui résiste encore au renommage, et pour une raison
+		// nommée : les AJEAN_* (contrat avec les postes déjà installés), le
+		// protocole du pont (les voisins au r43 comparent encore « ajean-agent »),
+		// le paquet du moteur MoE (les assets vivent chez nathaninline, vérifié :
+		// l'étiquette moe-v1.1 y est publiée) — voir la page mémoire de l'état des
+		// lieux du nom.
 		if strings.Contains(mot, `viewBox="0 0 17 5"`) {
 			t.Errorf("%s : brand-word est revenu aux glyphes de JEAN", chemin)
 		}

@@ -1,4 +1,4 @@
-module github.com/nathaninline/ajean
+module github.com/cresius34/aidros
 
 go 1.25.0
 

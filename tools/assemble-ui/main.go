@@ -30,7 +30,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/nathaninline/ajean/internal/aidros"
+	"github.com/cresius34/aidros/internal/aidros"
 )
 
 func main() {
