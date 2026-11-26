@@ -2,7 +2,8 @@ package aidros
 
 // aidros_files.go — les FICHIERS de Jean, retrouvés par ce qu'ils contiennent.
 //
-// Son dossier de travail (jean-workspace) se parcourt depuis l'app (gestionnaire
+// Son dossier de travail (aidros-workspace, « jean-workspace » avant la campagne
+// du 26/11) se parcourt depuis l'app (gestionnaire
 // de fichiers, aidros_files_web.go) : ce que l'utilisateur y dépose, ce que Jean y
 // fabrique. Tout y est indexé par le SENS, en fond, comme le journal : le texte
 // des fichiers texte, des PDF et des documents Word, et pour une image ce que le
@@ -61,9 +62,9 @@ const (
 	jeanFileDescMax    = 1500             // une description plus longue est coupée
 )
 
-// jeanFilesRoot : le dossier parcouru et indexé. Variable pour les tests : le
+// aidrosFilesRoot : le dossier parcouru et indexé. Variable pour les tests : le
 // dossier de travail est figé au premier appel du process.
-var jeanFilesRoot = jeanWorkspace
+var aidrosFilesRoot = aidrosWorkspace
 
 // jeanFileDoc : ce qu'on sait d'un fichier, valable tant que sa taille et sa
 // date ne changent pas.
@@ -551,7 +552,7 @@ func jeanRelSlash(root, path string) string {
 // jeanFilesIndexOnce indexe au plus budget fichiers nouveaux ou changés et oublie
 // ceux qui ont disparu. Renvoie le nombre de fichiers indexés.
 func jeanFilesIndexOnce(ctx context.Context, budget int) (int, error) {
-	root := jeanFilesRoot()
+	root := aidrosFilesRoot()
 	if root == "" || !isDir(root) {
 		return 0, nil
 	}
@@ -763,7 +764,7 @@ func jeanFormatFileHits(hits []jeanFileHit, passage int) string {
 
 // jeanFilesCount : fichiers indexés, et fichiers que l'indexeur lit.
 func jeanFilesCount() (indexed, total int) {
-	root := jeanFilesRoot()
+	root := aidrosFilesRoot()
 	if root == "" {
 		return 0, 0
 	}

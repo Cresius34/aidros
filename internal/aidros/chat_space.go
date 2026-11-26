@@ -33,14 +33,50 @@ func isAidrosSpace(ctx context.Context) bool {
 	return v
 }
 
-// jeanWorkspace est voisin du workspace général (même parent, donc inscriptible
-// là où celui-ci l'est).
-func jeanWorkspace() string {
+// aidrosWorkspace est voisin du workspace général (même parent, donc inscriptible
+// là où celui-ci l'est). Il s'appelait « jean-workspace » ; la paire est
+// surveillée par TestPairesDeNomsMarque et migrate_noms.go renomme le dossier au
+// lancement. SON NOM EST AUSSI UN PRÉFIXE D'URL que le navigateur envoie
+// (ui/src/js/14-attach.js, ui/src/js/23-aidros-files.js) et que le serveur
+// compare (aidrosWSPrefix) : les deux bords se jouent dans le MÊME commit.
+//
+// NE PAS RENOMMER « ajean-workspace » (chat_workspace.go, dernier recours des
+// PROJETS) : ce dossier-ci est dérivé du Parent du workspace des projets. Le
+// renommer en « aidros-workspace » ferait de celui du mode ET de celui des
+// projets le MÊME dossier %TEMP%\aidros-workspace quand le dernier recours
+// s'applique — le cloisonnement que refuse l'avis ci-dessous disparaîtrait,
+// silencieusement, sur la seule machine où il se voit.
+const (
+	aidrosWSNom    = "aidros-workspace"
+	jeanWSNomAvant = "jean-workspace"
+)
+
+// dossierTravailMode : le dossier qui porte le dossier de travail du mode, ou
+// "" si le workspace des projets est introuvable.
+func dossierTravailMode() string {
 	ws := agentWorkspace()
 	if ws == "" {
 		return ""
 	}
-	return filepath.Join(filepath.Dir(ws), "jean-workspace")
+	return filepath.Dir(ws)
+}
+
+// aidrosWorkspace résout le dossier de travail du mode. Comme aidrosScriptsDir,
+// le nom d'aujourd'hui gagne s'il existe, sinon celui d'hier : un poste qui n'a
+// pas encore basculé doit retrouver ses pièces jointes, pas repartir d'un
+// dossier vide — le navigateur, lui, peut encore porter l'ancien préfixe.
+func aidrosWorkspace() string {
+	parent := dossierTravailMode()
+	if parent == "" {
+		return ""
+	}
+	nouveau := filepath.Join(parent, aidrosWSNom)
+	if !isDir(nouveau) {
+		if ancien := filepath.Join(parent, jeanWSNomAvant); isDir(ancien) {
+			return ancien
+		}
+	}
+	return nouveau
 }
 
 // aidrosScriptsDir : le dossier de scripts du mode, sous le home. Il s'appelait
@@ -66,7 +102,7 @@ func aidrosScriptsDir() string {
 
 func spaceWorkspace(ctx context.Context) string {
 	if isAidrosSpace(ctx) {
-		return jeanWorkspace()
+		return aidrosWorkspace()
 	}
 	return agentWorkspace()
 }
@@ -86,7 +122,7 @@ func otherSpaceDirs(ctx context.Context) []string {
 	if isAidrosSpace(ctx) {
 		return []string{agentWorkspace(), scriptsDir()}
 	}
-	return []string{jeanWorkspace(), aidrosScriptsDir()}
+	return []string{aidrosWorkspace(), aidrosScriptsDir()}
 }
 
 func spaceExempt(path string) bool {
@@ -95,7 +131,7 @@ func spaceExempt(path string) bool {
 
 func spaceRefusal(ctx context.Context, d string) string {
 	if isAidrosSpace(ctx) {
-		return fmt.Sprintf("[refusé] %s appartient aux projets Aidros, pas au mode Jean. Travaille dans ton propre espace (%s, scripts dans %s).", d, jeanWorkspace(), aidrosScriptsDir())
+		return fmt.Sprintf("[refusé] %s appartient aux projets Aidros, pas au mode Jean. Travaille dans ton propre espace (%s, scripts dans %s).", d, aidrosWorkspace(), aidrosScriptsDir())
 	}
 	return fmt.Sprintf("[refusé] %s appartient au mode Jean, pas à ce projet.", d)
 }
@@ -121,7 +157,7 @@ func guardSpaceCommand(ctx context.Context, command string) string {
 	// projets, un « ../workspace » y menait tout droit sans citer le chemin
 	// absolu. Il n'en a pas besoin : son espace s'adresse en chemins absolus.
 	if isAidrosSpace(ctx) && hasParentRef(command) {
-		return fmt.Sprintf("[refusé] pas de « .. » dans tes commandes : utilise des chemins absolus dans ton espace (%s, scripts dans %s).", jeanWorkspace(), aidrosScriptsDir())
+		return fmt.Sprintf("[refusé] pas de « .. » dans tes commandes : utilise des chemins absolus dans ton espace (%s, scripts dans %s).", aidrosWorkspace(), aidrosScriptsDir())
 	}
 	up := strings.ToLower(normPath(filepath.Join(agentWorkspace(), "uploads")))
 	for _, d := range otherSpaceDirs(ctx) {

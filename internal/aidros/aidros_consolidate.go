@@ -427,7 +427,7 @@ func jeanMemoryDump() (string, error) {
 	}
 	// Ce qui existe vraiment dans son espace : une fiche qui cite un script
 	// disparu se repère sans outil (la consolidation n'a pas bash).
-	for _, d := range []struct{ label, dir string }{{"SCRIPTS FOLDER", aidrosScriptsDir()}, {"WORKSPACE", jeanWorkspace()}} {
+	for _, d := range []struct{ label, dir string }{{"SCRIPTS FOLDER", aidrosScriptsDir()}, {"WORKSPACE", aidrosWorkspace()}} {
 		ents, err := os.ReadDir(d.dir)
 		if err != nil {
 			continue

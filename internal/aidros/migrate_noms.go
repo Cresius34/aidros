@@ -28,11 +28,19 @@ import (
 // suffixeNomsAvant, jamais écrasée. Un os.Rename qui échoue (fichier ouvert,
 // droits, montage) est annoncé et laisse les deux noms en place.
 //
-// HORS CE GESTE, nommé exprès : le dossier de travail du mode (jean-workspace/).
-// Son nom est aussi un PRÉFIXE D'URL que le navigateur envoie (ui/src/js/14-attach.js:342,
-// ui/src/js/23-aidros-files.js:21) et que le serveur compare (jeanWSPrefix). Le
-// renommer seul casserait les pièces jointes en vol ; il se joue avec le JS, dans
-// la tranche des chaînes, en un seul geste.
+// DANS CE GESTE depuis le second ordre du 26/11 (« oui donc renomme ») : le
+// dossier de travail du mode (jean-workspace/ → aidros-workspace/). Il avait
+// été laissé hors liste parce que son nom est aussi un PRÉFIXE D'URL que le
+// navigateur envoie (ui/src/js/14-attach.js, ui/src/js/23-aidros-files.js) et
+// que le serveur compare (aidrosWSPrefix) : le renommer seul cassait les pièces
+// jointes en vol. Il se joue donc avec le JS et avec la tolérance double à la
+// lecture (sousPrefixeDossierMode, aidrosWorkspace), dans le MÊME commit.
+//
+// LE DOSSIER EST VOISIN DU WORKSPACE DES PROJETS, pas sous le home : son parent
+// se résout par dossierTravailMode() (chat_space.go). Et « ajean-workspace »,
+// le dernier recours des PROJETS (chat_workspace.go), reste où il est : le
+// renommer ferait du dossier du mode et de celui des projets le MÊME dossier
+// quand ce dernier recours s'applique.
 const marqueurNomsMarque = ".renommage-marque"
 
 // suffixeNomsAvant garde une source qui entrait en collision avec sa cible : le
@@ -63,7 +71,7 @@ type migrationNoms struct {
 // seul bddtchat.db existe à la racine du home.
 func migrationsNomsMarque() []migrationNoms {
 	home := AjeanHome()
-	return []migrationNoms{
+	m := []migrationNoms{
 		// La base d'abord : dbPath préfère déjà le nouveau nom, donc le renommage
 		// ne fait que rapprocher ce que la lecture admettait.
 		{depuis: nomBaseAvant, vers: nomBase, parent: home},
@@ -75,6 +83,30 @@ func migrationsNomsMarque() []migrationNoms {
 		// La mémoire du mode : un dossier par projet (projectsRoot = home/memory).
 		{depuis: jeanDirNomAvant, vers: aidrosDirName, dossier: true, parent: projectsRoot()},
 	}
+	// Le dossier de travail du mode : voisin du workspace des PROJETS, donc pas
+	// sous le home par construction — son parent se résout ici. Effet de bord
+	// assumé et nommé : dossierTravailMode() appelle agentWorkspace(), qui CRÉE
+	// le workspace des projets au besoin (chat_workspace.go, MkdirAll + son
+	// fichier de preuve). Il le crée de toute façon au lancement ; la migration
+	// le fait juste une fraction plus tôt, et sans le résoudre on ne saurait pas
+	// où chercher.
+	//
+	// ⚠ LE PARENT DOIT ÊTRE LE HOME, sinon rien n'est posé. Deux raisons, toutes
+	// deux mesurées :
+	//   - vide, filepath.Join le rendrait RELATIF : on irait renommer un
+	//     « jean-workspace » du dossier courant de l'application, où qu'il soit ;
+	//   - agentWorkspace() est sous sync.Once (chat_workspace.go:25) : résolu une
+	//     fois, il NE BOUGE PLUS, même si un test pose AJEAN_HOME ensuite. Sans
+	//     ce garde, « go test » (dont le home est un dossier temporaire) irait
+	//     renommer le dossier de travail RÉEL de la machine — et ses pièces
+	//     jointes avec lui.
+	// Les replis de agentWorkspace() (home/aidros/workspace, %TEMP%, dossier
+	// courant) tombent donc hors de la migration : ils gardent leur nom, et
+	// aidrosWorkspace() les retrouve quand même puisqu'il admet l'ancien.
+	if parent := filepath.Clean(dossierTravailMode()); parent != "" && parent == filepath.Clean(home) {
+		m = append(m, migrationNoms{depuis: jeanWSNomAvant, vers: aidrosWSNom, dossier: true, parent: parent})
+	}
+	return m
 }
 
 // migrateNomsMarque joue les renommages. Il rend le nombre de choses déplacées

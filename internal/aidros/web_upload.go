@@ -97,7 +97,7 @@ func uniqueUploadPath(dir, name string) string {
 	// (moveUploadsToAidros), un même nom écraserait la précédente.
 	free := func(n string) bool {
 		_, e1 := os.Stat(filepath.Join(dir, n))
-		_, e2 := os.Stat(filepath.Join(jeanWorkspace(), "uploads", n))
+		_, e2 := os.Stat(filepath.Join(aidrosWorkspace(), "uploads", n))
 		return os.IsNotExist(e1) && os.IsNotExist(e2)
 	}
 	if free(name) {
@@ -119,22 +119,37 @@ func uniqueUploadPath(dir, name string) string {
 // texte, et ce que l'UI affiche dans la bulle.
 type attachInfo struct {
 	Name string `json:"name"` // nom seul, pour l'affichage
-	// "uploads/<nom>", ce que le modèle reçoit ; ou "jean-workspace/<chemin>" pour
-	// un fichier du dossier de Jean joint depuis le gestionnaire de fichiers.
+	// "uploads/<nom>", ce que le modèle reçoit ; ou « <dossier du mode>/<chemin> »
+	// pour un fichier du dossier du mode joint depuis le gestionnaire de fichiers.
+	// ⚠ CE CHAMP EST PERSISTÉ (json:"path", événement `user` du journal) : une
+	// pièce jointe écrite avant la bascule de la marque porte encore l'ancien
+	// préfixe. C'est pour lui que la lecture admet les deux noms.
 	Path string `json:"path"`
 	Size int64  `json:"size"`
 }
 
 // modelPath : le chemin annoncé au modèle, relatif à SON dossier de travail (un
-// fichier de Jean y est sans le préfixe de l'interface).
-func (f attachInfo) modelPath() string { return strings.TrimPrefix(f.Path, jeanWSPrefix) }
+// fichier du mode y est sans le préfixe de l'interface). L'ancien préfixe est
+// retiré lui aussi : sinon un attachInfo relu de la base annoncerait au modèle
+// « jean-workspace/docs/x.md » alors que le dossier s'appelle aidros-workspace,
+// et le modèle irait chercher un fichier qui n'existe plus sous ce nom.
+func (f attachInfo) modelPath() string {
+	rel, _ := sousPrefixeDossierMode(filepath.ToSlash(f.Path))
+	return filepath.ToSlash(rel)
+}
 
-// jeanAttached : la pièce jointe est-elle un fichier du dossier de Jean ?
-func (f attachInfo) jeanAttached() bool { return strings.HasPrefix(f.Path, jeanWSPrefix) }
+// duDossierMode : la pièce jointe est-elle un fichier du dossier du mode ?
+// Les deux préfixes comptent — s'il fallait l'ancien pour le reconnaître, une
+// pièce jointe d'avant la bascule serait traitée comme un dépôt d'uploads et
+// déplacée là où le mode ne le regarde pas.
+func (f attachInfo) duDossierMode() bool {
+	_, ok := sousPrefixeDossierMode(filepath.ToSlash(f.Path))
+	return ok
+}
 
 // readAttach lit le contenu d'une pièce jointe, où qu'elle soit rangée.
 func readAttach(f attachInfo) ([]byte, error) {
-	if f.jeanAttached() {
+	if f.duDossierMode() {
 		abs, err := jeanFilesPath(f.modelPath())
 		if err != nil {
 			return nil, err
@@ -148,7 +163,7 @@ func readAttach(f attachInfo) ([]byte, error) {
 	// Une pièce jointe peut être passée chez Jean (moveUploadsToAidros).
 	b, err := os.ReadFile(filepath.Join(dir, f.Name))
 	if err != nil {
-		b, err = os.ReadFile(filepath.Join(jeanWorkspace(), "uploads", f.Name))
+		b, err = os.ReadFile(filepath.Join(aidrosWorkspace(), "uploads", f.Name))
 	}
 	return b, err
 }
@@ -167,7 +182,7 @@ func attachFiles(files []string) []attachInfo {
 		// Un fichier du dossier de Jean, joint depuis le gestionnaire de fichiers
 		// (« Demander à Jean ») : il reste où il est. Gardé seulement en mode
 		// Jean (handleChatSend), et jamais hors de son dossier.
-		if rel, ok := strings.CutPrefix(filepath.ToSlash(f), jeanWSPrefix); ok {
+		if rel, ok := sousPrefixeDossierMode(filepath.ToSlash(f)); ok {
 			abs, err := jeanFilesPath(rel)
 			if err != nil {
 				continue
@@ -176,7 +191,7 @@ func attachFiles(files []string) []attachInfo {
 			if err != nil || st.IsDir() {
 				continue
 			}
-			out = append(out, attachInfo{Name: filepath.Base(abs), Path: jeanWSPrefix + jeanRelSlash(jeanFilesRoot(), abs), Size: st.Size()})
+			out = append(out, attachInfo{Name: filepath.Base(abs), Path: aidrosWSPrefix + jeanRelSlash(aidrosFilesRoot(), abs), Size: st.Size()})
 			continue
 		}
 		name := safeUploadName(f)
@@ -200,12 +215,12 @@ func moveUploadsToAidros(files []attachInfo) []attachInfo {
 	if err != nil || len(files) == 0 {
 		return files
 	}
-	dst := filepath.Join(jeanWorkspace(), "uploads")
+	dst := filepath.Join(aidrosWorkspace(), "uploads")
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		return files
 	}
 	for _, f := range files {
-		if f.jeanAttached() {
+		if f.duDossierMode() {
 			continue // déjà chez lui
 		}
 		from, to := filepath.Join(src, f.Name), filepath.Join(dst, f.Name)
@@ -431,11 +446,14 @@ func handleChatFile(w http.ResponseWriter, r *http.Request) {
 	}
 	// Un chemin ABSOLU fourni par le client ne doit pas être suivi : on le traite
 	// comme relatif au dossier de travail, et le contrôle ci-dessous tranche.
-	// Deux dossiers téléchargeables : celui des projets et celui de Jean (son espace
-	// à part, voir chat_space.go). « jean-workspace/… » vise explicitement le second ;
-	// un chemin relatif est cherché dans le premier, puis dans le second.
-	roots := []string{agentWorkspace(), jeanWorkspace()}
-	if r2, ok := strings.CutPrefix(filepath.ToSlash(rel), "jean-workspace/"); ok {
+	// Deux dossiers téléchargeables : celui des projets et celui du mode (son
+	// espace à part, voir chat_space.go). Le préfixe du dossier du mode vise
+	// explicitement le second, SOUS SON NOM D'AUJOURD'HUI COMME SOUS CELUI
+	// D'HIER : une vignette ouverte dans un onglet pas encore rechargé, ou un
+	// lien recopié d'une réponse ancienne, porte l'ancien. Un chemin relatif
+	// est cherché dans le premier, puis dans le second.
+	roots := []string{agentWorkspace(), aidrosWorkspace()}
+	if r2, ok := sousPrefixeDossierMode(filepath.ToSlash(rel)); ok {
 		rel, roots = r2, roots[1:]
 	}
 	abs := filepath.Join(roots[0], filepath.FromSlash(rel))
@@ -757,8 +775,8 @@ func handleChatUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		jeanEmbedKick()
-		rel := jeanRelSlash(jeanFilesRoot(), dst)
-		sendJSON(w, 200, map[string]any{"ok": true, "path": jeanWSPrefix + rel, "rel": rel, "size": s.written})
+		rel := jeanRelSlash(aidrosFilesRoot(), dst)
+		sendJSON(w, 200, map[string]any{"ok": true, "path": aidrosWSPrefix + rel, "rel": rel, "size": s.written})
 		return
 	}
 	dest := uniqueUploadPath(filepath.Dir(part), s.name)

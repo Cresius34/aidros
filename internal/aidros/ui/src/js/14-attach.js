@@ -337,9 +337,15 @@ function fileLinkPath(href){
   h=h.replace(/\\/g,'/');
   // Chemin absolu : on ne garde que ce qui suit le dossier de travail. Le serveur
   // revérifie de toute façon — c'est lui qui fait autorité sur le périmètre.
-  // Le dossier de Jean (jean-workspace) garde son préfixe : le serveur sait l'y chercher.
-  const m=h.match(/(?:^|\/)(jean-)?workspace\/(.+)$/);
-  if(m) h=(m[1]?'jean-workspace/':'')+m[2];
+  // Le dossier du mode garde son préfixe : le serveur sait l'y chercher. Le
+  // motif accepte les DEUX orthographes (aidros-workspace comme jean-workspace)
+  // et écrit toujours le nom d'aujourd'hui : un lien recopié d'une réponse
+  // d'avant la bascule, ou absolu d'un dossier encore renommé sous l'ancien nom,
+  // doit continuer de marcher. Sans le groupe `aidros-`, le chemin absolu d'un
+  // lien du mode ne serait PAS reconnu (le `/` manque avant « workspace ») et
+  // partirait entier, piece jointe perdue sans un mot.
+  const m=h.match(/(?:^|\/)(aidros-|jean-)?workspace\/(.+)$/);
+  if(m) h=(m[1]?'aidros-workspace/':'')+m[2];
   h=h.replace(/^\/+/,'').replace(/^\.\//,'');
   if(!h || h.indexOf('..')>=0) return '';
   return h;

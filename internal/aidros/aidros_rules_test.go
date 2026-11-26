@@ -192,7 +192,7 @@ func TestAidrosReflectScriptWrite(t *testing.T) {
 		{"write", filepath.Join(aidrosScriptsDir(), "nouveau.py"), true},
 		{"write", filepath.Join(aidrosScriptsDir(), "ok.py"), false}, // écraser un script testé : non
 		{"edit", filepath.Join(aidrosScriptsDir(), "ok.py"), false},
-		{"write", filepath.Join(jeanWorkspace(), "x.py"), false},
+		{"write", filepath.Join(aidrosWorkspace(), "x.py"), false},
 		{"bash", "", false},
 		{"write", "montage.py", true}, // nom nu : dans le dossier des scripts
 		{"write", "ok.py", false},     // nom nu d'un script existant : pas d'écrasement
@@ -207,7 +207,7 @@ func TestAidrosReflectScriptWrite(t *testing.T) {
 func TestAidrosReflectReadFile(t *testing.T) {
 	testHome(t)
 	ctx := withAidrosSpace(context.Background())
-	ws := jeanWorkspace()
+	ws := aidrosWorkspace()
 	for cmd, want := range map[string]bool{
 		`type "` + filepath.Join(ws, "poster.py") + `"`: true,
 		"cat poster.py":                  true,

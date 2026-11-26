@@ -7,7 +7,8 @@ package aidros
 // Tout est en JSON : c'est la seule forme qui traverse le tunnel chiffré
 // d'app.ajean.link (relay_e2e.go). L'envoi passe par /api/chat/upload (champ
 // dest), le téléchargement et les vignettes par /api/chat/file
-// (« jean-workspace/… »). Les chemins reçus sont relatifs au dossier de Jean et
+// (« aidros-workspace/… », « jean-workspace/… » avant la campagne du 26/11 ; la
+// lecture admet les deux). Les chemins reçus sont relatifs au dossier du mode et
 // n'en sortent jamais, ni par leur texte ni par un lien symbolique. Chaque
 // changement relance l'indexation (aidros_files.go).
 
@@ -30,15 +31,38 @@ import (
 	"time"
 )
 
-// jeanWSPrefix : préfixe d'un chemin du dossier de Jean côté interface
-// (/api/chat/file le comprend, voir handleChatFile).
-const jeanWSPrefix = "jean-workspace/"
+// aidrosWSPrefix : préfixe d'un chemin du dossier du mode côté interface
+// (/api/chat/file le comprend, voir handleChatFile). Il s'appelait
+// « jean-workspace/ » ; la paire est surveillée par TestPairesDeNomsMarque.
+//
+// ⚠ CE PRÉFIXE EST UN CONTRAT À TROIS BOUTS, pas une chaîne interne : le
+// navigateur le FABRIQUE (ui/src/js/23-aidros-files.js, jfWS) et le RECONNAÎT
+// (ui/src/js/14-attach.js, fileLinkPath), il voyage dans l'URL de la requête,
+// et il est DÉJÀ ÉCRIT dans les événements `user` de la base (attachInfo.Path,
+// json:"path"). Un poste dont le navigateur n'a pas rechargé la page, ou une
+// pièce jointe active d'avant la bascule, porte donc encore l'ancien : la
+// LECTURE admet les deux noms (sousPrefixeDossierMode), l'ÉCRITURE ne rend que
+// le neuf (aidrosWSPrefix).
+const (
+	aidrosWSPrefix    = aidrosWSNom + "/"
+	jeanWSPrefixAvant = jeanWSNomAvant + "/"
+)
+
+// sousPrefixeDossierMode retire le préfixe du dossier du mode, sous l'un ou
+// l'autre nom, et dit s'il était là. Patron de dbPath : le nom d'aujourd'hui
+// d'abord, celui d'hier ensuite.
+func sousPrefixeDossierMode(p string) (string, bool) {
+	if r, ok := strings.CutPrefix(p, aidrosWSPrefix); ok {
+		return r, true
+	}
+	return strings.CutPrefix(p, jeanWSPrefixAvant)
+}
 
 var errAidrosFilesOut = errors.New("en dehors du dossier de Jean")
 
 // jeanFilesDir : le dossier de Jean, créé au besoin.
 func jeanFilesDir() (string, error) {
-	root := jeanFilesRoot()
+	root := aidrosFilesRoot()
 	if root == "" {
 		return "", errors.New("dossier de Jean introuvable")
 	}
@@ -254,7 +278,7 @@ func handleAidrosFiles(w http.ResponseWriter, r *http.Request) {
 		}
 		isDir := e.IsDir()
 		if e.Type()&fs.ModeSymlink != 0 { // un lien : ce vers quoi il pointe, s'il reste chez Jean
-			if _, err := jeanInSpace(jeanFilesRoot(), jeanRelSlash(jeanFilesRoot(), filepath.Join(dir, e.Name()))); err != nil {
+			if _, err := jeanInSpace(aidrosFilesRoot(), jeanRelSlash(aidrosFilesRoot(), filepath.Join(dir, e.Name()))); err != nil {
 				continue
 			}
 			if st, err := os.Stat(filepath.Join(dir, e.Name())); err == nil {
@@ -270,7 +294,7 @@ func handleAidrosFiles(w http.ResponseWriter, r *http.Request) {
 		return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
 	})
 	indexed, total := jeanFilesCount()
-	sendJSON(w, 200, map[string]any{"ok": true, "root": jeanFilesRoot(), "entries": list,
+	sendJSON(w, 200, map[string]any{"ok": true, "root": aidrosFilesRoot(), "entries": list,
 		"indexed": indexed, "total": total, "meaning": jeanEmbedEnabled()})
 }
 
@@ -309,7 +333,7 @@ func handleAidrosFilesDelete(w http.ResponseWriter, r *http.Request) {
 	if req.Path != "" {
 		req.Paths = append(req.Paths, req.Path)
 	}
-	root := jeanFilesRoot()
+	root := aidrosFilesRoot()
 	var failed []string
 	done := 0
 	for _, rel := range req.Paths {
@@ -355,7 +379,7 @@ func handleAidrosFilesMove(w http.ResponseWriter, r *http.Request) {
 		jeanFilesFail(w, errors.New("ce n'est pas un dossier"))
 		return
 	}
-	root := jeanFilesRoot()
+	root := aidrosFilesRoot()
 	var failed []string
 	done := 0
 	for _, rel := range req.Paths {
@@ -402,7 +426,7 @@ func handleAidrosFilesRename(w http.ResponseWriter, r *http.Request) {
 	info, serr := os.Stat(from)
 	switch {
 	case err != nil:
-	case jeanIsRoot(jeanFilesRoot(), from):
+	case jeanIsRoot(aidrosFilesRoot(), from):
 		err = errors.New("le dossier de Jean garde son nom")
 	case serr != nil:
 		err = errors.New("introuvable")
@@ -462,7 +486,7 @@ func handleAidrosFilesSearch(w http.ResponseWriter, r *http.Request) {
 	// Repli : les fichiers dont le chemin contient tous les mots.
 	terms := uniqueTerms(foldSearch(q))
 	hits := []jeanFileHit{}
-	if root := jeanFilesRoot(); root != "" && len(terms) > 0 {
+	if root := aidrosFilesRoot(); root != "" && len(terms) > 0 {
 		jeanFilesWalk(root, func(p string, d fs.DirEntry) {
 			rel := jeanRelSlash(root, p)
 			f := foldSearch(rel)

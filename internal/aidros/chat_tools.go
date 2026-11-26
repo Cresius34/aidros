@@ -161,7 +161,7 @@ func machineSystemPrompt(caps Caps) string {
 	}
 	cwd, scripts := agentWorkspace(), scriptsDir()
 	if caps.Jean {
-		cwd, scripts = jeanWorkspace(), aidrosScriptsDir()
+		cwd, scripts = aidrosWorkspace(), aidrosScriptsDir()
 	}
 
 	var b strings.Builder

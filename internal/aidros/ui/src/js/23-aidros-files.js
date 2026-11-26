@@ -6,7 +6,9 @@
 //
 // Tout passe par jfetch, donc aussi par le tunnel chiffré d'app.ajean.link :
 // listes et actions par /api/jean/files*, envoi par morceaux par /api/chat/upload
-// (champ dest), vignettes et téléchargements par /api/chat/file (« jean-workspace/… »).
+// (champ dest), vignettes et téléchargements par /api/chat/file
+// (« aidros-workspace/… » ; « jean-workspace/… » avant la campagne du 26/11, que
+// le serveur admet toujours à la lecture).
 // Souris : un clic sélectionne (Ctrl ajoute, Maj une plage), un double-clic ouvre,
 // clic droit = actions. Doigt : un toucher ouvre, un appui long fait glisser vers
 // un dossier, ⋯ = actions.
@@ -18,7 +20,10 @@ function jfSavePrefs(){ try{ localStorage.setItem('jf-prefs', JSON.stringify({so
 const jfEl = (id)=>document.getElementById(id);
 const jfRel = (name)=>(JF.dir ? JF.dir+'/' : '')+name;
 const jfUpDir = (dir)=>dir.split('/').slice(0,-1).join('/');
-const jfWS = (rel)=>'jean-workspace/'+rel;
+// jfWS : le chemin côté serveur d'un fichier du dossier du mode. Le préfixe est
+// celui que le serveur compare (aidrosWSPrefix, Go) ; il se joue DANS LE MÊME
+// geste que lui — l'un des deux seuls rendrait les pièces jointes muettes.
+const jfWS = (rel)=>'aidros-workspace/'+rel;
 const jfIsOpen = ()=>{ const m=jfEl('jean-files-modal'); return !!m && m.classList.contains('show'); };
 const JF_TEXT = /\.(txt|md|markdown|log|csv|tsv|json|jsonl|yaml|yml|toml|ini|cfg|conf|env|xml|html|htm|css|js|mjs|ts|tsx|jsx|py|go|rs|java|kt|c|h|cpp|hpp|cs|rb|php|sh|bash|zsh|ps1|bat|sql|lua|swift|r|tex|srt|vtt)$/i;
 const JF_VIDEO = /\.(mp4|webm|mov|m4v)$/i, JF_AUDIO = /\.(mp3|m4a|wav|ogg|oga|flac|aac)$/i;

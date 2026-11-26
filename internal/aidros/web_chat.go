@@ -166,7 +166,7 @@ func handleChatSend(w http.ResponseWriter, r *http.Request) {
 		// cloisonnés, chat_space.go).
 		kept := files[:0]
 		for _, f := range files {
-			if !f.jeanAttached() {
+			if !f.duDossierMode() {
 				kept = append(kept, f)
 			}
 		}

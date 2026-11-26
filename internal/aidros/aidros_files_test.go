@@ -19,10 +19,10 @@ func jeanFilesTestRoot(t *testing.T) string {
 	t.Helper()
 	testHome(t)
 	root := t.TempDir()
-	old := jeanFilesRoot
-	jeanFilesRoot = func() string { return root }
+	old := aidrosFilesRoot
+	aidrosFilesRoot = func() string { return root }
 	jeanFilesReset()
-	t.Cleanup(func() { jeanFilesRoot = old; jeanFilesReset() })
+	t.Cleanup(func() { aidrosFilesRoot = old; jeanFilesReset() })
 	return root
 }
 
@@ -248,13 +248,16 @@ func TestAidrosFilesUpload(t *testing.T) {
 		}
 		return out
 	}
-	if out := send("bonjour"); out["path"] != "jean-workspace/docs/note.txt" {
+	// Le serveur rend le nom D'AUJOURD'HUI : c'est celui que le JS fabrique
+	// (jfWS) et celui que la bascule pose sur le disque. L'ancien reste admis à
+	// la LECTURE, plus bas.
+	if out := send("bonjour"); out["path"] != "aidros-workspace/docs/note.txt" {
 		t.Fatalf("chemin : %v", out)
 	}
-	if out := send("bonjour"); out["path"] != "jean-workspace/docs/note.txt" {
+	if out := send("bonjour"); out["path"] != "aidros-workspace/docs/note.txt" {
 		t.Fatalf("même fichier renvoyé copié : %v", out)
 	}
-	if out := send("autre chose"); out["path"] != "jean-workspace/docs/note-2.txt" {
+	if out := send("autre chose"); out["path"] != "aidros-workspace/docs/note-2.txt" {
 		t.Fatalf("autre contenu : %v", out)
 	}
 	// Hors du dossier : refusé.
@@ -267,16 +270,25 @@ func TestAidrosFilesUpload(t *testing.T) {
 	}
 
 	// « Demander à Jean » : le fichier joint reste où il est, annoncé au modèle
-	// par son chemin dans son dossier.
-	files := attachFiles([]string{"jean-workspace/docs/note-2.txt", "jean-workspace/../x"})
-	if len(files) != 1 || files[0].Name != "note-2.txt" || files[0].modelPath() != "docs/note-2.txt" {
-		t.Fatalf("pièces jointes : %+v", files)
-	}
-	if note := attachNote(files); !strings.Contains(note, "- docs/note-2.txt") {
-		t.Fatalf("note : %q", note)
-	}
-	if b, err := readAttach(files[0]); err != nil || string(b) != "autre chose" {
-		t.Fatalf("lecture : %q %v", b, err)
+	// par son chemin dans son dossier. Les DEUX préfixes sont joués — celui que
+	// le JS envoie aujourd'hui, et celui qu'un onglet pas rechargé ou une pièce
+	// jointe d'avant la bascule porte encore.
+	for _, préfixe := range []string{"aidros-workspace/", "jean-workspace/"} {
+		files := attachFiles([]string{préfixe + "docs/note-2.txt", préfixe + "../x"})
+		if len(files) != 1 || files[0].Name != "note-2.txt" || files[0].modelPath() != "docs/note-2.txt" {
+			t.Fatalf("pièces jointes sous %s : %+v", préfixe, files)
+		}
+		// Le serveur RÉÉCRIT le nom d'aujourd'hui : l'interface ne revoit jamais
+		// l'ancien, la bascule ne peut donc pas être défaite par un aller-retour.
+		if files[0].Path != "aidros-workspace/docs/note-2.txt" {
+			t.Fatalf("chemin rendu sous %s : %q", préfixe, files[0].Path)
+		}
+		if note := attachNote(files); !strings.Contains(note, "- docs/note-2.txt") {
+			t.Fatalf("note : %q", note)
+		}
+		if b, err := readAttach(files[0]); err != nil || string(b) != "autre chose" {
+			t.Fatalf("lecture sous %s : %q %v", préfixe, b, err)
+		}
 	}
 }
 

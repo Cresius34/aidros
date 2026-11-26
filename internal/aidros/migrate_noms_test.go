@@ -24,6 +24,8 @@ func TestPairesDeNomsMarque(t *testing.T) {
 		{aidrosScriptsNom, jeanScriptsNomAvant, "le dossier de scripts du mode"},
 		{aidrosUnitName, ajeanUnitNameAvant, "l'unité de l'interface (pid, journal)"},
 		{nomBase, nomBaseAvant, "la base"},
+		{aidrosWSNom, jeanWSNomAvant, "le dossier de travail du mode"},
+		{aidrosWSPrefix, jeanWSPrefixAvant, "le préfixe d'URL des pièces jointes"},
 	}
 	for _, p := range paires {
 		if p.nouveau == "" || p.avant == "" {
@@ -43,6 +45,16 @@ func TestPairesDeNomsMarque(t *testing.T) {
 	}
 	if aidrosUnitName != "aidros-ui" || ajeanUnitNameAvant != "ajean-ui" {
 		t.Fatalf("unité de l'interface : %q / %q", aidrosUnitName, ajeanUnitNameAvant)
+	}
+	if aidrosWSNom != "aidros-workspace" || jeanWSNomAvant != "jean-workspace" {
+		t.Fatalf("dossier de travail du mode : %q / %q", aidrosWSNom, jeanWSNomAvant)
+	}
+	// Figé en DUR lui aussi, alors qu'il est DÉRIVÉ (aidrosWSNom + "/") : le
+	// JS, lui, écrit « aidros-workspace/ » en dur (ui/src/js/23-aidros-files.js,
+	// jfWS). Une dérivation qui perdrait sa barre — ou changerait de nom —
+	// ne ferait pas rougit le Go, elle rendrait les pièces jointes muettes.
+	if aidrosWSPrefix != "aidros-workspace/" || jeanWSPrefixAvant != "jean-workspace/" {
+		t.Fatalf("préfixe d'URL des pièces jointes : %q / %q", aidrosWSPrefix, jeanWSPrefixAvant)
 	}
 }
 

@@ -14,7 +14,7 @@ func TestAidrosSpaceIsolation(t *testing.T) {
 	bg := context.Background()
 	jc := withAidrosSpace(bg)
 
-	if got := resolveSpacePath(jc, "a.txt"); !underDir(got, jeanWorkspace()) {
+	if got := resolveSpacePath(jc, "a.txt"); !underDir(got, aidrosWorkspace()) {
 		t.Fatalf("Jean : relatif résolu hors de son workspace : %s", got)
 	}
 	projScript := filepath.Join(scriptsDir(), "mail.py")

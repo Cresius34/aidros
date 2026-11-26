@@ -488,7 +488,7 @@ func jeanReflectReadFile(ctx context.Context, tool string, args map[string]any) 
 		return false
 	}
 	p := resolveSpacePath(ctx, m[1])
-	for _, root := range []string{jeanWorkspace(), aidrosScriptsDir()} {
+	for _, root := range []string{aidrosWorkspace(), aidrosScriptsDir()} {
 		if rel, err := filepath.Rel(root, p); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
 			return true
 		}
@@ -512,7 +512,7 @@ func jeanReflectCopyOK(ctx context.Context, cmd string) bool {
 		rel, err := filepath.Rel(root, p)
 		return err == nil && rel != "." && !strings.HasPrefix(rel, "..")
 	}
-	if !in(jeanWorkspace(), src) || !in(aidrosScriptsDir(), dst) {
+	if !in(aidrosWorkspace(), src) || !in(aidrosScriptsDir(), dst) {
 		return false
 	}
 	_, err := os.Stat(dst)
