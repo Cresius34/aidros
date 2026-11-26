@@ -1,6 +1,6 @@
 package aidros
 
-// jean_fiches.go — 3ᵉ rangement de la mémoire de Jean : les FICHES (procédures,
+// aidros_fiches.go — 3ᵉ rangement de la mémoire de Jean : les FICHES (procédures,
 // recettes, notices, guides de style…). Même principe que les skills : le NOM et
 // une ligne « quand s'en servir » sont toujours sous les yeux de Jean (quelques
 // tokens par fiche, dans le bloc Jean memory) ; le CONTENU, lui, n'entre dans le

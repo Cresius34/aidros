@@ -1,6 +1,6 @@
 package aidros
 
-// jean_consolidate_brief.go — ce que la consolidation regarde EN PLUS de la
+// aidros_consolidate_brief.go — ce que la consolidation regarde EN PLUS de la
 // mémoire elle-même : les erreurs qui reviennent (ses correctifs). Ranger ne
 // suffit pas : une erreur rencontrée encore et encore doit être dite par une
 // leçon ou une fiche.

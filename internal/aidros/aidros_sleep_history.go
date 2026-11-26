@@ -1,6 +1,6 @@
 package aidros
 
-// jean_sleep_history.go — l'historique des sommeils, vu et réversible par la
+// aidros_sleep_history.go — l'historique des sommeils, vu et réversible par la
 // personne : ce que chaque sommeil a changé (fiches fusionnées, archivées,
 // lignes ajoutées et retirées) et un retour à l'état d'avant. Les copies sont
 // prises par jeanSnapMemory, une par sommeil, dans consolidation-avant/<id>/.

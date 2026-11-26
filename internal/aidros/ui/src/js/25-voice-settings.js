@@ -1,5 +1,5 @@
 // ===== Paramètres > Voix de Jean ==============================================
-// Réglages du mode vocal (24-jean-voice.js), rangés côté serveur (voice.go) :
+// Réglages du mode vocal (24-voice-aidros.js), rangés côté serveur (voice.go) :
 // interrupteur, serveur audio, voix, sensibilité du micro, pause avant envoi,
 // et la bibliothèque de voix (création à partir d'une description, écoute,
 // suppression). Chaque changement prévient le mode vocal (« voice-settings »).

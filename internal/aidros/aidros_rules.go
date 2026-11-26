@@ -1,6 +1,6 @@
 package aidros
 
-// jean_rules.go — les RÈGLES APPLIQUÉES par le harnais, pas par le modèle.
+// aidros_rules.go — les RÈGLES APPLIQUÉES par le harnais, pas par le modèle.
 //
 // Une leçon dépend de la mémoire du modèle : il y pense presque toujours, pas
 // toujours. Certaines règles sont MÉCANIQUES (« jamais de tiret cadratin »,

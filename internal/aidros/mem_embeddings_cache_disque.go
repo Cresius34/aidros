@@ -34,7 +34,7 @@ import (
 // emporter par une restauration, ou prendre pour une page de mémoire.
 //
 // ⚠ Le nom n'est PAS « .cache » : ce nom est déjà refusé ailleurs dans le projet
-// (apps_test.go:220, jean_files_test.go:97) et est sauté par le parcours des
+// (apps_test.go:220, aidros_files_test.go:97) et est sauté par le parcours des
 // modèles portables (parallel_memory.go:51). Le nôtre est .memcache.
 const dossierCacheMemoire = ".memcache"
 

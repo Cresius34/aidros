@@ -223,7 +223,7 @@ func TestCacheMemoireSurDisque(t *testing.T) {
 	}
 
 	// 9. les deux noms sont gardés : le dossier n'est pas celui que le projet
-	// refuse déjà (apps_test.go:220, jean_files_test.go:97, parallel_memory.go:51),
+	// refuse déjà (apps_test.go:220, aidros_files_test.go:97, parallel_memory.go:51),
 	// et le fichier ne porte pas l'extension d'une page de mémoire.
 	if dossierCacheMemoire == ".cache" {
 		t.Error("le dossier du cache est « .cache » : ce nom est déjà refusé par trois endroits du projet")

@@ -26,7 +26,7 @@ func TestEG2ModeleUnique(t *testing.T) {
 	vus := 0
 	for _, e := range entries {
 		name := e.Name()
-		if !strings.HasSuffix(name, ".go") || name == "jean_embed_eg2_test.go" {
+		if !strings.HasSuffix(name, ".go") || name == "aidros_embed_eg2_test.go" {
 			continue
 		}
 		b, err := os.ReadFile(name)

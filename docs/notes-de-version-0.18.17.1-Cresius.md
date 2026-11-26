@@ -52,7 +52,7 @@ toujours un **seul encodeur**, EmbeddingGemma 2 : un seul GGUF, un seul moteur, 
 vectoriel sur le poste. Le **moteur MoE Strata** reste proposé par carte, y compris sur AMD (HIP).
 
 Les deux nouveautés de l'amont touchent notre encodeur, et c'est là que la vigilance paye :
-`jean_embed.go` est appelé pour indexer les fichiers de Jean **après** le journal, dans la même
+`aidros_embed.go` est appelé pour indexer les fichiers de Jean **après** le journal, dans la même
 boucle, et le classement sémantique a été coupé en deux (`jeanQueryVec` puis `jeanSemanticRank`)
 pour que le vecteur de la requête ne soit calculé qu'une fois et servi aux deux. Le modèle
 `embeddinggemma-2-Q8_0.gguf` et son empreinte `egemma2-q8-v1` ressortent intacts de la fusion.
@@ -92,7 +92,7 @@ Un seul commit amont, **34 fichiers, +9 076 / −4 090**.
   voix enregistrées). Elle s'appuie sur un serveur **`audio.cpp` lancé à part**
   (Qwen3-ASR pour l'écoute, VoxCPM2 pour la voix) : l'installateur ne l'installe pas,
   et sans lui le bouton micro n'apparaît pas.
-- **Le gestionnaire de fichiers du mode Jean** — `jean_files.go` (780), sa couche
+- **Le gestionnaire de fichiers du mode Jean** — `aidros_files.go` (780), sa couche
   d'interface (480), son module d'interface (629), six routes `/api/jean/files/*`.
   Il retrouve un fichier **par le sens**, pas seulement par le nom, et s'appuie sur
   l'encodeur déjà en place : l'indexation des fichiers part **après** celle du journal,
@@ -709,7 +709,7 @@ is why the merge was played and verified rather than left to auto-merge — and 
 one GGUF, one engine, one vector space on the machine. The **Strata MoE engine** is still
 offered per card, AMD (HIP) included.
 
-Both upstream additions touch our encoder, which is where care pays off: `jean_embed.go` now
+Both upstream additions touch our encoder, which is where care pays off: `aidros_embed.go` now
 also indexes Jean's files **after** the journal, in the same loop, and the semantic ranking was
 split in two (`jeanQueryVec` then `jeanSemanticRank`) so the query vector is computed once and
 served to both. The `embeddinggemma-2-Q8_0.gguf` model and its `egemma2-q8-v1` fingerprint come
@@ -745,7 +745,7 @@ A single upstream commit, **34 files, +9,076 / −4,090**.
   `/api/voice/*` routes (status, recognition, synthesis, settings, saved voices). It relies on
   a **separately launched `audio.cpp` server** (Qwen3-ASR for listening, VoxCPM2 for voice): the
   installer does not install it, and without it no microphone button appears.
-- **The Jean-mode file manager** — `jean_files.go` (780), its interface layer (480), its
+- **The Jean-mode file manager** — `aidros_files.go` (780), its interface layer (480), its
   interface module (629), six `/api/jean/files/*` routes. It finds a file **by meaning**, not
   only by name, and builds on the encoder already in place: file indexing runs **after** the
   journal's, in the same loop. Semantic ranking was split into `jeanQueryVec` (the query

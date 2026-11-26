@@ -102,7 +102,7 @@ func (c *Conversation) RunAutonomous(ctx context.Context, taskID, taskName, prom
 	}, nil)
 	report := strings.TrimSpace(content.String())
 	// Tâche de Jean qui a travaillé (outils) : on la révise avant de rendre la
-	// main, comme un échange (jean_reflect.go). Même préfixe que la tâche, donc
+	// main, comme un échange (aidros_reflect.go). Même préfixe que la tâche, donc
 	// cache repris : quelques secondes. Ce qui a raté puis marché devient une
 	// leçon ou une correction de fiche, au lieu d'être refait à chaque exécution.
 	if caps.Jean && err == nil && ctx.Err() == nil && jeanReflectEnabled() && jeanTaskWorthReview(extra) {

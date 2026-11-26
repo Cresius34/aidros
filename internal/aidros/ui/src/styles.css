@@ -2571,7 +2571,7 @@ body.jean-mode .genstatus .jact.jact-in{animation:jactin .3s cubic-bezier(.2,.7,
 .cu-shot-img img.cu-frame.in{opacity:1}
 @media (prefers-reduced-motion:reduce){.cu-shot,.cu-shot-img img.cu-frame{transition:none;animation:none}}
 
-/* ===== Avatar de Jean (20-jean-avatar.js) : un rond, des lunettes rondes et une
+/* ===== Avatar de Jean (20-aidros-avatar.js) : un rond, des lunettes rondes et une
    fine moustache. Monochrome
    comme l'app (rond = couleur du texte, yeux = couleur du fond, donc inversé en
    thème sombre). Mode Jean uniquement. Il remplace le logo « J » de la dernière
@@ -2597,7 +2597,7 @@ body.jean-mode #ce-logo{display:none}
 body.jean-mode #ce-title{margin-top:150px}
 @media (prefers-reduced-motion:reduce){#jean-avatar.jav-hero,#jean-avatar.jav-inline{animation:none}}
 
-/* ===== Scène du mode Jean (21-jean-stage.js) : Jean en grand au centre, la
+/* ===== Scène du mode Jean (21-aidros-stage.js) : Jean en grand au centre, la
    réponse dans une bulle au-dessus de lui, la saisie dans une bulle qui sort de
    lui et qu'il avale à l'envoi. Couche posée PAR-DESSUS le fil et le composeur,
    qui continuent de tourner dessous (envoi, flux, file d'attente). Le bouton en
@@ -2607,7 +2607,7 @@ body.jean-mode #ce-title{margin-top:150px}
   transition:opacity .45s ease,visibility 0s linear 0s}
 body.jean-mode #jean-stage{display:flex;animation:jstin .45s ease backwards}
 /* Fil complet : la scène s'efface en fondu (puis devient inerte), Jean glisse
-   jusqu'à sa place en bas du fil (voir place() dans 20-jean-avatar.js). */
+   jusqu'à sa place en bas du fil (voir place() dans 20-aidros-avatar.js). */
 body.jean-mode.jean-history #jean-stage{opacity:0;visibility:hidden;pointer-events:none;
   transition:opacity .45s ease,visibility 0s linear .45s}
 /* Le reste suit le mouvement : le fil et la saisie apparaissent en fondu quand on
@@ -3010,7 +3010,7 @@ button.th-head:hover{background:var(--t1)}
 .body .wi{animation:aj-word-in 450ms cubic-bezier(.33,.1,.45,1) both}
 .body li.li-wait::marker{color:transparent}
 @media (prefers-reduced-motion: reduce){.body .wi{animation:none}}
-/* ===== Fichiers de Jean (23-jean-files.js) ===================================
+/* ===== Fichiers de Jean (23-aidros-files.js) ===================================
    Le dossier de travail de Jean, comme un gestionnaire de fichiers : une liste
    sur téléphone, un tableau à colonnes sur ordinateur, une grille de vignettes au
    choix. Fonds teintés, pas de bordures. */
@@ -3018,7 +3018,7 @@ button.th-head:hover{background:var(--t1)}
   background:var(--row-bg);color:var(--dim);cursor:pointer;align-items:center;justify-content:center;transition:background .2s,color .2s}
 .jst-files:hover{background:var(--row-bg-on);color:var(--text)}
 body.jean-mode:not(.jean-history) .jst-files{display:flex}
-/* Mode vocal de Jean (24-jean-voice.js) : micro à côté des fichiers, pastille d'état en bas. */
+/* Mode vocal de Jean (24-voice-aidros.js) : micro à côté des fichiers, pastille d'état en bas. */
 .jst-voice{display:none;position:absolute;top:14px;right:108px;z-index:7;width:38px;height:38px;border:none;border-radius:50%;margin:0;padding:0;
   background:var(--row-bg);color:var(--dim);cursor:pointer;align-items:center;justify-content:center;transition:background .2s,color .2s,transform .2s}
 .jst-voice:hover{background:var(--row-bg-on);color:var(--text)}

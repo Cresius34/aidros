@@ -28,7 +28,7 @@ type Task struct {
 	Preset   string `json:"preset"`   // id du preset à activer avant l'exécution (vide = preset actif)
 	Project  string `json:"project"`  // slug du projet dont la mémoire est utilisée (vide = projet par défaut)
 	// Jean = tâche du mode Jean : elle tourne avec la mémoire de Jean et son
-	// compte-rendu est posté dans la conversation Jean (voir jean_conv.go).
+	// compte-rendu est posté dans la conversation Jean (voir aidros_conv.go).
 	Jean bool `json:"jean,omitempty"`
 	// Kind distingue une tâche IA d'une tâche script. Vide ou "agent" = Prompt est
 	// une consigne exécutée par le modèle (RunAutonomous). "script" = on lance

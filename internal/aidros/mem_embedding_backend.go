@@ -413,7 +413,7 @@ func startEmbeddingServer(ctx context.Context, c embeddingConfig) (*embeddingHTT
 }
 
 // Les deux gardes-mémoire de l'encodeur, calibrées sur celles de la voie
-// llama-server (jean_embed.go:68-70) pour que les deux voies obéissent à la même
+// llama-server (aidros_embed.go:68-70) pour que les deux voies obéissent à la même
 // politique. La voie « transformers » (Python + torch) était la seule à ne pas
 // les observer : mesurée le 14/11/2026 sur le poste 20.1, son encodeur retenait
 // 24,8 Go privés et 15,9 Go vifs APRÈS la fin de l'indexation (0,1 s de CPU sur
@@ -440,7 +440,7 @@ const (
 	// 15,9 Go LIBRES aujourd'hui, seuil hors d'atteinte).
 	//
 	// ⚠ ZÉRO N'EST PAS « JAMAIS » TOUT SEUL : `time.Since(...) > 0` est VRAI
-	// aussitôt. Les deux comparateurs (ici :459 et jean_embed.go:260) testent
+	// aussitôt. Les deux comparateurs (ici :459 et aidros_embed.go:260) testent
 	// d'abord si la garde est ARMÉE. Retirer ce test-là tuerait l'encodeur à son
 	// premier battement — la garde levée tuerait plus vite que la garde armée.
 	embeddingIdleStop = 0 * time.Minute
@@ -499,7 +499,7 @@ func embeddingWatchDecision(now, started, lastUse time.Time, availMB int, idleSt
 
 // embeddingWatch surveille l'encodeur « transformers » (Python) et l'arrête
 // quand la machine en a besoin ou qu'il ne sert plus. C'est l'équivalent du
-// watch() de jean_embed.go:268-287, que cette voie n'avait pas :
+// watch() de aidros_embed.go:268-287, que cette voie n'avait pas :
 // stopEmbeddingServer n'était appelé que par web_embeddings (à la demande),
 // sys_tray_windows, parallel_profile (à l'arrêt) et backend_presets.
 //

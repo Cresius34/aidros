@@ -1,6 +1,6 @@
 package aidros
 
-// jean_embed.go : recherche PAR LE SENS dans le journal de Jean.
+// aidros_embed.go : recherche PAR LE SENS dans le journal de Jean.
 //
 // Pourquoi : jean_search ne trouvait un souvenir que si la requête reprenait ses
 // mots. Mesuré sur un vrai journal (543 entrées, 60 questions reformulées comme
@@ -613,7 +613,7 @@ func jeanEmbedLoop() {
 			n, err := jeanEmbedIndexOnce(ctx, 64)
 			cancel()
 			// Le journal d'abord (petit, ce dont le rappel a le plus besoin), puis
-			// les fichiers de Jean, quelques-uns à la fois (jean_files.go).
+			// les fichiers de Jean, quelques-uns à la fois (aidros_files.go).
 			if err == nil && n == 0 {
 				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 				n, err = jeanFilesIndexOnce(ctx, jeanFilesBudget)

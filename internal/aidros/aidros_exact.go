@@ -1,6 +1,6 @@
 package aidros
 
-// jean_exact.go — les mots d'une recherche que seule une correspondance exacte
+// aidros_exact.go — les mots d'une recherche que seule une correspondance exacte
 // retrouve : codes d'erreur, noms de fichiers, adresses, versions (0x80070005,
 // app.py, ECONNREFUSED, 192.168.1.10). Par le sens, « 0x80070005 » et
 // « 0x80004005 » se ressemblent : la ligne du journal qui portait le bon code

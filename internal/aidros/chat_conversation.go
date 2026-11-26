@@ -516,7 +516,7 @@ func (c *Conversation) state() map[string]any {
 		// Non vide seulement quand une tâche de fond occupe le verrou de génération.
 		"running_task":    c.runningTaskName,
 		"running_task_id": c.runningTaskID,
-		"sleeping":        jeanSleeping.Load(), // Jean range sa mémoire (jean_consolidate.go)
+		"sleeping":        jeanSleeping.Load(), // Jean range sa mémoire (aidros_consolidate.go)
 	}
 }
 
@@ -618,7 +618,7 @@ func (c *Conversation) StartTurn(text string, files []attachInfo, caps Caps, tem
 	// Content = simple texte d'ordinaire ; format multimodal (texte + images) quand
 	// la vision est active et qu'une pièce jointe est une image (userMessageContent).
 	if caps.Jean {
-		// Ce que l'arrière-plan a appris depuis (jean_notes.go), sauf sur un contexte
+		// Ce que l'arrière-plan a appris depuis (aidros_notes.go), sauf sur un contexte
 		// neuf : le bloc mémoire qu'on vient d'y mettre est déjà à jour.
 		// Contexte vidé après une pause : le dernier échange d'avant suit, en court,
 		// pour qu'un « et du coup ? » le lendemain ait encore de quoi répondre.
@@ -844,7 +844,7 @@ func (c *Conversation) generate(ctx context.Context, caps Caps, temperature floa
 	// Non-nil = elle remplace l'historique (elle contient déjà le tour en cours).
 	var newBase []Message
 	var content strings.Builder
-	// Mode Jean : ses règles appliquées (jean_rules.go) filtrent le texte pendant
+	// Mode Jean : ses règles appliquées (aidros_rules.go) filtrent le texte pendant
 	// la diffusion. nil hors Jean ou sans règle : le texte passe tel quel.
 	var rulesF *jeanStreamFilter
 	if caps.Jean {
@@ -996,7 +996,7 @@ func (c *Conversation) generate(ctx context.Context, caps Caps, temperature floa
 	if caps.Jean && !stale && ctx.Err() == nil {
 		jeanLogExchange(jeanTurnUserText(msgs), jeanVisibleAnswer(extra, content.String()))
 		// Une fiche donnée en entier par le rappel compte comme suivie : le message
-		// suivant la crédite ou la corrige, comme une fiche ouverte (jean_recall.go).
+		// suivant la crédite ou la corrige, comme une fiche ouverte (aidros_recall.go).
 		read := append(jeanFichesRead(extra), jeanTakeRecalled()...)
 		jeanReflectNoteTurn(caps, temperature, jeanTurnUserText(msgs), jeanRuleViolations(content.String()), read, jeanToolCallCount(extra))
 	}

@@ -313,7 +313,7 @@ async function pickProjFromMenu(slug){
 // serveur, qui détient la clé : marche aussi avec la mémoire chiffrée.
 let JM_OFF=0, JM_T=null;
 function openJeanMem(){ showModal('jean-mem-modal'); const s=document.getElementById('jm-search'); if(s) s.value=''; let tab='profile'; try{ tab=localStorage.getItem('jm-tab')||tab; }catch(_){} jmTab(tab); jmLoad(false); jmLoadSleep(); jmLoadEmbed(); }
-// Recherche par le sens dans le journal (jean_embed.go) : état, avancement de
+// Recherche par le sens dans le journal (aidros_embed.go) : état, avancement de
 // l'indexation, rafraîchi tant que la fenêtre est ouverte et que ça avance.
 async function jmLoadEmbed(){
   const cb=document.getElementById('jm-embed'), st=document.getElementById('jm-embed-st'); if(!cb||!st) return;

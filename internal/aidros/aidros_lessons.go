@@ -1,6 +1,6 @@
 package aidros
 
-// jean_lessons.go — 4ᵉ rangement de la mémoire de Jean : les LEÇONS (inspiré de
+// aidros_lessons.go — 4ᵉ rangement de la mémoire de Jean : les LEÇONS (inspiré de
 // MEMORY.md d'Hermes Agent). Le profil dit qui est l'utilisateur ; les leçons
 // disent ce que Jean a appris à ses dépens : une correction de l'utilisateur, une
 // méthode qui a échoué avant celle qui marche, une bizarrerie de l'environnement.

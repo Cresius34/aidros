@@ -30,7 +30,7 @@ func jeanCorrectionBrief(corr int, msgs []string) string {
 }
 
 // jeanStripNow retire le préfixe « [date heure] » des messages du mode Jean.
-// Retire aussi la note « [Memory updated…] » qui peut suivre (jean_notes.go) :
+// Retire aussi la note « [Memory updated…] » qui peut suivre (aidros_notes.go) :
 // ce n'est pas l'utilisateur qui parle.
 func jeanStripNow(s string) string {
 	if strings.HasPrefix(s, "[") {

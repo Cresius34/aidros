@@ -1,6 +1,6 @@
 package aidros
 
-// jean_files_web.go — le gestionnaire de fichiers du mode Jean : son dossier de
+// aidros_files_web.go — le gestionnaire de fichiers du mode Jean : son dossier de
 // travail, parcouru, rempli et vidé depuis l'app (téléphone compris). Repris de
 // Sillage (cmd/sillage/webfiles.go).
 //
@@ -9,7 +9,7 @@ package aidros
 // dest), le téléchargement et les vignettes par /api/chat/file
 // (« jean-workspace/… »). Les chemins reçus sont relatifs au dossier de Jean et
 // n'en sortent jamais, ni par leur texte ni par un lien symbolique. Chaque
-// changement relance l'indexation (jean_files.go).
+// changement relance l'indexation (aidros_files.go).
 
 import (
 	"bytes"

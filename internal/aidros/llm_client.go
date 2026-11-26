@@ -312,7 +312,7 @@ type Caps struct {
 	Web bool
 	// Jean = mode « Jean » (assistant personnel) : mémoire propre à ce mode, hors
 	// projets (profil toujours injecté, fiches, journal cherchable). Voir
-	// jean_memory.go.
+	// aidros_memory.go.
 	Jean bool
 }
 
@@ -1095,7 +1095,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 	// résultat est gardé avec l'« ère » du contexte au moment de l'exécution
 	// (cf. ctxEpoch).
 	doneCalls := map[string]callMemo{}
-	jeanFailed := map[string]jeanFailure{} // mode Jean : dernière commande ratée, pour ses correctifs (jean_fixes.go)
+	jeanFailed := map[string]jeanFailure{} // mode Jean : dernière commande ratée, pour ses correctifs (aidros_fixes.go)
 	// Ère du contexte : incrémentée chaque fois que l'historique est RÉÉCRIT en
 	// vol (compaction réactive, réduction d'urgence, compaction d'en-tour). Une
 	// telle réécriture efface ou résume des blocs déjà lus : le résultat rappelé

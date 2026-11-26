@@ -1,6 +1,6 @@
 package aidros
 
-// jean_corrections.go — repérer, sans IA, les messages où l'utilisateur
+// aidros_corrections.go — repérer, sans IA, les messages où l'utilisateur
 // CORRIGE Jean, et surtout ceux où il lui reproche une erreur DÉJÀ corrigée.
 //
 // C'est le cœur de la confiance : une correction ne doit jamais attendre (ni

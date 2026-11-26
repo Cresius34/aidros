@@ -1,6 +1,6 @@
 package aidros
 
-// jean_fixes.go — ce qui a réglé une erreur, gardé pour ne jamais la résoudre
+// aidros_fixes.go — ce qui a réglé une erreur, gardé pour ne jamais la résoudre
 // deux fois. Quand une commande échoue et qu'une variante proche marche juste
 // après (python3 puis python, curl puis curl.exe), Jean garde la paire dans son
 // journal (« correctif »). La fois suivante où la même erreur revient (même

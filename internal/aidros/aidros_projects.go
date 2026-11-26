@@ -1,6 +1,6 @@
 package aidros
 
-// jean_projects.go — accès en LECTURE SEULE du mode Jean aux projets Aidros.
+// aidros_projects.go — accès en LECTURE SEULE du mode Jean aux projets Aidros.
 //
 // Jean a son propre espace (chat_space.go) et ne peut rien modifier chez les
 // projets. Il doit pourtant pouvoir regarder comment un projet fonctionne (« va

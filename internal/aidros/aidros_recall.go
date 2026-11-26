@@ -1,6 +1,6 @@
 package aidros
 
-// jean_recall.go — le RAPPEL : on ne décide pas de se souvenir, le bon souvenir
+// aidros_recall.go — le RAPPEL : on ne décide pas de se souvenir, le bon souvenir
 // revient tout seul quand quelque chose y fait penser. Avant chaque tour Jean,
 // le message de l'utilisateur est comparé aux fiches et au journal ; ce qui
 // correspond est mis sous les yeux du modèle avec le message. Sans ça, une fiche
@@ -35,7 +35,7 @@ const (
 	jeanRecallPastFloor   = 0.32
 	jeanRecallBand        = 0.10 // au-delà du seuil, seulement ce qui est proche du meilleur
 	jeanRecallSame        = 0.92 // deux entrées aussi proches disent la même chose
-	// Fichiers du dossier de Jean (jean_files.go) : le seuil des souvenirs, deux
+	// Fichiers du dossier de Jean (aidros_files.go) : le seuil des souvenirs, deux
 	// fichiers au plus, leur meilleur passage en court.
 	jeanRecallFileFloor = jeanRecallPastFloor
 	jeanRecallFiles     = 2

@@ -1,6 +1,6 @@
 package aidros
 
-// jean_api.go — la fenêtre « Mémoire de Jean » de l'interface : corriger le profil,
+// aidros_api.go — la fenêtre « Mémoire de Jean » de l'interface : corriger le profil,
 // lire et modifier les fiches, parcourir, filtrer et nettoyer le journal. Passe par
 // le serveur, qui seul a la clé : marche donc aussi avec la mémoire chiffrée.
 

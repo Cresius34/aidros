@@ -1,6 +1,6 @@
 package aidros
 
-// jean_reflect.go — la RÉVISION de Jean : la boucle d'apprentissage, façon
+// aidros_reflect.go — la RÉVISION de Jean : la boucle d'apprentissage, façon
 // « background review » d'Hermes Agent, pensée pour un modèle local.
 //
 // Pendant un échange, un petit modèle pense rarement à noter ce qu'il apprend :
@@ -282,7 +282,7 @@ type jeanSilent struct {
 	iter               int      // appels d'outils
 	newToks, totalToks int      // tokens calculés hors cache / taille du prompt
 	err                error
-	notes              []string // à annoncer à Jean au prochain message (jean_notes.go)
+	notes              []string // à annoncer à Jean au prochain message (aidros_notes.go)
 }
 
 // jeanSilentRun joue un tour invisible : outils limités à la mémoire de Jean

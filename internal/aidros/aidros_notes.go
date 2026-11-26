@@ -1,6 +1,6 @@
 package aidros
 
-// jean_notes.go — prévenir Jean de ce que son arrière-plan a appris.
+// aidros_notes.go — prévenir Jean de ce que son arrière-plan a appris.
 //
 // Le bloc mémoire (profil, leçons, liste des fiches) est injecté une fois, en
 // début de conversation, et n'est plus réécrit ensuite : c'est ce qui garde le

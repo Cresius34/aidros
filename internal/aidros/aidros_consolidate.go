@@ -1,8 +1,8 @@
 package aidros
 
-// jean_consolidate.go — le SOMMEIL de Jean : la consolidation de sa mémoire.
+// aidros_consolidate.go — le SOMMEIL de Jean : la consolidation de sa mémoire.
 //
-// La révision (jean_reflect.go) ajoute au fil de l'eau. Sans ménage, au bout de
+// La révision (aidros_reflect.go) ajoute au fil de l'eau. Sans ménage, au bout de
 // quelques mois la mémoire devient un tas : un même fait dans le profil ET une
 // fiche, une leçon contredite par une correction plus récente, une fiche dont la
 // moitié des étapes ont été rapiécées. La consolidation relit TOUTE la mémoire
@@ -474,7 +474,7 @@ func jeanMemoryDump() (string, error) {
 			fmt.Fprintf(&b, "- %s %s: %s%s\n", e.When.In(userLoc).Format("2006-01-02 15:04"), e.Kind, clipRunes(text, 300), mark)
 		}
 	}
-	// Les erreurs qui reviennent (jean_consolidate_brief.go).
+	// Les erreurs qui reviennent (aidros_consolidate_brief.go).
 	b.WriteString(jeanBriefSections())
 	return b.String(), nil
 }

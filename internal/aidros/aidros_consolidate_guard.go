@@ -1,6 +1,6 @@
 package aidros
 
-// jean_consolidate_guard.go — le garde-fou de la consolidation : RIEN de ce que
+// aidros_consolidate_guard.go — le garde-fou de la consolidation : RIEN de ce que
 // l'utilisateur a appris à Jean ne doit se perdre pendant le ménage.
 //
 // La consolidation a le droit de déplacer, fusionner, reformuler. Elle n'a pas

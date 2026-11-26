@@ -1,7 +1,7 @@
 // ===== Avatar de Jean ========================================================
 // Jean en personne : un rond, de petites lunettes rondes et une fine moustache.
 // Mode Jean uniquement. Trois places (voir placeNow) :
-//   - la scène plein écran (21-jean-stage.js), en grand : sa place habituelle ;
+//   - la scène plein écran (21-aidros-stage.js), en grand : sa place habituelle ;
 //   - le fil complet (bouton historique) : à la place du logo « J » de la dernière
 //     ligne d'activité, à gauche de ce qu'il fait ; il y reste entre deux tours ;
 //   - fil vide dans le fil complet : en grand au centre de l'accueil.
@@ -19,7 +19,7 @@
 // tâches), talk (il répond), happy (réponse finie), sleep, plus deux surcouches :
 // browse (devant l'écran du navigateur) et loading (modèle ou fil en chargement).
 // Branché sur le flux (09-stream.js : act, speak, done, attach, detach) et sur la
-// scène (21-jean-stage.js : mount, listen, gulp, browsing, loading).
+// scène (21-aidros-stage.js : mount, listen, gulp, browsing, loading).
 // `var` et non `const` : le code du fil (09-stream.js), assemblé AVANT ce fichier
 // dans le même script, peut l'appeler tôt ; il voit alors undefined, pas une erreur.
 var JeanAvatar = (()=>{
@@ -145,7 +145,7 @@ var JeanAvatar = (()=>{
   // DERNIÈRE ligne du fil (il y reste entre deux tours), sinon en grand au centre
   // de l'accueil si le fil est vide, sinon rangé (invisible).
   let line=null;  // ligne qui l'accueille en ce moment (son logo « J » est masqué)
-  let stage=null; // scène plein écran du mode Jean (21-jean-stage.js), prioritaire
+  let stage=null; // scène plein écran du mode Jean (21-aidros-stage.js), prioritaire
   function place(){
     if(!wrap) return;
     const fromMode=wrap.className, from=fromMode ? wrap.getBoundingClientRect() : null;

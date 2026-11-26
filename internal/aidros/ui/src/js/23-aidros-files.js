@@ -2,7 +2,7 @@
 // Le dossier de travail de Jean, parcouru, rempli et vidé depuis l'app : ce que
 // l'utilisateur y dépose, ce que Jean y fabrique. Jean lit tout en fond (texte,
 // PDF, Word, ce que montrent les photos) et retrouve un fichier par son contenu
-// (jean_files.go). Repris du gestionnaire de fichiers de Sillage.
+// (aidros_files.go). Repris du gestionnaire de fichiers de Sillage.
 //
 // Tout passe par jfetch, donc aussi par le tunnel chiffré d'app.ajean.link :
 // listes et actions par /api/jean/files*, envoi par morceaux par /api/chat/upload

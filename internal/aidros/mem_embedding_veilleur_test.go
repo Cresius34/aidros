@@ -10,12 +10,12 @@ package aidros
 // stopEmbeddingServer n'était appelé qu'à la demande (web_embeddings), au
 // changement de preset (backend_presets) ou à l'arrêt (parallel_profile) :
 // aucune boucle périodique. La voie llama-server, elle, avait déjà watch()
-// (jean_embed.go:268-287) sur les mêmes seuils.
+// (aidros_embed.go:268-287) sur les mêmes seuils.
 //
 // La leçon de la soirée du 14/11 est qu'un `go vet` vert et un paquet « ok »
 // laissaient passer un moteur mort, parce que l'amont n'a aucun test MoE. Donc
 // ce test mord dans les DEUX sens : la décision pure, et le câblage relu dans
-// le source (précédent dans ce dépôt : jean_embed_eg2_test.go lit des .go).
+// le source (précédent dans ce dépôt : aidros_embed_eg2_test.go lit des .go).
 
 import (
 	"go/ast"
@@ -92,7 +92,7 @@ func TestVeilleurEncodeurPython_Decisions(t *testing.T) {
 		// Le réglage du jour, joué pour de vrai. Le piège que ce filet garde :
 		// `now.Sub(lastUse) > 0` est VRAI aussitôt. Retirer le test d'armement
 		// dans les deux comparateurs (mem_embedding_backend.go:459 et
-		// jean_embed.go:260) tuerait l'encodeur à son premier battement — une
+		// aidros_embed.go:260) tuerait l'encodeur à son premier battement — une
 		// garde levée tuerait ALORS plus vite qu'une garde de vingt minutes.
 		started := t0.Add(-2 * embeddingGrace)
 		now := time.Now()
@@ -147,7 +147,7 @@ func TestVeilleurEncodeurPython_Decisions(t *testing.T) {
 
 // sourceBackend relit mem_embedding_backend.go : le câblage du veilleur ne peut
 // pas se prouver sans un vrai Python + torch, donc on l'exige dans le texte.
-// (Précédent dans ce dépôt : jean_embed_eg2_test.go relit des .go.)
+// (Précédent dans ce dépôt : aidros_embed_eg2_test.go relit des .go.)
 func sourceBackend(t *testing.T) string {
 	t.Helper()
 	const nom = "mem_embedding_backend.go"
@@ -230,10 +230,10 @@ func TestVeilleurEncodeurPython_Cablage(t *testing.T) {
 		// doivent armer AVANT de soustraire.
 		//
 		// Le motif : une LIGNE qui porte à la fois l'inactivité et le test
-		// `> 0`. Retirer l'armement de jean_embed.go laisse
+		// `> 0`. Retirer l'armement de aidros_embed.go laisse
 		// `idle := time.Since(p.lastUse) > jeanEmbedIdle` — de l'inactivité, un `>`,
 		// plus aucun `> 0` : le filet rougit. Pareil côté Python.
-		for _, nom := range []string{"mem_embedding_backend.go", "jean_embed.go"} {
+		for _, nom := range []string{"mem_embedding_backend.go", "aidros_embed.go"} {
 			b, err := os.ReadFile(nom)
 			if err != nil {
 				t.Fatalf("relire %s : %v", nom, err)

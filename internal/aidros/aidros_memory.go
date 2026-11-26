@@ -1,6 +1,6 @@
 package aidros
 
-// jean_memory.go — mémoire du mode « Jean » (assistant personnel qui se souvient
+// aidros_memory.go — mémoire du mode « Jean » (assistant personnel qui se souvient
 // de tout). Trois niveaux, pour que le contexte reste léger même avec un petit
 // modèle local et des années d'historique :
 //
@@ -9,7 +9,7 @@ package aidros
 //     doit remplacer ou oublier une ligne. Écrire une clé existante la REMPLACE
 //     (jamais deux versions d'un même fait) ; l'ancienne valeur part au journal.
 //   - FICHES : procédures et guides gardés en entier ; seuls leur nom et leur
-//     « quand s'en servir » sont injectés. Voir jean_fiches.go.
+//     « quand s'en servir » sont injectés. Voir aidros_fiches.go.
 //   - JOURNAL : journal-AAAA-MM.md, tout ce qui s'est passé (chaque échange y est
 //     consigné automatiquement, plus les notes de l'IA). Jamais chargé : on n'y
 //     accède que par jean_search, qui ne renvoie que quelques extraits.
@@ -85,7 +85,7 @@ func jeanWrite(name, content string) error {
 		return err
 	}
 	if name == jeanProfileFile || name == jeanLessonsFile || strings.HasPrefix(name, jeanFichePrefix) {
-		jeanMemDirty.Store(true) // à consolider (jean_consolidate.go)
+		jeanMemDirty.Store(true) // à consolider (aidros_consolidate.go)
 	}
 	return memWriteFileVerified(filepath.Join(jeanDir(), name), out, 0o600)
 }
@@ -509,7 +509,7 @@ func jeanSearchTerms(query string) []string {
 const jeanSemanticFloor = 0.25
 
 // JeanSearch cherche dans le journal. Par le SENS quand c'est possible (voir
-// jean_embed.go : mesuré 92 % de souvenirs retrouvés dans les 5 premiers contre
+// aidros_embed.go : mesuré 92 % de souvenirs retrouvés dans les 5 premiers contre
 // 43 % par mots, sur des questions reformulées) ; sinon par mots (couverture des
 // termes puis rareté, fraîcheur en départage). Chaque note renvoyée voit son
 // compteur de rappels augmenter.
@@ -531,7 +531,7 @@ func JeanSearch(query string, limit int) string {
 	type hit struct{ e jeanEntry }
 	var hits []hit
 	// Un code d'erreur, un nom de fichier, une adresse : seule une
-	// correspondance exacte les retrouve, le sens les confond (jean_exact.go).
+	// correspondance exacte les retrouve, le sens les confond (aidros_exact.go).
 	exact := jeanExactTokens(query)
 	var order []int
 	q := jeanQueryVec(query)
@@ -555,7 +555,7 @@ func JeanSearch(query string, limit int) string {
 		hits = append(hits, hit{all[i]})
 	}
 	fiches := jeanFicheHits(terms)
-	// Les fichiers de son dossier qui en parlent (jean_files.go), par le sens.
+	// Les fichiers de son dossier qui en parlent (aidros_files.go), par le sens.
 	files := jeanFileHits(q, jeanSemanticFloor, 1, 4)
 	if len(hits) == 0 && len(fiches) == 0 && len(files) == 0 {
 		return "[aucun résultat] (essaie d'autres mots, un synonyme, ou un seul mot-clé)"

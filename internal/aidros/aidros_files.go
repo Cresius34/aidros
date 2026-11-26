@@ -1,9 +1,9 @@
 package aidros
 
-// jean_files.go — les FICHIERS de Jean, retrouvés par ce qu'ils contiennent.
+// aidros_files.go — les FICHIERS de Jean, retrouvés par ce qu'ils contiennent.
 //
 // Son dossier de travail (jean-workspace) se parcourt depuis l'app (gestionnaire
-// de fichiers, jean_files_web.go) : ce que l'utilisateur y dépose, ce que Jean y
+// de fichiers, aidros_files_web.go) : ce que l'utilisateur y dépose, ce que Jean y
 // fabrique. Tout y est indexé par le SENS, en fond, comme le journal : le texte
 // des fichiers texte, des PDF et des documents Word, et pour une image ce que le
 // modèle y voit (personnes, lieux, objets, texte visible). jean_search et le
@@ -12,7 +12,7 @@ package aidros
 //
 // Garde-fous :
 //   - l'index n'avance que quand aucune réponse n'est en cours (même boucle que
-//     le journal, jean_embed.go) ; un fichier n'est relu que s'il a changé ;
+//     le journal, aidros_embed.go) ; un fichier n'est relu que s'il a changé ;
 //   - une image n'est décrite qu'après jeanFilesIdle sans activité du modèle : la
 //     décrire passe par le modèle de chat, et une requête à part lui ferait
 //     perdre le cache de la conversation en pleine discussion. La description est

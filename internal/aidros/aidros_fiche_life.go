@@ -1,6 +1,6 @@
 package aidros
 
-// jean_fiche_life.go — la vie des fiches : ce qui garde la mémoire de Jean
+// aidros_fiche_life.go — la vie des fiches : ce qui garde la mémoire de Jean
 // propre et son contexte léger, à vie, sans que personne n'ait à trier.
 //
 //   - USAGE : chaque ouverture d'une fiche est comptée (usage-fiches.json). C'est

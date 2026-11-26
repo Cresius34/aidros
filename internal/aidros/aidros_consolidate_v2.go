@@ -1,6 +1,6 @@
 package aidros
 
-// jean_consolidate_v2.go — le sommeil, version 2.
+// aidros_consolidate_v2.go — le sommeil, version 2.
 //
 // Constat sur une vraie mémoire (33 fiches, 190 000 caractères) : au-delà de
 // jeanConsolidateFullChars, la v1 ne donne que la LISTE des fiches. Le modèle ne

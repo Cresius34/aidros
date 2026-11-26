@@ -1,6 +1,6 @@
 package aidros
 
-// jean_conv.go — la conversation UNIQUE et sans fin du mode Jean. Choisir le mode
+// aidros_conv.go — la conversation UNIQUE et sans fin du mode Jean. Choisir le mode
 // Jean rouvre toujours ce même fil (id fixe), jamais une conversation neuve : le
 // compactage (mémoire longue) le garde léger, le journal garde tout le reste.
 //
