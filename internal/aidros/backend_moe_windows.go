@@ -6,7 +6,7 @@ package aidros
 //
 // La release d'aidros ne publie pas de binaire Windows du moteur (le pack
 // moeEngineAsset est un binaire Linux ELF) : le moteur est compilé sur place
-// depuis les sources du paquet, auquel ajean a appliqué le patch remote-drop
+// depuis les sources du paquet, auquel aidros a appliqué le patch remote-drop
 // (moeApplyPatch — le patch voyage dans le pack Linux, qui le distribue
 // appliqué). Prérequis : le toolkit CUDA (nvcc), Visual Studio Build Tools
 // (cl.exe), CMake et Ninja.

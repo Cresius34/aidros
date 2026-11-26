@@ -10,7 +10,7 @@ import (
 // normal (newPresetSeed). Comme applyPresetFile remplace TOUTE la config et que
 // preservedKeys ne contient pas PORT, basculer sur un preset distant effaçait le
 // port du moteur. (Depuis la 0.20 le moteur lui-même n'est plus un réglage : BIN
-// n'existe plus, c'est le llama.cpp livré avec AJEAN.)
+// n'existe plus, c'est le llama.cpp livré avec Aidros.)
 
 // saveExternalPreset enregistre un preset externe comme le fait
 // handlePresetExternalSave à la création.

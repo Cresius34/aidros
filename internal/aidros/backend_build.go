@@ -331,7 +331,7 @@ func buildPlanFor(force string) buildPlan {
 		// L'UI web embarquée de llama-server exige npm (ou un téléchargement
 		// d'assets pré-compilés depuis HuggingFace) pour générer un service-worker
 		// PWA — une dépendance lourde qui casse le build sur une machine sans node.
-		// ajean fournit sa propre UI, donc on la désactive : build plus rapide et
+		// aidros fournit sa propre UI, donc on la désactive : build plus rapide et
 		// sans dépendance réseau/npm. BUILD_UI=OFF coupe npm ; USE_PREBUILT_UI=OFF
 		// coupe le téléchargement d'assets pré-compilés depuis HuggingFace (qui
 		// échoue sur un réseau restreint et fait planter l'embed). Sur un checkout
@@ -365,7 +365,7 @@ func buildPlanFor(force string) buildPlan {
 		// casse l'édition de liens (LNK2001 « symbole externe non résolu __ » → LNK1120).
 		// Le lien casse llama-server.exe alors que tout le reste compile (issue #72 :
 		// build KO sur RTX 5060 Ti/A5000 et RTX 5090 le jour où master était cassé,
-		// corrigé 8 h plus tard en amont par la PR #28763). Comme ajean suit master en
+		// corrigé 8 h plus tard en amont par la PR #28763). Comme aidros suit master en
 		// continu, on se protège de cette classe de casse transitoire : le PCH n'est
 		// qu'une optimisation de temps de compilation, le couper ne change ni les
 		// artefacts ni le lien, mais supprime le symbole que MSVC mal-exporte.

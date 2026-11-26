@@ -8,7 +8,7 @@ import (
 
 // backend_loadflags.go — aide à la migration des anciens drapeaux de chargement
 // mémoire de llama.cpp. Les versions récentes ont REMPLACÉ --mlock / --no-mmap
-// par --load-mode ; AJEAN traduit déjà au lancement (voir reconcileLoadMode),
+// par --load-mode ; Aidros traduit déjà au lancement (voir reconcileLoadMode),
 // donc le serveur démarre toujours. Ce fichier ajoute le volet VISIBLE : détecter
 // qu'une config porte encore les anciens drapeaux sur un moteur qui attend la
 // nouvelle syntaxe, et proposer un bouton pour nettoyer la config / le preset.

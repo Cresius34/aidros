@@ -13,7 +13,7 @@ package aidros
 //     paquet figé, puis lance l'installeur du moteur en mode automatique en lui
 //     imposant NOTRE binaire (--prebuilt) ; il télécharge le modèle depuis
 //     Hugging Face à des révisions figées et le prépare ;
-//  2. ajean écrit un preset ENGINE=moe et l'active ;
+//  2. aidros écrit un preset ENGINE=moe et l'active ;
 //  3. `aidros serve` (unité ajean-engine) lance le serveur du moteur au lieu de
 //     llama-server, avec les réglages validés sur notre matériel (serveMoe).
 //
@@ -739,7 +739,7 @@ func moeRunInstall(req moeInstallReq) {
 		return
 	}
 
-	// 3. le preset ajean, puis bascule dessus
+	// 3. le preset aidros, puis bascule dessus
 	name := moePresetName(req.Family, q.ID)
 	preset := filepath.Join(presetsDir(), name+".env")
 	body := strings.Join([]string{
@@ -832,7 +832,7 @@ func moeFindConfig(quant string) (string, error) {
 //     génération, sans le coût fixe du chemin par blocs : ~40 % plus rapide pris
 //     isolément (le gain sur le temps total dépend de la part de ces ajouts) ;
 //   - --prompt-cache-root 256 : point de reprise posé à la fin du prompt système
-//     (défaut 2048, jamais atteint par ajean) : une nouvelle conversation
+//     (défaut 2048, jamais atteint par aidros) : une nouvelle conversation
 //     démarre en ~0,3 s au lieu de 4-5 s.
 var moeTuning = map[string]string{
 	"--prefill":           "16384",
@@ -891,7 +891,7 @@ func hasArg(args []string, flag string) bool {
 }
 
 // moeBuildConfig lit la config de l'installeur et y applique les réglages
-// d'ajean. Pure (testable) : ne lance rien.
+// d'aidros. Pure (testable) : ne lance rien.
 func moeBuildConfig(base map[string]any, cfg map[string]string, apiKey string) (map[string]any, error) {
 	raw, _ := json.Marshal(base)
 	var out map[string]any
@@ -952,7 +952,7 @@ func moeBuildConfig(base map[string]any, cfg map[string]string, apiKey string) (
 		args = setArg(args, "--vram-reserve-mib", strconv.Itoa(mib))
 	}
 	// Mode « peu de RAM » : l'installeur écrit --mmap-experts / --resident-experts.
-	// ajean applique à la place la variante mesurée avec la carte d'aide : le pack
+	// aidros applique à la place la variante mesurée avec la carte d'aide : le pack
 	// experts.bin mappé tel quel (STRATA_ARENA_MMAP, le système garde en cache ce
 	// que la RAM permet), sans part PCIe (le mappage n'en donne pas l'adresse GPU).
 	// Le moteur écrit experts.bin lui-même au premier démarrage s'il manque ;
@@ -1368,7 +1368,7 @@ func moeEffectiveCtx(cfg map[string]string, ctx int) int {
 
 // moeDisplayReserve : VRAM à laisser libre sur la carte principale (MOE_VRAM_RESERVE,
 // en Mio), pour l'écran et les applications du bureau quand cette carte gère
-// aussi l'affichage (#147). 0 = aucune réserve imposée par ajean.
+// aussi l'affichage (#147). 0 = aucune réserve imposée par aidros.
 func moeDisplayReserve(cfg map[string]string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(cfg["MOE_VRAM_RESERVE"]))
 	if err != nil || n <= 0 {

@@ -288,7 +288,7 @@ func moeStrataBuildConfig(base map[string]any, c map[string]string, key string) 
 		delete(out, "api_key")
 	}
 	out["log"] = filepath.Join(moeHome(), "logs", "strata-"+c["MOE_BACKEND"]+".log")
-	delete(out, "mcp_servers") // tools are supplied by Ajean in the OpenAI request
+	delete(out, "mcp_servers") // tools are supplied by Aidros in the OpenAI request
 	delete(out, "images")      // no unrelated image generator is installed or started
 	return out, nil
 }

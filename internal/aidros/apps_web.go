@@ -4,7 +4,7 @@ package aidros
 //
 // L'app tourne dans une iframe sandbox SANS origine (srcdoc construit par la
 // page) : elle ne peut appeler aucune de ces routes elle-même. C'est la page
-// AJEAN qui relaie ses demandes (ajean.scripts.run, storage, ai) en précisant
+// Aidros qui relaie ses demandes (ajean.scripts.run, storage, ai) en précisant
 // l'id de l'app ouverte ; une app ne peut donc lancer que les scripts de son
 // propre dossier, avec une entrée JSON passée sur stdin.
 

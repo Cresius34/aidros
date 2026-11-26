@@ -1,4 +1,4 @@
-// ajean — single-binary LLM server manager + web UI for llama.cpp deployments.
+// aidros — single-binary LLM server manager + web UI for llama.cpp deployments.
 // Point d'entrée réel : Main(), appelé par cmd/aidros (les métadonnées Windows
 // .syso/go:generate vivent là-bas, dans le dossier du package main).
 package aidros

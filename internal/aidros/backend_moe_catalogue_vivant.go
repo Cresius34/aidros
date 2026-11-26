@@ -3,7 +3,7 @@ package aidros
 // Ce fichier lit le CATALOGUE VIVANT du moteur au lieu de le recopier.
 //
 // Pourquoi. `moeFamilies` / `moeQuants` (backend_moe.go) sont une copie à la main de
-// la table MODELS de setup.py. Mesuré le 31/10/2026 : Ajean propose 2 familles et
+// la table MODELS de setup.py. Mesuré le 31/10/2026 : Aidros propose 2 familles et
 // 4 quantifications, alors que le moteur posé sur ce poste en connaît 8 et 19, avec
 // pour chacune ses coûts réels et un avis calibré sur cette machine. Chaque taille
 // ajoutée en amont oblige à reécrire Go et à recompiler.
@@ -40,7 +40,7 @@ import (
 
 // strataCatalogueTTL : le catalogue ne change qu'en changeant de moteur. Une minute
 // suffit pour ne pas relancer un python à chaque ouverture du panneau, et reste
-// courtsi l'humain installe un autre moteur sans relancer Ajean.
+// courtsi l'humain installe un autre moteur sans relancer Aidros.
 const strataCatalogueTTL = 90 * time.Second
 
 // strataCatalogueTimeout : setup.py est importe, donc l'importer = lire ses tables.

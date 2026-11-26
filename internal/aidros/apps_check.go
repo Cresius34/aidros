@@ -32,7 +32,7 @@ import (
 )
 
 // appKitCSS : styles de base injectés avant le CSS de l'app (même kit pour
-// l'ouverture dans AJEAN et pour la vérification).
+// l'ouverture dans Aidros et pour la vérification).
 const appKitCSS = `:root{--bg:#fff;--fg:#111;--muted:#6b6b6b;--line:#e6e6e6;--card:#f6f6f6;--accent:#111;--accent-fg:#fff;color-scheme:light}
 :root[data-theme=dark]{--bg:#0b0b0c;--fg:#f2f2f4;--muted:#a0a0a8;--line:#2a2a2e;--card:#18181a;--accent:#f5f5f5;--accent-fg:#111;color-scheme:dark}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -123,7 +123,7 @@ func appJSSyntax(js string) string {
 
 // ---------- rendu headless ----------
 
-// Pont de la vérification : même API que dans AJEAN, transport HTTP vers le
+// Pont de la vérification : même API que dans Aidros, transport HTTP vers le
 // serveur local temporaire (au lieu du MessageChannel de la page).
 const appCheckBridgeJS = `(function(){
   window.__errs=[];
@@ -149,7 +149,7 @@ const appCheckBridgeJS = `(function(){
 
 func appCheckDoc(m *AppMeta, n int, c *AppCode) string {
 	meta, _ := json.Marshal(map[string]any{"id": m.ID, "name": m.Name, "version": n})
-	// Même fermeture réseau que dans AJEAN (seul /call, le pont, est permis) :
+	// Même fermeture réseau que dans Aidros (seul /call, le pont, est permis) :
 	// une app qui marcherait ici grâce au réseau ne marcherait pas une fois ouverte.
 	csp := "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'self'; form-action 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'"
 	return `<!doctype html><html data-theme="light"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="` + csp + `"><meta name="viewport" content="width=device-width,initial-scale=1">` +

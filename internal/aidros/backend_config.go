@@ -18,7 +18,7 @@ import (
 func readAPIKey() string { return getStr(bkState, "api_key") }
 
 // authHeader sets the Authorization: Bearer header on req when an API key is
-// configured, so AJEAN's own internal calls (chat/web/bench/test) authenticate
+// configured, so Aidros's own internal calls (chat/web/bench/test) authenticate
 // against a protected llama-server. No-op when no key is set.
 func authHeader(req *http.Request) {
 	if k := readAPIKey(); k != "" {
@@ -57,9 +57,9 @@ func maskAPIKey(k string) string {
 // internet, le serveur exige alors « Authorization: Bearer <clé> » à chaque
 // appel.
 //
-//	ajean set-api-key <clé>     définit la clé
-//	ajean set-api-key           génère une clé aléatoire
-//	ajean set-api-key ""        supprime la protection
+//	aidros set-api-key <clé>    définit la clé
+//	aidros set-api-key          génère une clé aléatoire
+//	aidros set-api-key ""       supprime la protection
 func cmdSetAPIKey(args []string) error {
 	var key string
 	switch {

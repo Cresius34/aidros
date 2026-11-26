@@ -35,7 +35,7 @@ func TestPreflightStillGuardsLocalPresets(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "MODEL non défini") {
 		t.Fatalf("un preset local sans MODEL doit rester refusé, obtenu %v", err)
 	}
-	// Le moteur, lui, n'est plus exigé par le pré-vol : il est livré avec AJEAN
+	// Le moteur, lui, n'est plus exigé par le pré-vol : il est livré avec Aidros
 	// et le service l'installe s'il manque. Seul le modèle reste à vérifier.
 	setConfig(t, "MODEL=Qwen3.gguf\n")
 	if err := preflightEngine(); err == nil || !strings.Contains(err.Error(), "modèle introuvable") {

@@ -7,9 +7,9 @@ package aidros
 // texte défile dans le terminal, seules la saisie et la ligne d'état sont
 // redessinées.
 //
-//	ajean chat                    session interactive
-//	ajean chat "question"         session interactive, premier message envoyé
-//	ajean chat -p "question"      une réponse puis sortie (scripts)
+//	aidros chat                     session interactive
+//	aidros chat "question"          session interactive, premier message envoyé
+//	aidros chat -p "question"     une réponse puis sortie (scripts)
 //	echo texte | aidros chat "…"   idem, l'entrée standard est ajoutée au message
 
 import (
@@ -105,7 +105,7 @@ func cmdChat(args []string) error {
 		}
 	}
 	first = strings.TrimSpace(strings.Join(rest, " "))
-	// Entrée redirigée (echo … | ajean chat) : son contenu rejoint le message et
+	// Entrée redirigée (echo … | aidros chat) : son contenu rejoint le message et
 	// on passe en réponse unique, faute de clavier pour la suite.
 	// Sortie redirigée (aidros chat "…" > fichier) : pas d'interface, juste la réponse.
 	if !stdoutIsTerminal() && first != "" {

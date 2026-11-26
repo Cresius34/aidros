@@ -1,6 +1,6 @@
 package main
 
-// Lit dans la base bolt d'une installation AJEAN ce que porte la clé "agent"
+// Lit dans la base bolt d'une installation Aidros ce que porte la clé "agent"
 // du seau "state" : c'est ce que agentEnabled() lit.
 //
 // Mesure visee : l'amont 0.20.1 retourne le defaut du mode agent (eteint ->

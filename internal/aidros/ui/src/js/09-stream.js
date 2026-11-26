@@ -1041,7 +1041,7 @@ setInterval(loadTelemetry, 3000);
 
 // Mode du chat (sélecteur à gauche du pied du composeur), réglage de l'appareil :
 //   project = chat complet (mémoire, projets, web) ;
-//   fast    = comme « ajean chat » (voir capsFromBody) ;
+//   fast    = comme « aidros chat » (voir capsFromBody) ;
 //   base    = modèle brut, sans agent ni outils (agent:false pour ce tour) ;
 //   jean    = assistant personnel, une conversation unique, mémoire propre (profil,
 //             fiches, journal), hors projets.

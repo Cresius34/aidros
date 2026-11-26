@@ -23,7 +23,7 @@ import (
 //	                 OpenAI sur cette machine (EXTERNAL=1 + SERVICE_CMD=…)
 //
 // Le service système reprend l'idée de la 0.19 (une ligne de commande, lancée
-// comme service, dont AJEAN utilise l'API) sans sa machinerie : la commande est
+// comme service, dont Aidros utilise l'API) sans sa machinerie : la commande est
 // lancée par le service moteur d'Aidros (ajean-engine → « aidros serve »), à la
 // place de llama-server. Démarrage avec la machine, relance en cas d'échec,
 // journal, boutons démarrer / arrêter : tout ce que ce service offre déjà sur

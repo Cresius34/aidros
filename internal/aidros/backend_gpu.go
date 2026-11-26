@@ -11,10 +11,10 @@ import (
 
 // backend_gpu.go — sélection du/des GPU utilisés par llama-server.
 //
-//	ajean gpu            liste les GPU et montre la sélection courante
-//	ajean gpu 1          n'utilise que le GPU d'index 1
-//	ajean gpu 0 1        utilise les GPU 0 et 1
-//	ajean gpu all        réinitialise (tous les GPU visibles)
+//	aidros gpu           liste les GPU et montre la sélection courante
+//	aidros gpu 1         n'utilise que le GPU d'index 1
+//	aidros gpu 0 1       utilise les GPU 0 et 1
+//	aidros gpu all       réinitialise (tous les GPU visibles)
 //
 // La sélection est stockée dans config.env sous CUDA_VISIBLE_DEVICES ; backend_serve.go
 // l'exporte (avec CUDA_DEVICE_ORDER=PCI_BUS_ID pour que les index correspondent
