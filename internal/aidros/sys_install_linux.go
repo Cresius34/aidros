@@ -69,8 +69,8 @@ WantedBy=multi-user.target
 func installServices(targetUser, ajeanHome string) error {
 	svc, exe := serviceName(), installedExePath()
 	units := map[string]string{
-		svc:        fmt.Sprintf(engineUnitTemplate, targetUser, ajeanHome, exe+" serve"),
-		uiUnitName: fmt.Sprintf(uiUnitTemplate, svc, targetUser, ajeanHome, exe+" web"),
+		svc:            fmt.Sprintf(engineUnitTemplate, targetUser, ajeanHome, exe+" serve"),
+		aidrosUnitName: fmt.Sprintf(uiUnitTemplate, svc, targetUser, ajeanHome, exe+" web"),
 	}
 	for name, body := range units {
 		path := "/etc/systemd/system/" + name + ".service"
@@ -95,16 +95,25 @@ func installServices(targetUser, ajeanHome string) error {
 // relancer sous nos pieds.
 func uninstallServices() {
 	svc := serviceName()
-	for _, name := range []string{uiUnitName, svc} {
+	// L'unité NEUVE et l'unité D'HIER : un poste installé avant la campagne du
+	// 26/11 porte « ajean-ui » gravé dans son fichier systemd. Ne chercher que le
+	// nom neuf laisserait une unité orpheline en place, démarrée à chaque boot,
+	// sans que personne ne la nomme plus.
+	noms := append([]string{aidrosUnitName, svc}, aidrosUnitNamesAvant()...)
+	for _, name := range noms {
 		_ = exec.Command("systemctl", "stop", name).Run()
 		_ = exec.Command("systemctl", "disable", name).Run()
 	}
-	for _, p := range []string{
+	chemins := []string{
 		"/etc/systemd/system/" + svc + ".service",
-		"/etc/systemd/system/" + uiUnitName + ".service",
+		"/etc/systemd/system/" + aidrosUnitName + ".service",
 		"/etc/sudoers.d/" + svc,
-		"/etc/sudoers.d/" + uiUnitName,
-	} {
+		"/etc/sudoers.d/" + aidrosUnitName,
+	}
+	for _, anc := range aidrosUnitNamesAvant() {
+		chemins = append(chemins, "/etc/systemd/system/"+anc+".service", "/etc/sudoers.d/"+anc)
+	}
+	for _, p := range chemins {
 		if err := os.Remove(p); err == nil {
 			fmt.Printf("  %s %s\n", green("✓"), p)
 		}

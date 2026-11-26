@@ -45,7 +45,7 @@ const launchdPlistTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 
 // unitArgs associe chaque service à la sous-commande qu'il exécute.
 func unitArgs() map[string]string {
-	return map[string]string{serviceName(): "serve", uiUnitName: "web"}
+	return map[string]string{serviceName(): "serve", aidrosUnitName: "web"}
 }
 
 func installServices(targetUser, ajeanHome string) error {
@@ -67,7 +67,10 @@ func installServices(targetUser, ajeanHome string) error {
 // AVANT le moteur : elle sait le redémarrer, l'ordre inverse pourrait le
 // relancer sous nos pieds.
 func uninstallServices() {
-	for _, name := range []string{uiUnitName, serviceName()} {
+	// L'unité NEUVE et celle D'HIER : un poste installé avant la campagne du 26/11
+	// porte un plist « ajean-ui » gravé sous son ancien nom. Ne chercher que le nom
+	// neuf laisserait le daemon en place, relancé à chaque ouverture de session.
+	for _, name := range append([]string{aidrosUnitName, serviceName()}, aidrosUnitNamesAvant()...) {
 		_ = exec.Command("launchctl", "unload", "-w", launchdPlistPath(name)).Run()
 		if err := os.Remove(launchdPlistPath(name)); err == nil {
 			fmt.Printf("  %s %s\n", green("✓"), launchdPlistPath(name))

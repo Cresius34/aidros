@@ -31,7 +31,7 @@ func TestErrorSignature(t *testing.T) {
 // la même erreur rencontrée plus tard le rappelle en une ligne.
 func TestAidrosFixesLoop(t *testing.T) {
 	testHome(t)
-	_ = os.MkdirAll(jeanDir(), 0o700)
+	_ = os.MkdirAll(aidrosDir(), 0o700)
 	failed := map[string]jeanFailure{}
 	bad := "exit: 127\n\nstderr:\nbash: python: command not found"
 	if out := jeanNoteBashResult(failed, "python script.py", bad); out != bad {
@@ -56,7 +56,7 @@ func TestAidrosFixesLoop(t *testing.T) {
 // rappelle rien ; le bloc ne part jamais au journal.
 func TestAidrosRecallByWords(t *testing.T) {
 	testHome(t)
-	_ = os.MkdirAll(jeanDir(), 0o700)
+	_ = os.MkdirAll(aidrosDir(), 0o700)
 	if _, err := JeanSave("sauvegarde-nas", "sauvegarder les photos sur le NAS", "1. monter le partage\n2. rsync -a photos/ /mnt/nas/photos"); err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,9 @@ package aidros
 // contexte que quand Jean l'ouvre avec jean_read. Un petit modèle oublie souvent
 // de chercher : voir que la fiche existe est ce qui lui fait penser à l'ouvrir.
 //
-// Une fiche = memory/_jean/fiche-<nom>.md (à plat, comme le reste : chiffrement
+// Une fiche = <dossier du mode>/fiche-<nom>.md, soit memory/_aidros aujourd'hui
+// et memory/_jean sur un poste qui n'a pas encore basculé (à plat, comme le
+// reste : chiffrement
 // et sauvegarde la prennent en charge). Format :
 //
 //	# <nom>
@@ -77,7 +79,7 @@ func parseFiche(name, s string) jeanFiche {
 
 // jeanFiches liste les fiches (sans le contenu si full=false), récentes d'abord.
 func jeanFiches(full bool) []jeanFiche {
-	ents, _ := os.ReadDir(jeanDir())
+	ents, _ := os.ReadDir(aidrosDir())
 	var out []jeanFiche
 	for _, e := range ents {
 		n := e.Name()
@@ -154,7 +156,7 @@ func jeanDeleteFiche(name string) error {
 	name = normFicheName(name)
 	jeanMu.Lock()
 	defer jeanMu.Unlock()
-	p := filepath.Join(jeanDir(), ficheFile(name))
+	p := filepath.Join(aidrosDir(), ficheFile(name))
 	if _, err := os.Stat(p); err != nil {
 		return fmt.Errorf("fiche « %s » introuvable", name)
 	}
@@ -167,6 +169,6 @@ func jeanDeleteFiche(name string) error {
 }
 
 func jeanFicheExists(name string) bool {
-	_, err := os.Stat(filepath.Join(jeanDir(), ficheFile(name)))
+	_, err := os.Stat(filepath.Join(aidrosDir(), ficheFile(name)))
 	return err == nil
 }

@@ -120,10 +120,11 @@ type scriptInfo struct {
 // Le dossier scripts N'EST PAS ici : l'IA y écrit et y exécute ses scripts
 // librement (avec write/bash). Sa durabilité vient seulement de sa séparation
 // d'avec le workspace jetable, pas d'un verrou.
-// La mémoire du mode Jean (memory/_jean) en fait partie : sinon bash/write/edit
+// La mémoire du mode (memory/_aidros, memory/_jean avant la bascule) en fait
+// partie : sinon bash/write/edit
 // la lisaient ou la modifiaient en contournant ses outils et leurs garde-fous.
 // Les apps (apps/) aussi : elles ne se touchent que par l'outil app.
-func toolOnlyDirs() []string { return []string{memoryDir(), jeanDir(), appsDir()} }
+func toolOnlyDirs() []string { return []string{memoryDir(), aidrosDir(), appsDir()} }
 
 // toolOnlyLabel donne le nom des outils à utiliser à la place d'un accès direct
 // (seule la mémoire est concernée aujourd'hui, voir toolOnlyDirs).

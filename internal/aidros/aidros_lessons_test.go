@@ -187,7 +187,7 @@ func TestAidrosFicheLife(t *testing.T) {
 	if out, err := JeanRead("procedure-03"); err != nil || !strings.Contains(out, "back in your list") {
 		t.Fatalf("retour d'archive : %q %v", out, err)
 	}
-	if _, err := os.Stat(filepath.Join(jeanDir(), ficheFile("procedure-03"))); err != nil {
+	if _, err := os.Stat(filepath.Join(aidrosDir(), ficheFile("procedure-03"))); err != nil {
 		t.Fatal("la fiche rouverte doit revenir dans la liste")
 	}
 }

@@ -233,7 +233,7 @@ func TestDisableMemEncryptionSurvitAuxValeursIllisibles(t *testing.T) {
 	if err := jeanWrite("usage-fiches.json", `{"x":1}`); err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := os.ReadFile(filepath.Join(jeanDir(), "usage-fiches.json"))
+	raw, _ := os.ReadFile(filepath.Join(aidrosDir(), "usage-fiches.json"))
 	if !looksEncrypted(raw) {
 		t.Fatal("usage-fiches.json devrait être chiffré")
 	}
@@ -252,7 +252,7 @@ func TestDisableMemEncryptionSurvitAuxValeursIllisibles(t *testing.T) {
 	if memEncActive() {
 		t.Fatal("le chiffrement devrait être désactivé")
 	}
-	b, _ := os.ReadFile(filepath.Join(jeanDir(), "usage-fiches.json"))
+	b, _ := os.ReadFile(filepath.Join(aidrosDir(), "usage-fiches.json"))
 	if string(b) != `{"x":1}` {
 		t.Fatalf("usage-fiches.json pas déchiffré : %q", b)
 	}

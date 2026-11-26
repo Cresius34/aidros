@@ -43,7 +43,26 @@ func jeanWorkspace() string {
 	return filepath.Join(filepath.Dir(ws), "jean-workspace")
 }
 
-func jeanScriptsDir() string { return filepath.Join(AjeanHome(), "jean-scripts") }
+// aidrosScriptsDir : le dossier de scripts du mode, sous le home. Il s'appelait
+// « jean-scripts » ; la paire est surveillée par TestPairesDeNomsMarque et
+// migrate_noms.go renomme le dossier au lancement.
+const (
+	aidrosScriptsNom    = "aidros-scripts"
+	jeanScriptsNomAvant = "jean-scripts"
+)
+
+// aidrosScriptsDir résout le dossier de scripts du mode. Comme aidrosDir, le
+// nom d'aujourd'hui gagne s'il existe, sinon celui d'hier : un poste qui n'a
+// pas encore basculé doit retrouver ses scripts, pas repartir d'un dossier vide.
+func aidrosScriptsDir() string {
+	nouveau := filepath.Join(AjeanHome(), aidrosScriptsNom)
+	if !isDir(nouveau) {
+		if ancien := filepath.Join(AjeanHome(), jeanScriptsNomAvant); isDir(ancien) {
+			return ancien
+		}
+	}
+	return nouveau
+}
 
 func spaceWorkspace(ctx context.Context) string {
 	if isAidrosSpace(ctx) {
@@ -55,7 +74,7 @@ func spaceWorkspace(ctx context.Context) string {
 // scriptsDirFor : dossier de scripts d'une tâche (Jean ou projets).
 func scriptsDirFor(jean bool) string {
 	if jean {
-		return jeanScriptsDir()
+		return aidrosScriptsDir()
 	}
 	return scriptsDir()
 }
@@ -67,7 +86,7 @@ func otherSpaceDirs(ctx context.Context) []string {
 	if isAidrosSpace(ctx) {
 		return []string{agentWorkspace(), scriptsDir()}
 	}
-	return []string{jeanWorkspace(), jeanScriptsDir()}
+	return []string{jeanWorkspace(), aidrosScriptsDir()}
 }
 
 func spaceExempt(path string) bool {
@@ -76,7 +95,7 @@ func spaceExempt(path string) bool {
 
 func spaceRefusal(ctx context.Context, d string) string {
 	if isAidrosSpace(ctx) {
-		return fmt.Sprintf("[refusé] %s appartient aux projets Aidros, pas au mode Jean. Travaille dans ton propre espace (%s, scripts dans %s).", d, jeanWorkspace(), jeanScriptsDir())
+		return fmt.Sprintf("[refusé] %s appartient aux projets Aidros, pas au mode Jean. Travaille dans ton propre espace (%s, scripts dans %s).", d, jeanWorkspace(), aidrosScriptsDir())
 	}
 	return fmt.Sprintf("[refusé] %s appartient au mode Jean, pas à ce projet.", d)
 }
@@ -102,7 +121,7 @@ func guardSpaceCommand(ctx context.Context, command string) string {
 	// projets, un « ../workspace » y menait tout droit sans citer le chemin
 	// absolu. Il n'en a pas besoin : son espace s'adresse en chemins absolus.
 	if isAidrosSpace(ctx) && hasParentRef(command) {
-		return fmt.Sprintf("[refusé] pas de « .. » dans tes commandes : utilise des chemins absolus dans ton espace (%s, scripts dans %s).", jeanWorkspace(), jeanScriptsDir())
+		return fmt.Sprintf("[refusé] pas de « .. » dans tes commandes : utilise des chemins absolus dans ton espace (%s, scripts dans %s).", jeanWorkspace(), aidrosScriptsDir())
 	}
 	up := strings.ToLower(normPath(filepath.Join(agentWorkspace(), "uploads")))
 	for _, d := range otherSpaceDirs(ctx) {

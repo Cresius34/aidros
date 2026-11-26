@@ -457,11 +457,11 @@ func jeanReflectScriptWrite(ctx context.Context, tool string, args map[string]an
 	// ça, le nom tombait dans le dossier de travail, l'écriture était refusée, et
 	// la fiche finissait par noter « script non copié, bash bloqué ».
 	if !strings.ContainsAny(f, `/\`) {
-		args["file"] = filepath.Join(jeanScriptsDir(), f)
+		args["file"] = filepath.Join(aidrosScriptsDir(), f)
 		f = args["file"].(string)
 	}
 	p := resolveSpacePath(ctx, f)
-	rel, err := filepath.Rel(jeanScriptsDir(), p)
+	rel, err := filepath.Rel(aidrosScriptsDir(), p)
 	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
 		return false
 	}
@@ -488,7 +488,7 @@ func jeanReflectReadFile(ctx context.Context, tool string, args map[string]any) 
 		return false
 	}
 	p := resolveSpacePath(ctx, m[1])
-	for _, root := range []string{jeanWorkspace(), jeanScriptsDir()} {
+	for _, root := range []string{jeanWorkspace(), aidrosScriptsDir()} {
 		if rel, err := filepath.Rel(root, p); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
 			return true
 		}
@@ -512,7 +512,7 @@ func jeanReflectCopyOK(ctx context.Context, cmd string) bool {
 		rel, err := filepath.Rel(root, p)
 		return err == nil && rel != "." && !strings.HasPrefix(rel, "..")
 	}
-	if !in(jeanWorkspace(), src) || !in(jeanScriptsDir(), dst) {
+	if !in(jeanWorkspace(), src) || !in(aidrosScriptsDir(), dst) {
 		return false
 	}
 	_, err := os.Stat(dst)

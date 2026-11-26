@@ -11,7 +11,7 @@ import (
 // actif : rien n'est touché.
 func TestScrubEncryptedResidue(t *testing.T) {
 	testHome(t)
-	dir := filepath.Join(projectsRoot(), "_jean")
+	dir := filepath.Join(projectsRoot(), aidrosDirName)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

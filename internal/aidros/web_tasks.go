@@ -49,7 +49,7 @@ func handleTasks(w http.ResponseWriter, r *http.Request) {
 		scripts = []scriptInfo{}
 	}
 	// Ceux du mode Jean, dans son propre dossier (cloisonné des projets).
-	jeanScripts, _ := listScriptsIn(jeanScriptsDir())
+	jeanScripts, _ := listScriptsIn(aidrosScriptsDir())
 	if jeanScripts == nil {
 		jeanScripts = []scriptInfo{}
 	}

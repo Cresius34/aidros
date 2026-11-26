@@ -427,7 +427,7 @@ func jeanMemoryDump() (string, error) {
 	}
 	// Ce qui existe vraiment dans son espace : une fiche qui cite un script
 	// disparu se repère sans outil (la consolidation n'a pas bash).
-	for _, d := range []struct{ label, dir string }{{"SCRIPTS FOLDER", jeanScriptsDir()}, {"WORKSPACE", jeanWorkspace()}} {
+	for _, d := range []struct{ label, dir string }{{"SCRIPTS FOLDER", aidrosScriptsDir()}, {"WORKSPACE", jeanWorkspace()}} {
 		ents, err := os.ReadDir(d.dir)
 		if err != nil {
 			continue
@@ -500,7 +500,7 @@ When done, reply with one short line saying what you changed (or just OK).`
 const jeanConsolidatedMark = ".consolidated"
 
 func jeanMarkConsolidated() {
-	p := filepath.Join(jeanDir(), jeanConsolidatedMark)
+	p := filepath.Join(aidrosDir(), jeanConsolidatedMark)
 	_ = os.WriteFile(p, nil, 0o600)
 	now := time.Now()
 	_ = os.Chtimes(p, now, now)
@@ -516,10 +516,10 @@ func jeanMemChangedSinceConsolidation() bool {
 // jeanMemTimes : la date de la dernière consolidation et celle du dernier
 // changement du profil, des leçons ou d'une fiche.
 func jeanMemTimes() (last, changed time.Time) {
-	if st, err := os.Stat(filepath.Join(jeanDir(), jeanConsolidatedMark)); err == nil {
+	if st, err := os.Stat(filepath.Join(aidrosDir(), jeanConsolidatedMark)); err == nil {
 		last = st.ModTime()
 	}
-	ents, _ := os.ReadDir(jeanDir())
+	ents, _ := os.ReadDir(aidrosDir())
 	for _, e := range ents {
 		n := e.Name()
 		if n != jeanProfileFile && n != jeanLessonsFile && !(strings.HasPrefix(n, jeanFichePrefix) && strings.HasSuffix(n, ".md")) {

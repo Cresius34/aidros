@@ -195,11 +195,11 @@ func TestAidrosFiches(t *testing.T) {
 // La mémoire de Jean est réservée à ses outils : ni bash, ni write/edit directs.
 func TestAidrosMemoryGuarded(t *testing.T) {
 	testHome(t)
-	if guardToolOnlyPath(filepath.Join(jeanDir(), "profile.md")) == "" {
-		t.Fatal("write/edit dans memory/_jean aurait dû être refusé")
+	if guardToolOnlyPath(filepath.Join(aidrosDir(), "profile.md")) == "" {
+		t.Fatal("write/edit dans le dossier mémoire du mode (" + aidrosDir() + ") aurait dû être refusé")
 	}
-	if guardToolOnlyCommand("cat "+filepath.Join(jeanDir(), "profile.md")) == "" {
-		t.Fatal("bash sur memory/_jean aurait dû être refusé")
+	if guardToolOnlyCommand("cat "+filepath.Join(aidrosDir(), "profile.md")) == "" {
+		t.Fatal("bash sur le dossier mémoire du mode (" + aidrosDir() + ") aurait dû être refusé")
 	}
 }
 

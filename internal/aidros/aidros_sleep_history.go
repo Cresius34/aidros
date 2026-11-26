@@ -30,12 +30,12 @@ type jeanSleepMeta struct {
 
 const jeanSleepMetaFile = "meta.json"
 
-func jeanSleepDir(id string) string { return filepath.Join(jeanDir(), jeanGuardDir, id) }
+func jeanSleepDir(id string) string { return filepath.Join(aidrosDir(), jeanGuardDir, id) }
 
 // jeanPruneSleepsLocked garde les jeanSleepKeep copies les plus récentes, et retire
 // l'ancienne copie unique (fichiers posés à plat avant cette version).
 func jeanPruneSleepsLocked() {
-	root := filepath.Join(jeanDir(), jeanGuardDir)
+	root := filepath.Join(aidrosDir(), jeanGuardDir)
 	ents, _ := os.ReadDir(root)
 	var ids []string
 	for _, e := range ents {
@@ -109,7 +109,7 @@ func jeanCurrentSnap() jeanMemSnap {
 	jeanMu.Lock()
 	defer jeanMu.Unlock()
 	snap := jeanMemSnap{}
-	ents, _ := os.ReadDir(jeanDir())
+	ents, _ := os.ReadDir(aidrosDir())
 	for _, e := range ents {
 		n := e.Name()
 		if e.IsDir() || !(n == jeanProfileFile || n == jeanLessonsFile || strings.HasPrefix(n, jeanFichePrefix) && strings.HasSuffix(n, ".md")) {
@@ -192,7 +192,7 @@ func jeanSnapDiff(before, after jeanMemSnap) []jeanFileChange {
 }
 
 func jeanSleepIDs() []string {
-	ents, _ := os.ReadDir(filepath.Join(jeanDir(), jeanGuardDir))
+	ents, _ := os.ReadDir(filepath.Join(aidrosDir(), jeanGuardDir))
 	var ids []string
 	for _, e := range ents {
 		if e.IsDir() {

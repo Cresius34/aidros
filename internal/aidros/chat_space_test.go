@@ -38,11 +38,11 @@ func TestAidrosSpaceIsolation(t *testing.T) {
 	if msg := guardSpacePath(jc, filepath.Join(agentWorkspace(), "uploads", "x.png")); msg != "" {
 		t.Fatalf("les pièces jointes doivent rester accessibles à Jean : %s", msg)
 	}
-	if msg := guardSpacePath(jc, filepath.Join(jeanScriptsDir(), "a.py")); msg != "" {
+	if msg := guardSpacePath(jc, filepath.Join(aidrosScriptsDir(), "a.py")); msg != "" {
 		t.Fatalf("Jean doit pouvoir écrire ses propres scripts : %s", msg)
 	}
 
-	if msg := guardSpacePath(bg, filepath.Join(jeanScriptsDir(), "a.py")); msg == "" {
+	if msg := guardSpacePath(bg, filepath.Join(aidrosScriptsDir(), "a.py")); msg == "" {
 		t.Fatal("un projet ne doit pas toucher aux scripts de Jean")
 	}
 	if msg := guardSpacePath(bg, projScript); msg != "" {

@@ -128,7 +128,7 @@ func jeanDeleteEntry(id string) error {
 	}
 	jeanMu.Lock()
 	defer jeanMu.Unlock()
-	ents, _ := os.ReadDir(jeanDir())
+	ents, _ := os.ReadDir(aidrosDir())
 	for _, e := range ents {
 		n := e.Name()
 		if e.IsDir() || !strings.HasPrefix(n, "journal-") || !strings.HasSuffix(n, ".md") {

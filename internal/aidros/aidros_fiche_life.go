@@ -80,7 +80,7 @@ func jeanReadOpt(name string, silent bool) (string, error) {
 	revived := false
 	if err == nil && s == "" && !silent {
 		if a, aerr := jeanRead(archiveFile(name)); aerr == nil && a != "" {
-			if os.Rename(filepath.Join(jeanDir(), archiveFile(name)), filepath.Join(jeanDir(), ficheFile(name))) == nil {
+			if os.Rename(filepath.Join(aidrosDir(), archiveFile(name)), filepath.Join(aidrosDir(), ficheFile(name))) == nil {
 				s, revived = a, true
 				jeanMemDirty.Store(true)
 				_ = jeanAppendLocked("fiche", fmt.Sprintf("Fiche « %s » ressortie des archives", name))
@@ -117,11 +117,11 @@ func jeanArchiveFiche(name string) error {
 	name = normFicheName(name)
 	jeanMu.Lock()
 	defer jeanMu.Unlock()
-	p := filepath.Join(jeanDir(), ficheFile(name))
+	p := filepath.Join(aidrosDir(), ficheFile(name))
 	if _, err := os.Stat(p); err != nil {
 		return fmt.Errorf("fiche « %s » introuvable", name)
 	}
-	if err := os.Rename(p, filepath.Join(jeanDir(), archiveFile(name))); err != nil {
+	if err := os.Rename(p, filepath.Join(aidrosDir(), archiveFile(name))); err != nil {
 		return err
 	}
 	_ = os.Remove(p + ".bak")
@@ -132,7 +132,7 @@ func jeanArchiveFiche(name string) error {
 
 // jeanArchivedFiches : les fiches archivées, contenu compris.
 func jeanArchivedFiches() []jeanFiche {
-	ents, _ := os.ReadDir(jeanDir())
+	ents, _ := os.ReadDir(aidrosDir())
 	var out []jeanFiche
 	for _, e := range ents {
 		n := e.Name()

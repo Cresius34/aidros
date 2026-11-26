@@ -19,7 +19,8 @@ package aidros
 // renvoyée par une recherche est comptée (recalls.md) ; une note souvent rappelée
 // sur plusieurs jours est signalée à l'IA comme candidate au profil.
 //
-// Rangé sous memory/_jean/ en fichiers .md : chiffrement, déchiffrement et
+// Rangé sous memory/_aidros/ en fichiers .md (memory/_jean/ avant la campagne du
+// 26/11, tant qu'un poste n'a pas basculé) : chiffrement, déchiffrement et
 // sauvegarde de la mémoire les prennent donc en charge sans code dédié.
 
 import (
@@ -38,7 +39,13 @@ import (
 )
 
 const (
-	jeanDirName         = "_jean"
+	// aidrosDirName est le dossier de mémoire du mode, sous memory/<projet>/.
+	// Il s'appelait « _jean » avant la campagne de renommage du 26/11 ; le nom
+	// d'avant reste à côté, sous le nom de jeanDirNomAvant, car c'est une VALEUR
+	// que chaque poste a déjà sur son disque. La paire est surveillée par
+	// TestPairesDeNomsMarque, et migrate_noms.go renomme le dossier au lancement.
+	aidrosDirName       = "_aidros"
+	jeanDirNomAvant     = "_jean"
 	jeanProfileFile     = "profile.md"
 	jeanRecallsFile     = "recalls.md"
 	jeanProfileMaxChars = 4000 // ~1000 tokens : le prix fixe du mode, à ne pas gonfler
@@ -57,11 +64,40 @@ var (
 	jeanHeadRe = regexp.MustCompile(`^## (\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?: [+-]\d{4})?) · ([a-z0-9]+)(?: · (\w+))?$`)
 )
 
-func jeanDir() string { return filepath.Join(projectsRoot(), jeanDirName) }
+// aidrosDir résout le dossier de mémoire du mode.
+//
+// Le nouveau nom gagne S'IL EXISTE ; sinon l'ancien, S'IL EXISTE ; sinon le
+// nouveau, qui sera créé à la première écriture. Ce n'est pas une préférence,
+// c'est le piège déjà réglé pour la base (dbPath, store.go:83) et pour le
+// dossier de repli (repli_dossier_aidros_test.go) : revenir les yeux fermés sur
+// un chemin qui n'existe pas encore, c'est un mode Jean qui redémarre la tête
+// vide — sans un bruit, sans un message. Ici rien ne se crée d'office, donc la
+// mémoire de la veille aurait simplement disparu de la lecture.
+//
+// Le cas « les deux existent » tranche en faveur du nouveau : migrate_noms.go
+// fusionne l'ancien dans le nouveau au lancement, et si cette fusion échoue à
+// moitié, le nouveau est quand même celui que le code écrit.
+func aidrosDir() string {
+	nouveau := filepath.Join(projectsRoot(), aidrosDirName)
+	if !isDir(nouveau) {
+		if ancien := filepath.Join(projectsRoot(), jeanDirNomAvant); isDir(ancien) {
+			return ancien
+		}
+	}
+	return nouveau
+}
+
+// estDossierMode dit si un slug de projet est en réalité le dossier du mode,
+// sous son nom d'aujourd'hui OU d'hier. Un poste installé avant la campagne a
+// pu enregistrer « _jean » comme projet : le refuser sous les deux noms évite
+// qu'on lise la mémoire du mode comme s'il s'agissait d'un projet.
+func estDossierMode(slug string) bool {
+	return slug == aidrosDirName || slug == jeanDirNomAvant
+}
 
 // jeanRead lit un fichier du dossier Jean (déchiffré si besoin). Absent = vide.
 func jeanRead(name string) (string, error) {
-	raw, err := os.ReadFile(filepath.Join(jeanDir(), name))
+	raw, err := os.ReadFile(filepath.Join(aidrosDir(), name))
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
 	}
@@ -81,13 +117,13 @@ func jeanWrite(name, content string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(jeanDir(), 0o755); err != nil {
+	if err := os.MkdirAll(aidrosDir(), 0o755); err != nil {
 		return err
 	}
 	if name == jeanProfileFile || name == jeanLessonsFile || strings.HasPrefix(name, jeanFichePrefix) {
 		jeanMemDirty.Store(true) // à consolider (aidros_consolidate.go)
 	}
-	return memWriteFileVerified(filepath.Join(jeanDir(), name), out, 0o600)
+	return memWriteFileVerified(filepath.Join(aidrosDir(), name), out, 0o600)
 }
 
 // ---- le profil ---------------------------------------------------------------
@@ -371,7 +407,7 @@ func parseAidrosJournal(s string) []jeanEntry {
 }
 
 func jeanJournalAll() []jeanEntry {
-	ents, _ := os.ReadDir(jeanDir())
+	ents, _ := os.ReadDir(aidrosDir())
 	var out []jeanEntry
 	for _, e := range ents {
 		n := e.Name()
@@ -383,7 +419,7 @@ func jeanJournalAll() []jeanEntry {
 			continue
 		}
 		jeanJournalCacheMu.Lock()
-		c, ok := jeanJournalCache[filepath.Join(jeanDir(), n)]
+		c, ok := jeanJournalCache[filepath.Join(aidrosDir(), n)]
 		jeanJournalCacheMu.Unlock()
 		if !ok || !c.mod.Equal(info.ModTime()) || c.size != info.Size() {
 			s, err := jeanRead(n)
@@ -392,7 +428,7 @@ func jeanJournalAll() []jeanEntry {
 			}
 			c = jeanJournalMonth{info.ModTime(), info.Size(), parseAidrosJournal(s)}
 			jeanJournalCacheMu.Lock()
-			jeanJournalCache[filepath.Join(jeanDir(), n)] = c
+			jeanJournalCache[filepath.Join(aidrosDir(), n)] = c
 			jeanJournalCacheMu.Unlock()
 		}
 		out = append(out, c.ents...)

@@ -13,9 +13,9 @@ func TestAidrosSleepWindowMissed(t *testing.T) {
 	testHome(t)
 	rememberUserTZ("Europe/Paris")
 	paris := loc("Europe/Paris")
-	_ = os.MkdirAll(jeanDir(), 0o700)
-	mark := filepath.Join(jeanDir(), jeanConsolidatedMark)
-	prof := filepath.Join(jeanDir(), jeanProfileFile)
+	_ = os.MkdirAll(aidrosDir(), 0o700)
+	mark := filepath.Join(aidrosDir(), jeanConsolidatedMark)
+	prof := filepath.Join(aidrosDir(), jeanProfileFile)
 	_ = os.WriteFile(mark, nil, 0o600)
 	_ = os.WriteFile(prof, []byte("- aime le thé\n"), 0o600)
 	at := func(d, h int) time.Time { return time.Date(2026, 10, d, h, 0, 0, 0, paris) }

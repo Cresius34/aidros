@@ -183,15 +183,15 @@ func TestAidrosBackgroundNotes(t *testing.T) {
 func TestAidrosReflectScriptWrite(t *testing.T) {
 	testHome(t)
 	ctx := withAidrosSpace(context.Background())
-	_ = os.MkdirAll(jeanScriptsDir(), 0o755)
-	_ = os.WriteFile(filepath.Join(jeanScriptsDir(), "ok.py"), []byte("print(1)"), 0o644)
+	_ = os.MkdirAll(aidrosScriptsDir(), 0o755)
+	_ = os.WriteFile(filepath.Join(aidrosScriptsDir(), "ok.py"), []byte("print(1)"), 0o644)
 	cases := []struct {
 		tool, file string
 		want       bool
 	}{
-		{"write", filepath.Join(jeanScriptsDir(), "nouveau.py"), true},
-		{"write", filepath.Join(jeanScriptsDir(), "ok.py"), false}, // écraser un script testé : non
-		{"edit", filepath.Join(jeanScriptsDir(), "ok.py"), false},
+		{"write", filepath.Join(aidrosScriptsDir(), "nouveau.py"), true},
+		{"write", filepath.Join(aidrosScriptsDir(), "ok.py"), false}, // écraser un script testé : non
+		{"edit", filepath.Join(aidrosScriptsDir(), "ok.py"), false},
 		{"write", filepath.Join(jeanWorkspace(), "x.py"), false},
 		{"bash", "", false},
 		{"write", "montage.py", true}, // nom nu : dans le dossier des scripts
@@ -217,8 +217,8 @@ func TestAidrosReflectReadFile(t *testing.T) {
 		// où elle a été renommée (21/11) — sans que le test le signale.
 		`type "` + dbPath() + `"`: false,
 		"python poster.py":        false,
-		`copy /Y "` + filepath.Join(ws, "poster.py") + `" "` + filepath.Join(jeanScriptsDir(), "poster.py") + `"`: true,
-		`copy "` + filepath.Join(jeanScriptsDir(), "a.py") + `" "` + filepath.Join(ws, "a.py") + `"`:              false,
+		`copy /Y "` + filepath.Join(ws, "poster.py") + `" "` + filepath.Join(aidrosScriptsDir(), "poster.py") + `"`: true,
+		`copy "` + filepath.Join(aidrosScriptsDir(), "a.py") + `" "` + filepath.Join(ws, "a.py") + `"`:              false,
 	} {
 		if got := jeanReflectReadFile(ctx, "bash", map[string]any{"command": cmd}); got != want {
 			t.Errorf("%q : %v, veut %v", cmd, got, want)

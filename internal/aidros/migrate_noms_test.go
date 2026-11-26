@@ -1,0 +1,285 @@
+package aidros
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// TestPairesDeNomsMarque surveille les PAIRES de constantes : chaque nom d'après
+// est écrit à côté de son nom d'avant, dans le même fichier. Si l'un bouge sans
+// l'autre, la migration du lancement devient muette — elle chercherait un nom
+// que plus personne n'écrit, ou poserait un nom que plus personne ne lit.
+//
+// Ce filet est là parce qu'un renommage à la main d'une seule des deux
+// constantes rougit rarement ailleurs : le code lit le nouveau nom, l'ancien ne
+// sert qu'aux postes déjà installés, donc sur CETTE machine (aucun _jean mesuré
+// le 26/11) aucun autre test ne s'en apercevrait.
+func TestPairesDeNomsMarque(t *testing.T) {
+	paires := []struct {
+		nouveau, avant, ou string
+	}{
+		{aidrosDirName, jeanDirNomAvant, "le dossier de mémoire du mode"},
+		{aidrosScriptsNom, jeanScriptsNomAvant, "le dossier de scripts du mode"},
+		{aidrosUnitName, ajeanUnitNameAvant, "l'unité de l'interface (pid, journal)"},
+		{nomBase, nomBaseAvant, "la base"},
+	}
+	for _, p := range paires {
+		if p.nouveau == "" || p.avant == "" {
+			t.Fatalf("%s : une des deux constantes est vide", p.ou)
+		}
+		if p.nouveau == p.avant {
+			t.Fatalf("%s : nouveau et ancien nom identiques (%q), la migration ne peut rien faire", p.ou, p.nouveau)
+		}
+	}
+	// Les valeurs sont figées ici exprès : un filet qui ne fait que comparer deux
+	// constantes entre elles ne voit pas qu'on les a toutes deux renommées.
+	if aidrosDirName != "_aidros" || jeanDirNomAvant != "_jean" {
+		t.Fatalf("dossier du mode : %q / %q", aidrosDirName, jeanDirNomAvant)
+	}
+	if aidrosScriptsNom != "aidros-scripts" || jeanScriptsNomAvant != "jean-scripts" {
+		t.Fatalf("scripts du mode : %q / %q", aidrosScriptsNom, jeanScriptsNomAvant)
+	}
+	if aidrosUnitName != "aidros-ui" || ajeanUnitNameAvant != "ajean-ui" {
+		t.Fatalf("unité de l'interface : %q / %q", aidrosUnitName, ajeanUnitNameAvant)
+	}
+}
+
+// TestMigrateNomsBase joue le geste sur la base, le fichier qui porte tout.
+func TestMigrateNomsBase(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("AJEAN_HOME", home)
+	ancien := filepath.Join(home, nomBaseAvant)
+	if err := os.WriteFile(ancien, []byte("la memoire"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n, err := migrateNomsMarque()
+	if err != nil {
+		t.Fatalf("migration : %v", err)
+	}
+	if n == 0 {
+		t.Fatal("rien n'a été renommé alors que la base s'appelle encore « " + nomBaseAvant + " »")
+	}
+	if isFile(ancien) {
+		t.Fatalf("l'ancien nom est resté en place : %s", ancien)
+	}
+	nouveau := filepath.Join(home, nomBase)
+	if !isFile(nouveau) {
+		t.Fatalf("le nouveau nom est absent : %s", nouveau)
+	}
+	if b, _ := os.ReadFile(nouveau); string(b) != "la memoire" {
+		t.Fatalf("le contenu a bougé : %q", b)
+	}
+	// Le marqueur de migration coupée ne doit pas survivre à une migration finie.
+	if isFile(filepath.Join(home, marqueurNomsMarque)) {
+		t.Fatal("le marqueur est resté : une migration achevée le retire")
+	}
+	// rejouable : relancer ne doit rien casser de plus.
+	if _, err := migrateNomsMarque(); err != nil {
+		t.Fatalf("seconde migration : %v", err)
+	}
+	if !isFile(nouveau) {
+		t.Fatal("la seconde passe a abîmé la base")
+	}
+}
+
+// TestMigrateNomsBaseCollision : les deux noms existent. Le nouveau GAGNE,
+// l'ancien est mis de côté, rien n'écrase rien.
+func TestMigrateNomsBaseCollision(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("AJEAN_HOME", home)
+	if err := os.WriteFile(filepath.Join(home, nomBaseAvant), []byte("ancien"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, nomBase), []byte("nouveau"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := migrateNomsMarque(); err != nil {
+		t.Fatalf("migration : %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, nomBase)); string(b) != "nouveau" {
+		t.Fatal("la cible a été écrasée par l'ancien nom")
+	}
+	cote := filepath.Join(home, nomBaseAvant+suffixeNomsAvant)
+	if !isFile(cote) {
+		t.Fatal("la source n'a pas été mise de côté : elle a disparu ou elle gêne encore")
+	}
+	if b, _ := os.ReadFile(cote); string(b) != "ancien" {
+		t.Fatal("la copie de côté a perdu son contenu")
+	}
+}
+
+// TestMigrateNomsDossierSansCollision : le cas courant chez un poste installé
+// d'avant — le dossier du mode n'existe que sous son nom d'hier. L'arbre entier
+// traverse, la source disparaît.
+func TestMigrateNomsDossierSansCollision(t *testing.T) {
+	testHome(t)
+	ancien := filepath.Join(projectsRoot(), jeanDirNomAvant)
+	nouveau := filepath.Join(projectsRoot(), aidrosDirName)
+	if err := os.MkdirAll(ancien, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ancien, "profile.md"), []byte("profil"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := migrateNomsMarque(); err != nil {
+		t.Fatalf("migration : %v", err)
+	}
+	if isDir(ancien) {
+		t.Fatal("l'ancien dossier est encore là alors qu'il n'y avait aucun conflit")
+	}
+	if b, _ := os.ReadFile(filepath.Join(nouveau, "profile.md")); string(b) != "profil" {
+		t.Fatal("la page n'a pas traversé le geste")
+	}
+}
+
+// TestMigrateNomsDossierFusion : memory/_jean et memory/_aidros existent tous
+// deux. La cible garde ses pages, la source est déplacée ou mise de côté, et
+// AUCUNE page n'est écrasée. C'est le cas qui pouvait faire perdre de la mémoire
+// sans le dire.
+//
+// ATTENTION, ce que le DESSEIN décide ici : une page en conflit est mise de côté
+// SOUS SON DOSSIER D'ORIGINE (profile.md → profile.md.avant-marque, resté sous
+// l'ancien nom). L'ancien dossier garde donc cette copie et N'EST PAS supprimé :
+// c'est voulu, rien ne se détruit et le reste est nommé, l'humain tranche. Un
+// filet qui exigerait le dossier vide après fusion accuserait le geste de ne pas
+// avoir détruit.
+func TestMigrateNomsDossierFusion(t *testing.T) {
+	testHome(t)
+	ancien := filepath.Join(projectsRoot(), jeanDirNomAvant)
+	nouveau := filepath.Join(projectsRoot(), aidrosDirName)
+	for _, f := range []struct{ dir, nom, val string }{
+		{ancien, "profile.md", "profil d'avant"},
+		{ancien, "fiche-outil.md", "fiche qui n'existe qu'en ancien"},
+		{nouveau, "profile.md", "profil d'apres"},
+	} {
+		if err := os.MkdirAll(f.dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(f.dir, f.nom), []byte(f.val), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := migrateNomsMarque(); err != nil {
+		t.Fatalf("migration : %v", err)
+	}
+	// La page en conflit : celle de la cible gagne, celle de la source est de côté,
+	// et les DEUX restent lisibles.
+	if b, _ := os.ReadFile(filepath.Join(nouveau, "profile.md")); string(b) != "profil d'apres" {
+		t.Fatal("la cible a perdu sa page")
+	}
+	if b, _ := os.ReadFile(filepath.Join(ancien, "profile.md"+suffixeNomsAvant)); string(b) != "profil d'avant" {
+		t.Fatal("la page en conflit a été écrasée au lieu d'être mise de côté")
+	}
+	// La page sans conflit traverse le geste.
+	if b, _ := os.ReadFile(filepath.Join(nouveau, "fiche-outil.md")); string(b) != "fiche qui n'existe qu'en ancien" {
+		t.Fatal("la page sans conflit n'a pas été déplacée vers le nouveau dossier")
+	}
+	// L'ancien dossier ne garde QUE la mise de côté : plus aucune page vivante.
+	restes, err := os.ReadDir(ancien)
+	if err != nil {
+		t.Fatalf("lecture de l'ancien dossier après fusion : %v", err)
+	}
+	for _, e := range restes {
+		if !strings.HasSuffix(e.Name(), suffixeNomsAvant) {
+			t.Fatalf("une page vivante est restée sous l'ancien nom : %s", e.Name())
+		}
+	}
+	// Et la lecture suit le nouveau nom, fusion ou pas.
+	if got := aidrosDir(); got != nouveau {
+		t.Fatalf("après fusion, la lecture doit suivre le nouveau nom : obtenu %q", got)
+	}
+}
+
+// TestAidrosDirAdmetAncienNom : la lecture du dossier du mode accepte les deux
+// noms, et l'ancien seulement tant que le nouveau n'existe pas. C'est le filet
+// qui empêche un mode Jean de redémarrer la tête vide sur un poste qui n'a pas
+// encore basculé — le même piège que dbPath pour la base (store.go:83).
+func TestAidrosDirAdmetAncienNom(t *testing.T) {
+	testHome(t)
+	ancien := filepath.Join(projectsRoot(), jeanDirNomAvant)
+	nouveau := filepath.Join(projectsRoot(), aidrosDirName)
+
+	// Rien n'existe : c'est le nouveau qui sera créé.
+	if got := aidrosDir(); got != nouveau {
+		t.Fatalf("dossier neuf attendu quand rien n'existe, obtenu %q", got)
+	}
+	// L'ancien existe seul : on LIT chez lui.
+	if err := os.MkdirAll(ancien, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := aidrosDir(); got != ancien {
+		t.Fatalf("l'ancien nom n'est plus admis à la lecture : obtenu %q", got)
+	}
+	// Les deux existent : le nouveau gagne.
+	if err := os.MkdirAll(nouveau, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := aidrosDir(); got != nouveau {
+		t.Fatalf("le nouveau nom ne gagne pas quand les deux existent : obtenu %q", got)
+	}
+}
+
+// TestAidrosScriptsDirAdmetAncienNom : même contrat pour le dossier de scripts.
+func TestAidrosScriptsDirAdmetAncienNom(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("AJEAN_HOME", home)
+	ancien := filepath.Join(home, jeanScriptsNomAvant)
+	nouveau := filepath.Join(home, aidrosScriptsNom)
+	if got := aidrosScriptsDir(); got != nouveau {
+		t.Fatalf("dossier neuf attendu quand rien n'existe, obtenu %q", got)
+	}
+	if err := os.MkdirAll(ancien, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := aidrosScriptsDir(); got != ancien {
+		t.Fatalf("l'ancien nom n'est plus admis : obtenu %q", got)
+	}
+	if err := os.MkdirAll(nouveau, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := aidrosScriptsDir(); got != nouveau {
+		t.Fatalf("le nouveau ne gagne pas : obtenu %q", got)
+	}
+}
+
+// TestEstDossierModeLesDeuxNoms : le dossier du mode n'est pas un projet, sous
+// son nom d'aujourd'hui comme sous celui d'hier. Un poste installé avant la
+// campagne a pu l'enregistrer sous « _jean ».
+func TestEstDossierModeLesDeuxNoms(t *testing.T) {
+	if !estDossierMode(jeanDirNomAvant) {
+		t.Fatal("« " + jeanDirNomAvant + " » n'est plus reconnu : un poste installé d'avant verrait la mémoire du mode comme un projet")
+	}
+	if !estDossierMode(aidrosDirName) {
+		t.Fatal("« " + aidrosDirName + " » n'est pas reconnu")
+	}
+	if estDossierMode("moe-aidros") {
+		t.Fatal("un vrai projet est pris pour le dossier du mode")
+	}
+}
+
+// TestMigrateNomsMarqueNeDetruitRien : contre-épreuve. Sur un home neuf, le
+// geste ne invente aucun fichier et ne rend aucune erreur.
+func TestMigrateNomsMarqueNeDetruitRien(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("AJEAN_HOME", home)
+	// Un fichier sans rapport, pour vérifier qu'il ressort intact.
+	témoin := filepath.Join(home, "devices.json")
+	if err := os.WriteFile(témoin, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n, err := migrateNomsMarque()
+	if err != nil {
+		t.Fatalf("le geste a rendu une erreur sur un home neuf : %v", err)
+	}
+	if n != 0 {
+		t.Fatalf("le geste a déplacé %d chose(s) qu'il ne fallait pas", n)
+	}
+	if !isFile(témoin) {
+		t.Fatal("un fichier sans rapport a disparu")
+	}
+	if isFile(filepath.Join(home, marqueurNomsMarque)) {
+		t.Fatal("le marqueur est resté après un tour propre")
+	}
+}

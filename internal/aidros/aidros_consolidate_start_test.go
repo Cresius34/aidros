@@ -11,7 +11,7 @@ import (
 // doit suffire à la programmer, sans échange avec Jean.
 func TestAidrosConsolidateArmAtStart(t *testing.T) {
 	testHome(t)
-	_ = os.MkdirAll(jeanDir(), 0o700)
+	_ = os.MkdirAll(aidrosDir(), 0o700)
 	stop := func() {
 		jeanReflect.mu.Lock()
 		if jeanConsolidateTimer.t != nil {
@@ -31,7 +31,7 @@ func TestAidrosConsolidateArmAtStart(t *testing.T) {
 	}
 
 	// Profil modifié après la dernière consolidation : programmée.
-	p := filepath.Join(jeanDir(), jeanProfileFile)
+	p := filepath.Join(aidrosDir(), jeanProfileFile)
 	if err := os.WriteFile(p, []byte("- aime le thé\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -480,7 +480,7 @@ func jeanEmbedLoad(file string) map[string][]float32 {
 
 // jeanJournalMonths : les mois du journal présents, du plus ancien au plus récent.
 func jeanJournalMonths() []string {
-	ents, _ := os.ReadDir(jeanDir())
+	ents, _ := os.ReadDir(aidrosDir())
 	var out []string
 	for _, e := range ents {
 		if n := e.Name(); !e.IsDir() && strings.HasPrefix(n, "journal-") && strings.HasSuffix(n, ".md") {

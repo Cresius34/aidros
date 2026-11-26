@@ -50,7 +50,7 @@ func cmdInstall(args []string) error {
 
 	fmt.Printf("Installation pour utilisateur %s\n", cyan(targetUser))
 	fmt.Printf("  AJEAN_HOME = %s\n", ajeanHome)
-	fmt.Printf("  services   = %s + %s\n", serviceName(), uiUnitName)
+	fmt.Printf("  services   = %s + %s\n", serviceName(), aidrosUnitName)
 
 	// 1. Arborescence + configuration de départ.
 	if err := provisionDataDir(); err != nil {

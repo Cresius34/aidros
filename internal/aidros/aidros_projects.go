@@ -99,7 +99,11 @@ func jeanResolveProject(q string) (Project, bool) {
 
 func jeanProjectMem(project, page string) string {
 	p, ok := jeanResolveProject(project)
-	if !ok || p.Slug == jeanDirName {
+	// Le dossier du mode n'est pas un projet, sous son nom d'aujourd'hui comme
+	// sous celui d'hier : un poste installé avant la campagne du 26/11 a pu
+	// l'enregistrer sous « _jean ». Le refuser sous un seul des deux noms
+	// laisserait lire la mémoire du mode comme s'il s'agissait d'un projet.
+	if !ok || estDossierMode(p.Slug) {
 		return "[erreur] projet introuvable : " + project + " (voir jean_projects)"
 	}
 	root := projectMemoryDir(p.Slug)

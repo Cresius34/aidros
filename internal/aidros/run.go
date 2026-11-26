@@ -55,6 +55,23 @@ func Main() {
 	// Nettoie un éventuel binaire .old laissé par une mise à jour Windows.
 	cleanupOldBinary()
 
+	// Renomme les fichiers et dossiers qui portent encore le nom d'avant (ordre de
+	// l'humain du 26/11 : « faire un renommage des ancienne version nominative vers
+	// la nouvelle au lancement de l'exe »). Placé ICI, après le placement
+	// d'AJEAN_HOME par initParallelProfile (parallel_profile.go:202) et avant la
+	// première ouverture de la base : le build portable passe par cette même ligne,
+	// mustExit n'interrompt que sur erreur. Une erreur de renommage se dit,
+	// l'application démarre quand même — les chemins de lecture admettent l'ancien
+	// nom (dbPath, aidrosDir).
+	if n, err := migrateNomsMarque(); n > 0 || err != nil {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "[marque] renommage au lancement : %v (l'application démarre malgré tout)\n", err)
+		}
+		if n > 0 {
+			fmt.Printf("[marque] %d fichier(s) ou dossier(s) ont quitté le nom d'avant\n", n)
+		}
+	}
+
 	args := os.Args[1:]
 	noArgs := len(args) == 0
 	cmd := "help"
@@ -294,7 +311,14 @@ func workspaceDir() string { return filepath.Join(AjeanHome(), "workspace") }
 func scriptsDir() string { return filepath.Join(AjeanHome(), "scripts") }
 
 // serviceName est le nom de l'unité qui exécute llama-server. Son pendant est
-// uiUnitName (« ajean-ui »), qui sert l'interface et le tunnel.
+// aidrosUnitName (« aidros-ui », « ajean-ui » avant la campagne du 26/11), qui
+// sert l'interface.
+//
+// Le nom de CE service reste « ajean-engine » : il se lit dans la variable
+// AJEAN_SERVICE, que les postes installés posent et que l'installateur écrit. Le
+// contrat est extérieur au dépôt, il ne se renomme pas ici (mesuré : AJEAN_HOME
+// et AJEAN_SERVICE n'existent dans le code qu'en VALEURS de chaînes passées à
+// os.Getenv, jamais en identifiants Go — run.go:249, :270, sys_install_unix.go:47).
 func serviceName() string {
 	if n := os.Getenv("AJEAN_SERVICE"); n != "" {
 		return n

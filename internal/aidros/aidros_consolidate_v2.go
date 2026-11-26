@@ -229,7 +229,7 @@ Also:
 func jeanRollback(snap jeanMemSnap) error {
 	jeanMu.Lock()
 	defer jeanMu.Unlock()
-	dir := jeanDir()
+	dir := aidrosDir()
 	ents, _ := os.ReadDir(dir)
 	for _, e := range ents {
 		n := e.Name()

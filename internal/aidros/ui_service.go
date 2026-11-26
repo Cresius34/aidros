@@ -12,9 +12,28 @@ import (
 	"time"
 )
 
-const uiUnitName = "ajean-ui"
+// aidrosUnitName est le nom de l'unité qui sert l'interface : une unité systemd
+// sous Linux, un fichier launchd sous macOS, et — hors systemd — le pid et le
+// journal du worker détaché sous le home (aidros-ui.pid, aidros-ui.log).
+// Il s'appelait « ajean-ui » ; la paire est surveillée par TestPairesDeNomsMarque,
+// et migrate_noms.go renomme le pid et le journal au lancement.
+//
+// LE NOM DE L'UNITÉ, SOUS LINUX/MACOS, N'EST PAS RENOMMÉ PAR LE CODE : une unité
+// systemd ou un plist installés s'appellent par le nom GRAVÉ dans le fichier au
+// moment de l'installation. Renommer la constante fait écrire le prochain
+// `install` sous le nom neuf ; uninstallServices retire l'unité NEUVE et
+// l'ancienne (voir sys_install_linux.go, sys_install_darwin.go), donc une pose
+// antérieure à la campagne ne laisse pas d'unité orpheline.
+const (
+	aidrosUnitName     = "aidros-ui"
+	ajeanUnitNameAvant = "ajean-ui"
+)
 
-func uiServiceName() string { return uiUnitName }
+// aidrosUnitNamesAvant : les anciens noms d'unité que le désinstallateur doit
+// encore aller chercher, un par poste installé avant la campagne du 26/11.
+func aidrosUnitNamesAvant() []string { return []string{ajeanUnitNameAvant} }
+
+func uiServiceName() string { return aidrosUnitName }
 
 // cmdUI pilote le service de l'INTERFACE (l'unité systemd « ajean-ui », ou le
 // worker détaché ailleurs). Il logeait dans relay_link.go parce que le tunnel y
@@ -46,8 +65,8 @@ func cmdUI(args []string) error {
 
 // uiPIDPath / uiLogPath : suivi du worker hors systemd (macOS, Windows), où
 // Aidros est une app de bureau lancée sans droits root.
-func uiPIDPath() string { return filepath.Join(AjeanHome(), uiUnitName+".pid") }
-func uiLogPath() string { return filepath.Join(AjeanHome(), uiUnitName+".log") }
+func uiPIDPath() string { return filepath.Join(AjeanHome(), aidrosUnitName+".pid") }
+func uiLogPath() string { return filepath.Join(AjeanHome(), aidrosUnitName+".log") }
 
 // uiServiceCtl pilote le service de l'interface (start/stop/restart). Sous
 // Linux c'est l'unité systemd ajean-ui (avec sudo non interactif si on n'est

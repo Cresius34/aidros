@@ -35,7 +35,7 @@ func jeanSnapMemory() jeanMemSnap {
 	jeanMu.Lock()
 	defer jeanMu.Unlock()
 	snap := jeanMemSnap{}
-	ents, _ := os.ReadDir(jeanDir())
+	ents, _ := os.ReadDir(aidrosDir())
 	for _, e := range ents {
 		n := e.Name()
 		if e.IsDir() || !(n == jeanProfileFile || n == jeanLessonsFile || strings.HasPrefix(n, jeanFichePrefix) && strings.HasSuffix(n, ".md")) {
@@ -48,7 +48,7 @@ func jeanSnapMemory() jeanMemSnap {
 	// Une copie DATÉE par sommeil, les jeanSleepKeep dernières gardées : la
 	// personne peut voir ce qu'un sommeil a changé et revenir avant lui.
 	id := time.Now().Format("20060102-150405")
-	dir := filepath.Join(jeanDir(), jeanGuardDir, id)
+	dir := filepath.Join(aidrosDir(), jeanGuardDir, id)
 	jeanLastSnapID = id
 	jeanPruneSleepsLocked()
 	if os.MkdirAll(dir, 0o755) == nil {
@@ -186,7 +186,7 @@ func jeanSnapCurrent() jeanMemSnap {
 	jeanMu.Lock()
 	defer jeanMu.Unlock()
 	snap := jeanMemSnap{}
-	ents, _ := os.ReadDir(jeanDir())
+	ents, _ := os.ReadDir(aidrosDir())
 	for _, e := range ents {
 		n := e.Name()
 		if e.IsDir() || !(n == jeanProfileFile || n == jeanLessonsFile || (strings.HasPrefix(n, jeanFichePrefix) || strings.HasPrefix(n, jeanArchivePrefix)) && strings.HasSuffix(n, ".md")) {
