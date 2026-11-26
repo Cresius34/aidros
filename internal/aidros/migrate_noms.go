@@ -80,6 +80,39 @@ func migrationsNomsMarque() []migrationNoms {
 		{depuis: ajeanUnitNameAvant + ".log", vers: aidrosUnitName + ".log", parent: home},
 		// Les scripts du mode.
 		{depuis: jeanScriptsNomAvant, vers: aidrosScriptsNom, dossier: true, parent: home},
+		// Les JOURNAUX du moteur, sur l'ordre du 26/11 : « même ajean-engine.log
+		// doit changer de nom à sa génération ». Ces deux noms sont écrits EN DUR
+		// par NOTRE code (web_engine_job.go, parallel_engine.go), ils ne dérivent
+		// pas de serviceName() : aucun contrat extérieur. Mesurés sur la machine du
+		// développement : 4 085 o pour l'un (queue relue = des lignes du JOB
+		// d'installation, pas du service), 18 334 019 o pour l'autre.
+		//
+		// ⚠ CE QUE ÇA DIVISE, mesuré et non supposé. Sur le build PORTABLE — celui
+		// qui sert ici et chez Bekka — un SEUL producteur de « ajean-engine.log » :
+		// serviceAction court-circuite sur parallelBuild() dès sa première ligne
+		// (sys_service_windows.go:77) et svcStart n'est appelé QUE depuis son switch
+		// (:86, :96) — donc il est couvert, même sans garde à lui. La génération
+		// passe alors par parallelEngineLogEcrire. La bascule y est totale.
+		//
+		// Sur un poste INSTALLÉ, « ajean-engine.log » a DEUX producteurs : le job
+		// d'installation et le service (sys_service_windows.go:44,
+		// serviceName()+".log" avec serviceName() = « ajean-engine »). Après ce
+		// geste, le job écrit sous le nom neuf et le service sous celui d'hier :
+		// le journal s'Y SÉPARERAIT en deux, jusqu'à la tranche « home et service »
+		// (AJEAN_SERVICE, où l'humain a dit « on reliera les postes à nouveau »).
+		//
+		// MESURE DE L'ÉTAT ICI, qui ne prouve PAS lequel écrivait : le fichier
+		// pesait 4 085 o / 10 lignes, et 10 lignes sur 10 citent un dossier
+		// %TEMP%\TestParallelProfile… — donc ce sont MES « go test » qui l'ont
+		// écrit, pas l'instance en service (le moteur est Strata, pas llama.cpp,
+		// et le service ne tourne pas sur ce poste). Le producteur d'un usage
+		// courant reste à mesurer chez l'installé : ce qui est prouvé ici, c'est
+		// que lcSaveLine écrivait bien ce nom, et que la génération ne l'écrit plus.
+		// Le renommage reste SÛR dans tous les cas : un journal tenu ouvert par un
+		// moteur qui tourne fait ÉCHOUER os.Rename, c'est annoncé, les deux noms
+		// restent, l'application démarre.
+		{depuis: ajeanEngineLogAvant, vers: aidrosEngineLogNom, parent: home},
+		{depuis: ajeanEngineTestLogAvant, vers: aidrosEngineTestLogNom, parent: home},
 		// La mémoire du mode : un dossier par projet (projectsRoot = home/memory).
 		{depuis: jeanDirNomAvant, vers: aidrosDirName, dossier: true, parent: projectsRoot()},
 	}

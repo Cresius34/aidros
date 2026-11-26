@@ -17,7 +17,25 @@ import (
 )
 
 // L'ENTÊTE du job vit en base ; ses LIGNES restent un fichier, écrit en append.
-func lcJobLogPath() string { return filepath.Join(AjeanHome(), "ajean-engine.log") }
+//
+// ⚠ DEUX CHEMINS, et c'est voulu. Écrire va sous le nom d'aujourd'hui ; LIRE
+// suit le patron de dbPath (le neuf s'il existe, sinon celui d'hier). La
+// migration du lancement renomme le fichier, mais un journal peut être tenu
+// ouvert par une instance qui tourne encore : le renommage échoue alors, et sans
+// cette tolérance le job afficherait un journal vide sur un poste qui vient de
+// basculer. Mesuré sur la machine du développement : ce fichier portait 4 085
+// o de lignes du JOB (les « impossible d'installer le moteur llama.cpp »), donc
+// c'est bien ici que le nom d'hier était écrit, pas dans le service.
+func lcJobLogPath() string {
+	_, lire := journalMoteurSous(aidrosEngineLogNom, ajeanEngineLogAvant)
+	return lire
+}
+
+// lcJobLogEcrire : le chemin d'ÉCRITURE, toujours le nom d'aujourd'hui.
+func lcJobLogEcrire() string {
+	ecrire, _ := journalMoteurSous(aidrosEngineLogNom, ajeanEngineLogAvant)
+	return ecrire
+}
 
 // lcPersisted est la forme sur disque : l'entête du job, sans les lignes.
 type lcPersisted struct {
@@ -55,8 +73,12 @@ func lcSave(force bool) {
 }
 
 // lcSaveLine ajoute une ligne au journal sur disque (append, pas de réécriture).
+// Écriture : le nom d'AUJOURD'HUI, même si l'ancien existe encore — c'est ça
+// « changer de nom à sa génération ». Un append sur le chemin de LECTURE
+// ferait survivre le nom d'hier indéfiniment sur tout poste où la migration
+// n'a pas mordu.
 func lcSaveLine(line string) {
-	f, err := os.OpenFile(lcJobLogPath(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	f, err := os.OpenFile(lcJobLogEcrire(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		return
 	}
@@ -65,7 +87,13 @@ func lcSaveLine(line string) {
 }
 
 // lcResetLog repart d'un journal vide au démarrage d'un nouveau job.
-func lcResetLog() { _ = os.Remove(lcJobLogPath()) }
+// Les DEUX noms : effacer un seul laisserait l'autre en vie, et lcRestore le
+// retrouverait (la tolérance de lecture, précisément) — l'erreur rouge ressusciterait.
+func lcResetLog() {
+	for _, p := range journalMoteurDesDeuxNoms(aidrosEngineLogNom, ajeanEngineLogAvant) {
+		_ = os.Remove(p)
+	}
+}
 
 // lcDismiss efface un job TERMINÉ (l'entête persistée + le journal + l'état en
 // mémoire). Sert au bouton « masquer » : sans ça, l'erreur en rouge d'une

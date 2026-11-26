@@ -26,6 +26,8 @@ func TestPairesDeNomsMarque(t *testing.T) {
 		{nomBase, nomBaseAvant, "la base"},
 		{aidrosWSNom, jeanWSNomAvant, "le dossier de travail du mode"},
 		{aidrosWSPrefix, jeanWSPrefixAvant, "le préfixe d'URL des pièces jointes"},
+		{aidrosEngineLogNom, ajeanEngineLogAvant, "le journal du moteur (job d'installation)"},
+		{aidrosEngineTestLogNom, ajeanEngineTestLogAvant, "le journal du moteur côté portable"},
 	}
 	for _, p := range paires {
 		if p.nouveau == "" || p.avant == "" {
@@ -55,6 +57,170 @@ func TestPairesDeNomsMarque(t *testing.T) {
 	// ne ferait pas rougit le Go, elle rendrait les pièces jointes muettes.
 	if aidrosWSPrefix != "aidros-workspace/" || jeanWSPrefixAvant != "jean-workspace/" {
 		t.Fatalf("préfixe d'URL des pièces jointes : %q / %q", aidrosWSPrefix, jeanWSPrefixAvant)
+	}
+	// Les journaux du moteur, figés eux aussi. Le nom d'hier y est pour une raison
+	// précise : ces fichiers existent SUR LE DISQUE des postes, par millions
+	// d'octets (18 334 019 o mesurés pour l'un). Changer le nom d'écriture sans
+	// la paire, c'est un journal qui repart de zéro en silence chez l'humain.
+	if aidrosEngineLogNom != "aidros-engine.log" || ajeanEngineLogAvant != "ajean-engine.log" {
+		t.Fatalf("journal du moteur : %q / %q", aidrosEngineLogNom, ajeanEngineLogAvant)
+	}
+	if aidrosEngineTestLogNom != "aidros-embedding-test.log" || ajeanEngineTestLogAvant != "ajean-embedding-test.log" {
+		t.Fatalf("journal du moteur portable : %q / %q", aidrosEngineTestLogNom, ajeanEngineTestLogAvant)
+	}
+}
+
+// TestMigrateNomsJournauxMoteur joue l'ordre du 26/11 (« même ajean-engine.log
+// doit changer de nom à sa génération ») sur les deux journaux, et SURTOUT sur
+// leurs lignes : un renommage qui casserait le contenu du journal serait pire
+// que pas de renommage du tout.
+func TestMigrateNomsJournauxMoteur(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("AJEAN_HOME", home)
+	ancien := filepath.Join(home, ajeanEngineLogAvant)
+	contenu := "nouvel essai (3/3) : le moteur ne démarre pas\n"
+	if err := os.WriteFile(ancien, []byte(contenu), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ancienTest := filepath.Join(home, ajeanEngineTestLogAvant)
+	if err := os.WriteFile(ancienTest, []byte("[strata] une ligne\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	n, err := migrateNomsMarque()
+	if err != nil {
+		t.Fatalf("migration : %v", err)
+	}
+	if n == 0 {
+		t.Fatal("rien n'a été renommé alors que les deux journaux portent le nom d'hier")
+	}
+	for _, p := range []struct{ nouveau, avant string }{
+		{filepath.Join(home, aidrosEngineLogNom), ancien},
+		{filepath.Join(home, aidrosEngineTestLogNom), ancienTest},
+	} {
+		if isFile(p.avant) {
+			t.Fatalf("l'ancien nom est resté en place : %s", p.avant)
+		}
+		if !isFile(p.nouveau) {
+			t.Fatalf("le nouveau nom est absent : %s", p.nouveau)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, aidrosEngineLogNom)); string(b) != contenu {
+		t.Fatalf("les lignes du journal ont bougé : %q", b)
+	}
+
+	// Et la GENERATION écrit bien sous le nom d'aujourd'hui, même dans un home
+	// qui n'a jamais rien eu : c'est le mot « génération » de l'ordre.
+	t.Setenv("AJEAN_HOME", home)
+	ecrire, lire := journalMoteurSous(aidrosEngineLogNom, ajeanEngineLogAvant)
+	if filepath.Base(ecrire) != aidrosEngineLogNom {
+		t.Fatalf("l'écriture ne se fait pas sous le nom d'aujourd'hui : %q", ecrire)
+	}
+	if filepath.Base(lire) != aidrosEngineLogNom {
+		t.Fatalf("le nom d'hier a été renommé, la lecture devrait avoir suivi : %q", lire)
+	}
+}
+
+// TestJournalMoteurGenerationEcritNeuf joue LE PRODUCTEUR, pas l'aide. L'ordre
+// du 26/11 dit « changer de nom À SA GÉNÉRATION » : la génération, c'est
+// lcSaveLine. Un filet sur journalMoteurSous seul laisserait rouvrir l'ancien
+// chemin dans lcSaveLine que personne ne regarderait — c'est exactement là
+// qu'était le nom d'hier.
+func TestJournalMoteurGenerationEcritNeuf(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("AJEAN_HOME", home)
+
+	// ⚠ LE POSTE JOUÉ EST CELUI D'AVANT LA BASCULE : le journal d'hier EST DÉJÀ LÀ.
+	// Mon premier filet ne le posait pas, et la morsure l'a démasqué : écrire sur
+	// le chemin de LECTURE, dans un home vide, rend le nom NEUF quand même (il n'y
+	// a rien à retrouver), donc le filet restait VERT sur un défaut réel. Un cas
+	// d'école ne prouve pas le cas qui arrive.
+	if err := os.WriteFile(filepath.Join(home, ajeanEngineLogAvant), []byte("les lignes d avant\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	lcSaveLine("nouvel essai (3/3) : le moteur ne démarre pas")
+
+	nouveau := filepath.Join(home, aidrosEngineLogNom)
+	if !isFile(nouveau) {
+		t.Fatalf("le journal généré ne porte pas le nom d'aujourd'hui (%s) : %q", aidrosEngineLogNom, nouveau)
+	}
+	// Ce n'est PAS la présence de l'ancien nom qui prouve le geste — on vient de le
+	// poser, il EST là. Ce qui le prouve, c'est OÙ la ligne neuve est tombée :
+	// l'ancien doit garder ses lignes d'avant, sans la mienne.
+	ancien := filepath.Join(home, ajeanEngineLogAvant)
+	if b, _ := os.ReadFile(ancien); strings.Contains(string(b), "nouvel essai (3/3)") {
+		t.Fatalf("la génération a écrit sous le nom d'hier : %s contient %q", ajeanEngineLogAvant, b)
+	}
+	b, err := os.ReadFile(nouveau)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "nouvel essai (3/3)") {
+		t.Fatalf("la ligne n'est pas dans le journal neuf : %q", b)
+	}
+
+	// lcResetLog doit racler les DEUX noms : effacer un seul laisse l'autre, et la
+	// tolérance de lecture le retrouve — l'erreur rouge ressuscite (issue #37).
+	if err := os.WriteFile(ancien, []byte("une erreur d avant\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lcResetLog()
+	for _, p := range []string{nouveau, ancien} {
+		if isFile(p) {
+			t.Fatalf("lcResetLog a laissé un journal derrière lui : %s", p)
+		}
+	}
+}
+
+// TestJournalPortableGenerationEcritNeuf : même geste pour le second nom, le
+// plus gros mesuré (18 334 019 o sur la machine du développement).
+func TestJournalPortableGenerationEcritNeuf(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("AJEAN_HOME", home)
+
+	ecrire, _ := journalMoteurSous(aidrosEngineTestLogNom, ajeanEngineTestLogAvant)
+	if filepath.Base(ecrire) != aidrosEngineTestLogNom {
+		t.Fatalf("le portable n'écrit pas sous le nom d'aujourd'hui : %q", ecrire)
+	}
+	// Le fichier préexiste sous le nom d'hier (un poste qui n'a pas basculé) :
+	// parallelEngineLogPath, qui sert à la LECTURE (le tail de /api/service/log),
+	// doit le retrouver.
+	ancien := filepath.Join(home, ajeanEngineTestLogAvant)
+	if err := os.WriteFile(ancien, []byte("[strata] [engine] une ligne\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := parallelEngineLogPath(); got != ancien {
+		t.Fatalf("la lecture du portable a abandonné l'ancien nom : obtenu %q, voulu %q", got, ancien)
+	}
+	if got := parallelEngineLogEcrire(); got != ecrire {
+		t.Fatalf("l'écriture du portable ne vise pas le nom neuf : obtenu %q, voulu %q", got, ecrire)
+	}
+}
+
+// TestJournalMoteurRelitAncienNom : le renommage peut ÉCHOUER (journal tenu
+// ouvert par une instance qui tourne encore, droits). La lecture doit alors
+// retrouver les lignes sous le nom d'hier — patron de dbPath, store.go:83.
+func TestJournalMoteurRelitAncienNom(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("AJEAN_HOME", home)
+	ancien := filepath.Join(home, ajeanEngineTestLogAvant)
+	if err := os.WriteFile(ancien, []byte("[strata] les lignes d avant\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ecrire, lire := journalMoteurSous(aidrosEngineTestLogNom, ajeanEngineTestLogAvant)
+	if filepath.Base(lire) != ajeanEngineTestLogAvant {
+		t.Fatalf("la lecture a abandonné l'ancien nom : obtenu %q, voulu %q", lire, ancien)
+	}
+	if filepath.Base(ecrire) != aidrosEngineTestLogNom {
+		t.Fatalf("l'écriture doit déjà viser le nom d'aujourd'hui : %q", ecrire)
+	}
+	// CONTRE-ÉPREUVE : posé sous le nom neuf, la lecture bascule sur le neuf.
+	if err := os.WriteFile(filepath.Join(home, aidrosEngineTestLogNom), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, lire = journalMoteurSous(aidrosEngineTestLogNom, ajeanEngineTestLogAvant); filepath.Base(lire) != aidrosEngineTestLogNom {
+		t.Fatalf("le nom d'aujourd'hui devrait gagner chez lui : %q", lire)
 	}
 }
 

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -26,7 +25,20 @@ var parallelEngine struct {
 	p       *parallelEngineProcess
 }
 
-func parallelEngineLogPath() string { return filepath.Join(AjeanHome(), "ajean-embedding-test.log") }
+// Le journal du moteur côté portable. Il s'appelait « ajean-embedding-test.log »
+// (ordre de l'humain du 26/11 : « même ajean-engine.log doit changer de nom à sa
+// génération »). Comme le journal du job d'installation, DEUX chemins : écrire
+// sous le nom d'aujourd'hui, lire le neuf sinon l'ancien. Mesuré sur la machine
+// du développement, ce fichier pesait 18 334 019 o : c'est le journal qui grossit.
+func parallelEngineLogEcrire() string {
+	ecrire, _ := journalMoteurSous(aidrosEngineTestLogNom, ajeanEngineTestLogAvant)
+	return ecrire
+}
+
+func parallelEngineLogPath() string {
+	_, lire := journalMoteurSous(aidrosEngineTestLogNom, ajeanEngineTestLogAvant)
+	return lire
+}
 
 func parallelEngineActive() bool {
 	parallelEngine.Lock()
@@ -93,7 +105,7 @@ func parallelServiceAction(action string) error {
 	if err != nil {
 		return err
 	}
-	log, err := os.OpenFile(parallelEngineLogPath(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	log, err := os.OpenFile(parallelEngineLogEcrire(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}

@@ -326,6 +326,58 @@ func serviceName() string {
 	return "ajean-engine"
 }
 
+// Les JOURNAUX du moteur. Ordre de l'humain du 26/11 : « même ajean-engine.log
+// doit changer de nom à sa génération ». Ces deux noms sont écrits EN DUR dans
+// NOTRE code et écrits par NOUS : ils ne dérivent pas de serviceName(), donc ils
+// ne portent AUCUN contrat extérieur — les renommer ne parle pas une langue que
+// les postes ne parleraient pas.
+//
+// Ce qui DERIVE de serviceName() (sys_service_windows.go:44/:53/:60,
+// sys_service_darwin.go:49/:161, sys_install_darwin.go:54) reste à son nom :
+// ces chemins-là suivent AJEAN_SERVICE, la variable que les postes installés
+// posent eux-mêmes. Les renommer, c'est la tranche « home et service », celle où
+// l'humain a dit « on reliera les postes à nouveau » — pas celle-ci.
+const (
+	aidrosEngineLogNom  = "aidros-engine.log"
+	ajeanEngineLogAvant = "ajean-engine.log"
+)
+
+const (
+	aidrosEngineTestLogNom  = "aidros-embedding-test.log"
+	ajeanEngineTestLogAvant = "ajean-embedding-test.log"
+)
+
+// journalMoteurSous rend DEUX chemins : celui d'ÉCRITURE — toujours le nom
+// d'aujourd'hui, c'est ça « changer de nom à sa génération » — et celui de
+// LECTURE, le neuf s'il existe, sinon celui d'hier. Patron de dbPath
+// (store.go:83) : un poste qui n'a pas encore basculé doit retrouver ses lignes,
+// pas repartir d'un journal vide. La migration du lancement renomme le fichier ;
+// si elle échoue (journal tenu ouvert par une instance qui tourne, droits), la
+// lecture retombe sur l'ancien et l'application démarre.
+func journalMoteurSous(nouveau, avant string) (ecrire, lire string) {
+	ecrire = filepath.Join(AjeanHome(), nouveau)
+	lire = ecrire
+	if !isFile(lire) {
+		if a := filepath.Join(AjeanHome(), avant); isFile(a) {
+			lire = a
+		}
+	}
+	return ecrire, lire
+}
+
+// journalMoteurDesDeuxNoms rend les DEUX chemins, pour les nettoyages :
+// lcResetLog, appelée par lcDismiss (le bouton « masquer ») et par le démarrage
+// d'un job. Effacer un seul nom laisserait l'autre en vie, et la tolérance de
+// lecture le retrouverait : c'est exactement l'issue #37 qui revenait — l'erreur
+// rouge d'une tentative ratée ressuscitée à chaque démarrage faute d'avoir
+// effacé un fichier de côté.
+func journalMoteurDesDeuxNoms(nouveau, avant string) []string {
+	return []string{
+		filepath.Join(AjeanHome(), nouveau),
+		filepath.Join(AjeanHome(), avant),
+	}
+}
+
 // Color helpers (ANSI). Disabled when stdout is not a TTY.
 // NO_COLOR (convention no-color.org) coupe les couleurs même dans un terminal.
 var colorOn = isTerminal() && os.Getenv("NO_COLOR") == ""
