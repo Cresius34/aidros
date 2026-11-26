@@ -44,12 +44,17 @@ func cmdInstall(args []string) error {
 		return fmt.Errorf("utilisateur '%s' introuvable: %w", targetUser, err)
 	}
 	ajeanHome := defaultAjeanHome()
-	if v := os.Getenv("AJEAN_HOME"); v != "" {
-		ajeanHome = v
+	// Les deux noms, dans l'ordre de AjeanHome() : un poste d'avant ne porte que celui
+	// d'hier, et l'installeur ne doit pas lui imposer une racine.
+	for _, cle := range []string{aidrosHomeEnv, ajeanHomeAvant} {
+		if v := os.Getenv(cle); v != "" {
+			ajeanHome = v
+			break
+		}
 	}
 
 	fmt.Printf("Installation pour utilisateur %s\n", cyan(targetUser))
-	fmt.Printf("  AJEAN_HOME = %s\n", ajeanHome)
+	fmt.Printf("  %s = %s\n", aidrosHomeEnv, ajeanHome)
 	fmt.Printf("  services   = %s + %s\n", serviceName(), aidrosUnitName)
 
 	// 1. Arborescence + configuration de départ.
@@ -69,11 +74,13 @@ func cmdInstall(args []string) error {
 	//     ici, best-effort (issue #28).
 	restoreconInstalledExe()
 
-	// 3. /etc/default/ajean, pour que les invocations root résolvent AJEAN_HOME.
+	// 3. /etc/default/aidros, pour que les invocations root résolvent la racine.
 	if err := os.MkdirAll("/etc/default", 0o755); err != nil {
 		return err
 	}
-	defaults := fmt.Sprintf("# Généré par aidros install — racine des données\nAJEAN_HOME=%s\n", ajeanHome)
+	// Le nom NEUF : c'est nous qui écrivons ce fichier. lireDefautSous relit les deux
+	// noms, un poste d'avant garde donc son fichier tel quel.
+	defaults := fmt.Sprintf("# Généré par aidros install — racine des données\n%s=%s\n", aidrosHomeEnv, ajeanHome)
 	if err := os.WriteFile("/etc/default/ajean", []byte(defaults), 0o644); err != nil {
 		return err
 	}
@@ -84,7 +91,7 @@ func cmdInstall(args []string) error {
 		return err
 	}
 
-	// 5. AJEAN_HOME appartient à l'utilisateur cible : les deux services et les
+	// 5. La racine des données appartient à l'utilisateur cible : les deux services et les
 	//    commandes qu'il tape doivent pouvoir écrire dans la base.
 	chown(ajeanHome, u)
 
@@ -170,7 +177,7 @@ func cmdUninstall(args []string) error {
 			fmt.Printf("  %s %s\n", green("✓"), p)
 		}
 	}
-	fmt.Println(dim("(données utilisateur conservées — supprime $AJEAN_HOME manuellement si tu veux purger)"))
+	fmt.Println(dim("(données utilisateur conservées — supprime $AIDROS_HOME manuellement si tu veux purger)"))
 	fmt.Println(green("[ok]") + " désinstallé")
 	return nil
 }

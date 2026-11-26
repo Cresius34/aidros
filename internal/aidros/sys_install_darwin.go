@@ -17,7 +17,7 @@ import (
 // Implémentation prudente, à valider sur une machine Apple.
 
 // launchdPlistTemplate — champs : Label, binaire, argument, UserName,
-// WorkingDirectory, AJEAN_HOME, StandardOutPath, StandardErrorPath.
+// WorkingDirectory, AIDROS_HOME et AJEAN_HOME, StandardOutPath, StandardErrorPath.
 // KeepAlive/SuccessfulExit=false ≈ Restart=on-failure ; RunAtLoad relance au
 // boot une fois chargé avec `-w`.
 const launchdPlistTemplate = `<?xml version="1.0" encoding="UTF-8"?>
@@ -33,7 +33,7 @@ const launchdPlistTemplate = `<?xml version="1.0" encoding="UTF-8"?>
   <key>UserName</key><string>%s</string>
   <key>WorkingDirectory</key><string>%s</string>
   <key>EnvironmentVariables</key>
-  <dict><key>AJEAN_HOME</key><string>%s</string></dict>
+  <dict><key>AIDROS_HOME</key><string>%s</string><key>AJEAN_HOME</key><string>%s</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key>
   <dict><key>SuccessfulExit</key><false/></dict>
@@ -52,8 +52,10 @@ func installServices(targetUser, ajeanHome string) error {
 	exe := installedExePath()
 	for name, arg := range unitArgs() {
 		logPath := filepath.Join(ajeanHome, name+".log")
+		// Les DEUX noms dans le dictionnaire : launchd pose l'environnement du service,
+		// et un poste d'avant a pu être installé sous le nom d'hier.
 		plist := fmt.Sprintf(launchdPlistTemplate,
-			launchdLabel(name), exe, arg, targetUser, ajeanHome, ajeanHome, logPath, logPath)
+			launchdLabel(name), exe, arg, targetUser, ajeanHome, ajeanHome, ajeanHome, logPath, logPath)
 		path := launchdPlistPath(name)
 		if err := os.WriteFile(path, []byte(plist), 0o644); err != nil {
 			return err

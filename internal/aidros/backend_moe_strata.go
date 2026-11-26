@@ -49,7 +49,17 @@ const strataControlVersion = "0.1.67"
 //
 //lint:ignore U1000 même raison que strataSourceVersion : le commit réellement téléchargé est celui du manifeste JSON (moe_windows_manifest.json:3, :8, :11, mesuré), la constante Go est là pour qu'un humain sache sur quel arbre l'installeur déplie.
 const strataSourceCommit = "d46f5f268f8ed797e83a5c63a69bffbd7a581cf6"
-const strataPathToken = "${AJEAN_HOME}/"
+
+// Le jeton qui remplace la racine des données dans les chemins d'un preset.
+// ⚠ Il est GRAVÉ SUR LE DISQUE, dans chaque preset .env portable posé par
+// l'installateur : le changer d'un seul coup rendrait chaque preset incapable de
+// retrouver son moteur, et migrate_noms.go ne migrate PAS les presets. Donc
+// strataEcritJeton pour ce qu'on écrit, strataLitJeton pour ce qu'on admet.
+const (
+	strataEcritJeton = "${AIDROS_HOME}/"
+	strataLitJeton   = "${AJEAN_HOME}/"
+	strataPathToken  = strataLitJeton
+)
 
 //go:embed moe_portable_install.ps1
 var strataInstallScript []byte
@@ -111,10 +121,14 @@ func strataPortableJSON(value any, encode bool) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			return strataPathToken + filepath.ToSlash(rel), nil
+			return strataEcritJeton + filepath.ToSlash(rel), nil
 		}
-		if !encode && strings.HasPrefix(v, strataPathToken) {
-			p := filepath.Join(AjeanHome(), filepath.FromSlash(strings.TrimPrefix(v, strataPathToken)))
+		if !encode && (strings.HasPrefix(v, strataLitJeton) || strings.HasPrefix(v, strataEcritJeton)) {
+			jeton := strataLitJeton
+			if strings.HasPrefix(v, strataEcritJeton) {
+				jeton = strataEcritJeton
+			}
+			p := filepath.Join(AjeanHome(), filepath.FromSlash(strings.TrimPrefix(v, jeton)))
 			if err := parallelWritablePath(p); err != nil {
 				return nil, err
 			}
@@ -456,10 +470,11 @@ func strataMillésimeDuMoteur(c map[string]string) (millésime, avis string) {
 }
 
 // strataMillésimePreset : le verdict affiché sur la ligne d'un preset MoE.
+// VERT  : le millésime que le preset demande, celui que le moteur posé déclare
 //
-//	VERT  : le millésime que le preset demande, celui que le moteur posé déclare
-//	        et celui qu'a épinglé CETTE application sont les trois mêmes.
-//	ROUGE : ils diffèrent, avec le nom de l'écart dans l'avis.
+//	et celui qu'a épinglé CETTE application sont les trois mêmes.
+//
+// ROUGE : ils diffèrent, avec le nom de l'écart dans l'avis.
 //
 // ⚠ CE QUE ROUGE NE VEUT PLUS DIRE, depuis que la garde du préflight est devenue
 // un avertissement (ordre du 21/11) : un preset rouge DÉMARRE QUAND MÊME. Rouge

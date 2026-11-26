@@ -247,8 +247,11 @@ Installation:
   serve                         entrypoint du service : exec llama-server (usage interne)
 
 Env:
-  AJEAN_HOME   racine des données (défaut : /etc/aidros, %%ProgramData%%\Aidros sous Windows ;
-               le nom « aidros » d'avant reste lu s'il existe déjà — ne pas perdre sa mémoire)
+  AIDROS_HOME  racine des données (défaut : /etc/aidros, %%ProgramData%%\Aidros sous Windows).
+               AJEAN_HOME, le nom d'avant, reste LU : c'est la variable que les postes
+               installés avant le 26/11 posent, et retirer ce nom effacerait leur mémoire.
+               ⚠ Les deux noms sont deux variables DISTINCTES qui peuvent coexister ; celle
+               qui gagne est AIDROS_HOME. Ne les pose pas à deux valeurs différentes.
   EDITOR       éditeur pour 'aidros edit' (défaut : nano, notepad sous Windows)
 `, Version)
 }
@@ -260,10 +263,36 @@ func mustExit(err error) {
 	}
 }
 
-// AjeanHome resolves the AJEAN data directory.
-// Précédence : $AJEAN_HOME → /etc/default/ajean (unix) → défaut plateforme.
+// Les deux noms de la variable qui dit où vivent les données. AIDROS_HOME est celui
+// d'aujourd'hui, écrit par NOUS partout où l'on pose ; AJEAN_HOME reste LU, car c'est
+// un CONTRAT EXTÉRIEUR : la variable est posée par l'humain lui-même (mesuré chez Bekka :
+// variable User ET Machine), et par les postes installés avant la campagne du 26/11. La
+// retirer rendrait chaque poste amnésique — sa racine, donc sa mémoire.
+//
+// ⚠ Le bloc d'environnement du noyau est INSENSIBLE À LA CASSE : « ajean_home » et
+// « AJEAN_HOME » sont la même entrée. Les deux ORTHOGRAPHES AIDROS_HOME et AJEAN_HOME
+// sont en revanche deux entrées DISTINCTES qui coexistent (mesuré le 26/11 : PowerShell
+// rend les deux valeurs l'une et l'autre). L'ordre ci-dessous décide donc CHEZ L'HUMAIN,
+// sur chaque plateforme : le neuf gagne, c'est le sens d'une bascule.
+const (
+	aidrosHomeEnv  = "AIDROS_HOME"
+	ajeanHomeAvant = "AJEAN_HOME"
+	// Le nom neuf du service moteur. Son nom d'avant se lit dans AJEAN_SERVICE, que les
+	// postes installés posent eux-mêmes et que l'installateur écrivait.
+	aidrosServiceEnv     = "AIDROS_SERVICE"
+	ajeanServiceAvant    = "AJEAN_SERVICE"
+	ajeanServiceNomAvant = "ajean-engine"
+)
+
+// AjeanHome resolves the data directory.
+// Précédence : $AIDROS_HOME → $AJEAN_HOME → /etc/default/aidros → /etc/default/ajean
+// (unix) → défaut plateforme. Les deux noms à chaque étage : un poste d'avant ne porte
+// que ceux-là, et rien ne le préviendrait qu'il vient de perdre sa racine.
 func AjeanHome() string {
-	if h := os.Getenv("AJEAN_HOME"); h != "" {
+	if h := os.Getenv(aidrosHomeEnv); h != "" {
+		return h
+	}
+	if h := os.Getenv(ajeanHomeAvant); h != "" {
 		return h
 	}
 	if h := readEtcDefault(); h != "" {
@@ -272,9 +301,24 @@ func AjeanHome() string {
 	return defaultAjeanHome()
 }
 
-// readEtcDefault parses /etc/default/ajean for AJEAN_HOME=<path>. Quiet on errors.
+// readEtcDefault lit la racine des données dans /etc/default/aidros, puis dans
+// /etc/default/ajean — le fichier que l'installeur d'avant écrivait. Quiet on errors.
+// Les DEUX fichiers et les DEUX clés : un poste installé d'avant ne porte que le nom
+// d'hier, et l'installeur d'aujourd'hui peut n'en toucher aucun des deux.
 func readEtcDefault() string {
-	b, err := os.ReadFile("/etc/default/ajean")
+	for _, chemin := range []string{"/etc/default/aidros", "/etc/default/ajean"} {
+		if h := lireDefautSous(chemin); h != "" {
+			return h
+		}
+	}
+	return ""
+}
+
+// lireDefautSous lit la racine des données dans un fichier, sous le nom neuf d'abord
+// puis sous celui d'hier : un fichier écrit par l'installeur d'avant ne porte que ce
+// dernier, et il n'a rien qui le lui dise.
+func lireDefautSous(chemin string) string {
+	b, err := os.ReadFile(chemin)
 	if err != nil {
 		return ""
 	}
@@ -284,7 +328,12 @@ func readEtcDefault() string {
 			continue
 		}
 		s = strings.TrimPrefix(s, "export ")
-		if k, v, ok := strings.Cut(s, "="); ok && strings.TrimSpace(k) == "AJEAN_HOME" {
+		k, v, ok := strings.Cut(s, "=")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		if k == aidrosHomeEnv || k == ajeanHomeAvant {
 			return strings.Trim(strings.TrimSpace(v), "\"'")
 		}
 	}
@@ -314,16 +363,26 @@ func scriptsDir() string { return filepath.Join(AjeanHome(), "scripts") }
 // aidrosUnitName (« aidros-ui », « ajean-ui » avant la campagne du 26/11), qui
 // sert l'interface.
 //
-// Le nom de CE service reste « ajean-engine » : il se lit dans la variable
-// AJEAN_SERVICE, que les postes installés posent et que l'installateur écrit. Le
-// contrat est extérieur au dépôt, il ne se renomme pas ici (mesuré : AJEAN_HOME
-// et AJEAN_SERVICE n'existent dans le code qu'en VALEURS de chaînes passées à
-// os.Getenv, jamais en identifiants Go — run.go:249, :270, sys_install_unix.go:47).
+// Le nom de CE service : « aidros-engine ». La variable qui le porte se lit sous les
+// DEUX noms, et le nom d'hier reste le repli — c'est le nom que les postes installés
+// avant la campagne posent eux-mêmes, et celui que leurs unités systemd, launchd et
+// Windows portent SUR LE DISQUE. Le retirer laisserait un poste installé sans service :
+// l'unité existerait, le binaire ne la nommerait plus.
+//
+// ⚠ Mesuré ce 26/11, la variable ne vit pas qu'en os.Getenv (mon commit du pont disait
+// le contraire, je l'avais recopié sans relire) : elle est aussi la CLÉ du fichier
+// /etc/default/*, la clé du dictionnaire EnvironmentVariables de la plist launchd, le
+// jeton ${AJEAN_HOME}/ gravé dans chaque preset .env portable, et une CLÉ DE CONFIG en
+// bbolt lue par migrate_019.go:265. Les surfaces que NOUS écrivons passent au nom neuf ;
+// celles que NOUS lisons admettent les deux ; la valeur d'avant en base reste lue.
 func serviceName() string {
-	if n := os.Getenv("AJEAN_SERVICE"); n != "" {
+	if n := os.Getenv(aidrosServiceEnv); n != "" {
 		return n
 	}
-	return "ajean-engine"
+	if n := os.Getenv(ajeanServiceAvant); n != "" {
+		return n
+	}
+	return ajeanServiceNomAvant
 }
 
 // Les JOURNAUX du moteur. Ordre de l'humain du 26/11 : « même ajean-engine.log
