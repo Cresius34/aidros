@@ -294,7 +294,7 @@ func (c *Conversation) snapshotForSession() *convArchive {
 		proj = activeProjectSlug()
 	}
 	if c.ID == jeanConvID {
-		proj = jeanTaskSlug // hors projets
+		proj = aidrosTaskSlug // hors projets
 	}
 	// SavedAt = horodatage de la DERNIÈRE ACTIVITÉ RÉELLE, pas du snapshot. Le
 	// dernier événement du journal porte le TS du dernier delta reçu : s'en servir
@@ -354,7 +354,7 @@ func (c *Conversation) upsertSessionMeta() {
 		m.Project = activeProjectSlug()
 	}
 	if c.ID == jeanConvID {
-		m.Project = jeanTaskSlug
+		m.Project = aidrosTaskSlug
 	}
 	m.SavedAt = time.Now().UnixMilli()
 	if n := len(c.Log); n > 0 && c.Log[n-1].TS > 0 {

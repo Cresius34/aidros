@@ -109,7 +109,7 @@ func listTasks() []Task {
 // cloisonnement vu par l'IA colle à celui de la mémoire réellement utilisée.
 func taskProject(t Task) string {
 	if t.Jean {
-		return jeanTaskSlug
+		return aidrosTaskSlug
 	}
 	p := strings.TrimSpace(t.Project)
 	if p == "" || !projectExists(p) {

@@ -28,6 +28,11 @@ func TestPairesDeNomsMarque(t *testing.T) {
 		{aidrosWSPrefix, jeanWSPrefixAvant, "le préfixe d'URL des pièces jointes"},
 		{aidrosEngineLogNom, ajeanEngineLogAvant, "le journal du moteur (job d'installation)"},
 		{aidrosEngineTestLogNom, ajeanEngineTestLogAvant, "le journal du moteur côté portable"},
+		// Le slug des tâches EST la valeur du dossier du mode : mesuré avant
+		// d'écrire (aidros_memory.go:48), c'est la même chaîne « _jean ». Une seule
+		// paire pour les deux usages ; la nommer séparément ici dit à quel point elle
+		// sert — il ne faut pas les laisser diverger.
+		{aidrosTaskSlug, jeanTaskSlugAvant, "le pseudo-projet des tâches du mode"},
 	}
 	for _, p := range paires {
 		if p.nouveau == "" || p.avant == "" {
@@ -41,6 +46,16 @@ func TestPairesDeNomsMarque(t *testing.T) {
 	// constantes entre elles ne voit pas qu'on les a toutes deux renommées.
 	if aidrosDirName != "_aidros" || jeanDirNomAvant != "_jean" {
 		t.Fatalf("dossier du mode : %q / %q", aidrosDirName, jeanDirNomAvant)
+	}
+	if aidrosTaskSlug != "_aidros" || jeanTaskSlugAvant != "_jean" {
+		t.Fatalf("slug des tâches du mode : %q / %q", aidrosTaskSlug, jeanTaskSlugAvant)
+	}
+	// La paire n'est pas décorative : le slug et le dossier du mode sont la MÊME
+	// valeur. S'ils divergeaient, les tâches du mode chercheraient une mémoire de
+	// projet qui n'existe pas.
+	if aidrosTaskSlug != aidrosDirName || jeanTaskSlugAvant != jeanDirNomAvant {
+		t.Fatalf("le slug des tâches (%q/%q) a divergé du dossier du mode (%q/%q)",
+			aidrosTaskSlug, jeanTaskSlugAvant, aidrosDirName, jeanDirNomAvant)
 	}
 	if aidrosScriptsNom != "aidros-scripts" || jeanScriptsNomAvant != "jean-scripts" {
 		t.Fatalf("scripts du mode : %q / %q", aidrosScriptsNom, jeanScriptsNomAvant)

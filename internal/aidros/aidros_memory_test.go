@@ -107,7 +107,9 @@ func TestAidrosOnceTask(t *testing.T) {
 	testHome(t)
 	ensureDefaultProject()
 	rememberUserTZ("Europe/Paris") // envoyé par le navigateur avec chaque message
-	out := toolTaskCreate(map[string]any{"name": "eau", "prompt": "Rappelle de boire", "in_minutes": float64(2), "_jean": true})
+	// Le drapeau du mode, sous les DEUX noms : taskScope admet l'un et l'autre,
+	// et un tour d'une version d'avant le pose encore sous celui d'hier.
+	out := toolTaskCreate(map[string]any{"name": "eau", "prompt": "Rappelle de boire", "in_minutes": float64(2), "_aidros": true})
 	if !strings.Contains(out, "[ok]") || !strings.Contains(out, "Europe/Paris") {
 		t.Fatalf("in_minutes : %s", out)
 	}

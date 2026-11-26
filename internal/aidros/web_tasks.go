@@ -23,7 +23,10 @@ func handleTasks(w http.ResponseWriter, r *http.Request) {
 	// sinon la réenregistrer depuis l'UI lui faisait perdre son statut sans le dire.
 	for i := range tasks {
 		if tasks[i].Jean {
-			tasks[i].Project = jeanTaskSlug
+			// Le nom NEUF, et lui seul : c'est ce que le navigateur reÃ§oit, et ce
+			// qu'il renverra Ã  handleTaskSave. Ã‰crire le nom d'hier ici ferait
+			// survivre le vieux slug partout oÃ¹ la bascule est dÃ©jÃ  passÃ©e.
+			tasks[i].Project = aidrosTaskSlug
 		}
 	}
 	conv.mu.Lock()
@@ -56,7 +59,7 @@ func handleTasks(w http.ResponseWriter, r *http.Request) {
 	// Projets, pour le sélecteur « mémoire du projet » du formulaire de tâche.
 	// « Jean » en tête : les tâches du mode Jean (mémoire de Jean, compte-rendu
 	// posté dans sa conversation).
-	projects := []map[string]any{{"slug": jeanTaskSlug, "name": "Jean"}}
+	projects := []map[string]any{{"slug": aidrosTaskSlug, "name": "Jean"}}
 	for _, p := range listProjects() {
 		projects = append(projects, map[string]any{"slug": p.Slug, "name": p.Name})
 	}
@@ -112,7 +115,7 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 			sendJSON(w, 400, map[string]any{"ok": false, "error": "script obligatoire pour une tâche script"})
 			return
 		}
-		if err := scriptExistsIn(scriptsDirFor(req.Project == jeanTaskSlug), req.Script); err != nil {
+		if err := scriptExistsIn(scriptsDirFor(estTacheDuMode(req.Project)), req.Script); err != nil {
 			sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
@@ -139,7 +142,11 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	t.Name, t.Prompt, t.Enabled = req.Name, req.Prompt, req.Enabled
 	t.TZ, t.Preset = req.TZ, req.Preset
 	t.Project = req.Project
-	t.Jean = req.Project == jeanTaskSlug
+	// ⚠ Une tâche ouverte depuis l'UI d'un poste d'avant arrive avec son « _jean »
+	// dans le JSON de bbolt : comparer au seul nom d'aujourd'hui lui ferait PERDRE
+	// son statut sans un mot, et tasks_run.go:188 la renverrait vers le projet PAR
+	// DÉFAUT — donc lire la mémoire d'un projet au lieu de celle du mode.
+	t.Jean = estTacheDuMode(req.Project)
 	t.NoMem, t.NoWeb = req.NoMem, req.NoWeb
 	t.Kind, t.Script = req.Kind, req.Script
 	// Recalcule NextRun si la fréquence a changé (ou à la création).

@@ -324,8 +324,10 @@ function fillProjectSelect(selected){
     const o = document.createElement('option'); o.value = p.slug; o.textContent = p.name;
     sel.appendChild(o);
   });
-  const firstProject = TASK_PROJECTS.find(p=>p.slug!=='_jean');
-  const fallback = (MODE==='jean' && '_jean') ||
+  // Le pseudo-projet du mode, sous son nom d'aujourd'hui comme sous celui
+  // d'hier : une tâche d'avant le porte encore dans sa sauvegarde.
+  const firstProject = TASK_PROJECTS.find(p=>p.slug!=='_aidros' && p.slug!=='_jean');
+  const fallback = (MODE==='jean' && '_aidros') ||
     (typeof ACTIVE_PROJECT !== 'undefined' && ACTIVE_PROJECT) ||
     (firstProject && firstProject.slug) || '';
   sel.value = selected || fallback;
@@ -349,7 +351,10 @@ function setTaskKind(kind){
 function fillScriptSelect(selected){
   const sel = document.getElementById('task-script');
   // Une tâche Jean ne voit que les scripts de Jean, un projet que ceux des projets.
-  const list = ((document.getElementById('task-project')||{}).value === '_jean') ? TASK_JEAN_SCRIPTS : TASK_SCRIPTS;
+  // Scripts du mode ou des projets : le sélecteur porte le nom d'aujourd'hui
+  // (le serveur l'écrit), une tâche d'avant peut porter celui d'hier.
+  const selProj = (document.getElementById('task-project')||{}).value;
+  const list = (selProj==='_aidros' || selProj==='_jean') ? TASK_JEAN_SCRIPTS : TASK_SCRIPTS;
   sel.textContent = '';
   if(!list.length){
     const o = document.createElement('option'); o.value = '';

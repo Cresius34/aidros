@@ -22,9 +22,17 @@ import (
 
 const (
 	jeanConvID = "jean"
-	// jeanTaskSlug : « projet » des tâches de Jean (pseudo-projet, jamais une vraie
-	// mémoire de projet).
-	jeanTaskSlug = "_jean"
+	// aidrosTaskSlug : « projet » des tâches du mode (pseudo-projet, jamais une
+	// vraie mémoire de projet). Il s'appelait « _jean » avant la campagne du 26/11,
+	// et c'est LA MÊME valeur que jeanDirNomAvant (aidros_memory.go), le dossier de
+	// mémoire du mode : une seule paire pour les deux usages, surveillée par
+	// TestPairesDeNomsMarque. ⚠ C'est une VALEUR DÉJÀ ÉCRITE DANS LA BASE de chaque
+	// poste — le champ Project des tâches (tasks.go, en bbolt) et celui des archives
+	// de conversation (chat_history.go:297/:357). migrate_noms.go ne migre que les
+	// fichiers du disque, PAS les valeurs de bbolt : « _jean » y reste donc écrit, et
+	// la lecture doit admettre les deux noms. Écrire le neuf, admettre l'ancien.
+	aidrosTaskSlug    = "_aidros"
+	jeanTaskSlugAvant = "_jean"
 	// jeanSilence : réponse d'une tâche Jean qui n'a rien d'utile à dire (une
 	// veille sans nouveauté). Rien n'est alors posté.
 	jeanSilence = "SILENCE"
@@ -153,7 +161,7 @@ func (c *Conversation) JeanPost(text string) {
 func jeanPostToArchive(text string) error {
 	a, ok := loadArchive(jeanConvID)
 	if !ok {
-		a = &convArchive{ID: jeanConvID, Project: jeanTaskSlug, Title: "Jean", Mode: "jean"}
+		a = &convArchive{ID: jeanConvID, Project: aidrosTaskSlug, Title: "Jean", Mode: "jean"}
 	}
 	now := time.Now().UnixMilli()
 	a.Messages = append(a.Messages, Message{Role: "assistant", Content: text})
@@ -168,10 +176,18 @@ func jeanPostToArchive(text string) error {
 // taskScope : à quelles tâches s'appliquent les outils task_* de ce tour. En mode
 // Jean, celles de Jean ; sinon celles du projet actif.
 func taskScope(args map[string]any) string {
-	if args["_jean"] == true {
-		return jeanTaskSlug
+	if args[aidrosTaskSlug] == true || args[jeanTaskSlugAvant] == true {
+		// == true, et pas la valeur seule : args est une map[string]any (le JSON de
+		// l'appel d'outil), une valeur d'une autre sorte n'est pas un faux.
+		return aidrosTaskSlug
 	}
 	return activeProjectSlug()
+}
+
+// estTacheDuMode : ce slug est-il celui du mode, sous son nom d'aujourd'hui ou
+// sous celui d'hier ? La base n'étant pas migrée, les deux y vivent.
+func estTacheDuMode(slug string) bool {
+	return slug == aidrosTaskSlug || slug == jeanTaskSlugAvant
 }
 
 // jeanTaskPrompt : consigne ajoutée à une tâche Jean. Son texte final devient un

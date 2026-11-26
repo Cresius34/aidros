@@ -1875,7 +1875,11 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				// Mode Jean : les outils task_* travaillent sur les tâches de Jean (pas
 				// celles du projet actif), et une tâche créée parlera dans son fil.
 				if caps.Jean && args != nil && strings.HasPrefix(tc.Function.Name, "task_") {
-					args["_jean"] = true
+					// Les deux noms : taskScope admet l'un et l'autre, et un appel
+					// déjà construit (rejoué par le garde anti-répétition) peut porter
+					// celui d'hier.
+					args[aidrosTaskSlug] = true
+					args[jeanTaskSlugAvant] = true
 				}
 				switch tc.Function.Name {
 				case "mem_search", "mem_grep":
