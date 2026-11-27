@@ -136,7 +136,7 @@ func cdpLaunch() (*cdpSession, error) {
 	// redémarrage du service) : sinon /tmp se remplit de dossiers ajean-cu-* au fil
 	// des restarts.
 	sweepStaleCUDirs()
-	userDir, err := os.MkdirTemp("", "ajean-cu-")
+	userDir, err := os.MkdirTemp("", aidrosProfilChromeNom)
 	if err != nil {
 		return nil, err
 	}
@@ -388,9 +388,22 @@ func cdpTouchLocked() {
 	cdpIdleTimer = time.AfterFunc(cdpIdleAfter, cdpShutdown)
 }
 
+// Les deux préfixes des profils Chrome temporaires. Écrire : le NEUF. Balayer :
+// LES DEUX. Renommer l'écriture sans le balayage ne casse rien de visible : les
+// dossiers d'hier ne sont plus jamais ramassés et /tmp se remplit en silence.
+const (
+	aidrosProfilChromeNom  = "aidros-cu-"
+	ajeanProfilChromeAvant = "ajean-cu-"
+)
+
+func sousNomProfilChrome(nom string) bool {
+	return strings.HasPrefix(nom, aidrosProfilChromeNom) || strings.HasPrefix(nom, ajeanProfilChromeAvant)
+}
+
 // cdpShutdown ferme la session navigateur si elle existe (appelé quand on coupe
 // le computer use, pour ne pas laisser un Chrome headless traîner).
-// sweepStaleCUDirs supprime les profils Chrome temporaires (ajean-cu-*) de plus
+// sweepStaleCUDirs supprime les profils Chrome temporaires (aidros-cu-*, et
+// ajean-cu-* d'avant le renommage du 27/11) de plus
 // d'une heure laissés dans le dossier temp — best-effort, silencieux.
 func sweepStaleCUDirs() {
 	entries, err := os.ReadDir(os.TempDir())
@@ -399,7 +412,7 @@ func sweepStaleCUDirs() {
 	}
 	cutoff := time.Now().Add(-time.Hour)
 	for _, e := range entries {
-		if !e.IsDir() || !strings.HasPrefix(e.Name(), "ajean-cu-") {
+		if !e.IsDir() || !sousNomProfilChrome(e.Name()) {
 			continue
 		}
 		if info, err := e.Info(); err == nil && info.ModTime().Before(cutoff) {

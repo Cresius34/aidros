@@ -94,7 +94,7 @@ func appJSSyntax(js string) string {
 	if err != nil {
 		return ""
 	}
-	f, err := os.CreateTemp("", "ajean-appjs-*.js")
+	f, err := os.CreateTemp("", "aidros-appjs-*.js")
 	if err != nil {
 		return ""
 	}

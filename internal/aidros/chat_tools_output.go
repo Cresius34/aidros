@@ -19,7 +19,11 @@ import (
 const (
 	cmdOutputHead = 3000 // caractères gardés au début d'une sortie trop longue (le reste : la fin)
 	keptCmdOutput = 10   // sorties complètes gardées sur disque ; les plus anciennes partent
-	cmdOutputGlob = "ajean-sortie-*.txt"
+	cmdOutputGlob = "aidros-sortie-*.txt"
+	// cmdOutputGlobAvant : les sorties écrites sous le nom d'hier. Sans ce second
+	// glob, le ramassage des dix dernières sorties laisse les fichiers d'hier en
+	// place à chaque tour — un fichier qui fuit par tour, sans un mot.
+	cmdOutputGlobAvant = "ajean-sortie-*.txt"
 )
 
 // cmdOutput : s nettoyée des codes de terminal, puis bornée à toolMaxOutput
@@ -155,6 +159,8 @@ func saveCmdOutput(s string) string {
 // pruneCmdOutputs supprime les sorties gardées sauf les keptCmdOutput plus récentes.
 func pruneCmdOutputs() {
 	files, _ := filepath.Glob(filepath.Join(os.TempDir(), cmdOutputGlob))
+	avant, _ := filepath.Glob(filepath.Join(os.TempDir(), cmdOutputGlobAvant))
+	files = append(files, avant...)
 	if len(files) <= keptCmdOutput {
 		return
 	}

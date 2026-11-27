@@ -510,7 +510,10 @@ func cleanupOldBinary() {
 	}
 	// Téléchargements de MAJ abandonnés (process tué en route) : ~16 Mo chacun.
 	// Plus d'une heure = forcément orphelin, jamais une MAJ en cours ailleurs.
-	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".ajean-update*.tmp")); len(left) > 0 {
+	left, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".aidros-update*.tmp"))
+	avant, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".ajean-update*.tmp"))
+	left = append(left, avant...)
+	if len(left) > 0 {
 		for _, f := range left {
 			if fi, err := os.Stat(f); err == nil && time.Since(fi.ModTime()) > time.Hour {
 				_ = os.Remove(f)

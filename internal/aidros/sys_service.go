@@ -151,7 +151,7 @@ func editConfig() error {
 	if editor == "" {
 		editor = defaultEditor()
 	}
-	tmp, err := os.CreateTemp("", "ajean-config-*.env")
+	tmp, err := os.CreateTemp("", "aidros-config-*.env")
 	if err != nil {
 		return err
 	}
