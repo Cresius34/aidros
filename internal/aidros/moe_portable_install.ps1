@@ -79,12 +79,26 @@ $sourceZip=Get-Verified $manifest.source
 $engineArchive=Get-Verified $engine
 $suffix=if($Backend -eq 'hip'){'hip'}else{'cuda'+$Toolkit}
 $source=Join-Path $MoeHome ('strata-'+$manifest.engine_version+'-'+$suffix)
-$marker=Join-Path $source '.ajean-source-sha256'
-$staging=Join-Path $source '.ajean-installing'
+# Les deux noms des marqueurs. Ecrire : le NEUF. Lire : LES DEUX, le neuf gagne.
+# Un marqueur lu sous un seul nom se lit comme ABSENT, et ici un absent ne fait pas
+# une panne douce : il fait JETER l'installateur (lignes 85, 106, 143) sur un poste
+# d'avant qui a deja son moteur. Regle de dbPath du code Go, rejouee ici.
+function ResoutMarqueur([string]$dossier,[string]$neuf,[string]$avant){
+    $n=Join-Path $dossier $neuf
+    if(Test-Path -LiteralPath $n){return $n}
+    $a=Join-Path $dossier $avant
+    if(Test-Path -LiteralPath $a){return $a}
+    return $n
+}
+function MarqueurLa([string]$dossier,[string]$neuf,[string]$avant){
+    return (Test-Path -LiteralPath (Join-Path $dossier $neuf)) -or (Test-Path -LiteralPath (Join-Path $dossier $avant))
+}
+$marker=ResoutMarqueur $source '.aidros-source-sha256' '.ajean-source-sha256'
+$staging=Join-Path $source '.aidros-installing'
 if(-not(Test-Path -LiteralPath $marker)){
-    if((Test-Path -LiteralPath $source) -and (Get-ChildItem -LiteralPath $source -Force | Select-Object -First 1) -and -not(Test-Path -LiteralPath $staging)){throw 'Dossier source non gere conserve. Choisir un dossier TEST propre.'}
+    if((Test-Path -LiteralPath $source) -and (Get-ChildItem -LiteralPath $source -Force | Select-Object -First 1) -and -not(MarqueurLa $source '.aidros-installing' '.ajean-installing')){throw 'Dossier source non gere conserve. Choisir un dossier TEST propre.'}
     New-Item -ItemType Directory -Path $source -Force | Out-Null
-    [IO.File]::WriteAllText($staging,'Ajean MoE R6',[Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText($staging,'Aidros MoE R6',[Text.Encoding]::ASCII)
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip=[IO.Compression.ZipFile]::OpenRead($sourceZip)
     try{
@@ -101,16 +115,21 @@ if(-not(Test-Path -LiteralPath $marker)){
         }
     }finally{$zip.Dispose()}
     [IO.File]::WriteAllText($marker,$manifest.source.sha256,[Text.Encoding]::ASCII)
-    Remove-Item -LiteralPath $staging
+    Remove-Item -LiteralPath $staging -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $source '.ajean-installing') -Force -ErrorAction SilentlyContinue
 }
 if([IO.File]::ReadAllText($marker).Trim() -ne $manifest.source.sha256){throw 'Sources d une autre version conservees.'}
 # The engine itself: unpacked here, from the pinned .tar.gz, before setup runs.
 # setup.py then finds an installed ready-made engine (BUILD.json source=prebuilt)
 # for this card and never downloads or compiles one.
 $enginePath=Join-Path $source $engineDir
-$engineMarker=Join-Path $source '.ajean-engine-sha256'
+$engineMarker=ResoutMarqueur $source '.aidros-engine-sha256' '.ajean-engine-sha256'
 if(-not(Test-Path -LiteralPath $engineMarker) -or [IO.File]::ReadAllText($engineMarker).Trim() -ne $engine.sha256){
-    $tmp=Join-Path $source '.ajean-engine-unpack'
+    # Le dossier de dechargement d'une installation COUPEE : les deux noms, sinon un
+    # poste d'avant laisse son .ajean-engine-unpack orphelin a chaque reprise.
+    $tmp=Join-Path $source '.aidros-engine-unpack'
+    $tmpAvant=Join-Path $source '.ajean-engine-unpack'
+    if(-not(Test-Path -LiteralPath $tmp)){if(Test-Path -LiteralPath $tmpAvant){$tmp=$tmpAvant}}
     if(Test-Path -LiteralPath $tmp){Remove-Item -LiteralPath $tmp -Recurse -Force}
     New-Item -ItemType Directory -Path $tmp -Force | Out-Null
     & tar.exe -xzf $engineArchive -C $tmp
@@ -132,22 +151,23 @@ if(-not(Test-Path -LiteralPath $engineMarker) -or [IO.File]::ReadAllText($engine
 }
 $pythonHome=Join-Path $source 'python'
 $python=Join-Path $pythonHome 'python.exe'
-$pythonMarker=Join-Path $pythonHome '.ajean-python'
-$pythonStaging=Join-Path $pythonHome '.ajean-python-installing'
+$pythonMarker=ResoutMarqueur $pythonHome '.aidros-python' '.ajean-python'
+$pythonStaging=Join-Path $pythonHome '.aidros-python-installing'
 $env:PIP_CACHE_DIR=Join-Path $MoeHome 'cache\pip'
 $env:PIP_CONFIG_FILE='NUL'
 foreach($name in @('PIP_TARGET','PIP_PREFIX','PIP_USER','PYTHONHOME','PYTHONPATH')){Remove-Item -LiteralPath ('Env:'+ $name) -ErrorAction SilentlyContinue}
 $env:PYTHONNOUSERSITE='1'
 $env:PYTHONUNBUFFERED='1'
 if(-not(Test-Path -LiteralPath $pythonMarker)){
-    if((Test-Path -LiteralPath $pythonHome) -and (Get-ChildItem -LiteralPath $pythonHome -Force | Select-Object -First 1) -and -not(Test-Path -LiteralPath $pythonStaging)){throw 'Python existant non gere conserve.'}
+    if((Test-Path -LiteralPath $pythonHome) -and (Get-ChildItem -LiteralPath $pythonHome -Force | Select-Object -First 1) -and -not(MarqueurLa $pythonHome '.aidros-python-installing' '.ajean-python-installing')){throw 'Python existant non gere conserve.'}
     New-Item -ItemType Directory -Path $pythonHome -Force | Out-Null
-    [IO.File]::WriteAllText($pythonStaging,'Ajean portable Python 3.12.10',[Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText($pythonStaging,'Aidros portable Python 3.12.10',[Text.Encoding]::ASCII)
     $pythonZip=Get-Verified $manifest.python
     Expand-Archive -LiteralPath $pythonZip -DestinationPath $pythonHome -Force
     [IO.File]::WriteAllText((Join-Path $pythonHome 'python312._pth'),"python312.zip`r`n.`r`n..`r`n..\tools`r`nLib\site-packages`r`nimport site`r`n",[Text.Encoding]::ASCII)
-    [IO.File]::WriteAllText($pythonMarker,'Ajean portable Python 3.12.10',[Text.Encoding]::ASCII)
-    Remove-Item -LiteralPath $pythonStaging
+    [IO.File]::WriteAllText($pythonMarker,'Aidros portable Python 3.12.10',[Text.Encoding]::ASCII)
+    Remove-Item -LiteralPath $pythonStaging -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $pythonHome '.ajean-python-installing') -Force -ErrorAction SilentlyContinue
 }
 if(-not(Test-Path -LiteralPath (Join-Path $pythonHome 'Lib\site-packages\pip'))){
     $pipScript=Get-Verified $manifest.pip
