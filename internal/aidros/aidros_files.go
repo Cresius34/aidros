@@ -696,7 +696,7 @@ func jeanFilesSave(changed bool) error {
 	err = aidrosWrite(aidrosFilesIndexFile, string(raw))
 	aidrosMu.Unlock()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[jean] index des fichiers non écrit : %v\n", err)
+		fmt.Fprintf(os.Stderr, "[aidros] index des fichiers non écrit : %v\n", err)
 	}
 	return err
 }

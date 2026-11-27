@@ -103,7 +103,7 @@ func jeanLogFix(errText, fix string) {
 	}
 	text := fmt.Sprintf("Erreur : %s\nVue : %s\nCorrectif : %s", sig, clipRunes(squashSpaces(errorLine(errText)), aidrosFixSeen), fix)
 	if err := aidrosAppendLocked(aidrosFixKind, text); err != nil {
-		fmt.Fprintf(os.Stderr, "[jean] correctif non écrit : %v\n", err)
+		fmt.Fprintf(os.Stderr, "[aidros] correctif non écrit : %v\n", err)
 	}
 }
 

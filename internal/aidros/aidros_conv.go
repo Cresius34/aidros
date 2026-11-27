@@ -195,7 +195,7 @@ func (c *Conversation) AidrosPost(text string) {
 		} else {
 			c.mu.Unlock()
 			if err := jeanPostToArchive(text); err != nil {
-				fmt.Fprintf(os.Stderr, "[jean] message non déposé : %v\n", err)
+				fmt.Fprintf(os.Stderr, "[aidros] message non déposé : %v\n", err)
 				return
 			}
 		}

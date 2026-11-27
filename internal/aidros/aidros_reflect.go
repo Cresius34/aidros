@@ -272,7 +272,7 @@ func runAidrosReflect() {
 		_ = aidrosAppendLocked("revision", "Révision de la mémoire ("+fmt.Sprint(pending)+" échanges) : "+strings.Join(used, " · "))
 		aidrosMu.Unlock()
 	}
-	fmt.Fprintf(os.Stderr, "[jean] révision : %d échange(s), %d écriture(s), prompt %d tokens dont %d calculés\n", pending, len(used), r.totalToks, r.newToks)
+	fmt.Fprintf(os.Stderr, "[aidros] révision : %d échange(s), %d écriture(s), prompt %d tokens dont %d calculés\n", pending, len(used), r.totalToks, r.newToks)
 }
 
 // jeanSilent : bilan d'un tour silencieux (révision ou consolidation).
@@ -311,7 +311,7 @@ func aidrosSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Mess
 		if ev.ToolUsed != nil && ev.ToolUsed.Done {
 			r.iter++
 			if debug {
-				fmt.Fprintf(os.Stderr, "[jean] %s → %s %s : %s\n", tag, ev.ToolUsed.Name, ev.ToolUsed.Label, clipRunes(ev.ToolUsed.Result, 200))
+				fmt.Fprintf(os.Stderr, "[aidros] %s → %s %s : %s\n", tag, ev.ToolUsed.Name, ev.ToolUsed.Label, clipRunes(ev.ToolUsed.Result, 200))
 			}
 			if (aidrosReflectAllowed(ev.ToolUsed.Name) || ev.ToolUsed.Name == "write" || ev.ToolUsed.Name == "edit") && ev.ToolUsed.Name != "aidros_search" && ev.ToolUsed.Name != "aidros_read" &&
 				strings.HasPrefix(ev.ToolUsed.Result, "[ok]") {
@@ -329,7 +329,7 @@ func aidrosSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Mess
 	r.said = strings.TrimSpace(said.String())
 	aidrosQueueNotes(r.notes)
 	if debug && r.said != "" {
-		fmt.Fprintf(os.Stderr, "[jean] %s, réponse : %s\n", tag, clipRunes(r.said, 300))
+		fmt.Fprintf(os.Stderr, "[aidros] %s, réponse : %s\n", tag, clipRunes(r.said, 300))
 	}
 	return r
 }
@@ -385,7 +385,7 @@ func aidrosReviewTask(parent context.Context, base, extra []Message, report stri
 		_ = aidrosAppendLocked("revision", "Révision après tâche : "+strings.Join(r.used, " · "))
 		aidrosMu.Unlock()
 	}
-	fmt.Fprintf(os.Stderr, "[jean] révision de tâche : %d écriture(s), prompt %d tokens dont %d calculés\n", len(r.used), r.totalToks, r.newToks)
+	fmt.Fprintf(os.Stderr, "[aidros] révision de tâche : %d écriture(s), prompt %d tokens dont %d calculés\n", len(r.used), r.totalToks, r.newToks)
 }
 
 const aidrosTaskReviewPrompt = `[TASK REVIEW. Silent: nobody reads this.]

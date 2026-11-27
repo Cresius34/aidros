@@ -252,7 +252,7 @@ func (p *aidrosEmbedProc) ensure() (int, error) {
 			resp.Body.Close()
 			if ok {
 				p.cmd, p.port, p.err = cmd, port, ""
-				fmt.Fprintf(os.Stderr, "[jean] moteur d'embeddings prêt (processeur, port %d)\n", port)
+				fmt.Fprintf(os.Stderr, "[aidros] moteur d'embeddings prêt (processeur, port %d)\n", port)
 				go p.watch(cmd)
 				return port, nil
 			}
@@ -293,7 +293,7 @@ func (p *aidrosEmbedProc) stopFor(why string, wait time.Duration) {
 	defer p.mu.Unlock()
 	if p.cmd != nil && p.cmd.ProcessState == nil {
 		_ = p.cmd.Process.Kill()
-		fmt.Fprintf(os.Stderr, "[jean] moteur d'embeddings %s\n", why)
+		fmt.Fprintf(os.Stderr, "[aidros] moteur d'embeddings %s\n", why)
 	}
 	p.cmd = nil
 	if wait > 0 {
@@ -565,7 +565,7 @@ func aidrosEmbedSave(file string, idx map[string][]float32) {
 	err := aidrosWrite(file, s)
 	aidrosMu.Unlock()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[jean] index des embeddings non écrit : %v\n", err)
+		fmt.Fprintf(os.Stderr, "[aidros] index des embeddings non écrit : %v\n", err)
 	}
 }
 

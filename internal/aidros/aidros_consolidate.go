@@ -117,7 +117,7 @@ func aidrosConsolidateArmAtStart() {
 	aidrosReflect.mu.Lock()
 	aidrosConsolidateArmLocked(d)
 	aidrosReflect.mu.Unlock()
-	fmt.Fprintf(os.Stderr, "[jean] consolidation programmée vers %s (%s)\n", now.Add(d).In(loc(defaultTaskTZ())).Format("02/01 15:04"), why)
+	fmt.Fprintf(os.Stderr, "[aidros] consolidation programmée vers %s (%s)\n", now.Add(d).In(loc(defaultTaskTZ())).Format("02/01 15:04"), why)
 }
 
 // jeanSleepWindowMissed : une plage de nuit s'est terminée après un changement de
@@ -224,7 +224,7 @@ func runAidrosConsolidate() {
 			aidrosReflect.mu.Lock()
 			aidrosConsolidateArmLocked(d)
 			aidrosReflect.mu.Unlock()
-			fmt.Fprintf(os.Stderr, "[jean] consolidation reportée à la plage de nuit (%s)\n", time.Now().Add(d).In(loc(defaultTaskTZ())).Format("02/01 15:04"))
+			fmt.Fprintf(os.Stderr, "[aidros] consolidation reportée à la plage de nuit (%s)\n", time.Now().Add(d).In(loc(defaultTaskTZ())).Format("02/01 15:04"))
 			return
 		}
 	}
@@ -244,7 +244,7 @@ func runAidrosConsolidate() {
 		// reprogramme aussi) : on réessaie, au lieu d'abandonner jusqu'au prochain
 		// échange avec Jean (#159).
 		if !jeanLockedLogged.Swap(true) {
-			fmt.Fprintf(os.Stderr, "[jean] consolidation en attente : mémoire verrouillée\n")
+			fmt.Fprintf(os.Stderr, "[aidros] consolidation en attente : mémoire verrouillée\n")
 		}
 		aidrosReflect.mu.Lock()
 		aidrosConsolidateArmLocked(30 * time.Minute)
@@ -267,7 +267,7 @@ func runAidrosConsolidate() {
 	if id := jeanSleepPreset(); id != "" {
 		if prev := activePresetID(); prev != id {
 			if err := ensurePreset(id, 15*time.Minute); err != nil {
-				fmt.Fprintf(os.Stderr, "[jean] consolidation reportée, preset du sommeil : %v\n", err)
+				fmt.Fprintf(os.Stderr, "[aidros] consolidation reportée, preset du sommeil : %v\n", err)
 				aidrosReflect.mu.Lock()
 				aidrosConsolidateArmLocked(time.Hour)
 				aidrosReflect.mu.Unlock()
@@ -276,7 +276,7 @@ func runAidrosConsolidate() {
 			defer func() {
 				if prev != "" && activePresetID() == id {
 					if err := ensurePreset(prev, 15*time.Minute); err != nil {
-						fmt.Fprintf(os.Stderr, "[jean] retour au preset %s après le sommeil : %v\n", prev, err)
+						fmt.Fprintf(os.Stderr, "[aidros] retour au preset %s après le sommeil : %v\n", prev, err)
 					}
 				}
 			}()
@@ -316,11 +316,11 @@ func runAidrosConsolidate() {
 			aidrosConsolidateArmLocked(aidrosConsolidateDelay())
 		}
 		aidrosReflect.mu.Unlock()
-		fmt.Fprintf(os.Stderr, "[jean] consolidation interrompue : %v\n", rerr)
+		fmt.Fprintf(os.Stderr, "[aidros] consolidation interrompue : %v\n", rerr)
 		return
 	}
 	aidrosReflect.mu.Unlock()
-	fmt.Fprintf(os.Stderr, "[jean] consolidation : %s\n", sum)
+	fmt.Fprintf(os.Stderr, "[aidros] consolidation : %s\n", sum)
 }
 
 var errAidrosSleepRetry = fmt.Errorf("mémoire illisible, à retenter")
@@ -371,7 +371,7 @@ func aidrosConsolidateRun(ctx context.Context, cancel context.CancelFunc, caps C
 		aidrosMu.Lock()
 		_ = aidrosAppendLocked("consolidation", rep)
 		aidrosMu.Unlock()
-		fmt.Fprintf(os.Stderr, "[jean] %s\n", rep)
+		fmt.Fprintf(os.Stderr, "[aidros] %s\n", rep)
 	}
 	aidrosMemDirty.Store(false)
 	aidrosMarkConsolidated()
@@ -619,7 +619,7 @@ func handleAidrosSleep(w http.ResponseWriter, r *http.Request) {
 				sendJSON(w, 409, map[string]any{"ok": false, "error": "Jean est déjà en train de réfléchir ou de dormir"})
 				return
 			}
-			fmt.Fprintf(os.Stderr, "[jean] sommeil lancé à la main\n")
+			fmt.Fprintf(os.Stderr, "[aidros] sommeil lancé à la main\n")
 		}
 		sendJSON(w, 200, map[string]any{"ok": true, "hour": jeanSleepHour()})
 		return

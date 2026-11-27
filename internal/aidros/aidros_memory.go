@@ -343,7 +343,7 @@ func aidrosLogExchange(user, answer string) {
 	aidrosMu.Lock()
 	defer aidrosMu.Unlock()
 	if err := aidrosAppendLocked("echange", text); err != nil {
-		fmt.Fprintf(os.Stderr, "[jean] journal non écrit : %v\n", err)
+		fmt.Fprintf(os.Stderr, "[aidros] journal non écrit : %v\n", err)
 	}
 }
 
