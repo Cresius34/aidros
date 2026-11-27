@@ -64,15 +64,20 @@ func handleTasks(w http.ResponseWriter, r *http.Request) {
 		projects = append(projects, map[string]any{"slug": p.Slug, "name": p.Name})
 	}
 	sendJSON(w, 200, map[string]any{
-		"ok":           true,
-		"tasks":        tasks,
-		"paused":       tasksPaused(),
-		"agent":        agentEnabled(),
-		"running_id":   runningID,
-		"presets":      presets,
-		"scripts":      scripts,
-		"jean_scripts": aidrosScripts,
-		"projects":     projects,
+		"ok":         true,
+		"tasks":      tasks,
+		"paused":     tasksPaused(),
+		"agent":      agentEnabled(),
+		"running_id": runningID,
+		"presets":    presets,
+		"scripts":    scripts,
+		// Scripts du mode : la clé s'appelait « jean_scripts ». Elle n'est pas
+		// persistée, mais elle est LUE par le JavaScript — et par celui d'une
+		// interface d'avant, chargée dans un navigateur qui n'a pas été vidé.
+		// Les deux noms partent donc, jusqu'à ce que la tolérance tombe.
+		aidrosScriptsCle:    aidrosScripts,
+		jeanScriptsCleAvant: aidrosScripts,
+		"projects":          projects,
 		// État global mémoire/web, pour proposer des défauts cohérents à la création.
 		"mem_on": memMode() != MemOff,
 		"web_on": internetEnabled(),

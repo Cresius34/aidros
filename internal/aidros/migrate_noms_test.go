@@ -104,6 +104,32 @@ func TestPairesDeNomsMarque(t *testing.T) {
 	if aidrosSleepPresetKey != "aidros_sleep_preset" || jeanSleepPresetKeyAvant != "jean_sleep_preset" {
 		t.Fatalf("clé du preset de consolidation : %q / %q", aidrosSleepPresetKey, jeanSleepPresetKeyAvant)
 	}
+
+	// Les DELTAS du fil du mode, PERSISTÉS dans le journal de chaque conversation
+	// archivée. Eux non plus ne sont pas dans la liste de migrate_noms : un delta
+	// est une CLÉ DE JSON dans une valeur de bbolt, et bbolt n'est pas migré. Le
+	// défaut n'est ni une erreur ni une perte : c'est une DISPARITION À L'ÉCRAN. Lu
+	// sous un seul nom, un delta ne fait simplement pas partie du fil rejoué — le
+	// fil du mode devient plus court, sans un mot. C'est le même piège que les noms
+	// d'outils du 27/11 (les fiches cessent de compter), au même endroit.
+	//
+	// La clé des scripts n'est PAS persistée : elle est plus fragile d'une autre
+	// façon, elle vit des deux côtés d'un seul appel HTTP. Le Go la rend, le JS la
+	// lit ; renommer un seul des deux rend la liste des scripts du mode vide, et
+	// une interface d'avant encore chargée dans un navigateur non vidé la relit
+	// sous le nom d'hier.
+	if aidrosTaskDelta != "aidros_task" || jeanTaskDeltaAvant != "jean_task" {
+		t.Fatalf("delta de tâche du mode : %q / %q", aidrosTaskDelta, jeanTaskDeltaAvant)
+	}
+	if aidrosPostDelta != "aidros_post" || jeanPostDeltaAvant != "jean_post" {
+		t.Fatalf("delta de message spontané du mode : %q / %q", aidrosPostDelta, jeanPostDeltaAvant)
+	}
+	if aidrosScriptsCle != "aidros_scripts" || jeanScriptsCleAvant != "jean_scripts" {
+		t.Fatalf("clé HTTP des scripts du mode : %q / %q", aidrosScriptsCle, jeanScriptsCleAvant)
+	}
+	// Le NOMBRE d'entrées de la table de tolérance n'est pas vérifié ici : il l'est
+	// par TestDeltasModeAvantTable, qui vérifie aussi lesquelles. Deux filets sur la
+	// même mesure, c'est deux fois le même rouge quand une constante bouge.
 }
 
 // TestMigrateNomsJournauxMoteur joue l'ordre du 26/11 (« même ajean-engine.log

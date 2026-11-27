@@ -12,7 +12,7 @@ let TASK_PROJECTS = []; // projets disponibles (pour le sélecteur « mémoire d
 let TASK_MEM_ON = true; // état mémoire global (défaut d'une nouvelle tâche)
 let TASK_WEB_ON = true; // état web global (défaut d'une nouvelle tâche)
 let TASK_SCRIPTS = []; // scripts durables disponibles (pour une tâche « script seul »)
-let TASK_JEAN_SCRIPTS = []; // scripts du mode Jean (dossier séparé)
+let TASK_AIDROS_SCRIPTS = []; // scripts du mode (dossier séparé)
 let tasksPollTimer = null;
 
 async function loadTasks(){ renderTasks(await jget('/api/tasks')); }
@@ -36,7 +36,10 @@ function renderTasks(r){
   TASK_MEM_ON = !r || r.mem_on !== false;
   TASK_WEB_ON = !r || r.web_on !== false;
   TASK_SCRIPTS = (r && r.scripts) || [];
-  TASK_JEAN_SCRIPTS = (r && r.jean_scripts) || [];
+  // Scripts du mode : le serveur rend les deux noms (aidros_scripts écrit,
+  // jean_scripts toléré). Cette page peut être celle d'un poste d'avant, encore
+  // chargée dans un navigateur qui n'a pas été vidé, face à un serveur d'aujourd'hui.
+  TASK_AIDROS_SCRIPTS = (r && (r.aidros_scripts || r.jean_scripts)) || [];
   TASK_PROJECTS = (r && r.projects) || [];
   TASK_RUNNING = (r && r.running_id) || '';
   ensureTasksPoll();
@@ -354,7 +357,7 @@ function fillScriptSelect(selected){
   // Scripts du mode ou des projets : le sélecteur porte le nom d'aujourd'hui
   // (le serveur l'écrit), une tâche d'avant peut porter celui d'hier.
   const selProj = (document.getElementById('task-project')||{}).value;
-  const list = (selProj==='_aidros' || selProj==='_jean') ? TASK_JEAN_SCRIPTS : TASK_SCRIPTS;
+  const list = (selProj==='_aidros' || selProj==='_jean') ? TASK_AIDROS_SCRIPTS : TASK_SCRIPTS;
   sel.textContent = '';
   if(!list.length){
     const o = document.createElement('option'); o.value = '';

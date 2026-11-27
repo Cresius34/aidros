@@ -374,10 +374,14 @@ func (c *Conversation) compactLogLocked() {
 		// maxLogEvents → troncature des plus VIEUX événements, donc perte des
 		// premiers messages à l'affichage. On ne conserve donc que le done=true
 		// (même politique que coalesceReplay au replay/export).
-		// Activité d'une tâche de Jean (« Travaille sur… ») : du direct seulement. Les
+		// Activité d'une tâche du mode (« Travaille sur… ») : du direct seulement. Les
 		// tâches et les tours utilisateur partagent le verrou de génération, donc
 		// aucune n'est en cours quand un tour se termine : tout peut partir.
-		if _, ok := ev.Delta["jean_task"]; ok {
+		// ⚠ Le delta est cherché sous les DEUX noms : les conversations archivées
+		// d'un poste d'avant portent « jean_task » dans leur journal (bbolt n'est pas
+		// migré). Lu sous un seul nom, la tâche d'hier ne serait pas retirée du
+		// journal — le fil grossirait, sans une erreur nulle part.
+		if _, ok := deltaDuMode(ev.Delta, aidrosTaskDelta); ok {
 			flush()
 			continue
 		}

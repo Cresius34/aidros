@@ -36,7 +36,61 @@ const (
 	// jeanSilence : réponse d'une tâche Jean qui n'a rien d'utile à dire (une
 	// veille sans nouveauté). Rien n'est alors posté.
 	jeanSilence = "SILENCE"
+
+	// Les deltas du fil du mode, côté serveur et côté navigateur. Ils s'appelaient
+	// « jean_task » / « jean_post » avant la campagne du 27/11, et ces noms sont
+	// PERSISTÉS : chaque événement du champ Log d'une conversation archivée (bbolt)
+	// porte le nom sous lequel il a été écrit. migrate_noms ne migre que les
+	// fichiers du disque, PAS les valeurs de bbolt.
+	//
+	// ⚠ LE RISQUE N'EST PAS UNE ERREUR, C'UNE DISPARITION. Le fil d'un poste d'avant
+	// se rejoue depuis la base : lu sous un seul nom, un delta ne lève pas d'erreur,
+	// il ne fait pas partie du fil. La conversation de Jean devient PLUS COURTE à
+	// l'écran, sans que rien ne rougisse — exactement le piège des noms d'outils du
+	// 27/11 (les fiches cessent de compter), au même endroit.
+	//
+	// DONC : écrire le neuf, LIRE les deux, des deux côtés du contrat. La table
+	// s'appelle ici deltasModeAvant ; le JavaScript a la sienne (09-stream.js), et
+	// les deux sont surveillées par TestPairesDeNomsMarque.
+	aidrosTaskDelta    = "aidros_task"
+	jeanTaskDeltaAvant = "jean_task"
+	aidrosPostDelta    = "aidros_post"
+	jeanPostDeltaAvant = "jean_post"
+	// aidrosScriptsCle : la clé de RÉPONSE HTTP qui porte les scripts du mode au
+	// tableau des tâches (web_tasks.go ↔ 16-tasks.js). Elle n'est pas persistée,
+	// mais elle traverse le contrat Go↔JS : la renommer des deux côtés sans le JS
+	// rend la liste muette, et une interface d'un poste d'avant la relit sous son
+	// nom d'hier.
+	aidrosScriptsCle    = "aidros_scripts"
+	jeanScriptsCleAvant = "jean_scripts"
 )
+
+// deltasModeAvant : les noms d'hier que la LECTURE admet, avec leur nom d'aujourd'hui.
+// Lu par le filtre du journal (chat_conversation.go) — le seul endroit où le serveur
+// LIT un delta. Un nom oublié ici : les tâches d'un poste d'avant restent collées
+// dans le journal au lieu d'en sortir, et le fil grossit sans que personne s'en plaigne.
+var deltasModeAvant = map[string]string{
+	jeanTaskDeltaAvant: aidrosTaskDelta,
+	jeanPostDeltaAvant: aidrosPostDelta,
+}
+
+// deltaDuMode : la valeur du delta `neuf` sous son nom d'aujourd'hui, ou sous celui
+// d'hier si la conversation a été écrite avant la bascule. `trouvé` distingue une
+// absence d'une valeur vide — pour un delta, les deux ne se traitent pas pareil.
+func deltaDuMode(log map[string]any, neuf string) (v any, trouvé bool) {
+	if v, ok := log[neuf]; ok {
+		return v, true
+	}
+	for avant, courant := range deltasModeAvant {
+		if courant != neuf {
+			continue
+		}
+		if v, ok := log[avant]; ok {
+			return v, true
+		}
+	}
+	return nil, false
+}
 
 // ---- ouvrir / vider la conversation ------------------------------------------
 
@@ -135,7 +189,7 @@ func (c *Conversation) AidrosPost(text string) {
 			c.Messages = append(c.Messages, Message{Role: "assistant", Content: text})
 			epoch := c.epoch
 			c.mu.Unlock()
-			c.appendDelta(epoch, map[string]any{"jean_post": text})
+			c.appendDelta(epoch, map[string]any{aidrosPostDelta: text})
 			c.persist()
 			c.upsertSessionMeta()
 		} else {
@@ -166,7 +220,7 @@ func jeanPostToArchive(text string) error {
 	now := time.Now().UnixMilli()
 	a.Messages = append(a.Messages, Message{Role: "assistant", Content: text})
 	a.Seq++
-	a.Log = append(a.Log, LogEvent{Seq: a.Seq, TS: now, Delta: map[string]any{"jean_post": text}})
+	a.Log = append(a.Log, LogEvent{Seq: a.Seq, TS: now, Delta: map[string]any{aidrosPostDelta: text}})
 	a.SavedAt = now
 	return saveArchive(a)
 }
@@ -211,7 +265,7 @@ func (c *Conversation) jeanTaskDelta(d map[string]any) {
 	active, epoch := c.ID == aidrosConvID, c.epoch
 	c.mu.Unlock()
 	if active {
-		c.appendDelta(epoch, map[string]any{"jean_task": d})
+		c.appendDelta(epoch, map[string]any{aidrosTaskDelta: d})
 	}
 }
 

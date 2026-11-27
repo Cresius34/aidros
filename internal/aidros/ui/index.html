@@ -10378,6 +10378,10 @@ function autoGrow(ta){
   ta.style.overflowY = ta.scrollHeight>max ? 'auto' : 'hidden';
 }
 let lastSeq=0, streamAbort=null;
+const DELA_T='aidros_task', DELA_T_AVANT='jean_task';
+const DELA_P='aidros_post',  DELA_P_AVANT='jean_post';
+const delaNulle=(d,n,c)=> d[n]!==undefined ? d[n] : d[c];
+const estDeltaTache=(d)=> d[DELA_T]!==undefined || d[DELA_T_AVANT]!==undefined;
 const HIST_TAIL=20;
 let OLDER=null; 
 let CONV_ID='';
@@ -10502,7 +10506,7 @@ function setJeanAct(k, txt){
   a.textContent=txt || (k ? t(k) : '');
   a.classList.remove('jact-in'); void a.offsetWidth; if(k) a.classList.add('jact-in'); 
 }
-function showJeanTask(j){
+function showAidrosTask(j){
   if(j.done){ if(!ELAPSED) removeGenEl(); return; }
   const g=ensureGenEl(), a=g.querySelector('.jact'), x=g.querySelector('.gtxt');
   const txt=j.tool ? t(jeanActFor(j.tool)) : t('jean.act_task_run').replace('{name}', j.name||'');
@@ -10730,8 +10734,9 @@ function handleDelta(d){
     for(const el of T.turnCollapsibles){ if(el){ el.classList.remove('working'); finalizeReasonLabel(el); } } 
     collapseAll(T.turnCollapsibles); setBusy(false); return; }
   if(d.error){ hideCuShot(); smoothSnap(); flushRender(); elapsedStop(); removeTyping(); setActive(null); T.contentEl=null; T.reasonEl=null; const eb=addMsg('assistant',''); eb.classList.add('errmsg'); renderBody(eb, d.error); return; }
-  if(d.jean_task){ showJeanTask(d.jean_task); return; }
-  if(d.jean_post){ removeTyping(); renderBody(addMsg('assistant',''), d.jean_post); return; }
+  if(estDeltaTache(d)){ showAidrosTask(delaNulle(d,DELA_T,DELA_T_AVANT)); return; }
+  const poste=delaNulle(d,DELA_P,DELA_P_AVANT);
+  if(poste){ removeTyping(); renderBody(addMsg('assistant',''), poste); return; }
   if(d.compacting!==undefined){ setCompacting(d.compacting); return; }
   if(d.compacted){ setCompacting(false); addCompactMark(); return; }
   if(d.ctx_cleared){ addCompactMark(t('jean.ctx_cleared_mark')); return; }
@@ -10854,7 +10859,7 @@ async function loadOlder(){
   const saved={T, REPLAYING, CATCHUP, GENEL, ELAPSED, TURN_ENDED, PENDS, busy, lastSeq, ctx:CTX_USED, cc:COMPACTIONS};
   CHAT_TARGET=frag; REPLAYING=true; CATCHUP=true; GENEL=null; ELAPSED=null; PENDS=[]; newTurn();
   try{
-    for(const d of r.events){ if(!d.jean_task) handleDelta(d); }
+    for(const d of r.events){ if(!estDeltaTache(d)) handleDelta(d); }
     flushRender();
   }finally{
     CHAT_TARGET=null;
@@ -12900,7 +12905,7 @@ let TASK_PROJECTS = [];
 let TASK_MEM_ON = true; 
 let TASK_WEB_ON = true; 
 let TASK_SCRIPTS = []; 
-let TASK_JEAN_SCRIPTS = []; 
+let TASK_AIDROS_SCRIPTS = []; 
 let tasksPollTimer = null;
 async function loadTasks(){ renderTasks(await jget('/api/tasks')); }
 function ensureTasksPoll(){
@@ -12918,7 +12923,7 @@ function renderTasks(r){
   TASK_MEM_ON = !r || r.mem_on !== false;
   TASK_WEB_ON = !r || r.web_on !== false;
   TASK_SCRIPTS = (r && r.scripts) || [];
-  TASK_JEAN_SCRIPTS = (r && r.jean_scripts) || [];
+  TASK_AIDROS_SCRIPTS = (r && (r.aidros_scripts || r.jean_scripts)) || [];
   TASK_PROJECTS = (r && r.projects) || [];
   TASK_RUNNING = (r && r.running_id) || '';
   ensureTasksPoll();
@@ -13173,7 +13178,7 @@ function setTaskKind(kind){
 function fillScriptSelect(selected){
   const sel = document.getElementById('task-script');
   const selProj = (document.getElementById('task-project')||{}).value;
-  const list = (selProj==='_aidros' || selProj==='_jean') ? TASK_JEAN_SCRIPTS : TASK_SCRIPTS;
+  const list = (selProj==='_aidros' || selProj==='_jean') ? TASK_AIDROS_SCRIPTS : TASK_SCRIPTS;
   sel.textContent = '';
   if(!list.length){
     const o = document.createElement('option'); o.value = '';

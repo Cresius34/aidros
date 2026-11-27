@@ -4,6 +4,22 @@
 // suit le direct. Fermer l'onglet n'arrête plus la génération (détachée côté
 // serveur) ; se reconnecter rejoue tout le fil, détails compris.
 let lastSeq=0, streamAbort=null;
+// ⚠ LES DELTAS DU MODE SE LISENT SOUS LES DEUX NOMS. Le serveur écrit ceux
+// d'aujourd'hui ; le journal d'un fil archivé d'avant porte « jean_task » /
+// « jean_post » (le magasin bbolt n'est PAS migré, seul le disque l'est). Et un
+// delta lu sous un seul nom ne lève AUCUNE erreur : il ne fait pas partie du fil.
+// Le fil du mode devient PLUS COURT à l'écran, sans un mot — le même piège que les
+// noms d'outils, au même endroit. La table s'appelle deltasModeAvant côté Go, elle
+// porte les mêmes paires, et les deux sont surveillées par TestPairesDeNomsMarque.
+// Déclaré ICI et non dans handleDelta : la boucle de rattrapage (plus bas) filtre
+// aussi les deltas de tâche, et elle ne verrait pas une aide enfermée dans l'autre.
+const DELA_T='aidros_task', DELA_T_AVANT='jean_task';
+const DELA_P='aidros_post',  DELA_P_AVANT='jean_post';
+// delaNulle : la valeur sous le nom d'aujourd'hui, sinon sous celui d'hier. Le
+// `!==undefined` et non la valeur elle-même : un delta peut porter une chaîne vide,
+// et « il existe » n'est pas « il est vide ».
+const delaNulle=(d,n,c)=> d[n]!==undefined ? d[n] : d[c];
+const estDeltaTache=(d)=> d[DELA_T]!==undefined || d[DELA_T_AVANT]!==undefined;
 // Historique paginé : au chargement, le serveur ne rejoue que les HIST_TAIL derniers
 // échanges et annonce le reste ({history_more: N, before: seq}). Remonter le fil
 // charge ensuite les échanges précédents par lots (loadOlder) : jamais tout le fil
@@ -241,9 +257,9 @@ function setJeanAct(k, txt){
   a.textContent=txt || (k ? t(k) : '');
   a.classList.remove('jact-in'); void a.offsetWidth; if(k) a.classList.add('jact-in'); // fondu à chaque changement d'activité
 }
-// Tâche de Jean en cours : même ligne animée, dans le fil Jean, hors de tout tour.
+// Tâche du mode en cours : même ligne animée, dans le fil du mode, hors de tout tour.
 // Le serveur publie {name, tool} à chaque étape puis {done}.
-function showJeanTask(j){
+function showAidrosTask(j){
   if(j.done){ if(!ELAPSED) removeGenEl(); return; }
   const g=ensureGenEl(), a=g.querySelector('.jact'), x=g.querySelector('.gtxt');
   const txt=j.tool ? t(jeanActFor(j.tool)) : t('jean.act_task_run').replace('{name}', j.name||'');
@@ -624,10 +640,11 @@ function handleDelta(d){
     for(const el of T.turnCollapsibles){ if(el){ el.classList.remove('working'); finalizeReasonLabel(el); } } // fin de tour : plus rien n'est actif (avant collapseAll qui vide la liste)
     collapseAll(T.turnCollapsibles); setBusy(false); return; }
   if(d.error){ hideCuShot(); smoothSnap(); flushRender(); elapsedStop(); removeTyping(); setActive(null); T.contentEl=null; T.reasonEl=null; const eb=addMsg('assistant',''); eb.classList.add('errmsg'); renderBody(eb, d.error); return; }
-  if(d.jean_task){ showJeanTask(d.jean_task); return; }
-  // Message que Jean envoie de lui-même (tâche, rappel) : une bulle de réponse
+  if(estDeltaTache(d)){ showAidrosTask(delaNulle(d,DELA_T,DELA_T_AVANT)); return; }
+  // Message que le mode envoie de lui-même (tâche, rappel) : une bulle de réponse
   // ordinaire, hors de tout tour.
-  if(d.jean_post){ removeTyping(); renderBody(addMsg('assistant',''), d.jean_post); return; }
+  const poste=delaNulle(d,DELA_P,DELA_P_AVANT);
+  if(poste){ removeTyping(); renderBody(addMsg('assistant',''), poste); return; }
   if(d.compacting!==undefined){ setCompacting(d.compacting); return; }
   if(d.compacted){ setCompacting(false); addCompactMark(); return; }
   if(d.ctx_cleared){ addCompactMark(t('jean.ctx_cleared_mark')); return; }
@@ -827,7 +844,12 @@ async function loadOlder(){
   const saved={T, REPLAYING, CATCHUP, GENEL, ELAPSED, TURN_ENDED, PENDS, busy, lastSeq, ctx:CTX_USED, cc:COMPACTIONS};
   CHAT_TARGET=frag; REPLAYING=true; CATCHUP=true; GENEL=null; ELAPSED=null; PENDS=[]; newTurn();
   try{
-    for(const d of r.events){ if(!d.jean_task) handleDelta(d); }
+    // La boucle de rattrapage SAUTE les deltas de tâche : ils ont leur propre
+    // ligne, pas une bulle. Sous les DEUX noms — le saut se jouait déjà sous le
+    // nom d'hier, et un saut sous un seul nom laisserait la tâche d'un poste
+    // d'avant passer dans handleDelta, qui l'afficherait comme une activité de
+    // tour alors qu'elle n'en est un.
+    for(const d of r.events){ if(!estDeltaTache(d)) handleDelta(d); }
     flushRender();
   }finally{
     CHAT_TARGET=null;
