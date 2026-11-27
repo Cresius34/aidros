@@ -78,13 +78,13 @@ func cmdInstall(args []string) error {
 	if err := os.MkdirAll("/etc/default", 0o755); err != nil {
 		return err
 	}
-	// Le nom NEUF : c'est nous qui écrivons ce fichier. lireDefautSous relit les deux
-	// noms, un poste d'avant garde donc son fichier tel quel.
+	// Le nom NEUF : c'est nous qui écrivons ce fichier. readEtcDefault (run.go) relit
+	// les DEUX noms, un poste d'avant garde donc son fichier tel quel.
 	defaults := fmt.Sprintf("# Généré par aidros install — racine des données\n%s=%s\n", aidrosHomeEnv, ajeanHome)
-	if err := os.WriteFile("/etc/default/ajean", []byte(defaults), 0o644); err != nil {
+	if err := os.WriteFile(aidrosDefautChemin, []byte(defaults), 0o644); err != nil {
 		return err
 	}
-	fmt.Printf("  %s /etc/default/ajean\n", green("✓"))
+	fmt.Printf("  %s %s\n", green("✓"), aidrosDefautChemin)
 
 	// 4. Déclaration des services (systemd ou launchd selon la plateforme).
 	if err := installServices(targetUser, ajeanHome); err != nil {
@@ -172,7 +172,9 @@ func cmdUninstall(args []string) error {
 		return fmt.Errorf("aidros uninstall doit être exécuté en root")
 	}
 	uninstallServices()
-	for _, p := range []string{"/etc/default/ajean", installedExePath()} {
+	// Les DEUX noms : un poste installé d'avant a son fichier sous le nom d'hier, et
+	// « aidros uninstall » doit le rendre, pas laisser un orphelin dans /etc/default.
+	for _, p := range []string{aidrosDefautChemin, ajeanDefautAvant, installedExePath()} {
 		if err := os.Remove(p); err == nil {
 			fmt.Printf("  %s %s\n", green("✓"), p)
 		}

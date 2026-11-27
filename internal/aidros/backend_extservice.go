@@ -9,11 +9,18 @@ import (
 )
 
 // backend_extservice.go — un preset externe peut nommer le service système qui
-// sert son API (clé EXTERNAL_SERVICE, ex. « ajean-moe » : un moteur tiers
+// sert son API (clé EXTERNAL_SERVICE, ex. « aidros-moe » : un moteur tiers
 // spécialisé, lancé par sa propre unité systemd). aidros le démarre quand on
 // bascule sur ce preset et l'arrête quand on en repart, pour qu'un seul moteur
-// occupe les GPU à la fois. L'unité déclare en plus Conflicts=ajean-engine :
-// systemd arrête l'un quand l'autre démarre, quel que soit l'ordre des appels.
+// occupe les GPU à la fois.
+//
+// ⚠ Une note de ce fichier promettait jadis « l'unité déclare en plus
+// Conflicts=ajean-engine : systemd arrête l'un quand l'autre démarre ». Relu le
+// 27/11 : AUCUN template d'unité ne porte de champ Conflicts (git grep "Conflicts"
+// ne mordait que cette phrase, et git log -S "Conflicts=" sur les deux fichiers
+// d'installation ne rend AUCUN commit). Le champ n'a jamais été écrit : c'est la
+// phrase qui vivait, pas le comportement. Le garde-fou réel est en dessous, dans
+// la garde du nom, plus l'arrêt explicite de syncExternalService.
 
 const extKeyService = "EXTERNAL_SERVICE"
 
@@ -21,9 +28,15 @@ const extKeyService = "EXTERNAL_SERVICE"
 // dernier (pour l'arrêter à la bascule suivante, même après un redémarrage).
 const stateExtService = "ext_service"
 
-// Le nom est lu dans un preset, modifiable à distance : on n'accepte que des
-// unités « ajean-… », et sudoers ne doit autoriser que celles-là.
-var extServiceRe = regexp.MustCompile(`^ajean-[a-z0-9][a-z0-9-]{0,40}$`)
+// Le nom est lu dans un preset, modifiable à distance : on n'accepte que des unités
+// « aidros-… », et sudoers ne doit autoriser que celles-là. Le nom d'hier
+// (« ajean-… ») reste ADMIS : la valeur est gravée dans un preset écrit d'avant, et
+// l'unité qu'elle pointe s'appelle encore ainsi SUR LE DISQUE. La refuser, ce
+// serait dire à un poste installé que son moteur est cassé. La paire est figée par
+// TestPairesDeNomsMarque ; le garde-fou, c'est l'ancre ^…$ + le jeu de caractères,
+// pas le préfixe : « sudoers » (sys_install_linux.go) n'ouvre le systemctl sans mot
+// de passe qu'aux unités que NOUS avons posées, nommées par une constante.
+var extServiceRe = regexp.MustCompile(`^(?:` + aidrosUnitePrefixe + `|` + ajeanUniteAvant + `)[a-z0-9][a-z0-9-]{0,40}$`)
 
 // externalServiceOf renvoie le service externe que la config demande ("" = aucun).
 func externalServiceOf(cfg map[string]string) string {
@@ -53,7 +66,8 @@ func syncExternalService(cfg map[string]string) error {
 	} // no system unit is ever owned by this copy
 	want := externalServiceOf(cfg)
 	if want != "" && !validExternalService(want) {
-		return fmt.Errorf("%s invalide : %q (attendu : ajean-<nom>)", extKeyService, want)
+		return fmt.Errorf("%s invalide : %q (attendu : %s<nom>, ou %s<nom> sur un poste d'avant)",
+			extKeyService, want, aidrosUnitePrefixe, ajeanUniteAvant)
 	}
 	prev := getStr(bkState, stateExtService)
 	if prev != "" && prev != want && validExternalService(prev) {

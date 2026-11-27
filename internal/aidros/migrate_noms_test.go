@@ -127,6 +127,35 @@ func TestPairesDeNomsMarque(t *testing.T) {
 	if aidrosScriptsCle != "aidros_scripts" || jeanScriptsCleAvant != "jean_scripts" {
 		t.Fatalf("clé HTTP des scripts du mode : %q / %q", aidrosScriptsCle, jeanScriptsCleAvant)
 	}
+
+	// Le FICHIER /etc/default/<nom>, la racine des données pour les invocations root.
+	// Ni fichier de migrate_noms (il n'est pas sous le home, il est dans /etc), ni clé
+	// de bbolt. Son défaut à lui : l'installeur l'écrit, readEtcDefault le relit, et
+	// systemd ne le référence PAS (mesuré 27/11 : aucun template d'unité ne porte de
+	// champ EnvironmentFile). Écrire le nom neuf en lisant l'ancien suffit donc — si
+	// systemd l'avait nommé lui-même, le renommage aurait rendu le service muet en
+	// silence. C'est pour cette raison, pas par goût, que la paire est figée ici : la
+	// branche de lecture est ce qui rend le geste sûr, et rien d'autre ne le prouve.
+	if aidrosDefautChemin != "/etc/default/aidros" || ajeanDefautAvant != "/etc/default/ajean" {
+		t.Fatalf("fichier /etc/default : %q / %q", aidrosDefautChemin, ajeanDefautAvant)
+	}
+
+	// Le PRÉFIXE d'une unité systemd pilotable (EXTERNAL_SERVICE). La valeur vient
+	// d'un preset, donc de la saisie : le nom d'hier reste admis parce qu'une unité
+	// installée d'avant s'appelle encore ainsi sur le disque. Figé ici parce que le
+	// regex se construit À PARTIR de ces deux constantes (backend_extservice.go) : une
+	// constante vidée ou renommée sans l'autre, et la garde refuse les unités d'un
+	// poste installé — le moteur du preset ne démarre plus, avec une erreur qui a l'air
+	// d'un problème de nom et non d'une paire rompue.
+	if aidrosUnitePrefixe != "aidros-" || ajeanUniteAvant != "ajean-" {
+		t.Fatalf("préfixe d'unité pilotable : %q / %q", aidrosUnitePrefixe, ajeanUniteAvant)
+	}
+	// Un préfixe qui perdrait son tiret avalerait des unités qui ne sont pas nôtres :
+	// « aidros » sans tiret ferait passer « sshd » comme… non, mais ferait passer
+	// « aidrosX-y ». La garde est un préfixe ANCRÉ, le tiret en fait partie.
+	if !strings.HasPrefix(aidrosUnitePrefixe, "aidros-") || !strings.HasPrefix(ajeanUniteAvant, "ajean-") {
+		t.Fatalf("un préfixe d'unité a perdu son tiret : %q / %q", aidrosUnitePrefixe, ajeanUniteAvant)
+	}
 	// Le NOMBRE d'entrées de la table de tolérance n'est pas vérifié ici : il l'est
 	// par TestDeltasModeAvantTable, qui vérifie aussi lesquelles. Deux filets sur la
 	// même mesure, c'est deux fois le même rouge quand une constante bouge.

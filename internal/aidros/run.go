@@ -287,6 +287,21 @@ const (
 	aidrosServiceEnv     = "AIDROS_SERVICE"
 	ajeanServiceAvant    = "AJEAN_SERVICE"
 	ajeanServiceNomAvant = "ajean-engine"
+
+	// Le FICHIER /etc/default/<nom>, la racine des données pour les invocations root.
+	// Ce que NOUS écrivons passe au nom neuf (l'ordre du 26/11, et le commentaire de
+	// l'installeur le disait déjà avant que le code ne le fasse) ; ce que NOUS lisons
+	// admet les deux — readEtcDefault les parcourt dans cet ordre. Un poste installé
+	// d'avant garde son fichier tel quel et retrouve sa racine.
+	aidrosDefautChemin = "/etc/default/aidros"
+	ajeanDefautAvant   = "/etc/default/ajean"
+
+	// Le nom d'unité qu'un service EXTERNE de preset doit porter pour être pilotable
+	// (EXTERNAL_SERVICE, voir backend_extservice.go). Le NEUF d'abord, l'ANCIEN encore
+	// admis : la valeur est saisie dans un preset, et un preset écrit d'avant pointe
+	// une unité qui s'appelle encore « ajean-… » sur le disque.
+	aidrosUnitePrefixe = "aidros-"
+	ajeanUniteAvant    = "ajean-"
 )
 
 // AjeanHome resolves the data directory.

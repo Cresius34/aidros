@@ -114,7 +114,7 @@ var configTemplate = []struct{ key, help string }{
 // configEditorText rend la configuration au format présenté dans $EDITOR.
 func configEditorText(cfg map[string]string) string {
 	var b strings.Builder
-	b.WriteString("# Configuration du moteur Aidros (ajean-engine).\n")
+	b.WriteString("# Configuration du moteur Aidros (" + serviceName() + ").\n")
 	b.WriteString("# Une clé par ligne : CLE=valeur. Les lignes commentées (#) sont ignorées :\n")
 	b.WriteString("# décommente celles dont tu as besoin. « aidros restart » applique.\n\n")
 	seen := map[string]bool{}

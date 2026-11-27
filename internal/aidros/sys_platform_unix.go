@@ -15,18 +15,22 @@ import (
 	"time"
 )
 
-// defaultAjeanHome est la racine des données quand ni $AJEAN_HOME ni
-// /etc/default/ajean n'en imposent une.
+// defaultAidrosHome est la racine des données quand ni $AIDROS_HOME ni
+// /etc/default/* n'en imposent une.
 //
-// Le dossier s'appelle « aidros » depuis le renommage du 21/11, le nom « aidros »
+// Le dossier s'appelle « aidros » depuis le renommage du 21/11, le nom « ajean »
 // restant ADMIS en second (voir sys_platform_windows.go : même contrat, même
-// raison — une machine installée avant le renommé a sa mémoire sous l'ancien
+// raison — une machine installée avant le renommage a sa mémoire sous l'ancien
 // nom). Sur macOS, c'est ~/Library/Application Support/aidros.
 //
-// /etc/default/ajean garde son nom : c'est un fichier que l'installeur écrit et
-// que lit readEtcDefault (run.go:249), sur une machine déjà installée. Le
-// renommer sans lire l'ancien rendrait la racine introuvable chez l'utilisateur
-// qui l'a. Il n'est donc PAS question d'y toucher ici.
+// ⚠ Décision du 26/11, rapportée ici : « /etc/default/ajean garde son nom … il n'est
+// donc PAS question d'y toucher ». Relue le 27/11 : readEtcDefault (run.go:314)
+// parcourt DÉJÀ les deux fichiers et lireDefautSous les deux clés. La raison de la
+// décision ne tient plus, elle est donc levée : l'installeur écrit le nom NEUF, le
+// nom d'hier reste LU. La décision était juste en l'état du code — c'est le code qui
+// a changé sous elle. La nommer ici vaut mieux que la laisser mentir : un commentaire
+// qui énonce le présent designe un fichier qui n'existe plus dès qu'il a changé, et
+// AUCUN test ne rougit sur une phrase fausse (sauf TestDecisionsEcritesNeMententPas).
 func defaultAidrosHome() string { return unixHome("aidros", "ajean") }
 
 // unixHome rend le chemin du dossier de données. Le nom d'aujourd'hui
