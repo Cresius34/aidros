@@ -744,10 +744,10 @@ function addCopyButtons(root){
 function openJean(){
   const chat=document.getElementById('chat');
   if(chat && chat.querySelector('.msg')){ chat.classList.remove('chat-in'); chat.classList.add('chat-out'); }
-  jfetch('/api/chat/jean',{method:'POST'}).catch(()=>{ if(chat) chat.classList.remove('chat-out'); });
+  jfetch('/api/chat/aidros',{method:'POST'}).catch(()=>{ if(chat) chat.classList.remove('chat-out'); });
 }
 async function clearJeanContext(){
-  const r=await jfetch('/api/chat/jean/clear',{method:'POST'}).then(x=>x.json()).catch(()=>null);
+  const r=await jfetch('/api/chat/aidros/clear',{method:'POST'}).then(x=>x.json()).catch(()=>null);
   if(!r || !r.ok) toast((r && r.error) || t('jean.clear_ctx_fail'));
 }
 // Nouvelle conversation POUR TOUS LES APPAREILS : le serveur vide le fil et

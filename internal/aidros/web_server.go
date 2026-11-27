@@ -308,46 +308,46 @@ func newWebMux() *http.ServeMux {
 	api("/api/restart", svcHandler("restart"))
 	api("/api/bench", handleBench)
 	api("/api/bench/last", handleBenchLast)
-	api("/api/bench/progress", handleBenchProgress)            // avancement du test en cours (prefill, tokens générés)
-	api("/api/chat", handleChat)                               // flux d'ABONNEMENT (SSE) : rejoue + suit le fil
-	api("/api/chat/send", handleChatSend)                      // envoie un message (lance la génération détachée)
-	api("/api/stt", handleSTT)                                 // dictée vocale : audio -> texte (API Whisper compatible OpenAI, dictation.go)
-	api("/api/stt/settings", handleSTTSettings)                // réglages de la dictée (GET / POST)
-	api("/api/stt/models", handleSTTModels)                    // modèles de transcription proposés par l'API
-	api("/api/chat/upload", handleChatUpload)                  // dépose un fichier dans le workspace agent (joint au message suivant)
-	api("/api/chat/file", handleChatFile)                      // télécharge un fichier produit par l'agent (dossier de travail only)
-	api("/api/chat/stop", handleChatStop)                      // interrompt la génération en cours
-	api("/api/jean/memory", handleAidrosMemory)                // mémoire de Jean : profil, fiches, journal
-	api("/api/jean/embed", handleAidrosEmbed)                  // recherche par le sens dans le journal : état, activation
-	api("/api/jean/profile", handleAidrosProfile)              // pose / renomme / retire une ligne du profil
-	api("/api/jean/fiche", handleAidrosFiche)                  // lit (GET) / enregistre (POST) une fiche
-	api("/api/jean/fiche/delete", handleAidrosFicheDelete)     // supprime une fiche
-	api("/api/jean/lesson/delete", handleAidrosLessonDelete)   // retire une leçon
-	api("/api/jean/sleeps", handleAidrosSleeps)                // historique des sommeils : changements, retour arrière, archives
-	api("/api/jean/sleep", handleAidrosSleep)                  // preset utilisé pour le sommeil (consolidation)
-	api("/api/jean/journal/delete", handleAidrosJournalDelete) // supprime une entrée du journal
-	api("/api/jean/files", handleAidrosFiles)                  // gestionnaire de fichiers : contenu d'un dossier de Jean
-	api("/api/jean/files/mkdir", handleAidrosFilesMkdir)       // nouveau dossier
-	api("/api/jean/files/delete", handleAidrosFilesDelete)     // supprime fichiers et dossiers
-	api("/api/jean/files/move", handleAidrosFilesMove)         // range dans un autre dossier
-	api("/api/jean/files/rename", handleAidrosFilesRename)     // renomme
-	api("/api/jean/files/search", handleAidrosFilesSearch)     // fichiers qui parlent de… (par le sens)
-	api("/api/chat/cushot", handleCUShot)                      // aperçu en direct du navigateur piloté (RAM, jamais gardé)
-	api("/api/chat/jean/clear", handleChatAidrosClear)         // mode Jean : vide le contexte du modèle, garde le fil
-	api("/api/chat/jean", handleChatAidros)                    // ouvre la conversation unique du mode Jean
-	api("/api/chat/reset", handleChatReset)                    // nouvelle conversation (archive la courante dans l'historique)
-	api("/api/chat/older", handleChatOlder)                    // lot d'échanges plus anciens (remontée du fil, par pages)
-	api("/api/chat/history", handleChatHistory)                // liste des conversations archivées (?project= pour un autre projet, lecture seule)
-	api("/api/chat/peek", handleChatPeek)                      // contenu d'une conversation archivée, LECTURE SEULE (ne restaure pas)
-	api("/api/chat/history/restore", handleChatHistoryRestore) // recharge une conversation archivée
-	api("/api/chat/history/delete", handleChatHistoryDelete)   // supprime définitivement une archive
-	api("/api/chat/history/rename", handleChatHistoryRename)   // renomme une conversation archivée
-	api("/api/chat/history/fav", handleChatHistoryFav)         // épingle/dépingle en favori
-	api("/api/chat/history/clear", handleChatHistoryClear)     // supprime tout sauf les favoris
-	api("/api/chat/compact", handleChatCompact)                // compaction manuelle du contexte
-	api("/api/chat/state", handleChatState)                    // instantané léger {seq, generating, ctx_used}
-	api("/api/chat/tool-result", handleToolResult)             // résultat complet d'un outil, chargé à la demande (bouton « voir plus »)
-	api("/api/chat/export", handleChatExport)                  // téléchargement du fil (?format=md|json)
+	api("/api/bench/progress", handleBenchProgress)              // avancement du test en cours (prefill, tokens générés)
+	api("/api/chat", handleChat)                                 // flux d'ABONNEMENT (SSE) : rejoue + suit le fil
+	api("/api/chat/send", handleChatSend)                        // envoie un message (lance la génération détachée)
+	api("/api/stt", handleSTT)                                   // dictée vocale : audio -> texte (API Whisper compatible OpenAI, dictation.go)
+	api("/api/stt/settings", handleSTTSettings)                  // réglages de la dictée (GET / POST)
+	api("/api/stt/models", handleSTTModels)                      // modèles de transcription proposés par l'API
+	api("/api/chat/upload", handleChatUpload)                    // dépose un fichier dans le workspace agent (joint au message suivant)
+	api("/api/chat/file", handleChatFile)                        // télécharge un fichier produit par l'agent (dossier de travail only)
+	api("/api/chat/stop", handleChatStop)                        // interrompt la génération en cours
+	api("/api/aidros/memory", handleAidrosMemory)                // mémoire du mode : profil, fiches, journal
+	api("/api/aidros/embed", handleAidrosEmbed)                  // recherche par le sens dans le journal : état, activation
+	api("/api/aidros/profile", handleAidrosProfile)              // pose / renomme / retire une ligne du profil
+	api("/api/aidros/fiche", handleAidrosFiche)                  // lit (GET) / enregistre (POST) une fiche
+	api("/api/aidros/fiche/delete", handleAidrosFicheDelete)     // supprime une fiche
+	api("/api/aidros/lesson/delete", handleAidrosLessonDelete)   // retire une leçon
+	api("/api/aidros/sleeps", handleAidrosSleeps)                // historique des sommeils : changements, retour arrière, archives
+	api("/api/aidros/sleep", handleAidrosSleep)                  // preset utilisé pour le sommeil (consolidation)
+	api("/api/aidros/journal/delete", handleAidrosJournalDelete) // supprime une entrée du journal
+	api("/api/aidros/files", handleAidrosFiles)                  // gestionnaire de fichiers : contenu d'un dossier du mode
+	api("/api/aidros/files/mkdir", handleAidrosFilesMkdir)       // nouveau dossier
+	api("/api/aidros/files/delete", handleAidrosFilesDelete)     // supprime fichiers et dossiers
+	api("/api/aidros/files/move", handleAidrosFilesMove)         // range dans un autre dossier
+	api("/api/aidros/files/rename", handleAidrosFilesRename)     // renomme
+	api("/api/aidros/files/search", handleAidrosFilesSearch)     // fichiers qui parlent de… (par le sens)
+	api("/api/chat/cushot", handleCUShot)                        // aperçu en direct du navigateur piloté (RAM, jamais gardé)
+	api("/api/chat/aidros/clear", handleChatAidrosClear)         // mode Jean : vide le contexte du modèle, garde le fil
+	api("/api/chat/aidros", handleChatAidros)                    // ouvre la conversation unique du mode Jean
+	api("/api/chat/reset", handleChatReset)                      // nouvelle conversation (archive la courante dans l'historique)
+	api("/api/chat/older", handleChatOlder)                      // lot d'échanges plus anciens (remontée du fil, par pages)
+	api("/api/chat/history", handleChatHistory)                  // liste des conversations archivées (?project= pour un autre projet, lecture seule)
+	api("/api/chat/peek", handleChatPeek)                        // contenu d'une conversation archivée, LECTURE SEULE (ne restaure pas)
+	api("/api/chat/history/restore", handleChatHistoryRestore)   // recharge une conversation archivée
+	api("/api/chat/history/delete", handleChatHistoryDelete)     // supprime définitivement une archive
+	api("/api/chat/history/rename", handleChatHistoryRename)     // renomme une conversation archivée
+	api("/api/chat/history/fav", handleChatHistoryFav)           // épingle/dépingle en favori
+	api("/api/chat/history/clear", handleChatHistoryClear)       // supprime tout sauf les favoris
+	api("/api/chat/compact", handleChatCompact)                  // compaction manuelle du contexte
+	api("/api/chat/state", handleChatState)                      // instantané léger {seq, generating, ctx_used}
+	api("/api/chat/tool-result", handleToolResult)               // résultat complet d'un outil, chargé à la demande (bouton « voir plus »)
+	api("/api/chat/export", handleChatExport)                    // téléchargement du fil (?format=md|json)
 	// La route /api/e2e/chat est retirée avec le relais : c'était le chat de
 	// l'interface DU RELAIS (app.ajean.link), chiffré de bout en bout et
 	// auto-authentifié par le canal lui-même. Notre interface locale parle par

@@ -317,7 +317,7 @@ function openJeanMem(){ showModal('jean-mem-modal'); const s=document.getElement
 // l'indexation, rafraîchi tant que la fenêtre est ouverte et que ça avance.
 async function jmLoadEmbed(){
   const cb=document.getElementById('jm-embed'), st=document.getElementById('jm-embed-st'); if(!cb||!st) return;
-  let r; try{ r=await jget('/api/jean/embed'); }catch(_){ return; }
+  let r; try{ r=await jget('/api/aidros/embed'); }catch(_){ return; }
   if(!r || !r.ok) return;
   jmRenderEmbed(r.status);
 }
@@ -339,13 +339,13 @@ function jmRenderEmbed(s){
 }
 async function jmToggleEmbed(){
   const on=document.getElementById('jm-embed').checked;
-  const r=await jpost('/api/jean/embed',{on});
+  const r=await jpost('/api/aidros/embed',{on});
   if(r && r.ok) jmRenderEmbed(r.status); else if(r && r.error) toast(r.error);
 }
 // Preset du sommeil : la consolidation de nuit bascule dessus, puis revient.
 async function jmLoadSleep(){
   const sel=document.getElementById('jm-sleep'); if(!sel) return;
-  let r; try{ r=await jget('/api/jean/sleep'); }catch(_){ return; }
+  let r; try{ r=await jget('/api/aidros/sleep'); }catch(_){ return; }
   if(!r || !r.ok) return;
   sel.innerHTML='';
   const add=(v, label)=>{ const o=document.createElement('option'); o.value=v; o.textContent=label; sel.appendChild(o); };
@@ -372,18 +372,18 @@ function jmSleepState(sleeping){
 }
 async function jmSaveSleepHour(){
   const hs=document.getElementById('jm-sleep-hour'); if(!hs) return;
-  try{ const r=await jpost('/api/jean/sleep', {hour:parseInt(hs.value,10)}); if(!r || !r.ok) toast((r&&r.error)||'erreur'); }catch(e){ toast(String(e)); }
+  try{ const r=await jpost('/api/aidros/sleep', {hour:parseInt(hs.value,10)}); if(!r || !r.ok) toast((r&&r.error)||'erreur'); }catch(e){ toast(String(e)); }
 }
 async function jmSleepNow(){
   try{
-    const r=await jpost('/api/jean/sleep', {now:true});
+    const r=await jpost('/api/aidros/sleep', {now:true});
     if(!r || !r.ok){ toast((r&&r.error)||'erreur'); return; }
     JEAN_SLEEP_HOLD=Date.now()+6000; toast(t('jean.sleep_started')); jmSleepState(true);
   }catch(e){ toast(String(e)); }
 }
 async function jmSaveSleep(){
   const sel=document.getElementById('jm-sleep'); if(!sel) return;
-  try{ const r=await jpost('/api/jean/sleep', {preset:sel.value}); if(!r || !r.ok) toast((r&&r.error)||'erreur'); }catch(e){ toast(String(e)); }
+  try{ const r=await jpost('/api/aidros/sleep', {preset:sel.value}); if(!r || !r.ok) toast((r&&r.error)||'erreur'); }catch(e){ toast(String(e)); }
 }
 function closeJeanMem(){ hideModal('jean-mem-modal'); }
 function jmSearchDebounced(){ clearTimeout(JM_T); JM_T=setTimeout(()=>jmLoad(false), 220); }
@@ -397,7 +397,7 @@ function jmRenderProfile(r){
     const row=document.createElement('div'); row.className='jm-row jm-fact';
     row.innerHTML='<div class="jm-main"><div class="jm-key">'+jmEsc(f.key)+'</div><div class="jm-val">'+jmEsc(f.value)+'</div></div><button class="jm-x" title="'+jmEsc(t('jean.mem_forget'))+'">'+JM_DEL+'</button>';
     row.querySelector('.jm-main').onclick=()=>jmEdit(f, row);
-    row.querySelector('.jm-x').onclick=async(e)=>{ e.stopPropagation(); const x=await jpost('/api/jean/profile',{key:f.key,value:''}); if(!x.ok) toast(x.error); jmLoad(false); };
+    row.querySelector('.jm-x').onclick=async(e)=>{ e.stopPropagation(); const x=await jpost('/api/aidros/profile',{key:f.key,value:''}); if(!x.ok) toast(x.error); jmLoad(false); };
     box.appendChild(row);
   }
 }
@@ -411,7 +411,7 @@ function jmEdit(f, row){
   if(row) row.replaceWith(ed); else { const e=box.querySelector('.jm-empty'); if(e) e.remove(); box.prepend(ed); }
   const save=async()=>{
     if(!k.value.trim()||!v.value.trim()) return;
-    const x=await jpost('/api/jean/profile',{key:k.value,value:v.value,old_key:f?f.key:''});
+    const x=await jpost('/api/aidros/profile',{key:k.value,value:v.value,old_key:f?f.key:''});
     if(!x.ok){ toast(x.error); return; }
     jmLoad(false);
   };
@@ -430,7 +430,7 @@ function jmRenderLessons(r){
   for(const l of list){
     const row=document.createElement('div'); row.className='jm-row jm-fact';
     row.innerHTML='<div class="jm-main"><div class="jm-val">'+jmEsc(l.text)+'</div></div><button class="jm-x" title="'+jmEsc(t('jean.mem_forget'))+'">'+JM_DEL+'</button>';
-    row.querySelector('.jm-x').onclick=async(e)=>{ e.stopPropagation(); const x=await jpost('/api/jean/lesson/delete',{n:l.n}); if(!x.ok) toast(x.error); jmLoad(false); };
+    row.querySelector('.jm-x').onclick=async(e)=>{ e.stopPropagation(); const x=await jpost('/api/aidros/lesson/delete',{n:l.n}); if(!x.ok) toast(x.error); jmLoad(false); };
     box.appendChild(row);
   }
 }
@@ -438,7 +438,7 @@ function jmRenderLessons(r){
 async function jmLoad(more){
   if(!more) JM_OFF=0;
   const q=(document.getElementById('jm-search')||{}).value||'';
-  const r=await jget('/api/jean/memory?limit=40&offset='+JM_OFF+'&q='+encodeURIComponent(q)).catch(()=>null);
+  const r=await jget('/api/aidros/memory?limit=40&offset='+JM_OFF+'&q='+encodeURIComponent(q)).catch(()=>null);
   if(!r||!r.ok){ toast((r&&r.error)||t('jean.mem_error')); return; }
   if(!more){ jmRenderProfile(r); jmRenderLessons(r); jmRenderFiches(r.fiches||[]); }
   document.getElementById('jm-count').textContent=r.entries ? String(r.entries) : '';
@@ -451,7 +451,7 @@ async function jmLoad(more){
     const d=new Date(e.when).toLocaleString(lang,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     row.innerHTML='<div class="jm-main"><div class="jm-meta">'+jmEsc(d)+' · '+jmEsc(t(JM_KIND[e.kind]||'jean.kind_note'))+'</div><div class="jm-text">'+jmEsc(e.text)+'</div></div><button class="jm-x" title="'+jmEsc(t('jean.mem_delete'))+'">'+JM_DEL+'</button>';
     row.querySelector('.jm-main').onclick=()=>row.classList.toggle('open');
-    row.querySelector('.jm-x').onclick=async(ev)=>{ ev.stopPropagation(); const x=await jpost('/api/jean/journal/delete',{id:e.id}); if(!x.ok){ toast(x.error); return; } row.remove(); };
+    row.querySelector('.jm-x').onclick=async(ev)=>{ ev.stopPropagation(); const x=await jpost('/api/aidros/journal/delete',{id:e.id}); if(!x.ok){ toast(x.error); return; } row.remove(); };
     box.appendChild(row);
   }
   JM_OFF+=r.journal.length;
@@ -469,13 +469,13 @@ function jmRenderFiches(list){
     const row=document.createElement('div'); row.className='jm-row jm-fiche';
     row.innerHTML='<span class="jm-ic">'+JM_DOC+'</span><div class="jm-main"><div class="jm-fname">'+jmEsc(f.name)+'</div><div class="jm-when">'+jmEsc(f.when)+'</div></div><button class="jm-x" title="'+jmEsc(t('jean.mem_delete'))+'">'+JM_DEL+'</button>';
     row.querySelector('.jm-main').onclick=async()=>{
-      const r=await jget('/api/jean/fiche?name='+encodeURIComponent(f.name)).catch(()=>null);
+      const r=await jget('/api/aidros/fiche?name='+encodeURIComponent(f.name)).catch(()=>null);
       if(!r||!r.ok){ toast((r&&r.error)||t('jean.mem_error')); return; }
       jmEditFiche(r, row);
     };
     row.querySelector('.jm-x').onclick=async(e)=>{ e.stopPropagation();
       if(!confirm(t('jean.mem_fiche_confirm').replace('{name}', f.name))) return;
-      const x=await jpost('/api/jean/fiche/delete',{name:f.name}); if(!x.ok){ toast(x.error); return; } jmLoad(false); };
+      const x=await jpost('/api/aidros/fiche/delete',{name:f.name}); if(!x.ok){ toast(x.error); return; } jmLoad(false); };
     box.appendChild(row);
   }
 }
@@ -491,7 +491,7 @@ function jmEditFiche(f, row){
   if(row) row.replaceWith(ed); else { const e=box.querySelector('.jm-empty'); if(e) e.remove(); box.prepend(ed); }
   const save=async()=>{
     if(!n.value.trim()||!w.value.trim()||!c.value.trim()){ toast(t('jean.mem_fiche_incomplete')); return; }
-    const x=await jpost('/api/jean/fiche',{name:n.value,when:w.value,content:c.value,old_name:f?f.name:''});
+    const x=await jpost('/api/aidros/fiche',{name:n.value,when:w.value,content:c.value,old_name:f?f.name:''});
     if(!x.ok){ toast(x.error); return; }
     jmLoad(false);
   };
@@ -522,7 +522,7 @@ function jmFileLabel(n){
 // Historique des sommeils : ce que chacun a changé, et le retour à l'état d'avant.
 async function jmLoadSleeps(){
   const box=document.getElementById('jm-sleeps'), ab=document.getElementById('jm-archives'); if(!box) return;
-  let r; try{ r=await jget('/api/jean/sleeps'); }catch(_){ return; }
+  let r; try{ r=await jget('/api/aidros/sleeps'); }catch(_){ return; }
   if(!r || !r.ok) return;
   box.textContent='';
   const list=r.sleeps||[];
@@ -552,7 +552,7 @@ async function jmLoadSleeps(){
     back.textContent=t('jean.sleep_restore');
     back.onclick=async()=>{
       if(!confirm(t('jean.sleep_restore_confirm').replace('{when}', when))) return;
-      const x=await jpost('/api/jean/sleeps',{restore:m.id}).catch(e=>({ok:false,error:String(e)}));
+      const x=await jpost('/api/aidros/sleeps',{restore:m.id}).catch(e=>({ok:false,error:String(e)}));
       if(!x || !x.ok){ toast((x&&x.error)||t('jean.mem_error')); return; }
       toast(t('jean.sleep_restored')); jmLoad(false); jmLoadSleeps();
     };
@@ -569,7 +569,7 @@ async function jmLoadSleeps(){
     const row=document.createElement('div'); row.className='jm-row jm-fiche';
     row.innerHTML='<span class="jm-ic">'+JM_DOC+'</span><div class="jm-main"><div class="jm-fname">'+jmEsc(a.name)+'</div><div class="jm-when">'+jmEsc(a.when)+'</div></div><button class="jm-unarch" type="button">'+jmEsc(t('jean.archives_restore'))+'</button>';
     row.querySelector('.jm-unarch').onclick=async()=>{
-      const x=await jpost('/api/jean/sleeps',{unarchive:a.name}).catch(e=>({ok:false,error:String(e)}));
+      const x=await jpost('/api/aidros/sleeps',{unarchive:a.name}).catch(e=>({ok:false,error:String(e)}));
       if(!x || !x.ok){ toast((x&&x.error)||t('jean.mem_error')); return; }
       toast(t('jean.archives_restored').replace('{name}', a.name)); jmLoad(false); jmLoadSleeps();
     };

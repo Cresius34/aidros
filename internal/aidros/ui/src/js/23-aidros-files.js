@@ -5,7 +5,7 @@
 // (aidros_files.go). Repris du gestionnaire de fichiers de Sillage.
 //
 // Tout passe par jfetch, donc aussi par le tunnel chiffré d'app.ajean.link :
-// listes et actions par /api/jean/files*, envoi par morceaux par /api/chat/upload
+// listes et actions par /api/aidros/files*, envoi par morceaux par /api/chat/upload
 // (champ dest), vignettes et téléchargements par /api/chat/file
 // (« aidros-workspace/… » ; « jean-workspace/… » avant la campagne du 26/11, que
 // le serveur admet toujours à la lecture).
@@ -65,7 +65,7 @@ async function jfList(dir){
   if(dir!==JF.dir){ JF.sel.clear(); JF.anchor=null; jfEl('jf-filter').value=''; JF.search=null; }
   JF.dir=dir;
   let d;
-  try{ d=await jfPost('/api/jean/files', {dir}); }
+  try{ d=await jfPost('/api/aidros/files', {dir}); }
   catch(e){
     if(dir){ JF.dir=''; return jfList(''); } // dossier disparu entre-temps : retour à la racine
     JF.entries=[]; jfCrumbs(); jfRender(e.message); return;
@@ -292,7 +292,7 @@ async function jfRemove(entries){
   const title = entries.length===1 ? t('jean.files_del_one').replace('{name}', entries[0].name) : t('jean.files_del_many').replace('{n}', entries.length);
   const ok=await askConfirm(dirs ? t('jean.files_del_dir_msg') : t('jean.files_del_msg'), {title, okText:t('jean.files_delete'), danger:true});
   if(!ok) return false;
-  try{ await jfPost('/api/jean/files/delete', {paths:entries.map(e=>jfRel(e.name))}); toast(t('jean.files_deleted')); return true; }
+  try{ await jfPost('/api/aidros/files/delete', {paths:entries.map(e=>jfRel(e.name))}); toast(t('jean.files_deleted')); return true; }
   catch(e){ jfFail(e); return true; } // une partie a pu partir : on rafraîchit quand même
 }
 // rename : l'ancien nom prêt à changer ; l'extension reste si on n'en tape pas.
@@ -302,13 +302,13 @@ async function jfRename(rel, name, dir){
   const base = dot>0 ? name.slice(0, dot) : name;
   const typed=await askPrompt('', {title:t('jean.files_rename'), default:base, okText:t('jean.files_rename')});
   if(typed===null || !typed.trim() || typed===base || typed===name) return null;
-  try{ const r=await jfPost('/api/jean/files/rename', {path:rel, name:typed}); toast(t('jean.files_renamed')); return r.name; }
+  try{ const r=await jfPost('/api/aidros/files/rename', {path:rel, name:typed}); toast(t('jean.files_renamed')); return r.name; }
   catch(e){ jfFail(e); return null; }
 }
 async function jfMkdir(){
   const name=await askPrompt('', {title:t('jean.files_mkdir'), placeholder:t('jean.files_mkdir_ph'), okText:t('jean.files_create')});
   if(!name || !name.trim()) return;
-  try{ await jfPost('/api/jean/files/mkdir', {dir:JF.dir, name}); }catch(e){ jfFail(e); }
+  try{ await jfPost('/api/aidros/files/mkdir', {dir:JF.dir, name}); }catch(e){ jfFail(e); }
   jfList(JF.dir);
 }
 
@@ -373,7 +373,7 @@ async function jfSearch(q){
   JF.search={q, hits:null, by:''};
   jfRender();
   try{
-    const r=await jfPost('/api/jean/files/search', {q});
+    const r=await jfPost('/api/aidros/files/search', {q});
     if(!JF.search || JF.search.q!==q) return;
     JF.search.hits=r.hits||[]; JF.search.by=r.by||'';
   }catch(e){ if(JF.search && JF.search.q===q){ JF.search.hits=[]; JF.search.err=e.message; } }
@@ -518,7 +518,7 @@ function jfEndDrag(drop){
   if(drop && target){
     // La sélection entière voyage quand la ligne prise en fait partie.
     const paths = JF.sel.has(item.name) && JF.sel.size>1 ? jfSelected().map(e=>jfRel(e.name)) : [item.rel];
-    jfPost('/api/jean/files/move', {paths, to:target.to})
+    jfPost('/api/aidros/files/move', {paths, to:target.to})
       .then(()=>{ try{ localStorage.setItem('jf-moved', '1'); }catch(_){} toast(t('jean.files_moved')); }, jfFail)
       .finally(()=>{ jfClearSel(); jfList(JF.dir); });
   }
