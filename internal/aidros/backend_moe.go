@@ -185,8 +185,22 @@ func moeHelperExpertsGB(vramGB float64) float64 { return max(vramGB-2.5, 0) }
 // (experts.bin), à compter en plus du téléchargement.
 const moeMmapExtraGB = 45
 
-func moeHome() string    { return filepath.Join(AidrosHome(), "moe") }
-func moeSrcDir() string  { return filepath.Join(moeHome(), "ajean-moe-"+moeVersion) }
+func moeHome() string   { return filepath.Join(AidrosHome(), "moe") }
+func moeSrcDir() string { return filepath.Join(moeHome(), "ajean-moe-"+moeVersion) }
+
+// Les deux noms des marqueurs d'installation du moteur. Écrire : le NEUF. Lire : LES
+// DEUX, et le neuf gagne s'il existe — le patron de dbPath (store.go), rejoué ici.
+// Un marqueur lu sous un seul nom se lit comme ABSENT, et « absent » ne veut pas dire
+// la même chose selon le marqueur : .aidros-engine absent fait re-télécharger un
+// moteur déjà posé (~16 Mo et un redémarrage), .aidros-patch-applied absent fait
+// REJOUER le patch remote-drop sur un arbre qui l'a déjà. Aucun des deux ne rougit.
+const (
+	moteurInstalleMarqueur      = ".aidros-engine"
+	moteurInstalleMarqueurAvant = ".ajean-engine"
+	patchAppliqueMarqueur       = ".aidros-patch-applied"
+	patchAppliqueMarqueurAvant  = ".ajean-patch-applied"
+)
+
 func moeDataDir() string { return filepath.Join(moeHome(), "data") }
 func moeDLDir() string   { return filepath.Join(moeHome(), "dl") }
 
@@ -1052,7 +1066,21 @@ func moeDropReady(args []string) bool {
 }
 
 // moeEngineMarker : le paquet dont vient le moteur installé.
-func moeEngineMarker() string { return filepath.Join(moeEngineDir(), ".ajean-engine") }
+//
+// ⚠ Le nom d'AVANT est ADMIS, et le neuf gagne s'il existe. Ce marqueur est ÉCRIT par
+// l'installeur (backend_moe_windows.go, backend_moe_linux.go) et LU par moeEngineInstalled,
+// qui décide si le moteur est « déjà le bon ». Lire un seul nom ferait ressortir un moteur
+// posé comme absent à chaque lancement sur un poste d'avant — et ce n'est pas une erreur,
+// c'est un re-téléchargement silencieux, une fois par démarrage.
+func moeEngineMarker() string {
+	neuve := filepath.Join(moeEngineDir(), moteurInstalleMarqueur)
+	if !isFile(neuve) {
+		if avant := filepath.Join(moeEngineDir(), moteurInstalleMarqueurAvant); isFile(avant) {
+			return avant
+		}
+	}
+	return neuve
+}
 
 func moeEngineInstalled() string {
 	b, _ := os.ReadFile(moeEngineMarker())
@@ -1062,6 +1090,16 @@ func moeEngineInstalled() string {
 // moeEnsureEngine : remplace un moteur installé d'une autre révision par celui
 // du paquet attendu (téléchargé et vérifié si besoin). En cas d'échec l'ancien
 // reste, et le mode qui demande le nouveau n'est pas activé (moeDropReady).
+
+// marqueurDejaLa : le marqueur existe sous l'UN de ses deux noms. Séparé en fonction
+// pour être joué par un filet : c'est LE geste que le renommage pouvait casser, et une
+// panne ici est silencieuse (le travail est refait, jamais signalé).
+func marqueurDejaLa(neuve, avant string) bool {
+	if isFile(neuve) || isFile(avant) {
+		return true
+	}
+	return false
+}
 
 func firstNonEmpty(v ...string) string {
 	for _, s := range v {

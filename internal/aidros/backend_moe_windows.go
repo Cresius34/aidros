@@ -36,8 +36,12 @@ import (
 // avant, et l'idempotence repose sur le marqueur (pas sur le texte d'une
 // erreur git).
 func moeApplyPatch() error {
-	marker := filepath.Join(moeSrcDir(), ".ajean-patch-applied")
-	if _, err := os.Stat(marker); err == nil {
+	// Le marqueur du patch, sous les deux noms. Écrire le NEUF, et n'écrire que quand
+	// le patch a été appliqué : si le marqueur d'HIER existe, le patch l'a été, on ne le
+	// rejoue PAS (git apply sur un arbre déjà patché échoue, et l'erreur ressemble à un
+	// problème de sources, pas à un renommage).
+	marker := filepath.Join(moeSrcDir(), patchAppliqueMarqueur)
+	if marqueurDejaLa(marker, filepath.Join(moeSrcDir(), patchAppliqueMarqueurAvant)) {
 		return nil
 	}
 	if _, err := exec.LookPath("git"); err != nil {

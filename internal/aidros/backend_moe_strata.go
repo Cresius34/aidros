@@ -173,7 +173,7 @@ func strataWriteJSON(path string, value any) error {
 	if err = os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	tmp := path + ".ajean-new"
+	tmp := path + ".aidros-new"
 	if err = os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
 		return err
 	}

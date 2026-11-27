@@ -237,15 +237,15 @@ func applyUpdate() (string, error) {
 	}
 	// Contrôle des droits AVANT de télécharger : sans ça, l'échec survient sur le
 	// os.Create du fichier temporaire et l'utilisateur reçoit un « open
-	// /usr/local/bin/.ajean-update.tmp: permission denied » incompréhensible,
+	// /usr/local/bin/.aidros-update.tmp: permission denied » incompréhensible,
 	// notamment depuis le bouton de l'UI web (aidros web lancé sans sudo).
 	if err := checkUpdateWritable(exe); err != nil {
 		return "", err
 	}
 	// Nom de fichier temporaire UNIQUE (même dossier que le binaire, pour que le
-	// remplacement final reste un simple rename) : un autre process ajean (CLI
-	// pendant que le service tourne) ne peut plus écrire dans le même fichier.
-	tf, err := os.CreateTemp(filepath.Dir(exe), ".ajean-update-*.tmp")
+	// remplacement final reste un simple rename) : un autre Aidros (CLI pendant que le
+	// service tourne) ne peut plus écrire dans le même fichier.
+	tf, err := os.CreateTemp(filepath.Dir(exe), ".aidros-update-*.tmp")
 	if err != nil {
 		if os.IsPermission(err) {
 			return "", updatePermissionError(exe)
@@ -314,7 +314,7 @@ func updatePermissionError(exe string) error {
 // pas : root, groupes, ACL, montage en lecture seule…).
 func checkUpdateWritable(exe string) error {
 	dir := filepath.Dir(exe)
-	probe, err := os.CreateTemp(dir, ".ajean-update-probe-*")
+	probe, err := os.CreateTemp(dir, ".aidros-update-probe-*")
 	if err != nil {
 		if os.IsPermission(err) {
 			return updatePermissionError(exe)
