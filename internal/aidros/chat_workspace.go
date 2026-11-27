@@ -19,7 +19,21 @@ import (
 // restent honorés tels quels — quand l'utilisateur demande d'écrire dans un
 // dossier précis, ça doit marcher.
 
-const workspaceEnv = "AJEAN_WORKSPACE"
+// Les deux noms de la variable qui dit où l'agent écrit. AIDROS_WORKSPACE est celui
+// d'aujourd'hui ; AJEAN_WORKSPACE reste LU, au patron d'AJEAN_HOME (run.go:278) : la
+// variable est posée par l'humain et par les postes installés avant la campagne du
+// 26/11. La retirer enverrait l'agent écrire ailleurs sans rien lui annoncer.
+// Le NEUF est cherché AVANT : c'est le sens d'une bascule, et les deux coexistent.
+const (
+	workspaceEnv      = "AIDROS_WORKSPACE"
+	workspaceEnvAvant = "AJEAN_WORKSPACE"
+)
+
+// ⚠ « ajean-workspace », le DERNIER RECOURS des projets (workspaceCandidates, tout en
+// bas de la liste), n'est PAS renommé : le dossier du mode s'appelle
+// aidros-workspace (chat_space.go:50). Aligner celui des projets les ferait retomber
+// sur le MÊME dossier %TEMP% quand le dernier recours s'applique — le cloisonnement
+// entre les deux espaces disparaîtrait, silencieusement.
 
 var (
 	workspaceOnce sync.Once
@@ -58,8 +72,13 @@ func agentWorkspace() string {
 
 func workspaceCandidates() []string {
 	var c []string
-	if v := strings.TrimSpace(os.Getenv(workspaceEnv)); v != "" {
-		c = append(c, v)
+	// Les deux noms, dans cet ordre. Un poste d'avant ne pose que celui d'hier : une
+	// lecture d'un seul nom le ferait retomber sur un candidat par défaut, donc ÉCRIRE
+	// AILLEURS — l'agent travaillerait sans que personne nomme ce « ailleurs ».
+	for _, nom := range []string{workspaceEnv, workspaceEnvAvant} {
+		if v := strings.TrimSpace(os.Getenv(nom)); v != "" {
+			c = append(c, v)
+		}
 	}
 	c = append(c, workspaceDir())
 	if home, err := os.UserHomeDir(); err == nil && home != "" {

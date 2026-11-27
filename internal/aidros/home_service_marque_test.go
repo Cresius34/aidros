@@ -29,7 +29,7 @@ func TestHomeAdmetLesDeuxNoms(t *testing.T) {
 	t.Setenv(aidrosHomeEnv, "")
 	t.Setenv(ajeanHomeAvant, "")
 	if h := AidrosHome(); h == "" || h != defaultAidrosHome() {
-		t.Errorf("ni AIDROS_HOME ni AJEAN_HOME : AjeanHome() rend %q, veut le défaut %q", h, defaultAidrosHome())
+		t.Errorf("ni AIDROS_HOME ni AJEAN_HOME : AidrosHome() rend %q, veut le défaut %q", h, defaultAidrosHome())
 	}
 
 	noveux := t.TempDir()

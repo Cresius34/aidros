@@ -253,6 +253,10 @@ Env:
                installés avant le 26/11 posent, et retirer ce nom effacerait leur mémoire.
                ⚠ Les deux noms sont deux variables DISTINCTES qui peuvent coexister ; celle
                qui gagne est AIDROS_HOME. Ne les pose pas à deux valeurs différentes.
+  AIDROS_WORKSPACE  dossier où l'agent écrit (défaut : sous le home, puis le home de
+                    l'utilisateur, puis un dossier temporaire). AJEAN_WORKSPACE, le nom
+                    d'avant, reste LU ; le nom neuf gagne s'ils coexistent.
+                    « aidros chat » pose les DEUX noms au dossier courant.
   EDITOR       éditeur pour 'aidros edit' (défaut : nano, notepad sous Windows)
 `, Version)
 }

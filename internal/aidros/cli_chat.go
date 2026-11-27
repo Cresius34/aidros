@@ -125,7 +125,11 @@ func cmdChat(args []string) error {
 	// Les outils agissent dans le dossier d'où « aidros chat » est lancé, comme
 	// un outil de ligne de commande (et non dans le workspace de l'app web).
 	if cwd, err := os.Getwd(); err == nil {
+		// Les DEUX noms : ce que nous posons ici est lu par nos outils, mais aussi par
+		// ce que l'humain a écrit autour de nous (scripts, apps). Poser le seul nom neuf
+		// serait leur retirer une variable sans rien leur dire.
 		_ = os.Setenv(workspaceEnv, cwd)
+		_ = os.Setenv(workspaceEnvAvant, cwd)
 	}
 	s := &chatSession{system: system, tools: tools}
 	// CTX pilote aussi la jauge d'un preset externe (voir externalPresetContent).
