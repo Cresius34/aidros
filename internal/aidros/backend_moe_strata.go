@@ -81,6 +81,13 @@ const (
 //go:embed moe_portable_install.ps1
 var strataInstallScript []byte
 
+// nomWrapperSetup : le wrapper du setup amont, posé à la racine de moeHome().
+// nomWrapperSetupAvant : son nom d'hier, ADMIS par le poseur. Le Go écrit toujours le
+// NEUF (ligne plus bas) ; c'est le poseur qui admet les deux, parce que c'est lui qui
+// le CHERCHE et le COPIE dans les sources (moe_portable_install.ps1 lignes 157, 160).
+const nomWrapperSetup = "aidros_setup.py"
+const nomWrapperSetupAvant = "ajean_setup.py"
+
 //go:embed moe_portable_setup.py
 var strataSetupWrapper []byte
 
@@ -695,7 +702,10 @@ func moeStrataInstall(req moeInstallReq) {
 		return
 	}
 	script := filepath.Join(moeHome(), "installer-r6.ps1")
-	wrapper := filepath.Join(moeHome(), "ajean_setup.py")
+	// Le nom NEUF, écrit ici et cherché par le poseur (moe_portable_install.ps1, qui
+	// accepte aussi l'ANCIEN : un poste d'avant a son ajean_setup.py gravé par un
+	// binaire d'avant, et ce fichier-là, personne ne le réécrit avant l'installation.
+	wrapper := filepath.Join(moeHome(), nomWrapperSetup)
 	if err = os.WriteFile(script, append([]byte{0xef, 0xbb, 0xbf}, strataInstallScript...), 0o600); err != nil {
 		lcFail(err)
 		return

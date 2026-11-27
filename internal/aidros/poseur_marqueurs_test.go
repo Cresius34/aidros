@@ -57,10 +57,39 @@ func TestPoseurAdmetLesDeuxNomsDeMarqueurs(t *testing.T) {
 
 	// Les deux fonctions qui implémentent la règle. Sans elles, le script retombe sur un
 	// Test-Path d'un seul nom, et le cas « poste d'avant » se casse en silence.
-	for _, fn := range []string{"function ResoutMarqueur(", "function MarqueurLa("} {
+	for _, fn := range []string{"function ResoutMarqueur(", "function MarqueurLa(", "function ResoutNomFichier("} {
 		if !strings.Contains(script, fn) {
 			t.Errorf("%s absente du poseur : la règle « écrire le neuf, lire les deux » n'est plus implémentée là où elle protège l'installation", fn)
 		}
+	}
+
+	// ⭐ LE CONTRAT Go ↔ POSEUR. Le Go ÉCRIT le wrapper sous un nom (backend_moe_strata.go,
+	// nomWrapperSetup), le poseur le CHERCHE et l'APPELLE. Les deux vivent dans des mondes
+	// que le compilateur ne recoupe pas : le Go est compilé, le .ps1 est un fichier posé.
+	// Un désaccord ne se voit qu'à l'installation, chez l'humain. C'est le même trou que
+	// bump-llamacpp (51c9e45) : une chaîne lue par un outillage que personne ne compile.
+	if !strings.Contains(script, "'"+nomWrapperSetup+"'") {
+		t.Errorf("le poseur ne nomme pas %q : le Go vient d'écrire ce fichier et le poseur le chercherait ailleurs", nomWrapperSetup)
+	}
+	if !strings.Contains(script, "'"+nomWrapperSetupAvant+"'") {
+		t.Errorf("le poseur a perdu %q : un poste d'avant dont le wrapper n'a jamais été remplacé ne serait plus trouvé", nomWrapperSetupAvant)
+	}
+	// L'argument du manifeste : le poseur le PASSE, le wrapper le CONSOMME. Les deux noms
+	// côté wrapper, puisque le poseur posé peut être celui d'hier ; le nom NEUF côté
+	// poseur, puisque c'est lui qui est récrit à chaque installation.
+	if !strings.Contains(script, "--aidros-manifest") {
+		t.Errorf("le poseur ne passe plus --aidros-manifest : le wrapper refuserait de démarrer")
+	}
+	if !strings.Contains(string(strataSetupWrapper), "--aidros-manifest") {
+		t.Error("le wrapper incrusté n'accepte plus --aidros-manifest : le poseur d'aujourd'hui l'appellerait en vain")
+	}
+	if !strings.Contains(string(strataSetupWrapper), "--ajean-manifest") {
+		t.Error("le wrapper incrusté n'accepte plus --ajean-manifest : un poseur d'hier, laissé en place par une installation coupée, l'appellerait en vain")
+	}
+	// Le fichier d'ÉTAT que le wrapper écrit : il survit à l'installation, contrairement au
+	// wrapper et au poseur, qui sont récrits. Il doit donc admets l'ancien.
+	if !strings.Contains(string(strataSetupWrapper), "ajean-settings.json") {
+		t.Error("le wrapper ne nomme plus le fichier de réglages d'hier : un poste qui a installé avec le binaire d'hier perdrait ses réglages")
 	}
 
 	// Les trois REFUS du poseur, nommés : ce sont eux qui tombent sur l'humain. Le filet

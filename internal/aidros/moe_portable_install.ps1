@@ -90,6 +90,12 @@ function ResoutMarqueur([string]$dossier,[string]$neuf,[string]$avant){
     if(Test-Path -LiteralPath $a){return $a}
     return $n
 }
+function ResoutNomFichier([string]$dossier,[string]$neuf,[string]$avant){
+    $n=Join-Path $dossier $neuf
+    if(Test-Path -LiteralPath $n){return $neuf}
+    if(Test-Path -LiteralPath (Join-Path $dossier $avant)){return $avant}
+    return $neuf
+}
 function MarqueurLa([string]$dossier,[string]$neuf,[string]$avant){
     return (Test-Path -LiteralPath (Join-Path $dossier $neuf)) -or (Test-Path -LiteralPath (Join-Path $dossier $avant))
 }
@@ -174,16 +180,20 @@ if(-not(Test-Path -LiteralPath (Join-Path $pythonHome 'Lib\site-packages\pip')))
     & $python $pipScript --no-warn-script-location
     if($LASTEXITCODE -ne 0){throw 'Initialisation pip echouee.'}
 }
-Copy-Item -LiteralPath (Join-Path $MoeHome 'ajean_setup.py') -Destination (Join-Path $source 'ajean_setup.py') -Force
+# Le wrapper du setup : le NEUF, et l'ANCIEN si le neuf manque. Le Go ecrit toujours le
+# neuf avant d'appeler ce script, donc sur une installation d'AUJOURD'HUI c'est le neuf.
+# L'ancien reste pour un poste dont le wrapper d'hier n'a jamais ete remplace.
+$wrapperNom=ResoutNomFichier $MoeHome 'aidros_setup.py' 'ajean_setup.py'
+Copy-Item -LiteralPath (Join-Path $MoeHome $wrapperNom) -Destination (Join-Path $source $wrapperNom) -Force
 $data=Join-Path $MoeHome 'data'
 $visionMode=$(if($Vision){'gpu'}else{'none'})
-$arguments=@((Join-Path $source 'ajean_setup.py'),'--ajean-manifest',$manifestPath,'--setup','--yes','--no-start','--no-browser','--backend',$Backend,'--family',$Family,'--model',$Quant,'--context',[string]$Context,'--kv','int8','--vision',$visionMode,'--vram-reserve-mib',[string]$ReserveMiB,'--host','127.0.0.1','--port','18080','--data-dir',$data,'--models-dir',(Join-Path $data 'models'),'--prebuilt',($cache+[IO.Path]::DirectorySeparatorChar))
+$arguments=@((Join-Path $source $wrapperNom),'--aidros-manifest',$manifestPath,'--setup','--yes','--no-start','--no-browser','--backend',$Backend,'--family',$Family,'--model',$Quant,'--context',[string]$Context,'--kv','int8','--vision',$visionMode,'--vram-reserve-mib',[string]$ReserveMiB,'--host','127.0.0.1','--port','18080','--data-dir',$data,'--models-dir',(Join-Path $data 'models'),'--prebuilt',($cache+[IO.Path]::DirectorySeparatorChar))
 if($GGUFDir -ne ''){
     # C3 : des poids deja descendus a la main. setup.py les accepte meme si leur
     # SHA-256 ne correspond pas au fichier epingle (verify_sha256, own=True :
     # « it may be another version or a fine-tune, so check a few answers »,
     # setup.py:3149, verifie le 31/10/2026). Un fichier tronque est refuse et
-    # notre fichier n'est alors jamais supprime. ajean_setup.py relaie cet
+    # notre fichier n'est alors jamais supprime. le wrapper relaie cet
     # argument tel quel vers le setup amont (parse_known_args, puis sys.argv).
     $arguments+=@('--gguf-dir',$GGUFDir)
 }

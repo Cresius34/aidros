@@ -1,4 +1,4 @@
-"""Run the pinned upstream setup inside Ajean's portable installation only.
+"""Run the pinned upstream setup inside Aidros's portable installation only.
 
 No START-HERE/venv launcher, cross-install scan, system installer or build fallback.
 The engine and model preparation itself remain upstream's implementation.
@@ -13,12 +13,26 @@ from pathlib import Path
 import sys
 
 
+def cheminReglages(root: Path) -> Path:
+    """Le fichier de reglages : le nom NEUF gagne, l'ANCIEN est admis s'il est seul."""
+    neuf = root/'aidros-settings.json'
+    if neuf.exists():
+        return neuf
+    avant = root/'ajean-settings.json'
+    if avant.exists():
+        return avant
+    return neuf
+
+
 def configure(upstream, manifest: dict, root: Path, data: Path):
     root, data = root.resolve(), data.resolve()
     if not data.is_relative_to(root.parent):
-        raise ValueError('The model folder must stay inside this Ajean MoE folder.')
+        raise ValueError('The model folder must stay inside this Aidros MoE folder.')
     data.mkdir(parents=True, exist_ok=True)
-    upstream.settings_path = lambda: root/'ajean-settings.json'
+    # Le fichier de reglages SURVIT a l'installation : c'est un etat, pas un fichier
+    # pose a chaque fois. Ecrire le NEUF, lire l'ANCIEN s'il est seul (regle de dbPath
+    # dans le code Go, rejouee ici).
+    upstream.settings_path = lambda: cheminReglages(root)
     upstream.other_installs = lambda _settings: []
     # The upstream helper normally merges/moves data from other installations.
     # This proof owns one explicit folder, so there is nothing to discover/move.
@@ -27,7 +41,7 @@ def configure(upstream, manifest: dict, root: Path, data: Path):
     upstream.prebuilt_bases = lambda requested: [requested]
     upstream.hf_unpinned = lambda url: url
     # --yes upstream may choose two NVIDIA cards. This prototype offers one
-    # card per model, consistently with Ajean's displayed hardware selection.
+    # card per model, consistently with Aidros's displayed hardware selection.
     upstream.choose_gpus = lambda _args, found: [
         sorted((g for g in found if upstream.gpu_problem(g) is None),
                key=lambda g: (-round(g['vram_gb']), g['index']))[0]['index']
@@ -43,7 +57,7 @@ def configure(upstream, manifest: dict, root: Path, data: Path):
     def verify(archive: Path, asset: str, _base: str):
         expected = assets.get(asset)
         if expected is None:
-            raise RuntimeError('Engine archive not in the pinned Ajean manifest: '+asset)
+            raise RuntimeError('Engine archive not in the pinned Aidros manifest: '+asset)
         with Path(archive).open('rb') as stream:
             actual = hashlib.file_digest(stream, 'sha256').hexdigest()
         if actual != expected['sha256'] or Path(archive).stat().st_size != expected['size']:
@@ -61,14 +75,20 @@ def configure(upstream, manifest: dict, root: Path, data: Path):
 
 def main():
     ap = argparse.ArgumentParser(add_help=False)
-    ap.add_argument('--ajean-manifest', required=True, type=Path)
+    # Le nom NEUF, et l'ANCIEN encore accepte : c'est le poseur POSE SUR LE DISQUE qui
+    # l'appelle, et un poste peut avoir un poseur d'hier (il est remplace a chaque
+    # installation, mais une installation coupee laisse le precedent en place).
+    ap.add_argument('--aidros-manifest', dest='manifest', required=False, type=Path)
+    ap.add_argument('--ajean-manifest', dest='manifest', required=False, type=Path)
     opts, args = ap.parse_known_args()
+    if opts.manifest is None:
+        raise ValueError('Le manifeste epingle est requis (--aidros-manifest).')
     root = Path(__file__).resolve().parent
-    manifest = json.loads(opts.ajean_manifest.read_text(encoding='utf-8-sig'))
+    manifest = json.loads(opts.manifest.read_text(encoding='utf-8-sig'))
     if '--data-dir' not in args:
         raise ValueError('An explicit portable --data-dir is required.')
     data = Path(args[args.index('--data-dir')+1])
-    spec = importlib.util.spec_from_file_location('ajean_strata_setup', root/'setup.py')
+    spec = importlib.util.spec_from_file_location('aidros_strata_setup', root/'setup.py')
     upstream = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = upstream
     spec.loader.exec_module(upstream)
