@@ -11,7 +11,7 @@
 // restent ceux de l'app. L'envoi passe par send() (09-stream.js) via le champ
 // #input ; la bulle de réponse reflète la dernière réponse du fil (#chat), en
 // direct comme après un rechargement. Le bouton en haut à droite bascule sur le
-// fil complet (body.jean-history) et en revient.
+// fil complet (body.aidros-history) et en revient.
 (()=>{
   let srch, srchQ, srchList, srchSig='';
   const srchSeen=new WeakSet();
@@ -23,7 +23,7 @@
   let inputOpen=false, syncTimer=0, lastHTML='', userScrolled=false;
 
   const $=(tag, cls, parent)=>{ const n=document.createElement(tag); if(cls) n.className=cls; if(parent) parent.appendChild(n); return n; };
-  const inStage=()=>document.body.classList.contains('jean-mode') && !document.body.classList.contains('jean-history');
+  const inStage=()=>document.body.classList.contains('aidros-mode') && !document.body.classList.contains('aidros-history');
 
   function build(){
     const main=document.querySelector('.main'); if(!main) return false;
@@ -99,7 +99,7 @@
     sendBtn.title=t('chat.send_button_title');
     filesBtn.title=filesBtn.ariaLabel=t('jean.files_title');
     capStop.textContent=t('jean.stage_stop');
-    const hist=document.body.classList.contains('jean-history');
+    const hist=document.body.classList.contains('aidros-history');
     histBtn.title=hist ? t('jean.stage_back') : t('jean.stage_history');
     histBtn.innerHTML = hist
       ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="11" r="1" fill="currentColor"/><circle cx="14.5" cy="11" r="1" fill="currentColor"/></svg>'
@@ -370,11 +370,11 @@
 
   // ---- fil complet à la demande -----------------------------------------------
   function toggleHistory(){
-    const on=!document.body.classList.contains('jean-history');
+    const on=!document.body.classList.contains('aidros-history');
     // Le fil est mis en bas AVANT de basculer : Jean y glisse vers la dernière
     // ligne, qui doit déjà être à l'écran pour que son trajet tombe juste.
     if(on){ closeInput(); const c=document.getElementById('chat'); if(c){ stickyBottom=true; c.scrollTop=c.scrollHeight; } }
-    document.body.classList.toggle('jean-history', on);
+    document.body.classList.toggle('aidros-history', on);
     // Choix retenu sur cet appareil : qui préfère le fil classique le retrouve
     // à chaque ouverture du mode Jean, rechargement compris.
     try{ localStorage.setItem('ajean-jean-view', on ? 'chat' : 'stage'); }catch(_){}
@@ -413,15 +413,15 @@
     // relance cet observateur, à l'infini si on le faisait à chaque passage.
     new MutationObserver(()=>{
       const b=document.body.classList;
-      if(!b.contains('jean-mode')){ if(b.contains('jean-history')) b.remove('jean-history'); if(inputOpen) closeInput(); }
-      else if(!b.contains('jean-history') && prefersChat() && !jeanWasOn){ jeanWasOn=true; b.add('jean-history'); return; }
-      jeanWasOn=b.contains('jean-mode');
+      if(!b.contains('aidros-mode')){ if(b.contains('aidros-history')) b.remove('aidros-history'); if(inputOpen) closeInput(); }
+      else if(!b.contains('aidros-history') && prefersChat() && !jeanWasOn){ jeanWasOn=true; b.add('aidros-history'); return; }
+      jeanWasOn=b.contains('aidros-mode');
       if(inStage() && document.activeElement && document.activeElement.id==='input') document.activeElement.blur();
       applyTexts(); schedule();
     })
       .observe(document.body, {attributes:true, attributeFilter:['class']});
     // Page chargée directement en mode Jean : même règle.
-    if(document.body.classList.contains('jean-mode')){ jeanWasOn=true; if(prefersChat()) document.body.classList.add('jean-history'); }
+    if(document.body.classList.contains('aidros-mode')){ jeanWasOn=true; if(prefersChat()) document.body.classList.add('aidros-history'); }
     // Taper n'importe où ouvre la bulle de saisie (la première lettre y entre).
     document.addEventListener('keydown', e=>{
       if(!inStage() || inputOpen || e.ctrlKey || e.metaKey || e.altKey || e.key.length!==1) return;

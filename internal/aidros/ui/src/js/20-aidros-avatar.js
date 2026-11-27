@@ -184,9 +184,9 @@ var JeanAvatar = (()=>{
   }
   function placeNow(){
     if(wrap.className==='jav-hero') wrap.style.transform=''; // position d'accueil oubliée
-    const jean=document.body.classList.contains('jean-mode');
+    const jean=document.body.classList.contains('aidros-mode');
     // Scène plein écran : il y vit en grand, tant qu'on n'affiche pas le fil.
-    if(jean && stage && !document.body.classList.contains('jean-history')){
+    if(jean && stage && !document.body.classList.contains('aidros-history')){
       if(line){ line.classList.remove('jav-host'); line=null; }
       if(wrap.parentNode!==stage) stage.appendChild(wrap);
       wrap.className='jav-stage';

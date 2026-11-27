@@ -1560,28 +1560,28 @@ details[open]:not(.closing)>summary>.preset-add{opacity:1;transform:none;pointer
 #chat.chat-in{animation:chat-in .28s ease}
 @keyframes chat-in{from{opacity:0;transform:translateY(6px)}}
 @media (prefers-reduced-motion: reduce){#chat.chat-in{animation:none}}
-body.jean-mode #chat .msg.reasoning,body.jean-mode #chat .msg.tool{display:none}
-body.jean-mode #chat .msg.tool.has-desc{display:block;position:relative;padding-left:18px;pointer-events:none}
-body.jean-mode #chat .msg.tool.has-desc.working{display:none}
-body.jean-mode #chat .msg.tool.has-desc + .msg.tool.has-desc{margin-top:-14px}
-body.jean-mode #chat .msg.tool.has-desc::before{content:"";position:absolute;left:3px;top:.6em;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.45}
-body.jean-mode #chat .msg.tool.has-desc .body,
-body.jean-mode #chat .msg.tool.has-desc .label .ic-slot,
-body.jean-mode #chat .msg.tool.has-desc .label .diff-count{display:none}
-body.jean-mode #chat .msg.tool.has-desc .label{display:block;padding:0;width:auto;font-size:13.5px;font-weight:400;line-height:1.45;color:var(--dim)}
-body.jean-mode #chat .msg.tool.has-desc .label::after{content:none}
-body.jean-mode #chat .msg.tool.has-desc .label .txt{white-space:normal}
+body.aidros-mode #chat .msg.reasoning,body.aidros-mode #chat .msg.tool{display:none}
+body.aidros-mode #chat .msg.tool.has-desc{display:block;position:relative;padding-left:18px;pointer-events:none}
+body.aidros-mode #chat .msg.tool.has-desc.working{display:none}
+body.aidros-mode #chat .msg.tool.has-desc + .msg.tool.has-desc{margin-top:-14px}
+body.aidros-mode #chat .msg.tool.has-desc::before{content:"";position:absolute;left:3px;top:.6em;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.45}
+body.aidros-mode #chat .msg.tool.has-desc .body,
+body.aidros-mode #chat .msg.tool.has-desc .label .ic-slot,
+body.aidros-mode #chat .msg.tool.has-desc .label .diff-count{display:none}
+body.aidros-mode #chat .msg.tool.has-desc .label{display:block;padding:0;width:auto;font-size:13.5px;font-weight:400;line-height:1.45;color:var(--dim)}
+body.aidros-mode #chat .msg.tool.has-desc .label::after{content:none}
+body.aidros-mode #chat .msg.tool.has-desc .label .txt{white-space:normal}
 .genstatus .jact{display:none}
-body.jean-mode .genstatus .jact:not(:empty){display:inline-block;position:relative;overflow:hidden;
+body.aidros-mode .genstatus .jact:not(:empty){display:inline-block;position:relative;overflow:hidden;
   font-family:var(--font, inherit);font-size:13px;letter-spacing:0;color:var(--dim);padding-right:2px}
-body.jean-mode .genstatus .jact:not(:empty)::after{content:"";position:absolute;inset:0;
+body.aidros-mode .genstatus .jact:not(:empty)::after{content:"";position:absolute;inset:0;
   background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--bg) 75%,transparent) 50%,transparent 70%);
   transform:translateX(-100%);animation:jactsweep 1.8s ease-in-out infinite}
-body.jean-mode .genstatus .jact:not(:empty)+.gtxt{display:none}
-body.jean-mode .genstatus .jact.jact-in{animation:jactin .3s cubic-bezier(.2,.7,.3,1) both}
+body.aidros-mode .genstatus .jact:not(:empty)+.gtxt{display:none}
+body.aidros-mode .genstatus .jact.jact-in{animation:jactin .3s cubic-bezier(.2,.7,.3,1) both}
 @keyframes jactsweep{0%{transform:translateX(-100%)}70%,100%{transform:translateX(100%)}}
 @keyframes jactin{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){body.jean-mode .genstatus .jact::after,body.jean-mode .genstatus .jact.jact-in{animation:none}}
+@media (prefers-reduced-motion:reduce){body.aidros-mode .genstatus .jact::after,body.aidros-mode .genstatus .jact.jact-in{animation:none}}
 .jm-head{display:flex;align-items:center;gap:10px;margin:2px 0 4px}
 .jm-head-j{margin-top:22px}
 .jm-title{font-size:13px;font-weight:600;color:var(--text)}
@@ -1647,23 +1647,23 @@ body.jean-mode .genstatus .jact.jact-in{animation:jactin .3s cubic-bezier(.2,.7,
 .jav-line{fill:none;stroke:var(--bg);stroke-width:2.4;stroke-linecap:round}
 .jav-frame{fill:none;stroke:var(--bg);stroke-width:2.2;stroke-linecap:round}
 .jav-stache{fill:var(--bg)}
-body.jean-mode #ce-logo{display:none}
-body.jean-mode #ce-title{margin-top:150px}
+body.aidros-mode #ce-logo{display:none}
+body.aidros-mode #ce-title{margin-top:150px}
 @media (prefers-reduced-motion:reduce){#jean-avatar.jav-hero,#jean-avatar.jav-inline{animation:none}}
 #jean-stage{display:none;position:absolute;inset:0;z-index:6;background:var(--bg);flex-direction:column;
   transition:opacity .45s ease,visibility 0s linear 0s}
-body.jean-mode #jean-stage{display:flex;animation:jstin .45s ease backwards}
-body.jean-mode.jean-history #jean-stage{opacity:0;visibility:hidden;pointer-events:none;
+body.aidros-mode #jean-stage{display:flex;animation:jstin .45s ease backwards}
+body.aidros-mode.aidros-history #jean-stage{opacity:0;visibility:hidden;pointer-events:none;
   transition:opacity .45s ease,visibility 0s linear .45s}
-body.jean-mode.jean-history #chat,body.jean-mode.jean-history #composer{animation:jhistin .55s cubic-bezier(.2,.8,.2,1) backwards}
+body.aidros-mode.aidros-history #chat,body.aidros-mode.aidros-history #composer{animation:jhistin .55s cubic-bezier(.2,.8,.2,1) backwards}
 @keyframes jhistin{from{opacity:0}to{opacity:1}}
 .jst-scene{transition:opacity .45s ease}
-body.jean-mode.jean-history .jst-scene{opacity:0}
+body.aidros-mode.aidros-history .jst-scene{opacity:0}
 @keyframes jstin{from{opacity:0}to{opacity:1}}
 .jst-hist{display:none;position:absolute;top:14px;right:16px;z-index:7;width:38px;height:38px;border:none;border-radius:50%;
   background:var(--row-bg);color:var(--dim);cursor:pointer;align-items:center;justify-content:center;transition:background .2s,color .2s}
 .jst-hist:hover{background:var(--row-bg-on);color:var(--text)}
-body.jean-mode .jst-hist{display:flex}
+body.aidros-mode .jst-hist{display:flex}
 .jst-scene{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 16px 24px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .jst-bubble,.jst-screen{cursor:auto}
 .jst-bubble{position:relative;width:min(640px,94%);max-height:0;opacity:0;margin-bottom:0;
@@ -1804,18 +1804,18 @@ body.jean-mode .jst-hist{display:flex}
 @media (max-width:720px){.jst-char{width:116px;height:116px;--orbit:74px}.jst-bubble-body{font-size:14.5px;padding:16px 18px}}
 #jean-stage.kb{position:fixed;inset:auto 0 auto 0;top:var(--vv-top,0);height:var(--vv-h,100%);z-index:30}
 #jean-stage.kb::after{content:"";position:absolute;left:0;right:0;top:100%;height:100vh;background:var(--bg)}
-body.jean-mode:not(.jean-history) #chat,body.jean-mode:not(.jean-history) #composer{visibility:hidden}
+body.aidros-mode:not(.aidros-history) #chat,body.aidros-mode:not(.aidros-history) #composer{visibility:hidden}
 #jean-stage.kb .jst-scene{justify-content:flex-end;padding:12px 12px 10px}
 #jean-stage.kb .jst-char{width:72px;height:72px;--orbit:46px}
 #jean-stage.kb.has-answer .jst-bubble,#jean-stage.kb .jst-bubble-body{max-height:calc(var(--vv-h,60vh) - 210px)}
 #jean-stage.kb.has-answer .jst-bubble{margin-bottom:14px}
 #jean-stage.kb .jst-input{margin-top:12px}
 @media (prefers-reduced-motion:reduce){#jean-stage *{transition:none!important;animation:none!important}
-  body.jean-mode.jean-history #chat,body.jean-mode.jean-history #composer{animation:none}}
+  body.aidros-mode.aidros-history #chat,body.aidros-mode.aidros-history #composer{animation:none}}
 #hist-proj-name{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hist-proj-ic{display:inline-flex}
-body.hist-jean #side-hist .hist-search,body.hist-jean #sess-count,body.hist-jean #history-clear-all{display:none}
-body.jean-mode #ctx-compactions{display:none!important}
+body.hist-aidros #side-hist .hist-search,body.hist-aidros #sess-count,body.hist-aidros #history-clear-all{display:none}
+body.aidros-mode #ctx-compactions{display:none!important}
 #side-apps .sess-list{margin:6px 0 0;gap:4px}
 #side-apps .sess-row{padding:10px 6px 10px 10px;gap:10px;border-radius:12px;background:var(--t1);transition:background .15s ease}
 #side-apps .sess-row:hover{background:var(--t2)}
@@ -1985,11 +1985,11 @@ button.th-head:hover{background:var(--t1)}
 .jst-files{display:none;position:absolute;top:14px;right:62px;z-index:7;width:38px;height:38px;border:none;border-radius:50%;margin:0;padding:0;
   background:var(--row-bg);color:var(--dim);cursor:pointer;align-items:center;justify-content:center;transition:background .2s,color .2s}
 .jst-files:hover{background:var(--row-bg-on);color:var(--text)}
-body.jean-mode:not(.jean-history) .jst-files{display:flex}
+body.aidros-mode:not(.aidros-history) .jst-files{display:flex}
 .jst-voice{display:none;position:absolute;top:14px;right:108px;z-index:7;width:38px;height:38px;border:none;border-radius:50%;margin:0;padding:0;
   background:var(--row-bg);color:var(--dim);cursor:pointer;align-items:center;justify-content:center;transition:background .2s,color .2s,transform .2s}
 .jst-voice:hover{background:var(--row-bg-on);color:var(--text)}
-body.voice-ready.jean-mode:not(.jean-history) .jst-voice{display:flex}
+body.voice-ready.aidros-mode:not(.aidros-history) .jst-voice{display:flex}
 .jst-voice.on{background:var(--accent);color:var(--accent-fg,var(--bg))}
 .jst-voice.on[data-st="rec"]{transform:scale(1.12)}
 .jst-voice.on[data-st="listen"]{animation:jvPulse 2.4s ease-in-out infinite}
@@ -1997,8 +1997,8 @@ body.voice-ready.jean-mode:not(.jean-history) .jst-voice{display:flex}
 .jst-voice-st{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,6px);z-index:7;
   padding:6px 14px;border-radius:999px;background:var(--row-bg);color:var(--dim);font-size:13px;pointer-events:none;cursor:pointer;opacity:0;transition:opacity .25s,transform .25s}
 .jst-voice-st.in{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-body:not(.jean-mode) .jst-voice-st,body.jean-history .jst-voice-st{display:none}
-body.jean-voice #jean-stage .jst-input{display:none}
+body:not(.aidros-mode) .jst-voice-st,body.aidros-history .jst-voice-st{display:none}
+body.aidros-voice #jean-stage .jst-input{display:none}
 .jf-card{max-width:1040px;height:min(820px,88vh);overflow:hidden}
 .jf-card.dropping .jf-body{box-shadow:inset 0 0 0 2px var(--t3);border-radius:0 0 12px 12px}
 .jf-head{justify-content:flex-start;gap:6px;padding:10px 12px;border-bottom:none}
@@ -11005,7 +11005,7 @@ function applyFastBtn(){
   const ic=document.getElementById('mode-btn-ic'), src=document.querySelector('#mode-menu button[data-mode="'+MODE+'"] .mm-ic');
   if(ic && src) ic.innerHTML=src.outerHTML;
   document.body.classList.toggle('fast-mode',MODE!=='project');
-  document.body.classList.toggle('jean-mode',MODE==='jean');
+  document.body.classList.toggle('aidros-mode',MODE==='jean');
   histHeadLabel();
   if(typeof loadHistory==='function' && APPLIED_MODE!==MODE){ APPLIED_MODE=MODE; loadHistory(); }
 }
@@ -11015,7 +11015,7 @@ function histHeadLabel(){
   const ic=document.getElementById('hist-proj-ic');
   if(ic && !ic._folder) ic._folder=ic.innerHTML;
   const jean=MODE==='jean';
-  document.body.classList.toggle('hist-jean', jean);
+  document.body.classList.toggle('hist-aidros', jean);
   if(jean){
     hl.textContent=t(MODE_KEYS[MODE]);
     const src=document.querySelector('#mode-menu button[data-mode="'+MODE+'"] svg.mm-ic');
@@ -14131,8 +14131,8 @@ var JeanAvatar = (()=>{
   }
   function placeNow(){
     if(wrap.className==='jav-hero') wrap.style.transform=''; 
-    const jean=document.body.classList.contains('jean-mode');
-    if(jean && stage && !document.body.classList.contains('jean-history')){
+    const jean=document.body.classList.contains('aidros-mode');
+    if(jean && stage && !document.body.classList.contains('aidros-history')){
       if(line){ line.classList.remove('jav-host'); line=null; }
       if(wrap.parentNode!==stage) stage.appendChild(wrap);
       wrap.className='jav-stage';
@@ -14216,7 +14216,7 @@ var JeanAvatar = (()=>{
   let jeanWasOn=false;
   let inputOpen=false, syncTimer=0, lastHTML='', userScrolled=false;
   const $=(tag, cls, parent)=>{ const n=document.createElement(tag); if(cls) n.className=cls; if(parent) parent.appendChild(n); return n; };
-  const inStage=()=>document.body.classList.contains('jean-mode') && !document.body.classList.contains('jean-history');
+  const inStage=()=>document.body.classList.contains('aidros-mode') && !document.body.classList.contains('aidros-history');
   function build(){
     const main=document.querySelector('.main'); if(!main) return false;
     stage=$('div','', main); stage.id='jean-stage';
@@ -14281,7 +14281,7 @@ var JeanAvatar = (()=>{
     sendBtn.title=t('chat.send_button_title');
     filesBtn.title=filesBtn.ariaLabel=t('jean.files_title');
     capStop.textContent=t('jean.stage_stop');
-    const hist=document.body.classList.contains('jean-history');
+    const hist=document.body.classList.contains('aidros-history');
     histBtn.title=hist ? t('jean.stage_back') : t('jean.stage_history');
     histBtn.innerHTML = hist
       ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="11" r="1" fill="currentColor"/><circle cx="14.5" cy="11" r="1" fill="currentColor"/></svg>'
@@ -14499,9 +14499,9 @@ var JeanAvatar = (()=>{
   }
   const schedule=()=>{ if(!syncTimer) syncTimer=setTimeout(sync, 90); };
   function toggleHistory(){
-    const on=!document.body.classList.contains('jean-history');
+    const on=!document.body.classList.contains('aidros-history');
     if(on){ closeInput(); const c=document.getElementById('chat'); if(c){ stickyBottom=true; c.scrollTop=c.scrollHeight; } }
-    document.body.classList.toggle('jean-history', on);
+    document.body.classList.toggle('aidros-history', on);
     try{ localStorage.setItem('ajean-jean-view', on ? 'chat' : 'stage'); }catch(_){}
     applyTexts();
   }
@@ -14528,14 +14528,14 @@ var JeanAvatar = (()=>{
     if(chat) new MutationObserver(schedule).observe(chat, {childList:true, subtree:true, characterData:true});
     new MutationObserver(()=>{
       const b=document.body.classList;
-      if(!b.contains('jean-mode')){ if(b.contains('jean-history')) b.remove('jean-history'); if(inputOpen) closeInput(); }
-      else if(!b.contains('jean-history') && prefersChat() && !jeanWasOn){ jeanWasOn=true; b.add('jean-history'); return; }
-      jeanWasOn=b.contains('jean-mode');
+      if(!b.contains('aidros-mode')){ if(b.contains('aidros-history')) b.remove('aidros-history'); if(inputOpen) closeInput(); }
+      else if(!b.contains('aidros-history') && prefersChat() && !jeanWasOn){ jeanWasOn=true; b.add('aidros-history'); return; }
+      jeanWasOn=b.contains('aidros-mode');
       if(inStage() && document.activeElement && document.activeElement.id==='input') document.activeElement.blur();
       applyTexts(); schedule();
     })
       .observe(document.body, {attributes:true, attributeFilter:['class']});
-    if(document.body.classList.contains('jean-mode')){ jeanWasOn=true; if(prefersChat()) document.body.classList.add('jean-history'); }
+    if(document.body.classList.contains('aidros-mode')){ jeanWasOn=true; if(prefersChat()) document.body.classList.add('aidros-history'); }
     document.addEventListener('keydown', e=>{
       if(!inStage() || inputOpen || e.ctrlKey || e.metaKey || e.altKey || e.key.length!==1) return;
       const a=document.activeElement;
@@ -15756,7 +15756,7 @@ async function dictSend(mime){
     pill.onclick=interrupt;
     main.appendChild(pill);
     document.addEventListener('pointerdown', e=>{
-      if(!on || !document.body.classList.contains('jean-mode') || (btn && btn.contains(e.target))) return;
+      if(!on || !document.body.classList.contains('aidros-mode') || (btn && btn.contains(e.target))) return;
       if(interrupt()){ e.preventDefault(); e.stopPropagation(); }
     }, true);
     texts();
@@ -15764,7 +15764,7 @@ async function dictSend(mime){
   function texts(){ if(btn) btn.title=btn.ariaLabel=t(on ? 'jean.voice_off' : 'jean.voice_on'); }
   function setState(s){
     state=s;
-    document.body.classList.toggle('jean-voice', on);
+    document.body.classList.toggle('aidros-voice', on);
     if(btn){ btn.classList.toggle('on', on); btn.dataset.st=on ? s : ''; }
     const msg={listen:'jean.voice_listen', rec:'jean.voice_rec', stt:'jean.voice_stt', speak:'jean.voice_speak'}[s];
     if(pill){ pill.textContent=on && msg ? t(msg) : ''; pill.classList.toggle('in', !!(on && msg)); }
@@ -15979,7 +15979,7 @@ async function dictSend(mime){
     build();
     await refresh();
     window.addEventListener('voice-settings', refresh);
-    new MutationObserver(()=>{ if(on && !document.body.classList.contains('jean-mode')) stop(); texts(); })
+    new MutationObserver(()=>{ if(on && !document.body.classList.contains('aidros-mode')) stop(); texts(); })
       .observe(document.body, {attributes:true, attributeFilter:['class']});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();

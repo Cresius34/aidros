@@ -1093,7 +1093,7 @@ function applyFastBtn(){
   if(ic && src) ic.innerHTML=src.outerHTML;
   // Jean ignore les projets : la bulle projet se replie.
   document.body.classList.toggle('fast-mode',MODE!=='project');
-  document.body.classList.toggle('jean-mode',MODE==='jean');
+  document.body.classList.toggle('aidros-mode',MODE==='jean');
   // L'historique suit le mode : la conversation de Jean, sinon le projet.
   histHeadLabel();
   if(typeof loadHistory==='function' && APPLIED_MODE!==MODE){ APPLIED_MODE=MODE; loadHistory(); }
@@ -1104,7 +1104,7 @@ function histHeadLabel(){
   const ic=document.getElementById('hist-proj-ic');
   if(ic && !ic._folder) ic._folder=ic.innerHTML;
   const jean=MODE==='jean';
-  document.body.classList.toggle('hist-jean', jean);
+  document.body.classList.toggle('hist-aidros', jean);
   if(jean){
     // Jean : son icône (reprise du menu des modes).
     hl.textContent=t(MODE_KEYS[MODE]);

@@ -2486,31 +2486,31 @@ details[open]:not(.closing)>summary>.preset-add{opacity:1;transform:none;pointer
    PAR-DESSUS le texte et déplacé en transform (pas de background-clip:text, qui
    n'anime pas sur iOS). Le chrono et les tokens s'effacent tant qu'une activité
    est affichée. */
-body.jean-mode #chat .msg.reasoning,body.jean-mode #chat .msg.tool{display:none}
+body.aidros-mode #chat .msg.reasoning,body.aidros-mode #chat .msg.tool{display:none}
 /* Étapes décrites par l'IA (champ description) : une liste sobre, un point par
    étape, serrées entre elles. L'étape EN COURS n'est pas dans la liste : elle vit
    dans la ligne d'état (avatar + reflet), pour ne pas s'afficher deux fois. */
-body.jean-mode #chat .msg.tool.has-desc{display:block;position:relative;padding-left:18px;pointer-events:none}
-body.jean-mode #chat .msg.tool.has-desc.working{display:none}
-body.jean-mode #chat .msg.tool.has-desc + .msg.tool.has-desc{margin-top:-14px}
-body.jean-mode #chat .msg.tool.has-desc::before{content:"";position:absolute;left:3px;top:.6em;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.45}
-body.jean-mode #chat .msg.tool.has-desc .body,
-body.jean-mode #chat .msg.tool.has-desc .label .ic-slot,
-body.jean-mode #chat .msg.tool.has-desc .label .diff-count{display:none}
-body.jean-mode #chat .msg.tool.has-desc .label{display:block;padding:0;width:auto;font-size:13.5px;font-weight:400;line-height:1.45;color:var(--dim)}
-body.jean-mode #chat .msg.tool.has-desc .label::after{content:none}
-body.jean-mode #chat .msg.tool.has-desc .label .txt{white-space:normal}
+body.aidros-mode #chat .msg.tool.has-desc{display:block;position:relative;padding-left:18px;pointer-events:none}
+body.aidros-mode #chat .msg.tool.has-desc.working{display:none}
+body.aidros-mode #chat .msg.tool.has-desc + .msg.tool.has-desc{margin-top:-14px}
+body.aidros-mode #chat .msg.tool.has-desc::before{content:"";position:absolute;left:3px;top:.6em;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.45}
+body.aidros-mode #chat .msg.tool.has-desc .body,
+body.aidros-mode #chat .msg.tool.has-desc .label .ic-slot,
+body.aidros-mode #chat .msg.tool.has-desc .label .diff-count{display:none}
+body.aidros-mode #chat .msg.tool.has-desc .label{display:block;padding:0;width:auto;font-size:13.5px;font-weight:400;line-height:1.45;color:var(--dim)}
+body.aidros-mode #chat .msg.tool.has-desc .label::after{content:none}
+body.aidros-mode #chat .msg.tool.has-desc .label .txt{white-space:normal}
 .genstatus .jact{display:none}
-body.jean-mode .genstatus .jact:not(:empty){display:inline-block;position:relative;overflow:hidden;
+body.aidros-mode .genstatus .jact:not(:empty){display:inline-block;position:relative;overflow:hidden;
   font-family:var(--font, inherit);font-size:13px;letter-spacing:0;color:var(--dim);padding-right:2px}
-body.jean-mode .genstatus .jact:not(:empty)::after{content:"";position:absolute;inset:0;
+body.aidros-mode .genstatus .jact:not(:empty)::after{content:"";position:absolute;inset:0;
   background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--bg) 75%,transparent) 50%,transparent 70%);
   transform:translateX(-100%);animation:jactsweep 1.8s ease-in-out infinite}
-body.jean-mode .genstatus .jact:not(:empty)+.gtxt{display:none}
-body.jean-mode .genstatus .jact.jact-in{animation:jactin .3s cubic-bezier(.2,.7,.3,1) both}
+body.aidros-mode .genstatus .jact:not(:empty)+.gtxt{display:none}
+body.aidros-mode .genstatus .jact.jact-in{animation:jactin .3s cubic-bezier(.2,.7,.3,1) both}
 @keyframes jactsweep{0%{transform:translateX(-100%)}70%,100%{transform:translateX(100%)}}
 @keyframes jactin{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){body.jean-mode .genstatus .jact::after,body.jean-mode .genstatus .jact.jact-in{animation:none}}
+@media (prefers-reduced-motion:reduce){body.aidros-mode .genstatus .jact::after,body.aidros-mode .genstatus .jact.jact-in{animation:none}}
 
 /* ===== Mémoire de Jean : lignes sans cadre, fond léger au survol (monochrome). */
 .jm-head{display:flex;align-items:center;gap:10px;margin:2px 0 4px}
@@ -2593,36 +2593,36 @@ body.jean-mode .genstatus .jact.jact-in{animation:jactin .3s cubic-bezier(.2,.7,
 .jav-frame{fill:none;stroke:var(--bg);stroke-width:2.2;stroke-linecap:round}
 .jav-stache{fill:var(--bg)}
 /* Fil vide : il remplace le logo de l'accueil, la phrase passe sous lui. */
-body.jean-mode #ce-logo{display:none}
-body.jean-mode #ce-title{margin-top:150px}
+body.aidros-mode #ce-logo{display:none}
+body.aidros-mode #ce-title{margin-top:150px}
 @media (prefers-reduced-motion:reduce){#jean-avatar.jav-hero,#jean-avatar.jav-inline{animation:none}}
 
 /* ===== Scène du mode Jean (21-aidros-stage.js) : Jean en grand au centre, la
    réponse dans une bulle au-dessus de lui, la saisie dans une bulle qui sort de
    lui et qu'il avale à l'envoi. Couche posée PAR-DESSUS le fil et le composeur,
    qui continuent de tourner dessous (envoi, flux, file d'attente). Le bouton en
-   haut à droite bascule sur le fil complet (body.jean-history). Sans cadre,
+   haut à droite bascule sur le fil complet (body.aidros-history). Sans cadre,
    monochrome : bulles en fond doux, ombres légères, mouvements à ressort. */
 #jean-stage{display:none;position:absolute;inset:0;z-index:6;background:var(--bg);flex-direction:column;
   transition:opacity .45s ease,visibility 0s linear 0s}
-body.jean-mode #jean-stage{display:flex;animation:jstin .45s ease backwards}
+body.aidros-mode #jean-stage{display:flex;animation:jstin .45s ease backwards}
 /* Fil complet : la scène s'efface en fondu (puis devient inerte), Jean glisse
    jusqu'à sa place en bas du fil (voir place() dans 20-aidros-avatar.js). */
-body.jean-mode.jean-history #jean-stage{opacity:0;visibility:hidden;pointer-events:none;
+body.aidros-mode.aidros-history #jean-stage{opacity:0;visibility:hidden;pointer-events:none;
   transition:opacity .45s ease,visibility 0s linear .45s}
 /* Le reste suit le mouvement : le fil et la saisie apparaissent en fondu quand on
    ouvre le fil complet ; au retour, la scène revient en fondu. Fondu SEUL, sans
    glissement : Jean vole vers une place mesurée au départ, et un fil qui glissait
    le faisait atterrir à côté puis sauter à sa vraie place. */
-body.jean-mode.jean-history #chat,body.jean-mode.jean-history #composer{animation:jhistin .55s cubic-bezier(.2,.8,.2,1) backwards}
+body.aidros-mode.aidros-history #chat,body.aidros-mode.aidros-history #composer{animation:jhistin .55s cubic-bezier(.2,.8,.2,1) backwards}
 @keyframes jhistin{from{opacity:0}to{opacity:1}}
 .jst-scene{transition:opacity .45s ease}
-body.jean-mode.jean-history .jst-scene{opacity:0}
+body.aidros-mode.aidros-history .jst-scene{opacity:0}
 @keyframes jstin{from{opacity:0}to{opacity:1}}
 .jst-hist{display:none;position:absolute;top:14px;right:16px;z-index:7;width:38px;height:38px;border:none;border-radius:50%;
   background:var(--row-bg);color:var(--dim);cursor:pointer;align-items:center;justify-content:center;transition:background .2s,color .2s}
 .jst-hist:hover{background:var(--row-bg-on);color:var(--text)}
-body.jean-mode .jst-hist{display:flex}
+body.aidros-mode .jst-hist{display:flex}
 .jst-scene{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 16px 24px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .jst-bubble,.jst-screen{cursor:auto}
 /* Bulle de réponse : repliée tant qu'il n'y a rien à dire, puis elle sort de Jean
@@ -2793,19 +2793,19 @@ body.jean-mode .jst-hist{display:flex}
 /* Sous la scène, le fil et le composeur restent actifs (envoi, flux) mais sont
    masqués : sinon ils transparaissaient là où la scène ne couvre pas (bande au-
    dessus du clavier iPhone). Ils réapparaissent dès qu'on ouvre le fil complet. */
-body.jean-mode:not(.jean-history) #chat,body.jean-mode:not(.jean-history) #composer{visibility:hidden}
+body.aidros-mode:not(.aidros-history) #chat,body.aidros-mode:not(.aidros-history) #composer{visibility:hidden}
 #jean-stage.kb .jst-scene{justify-content:flex-end;padding:12px 12px 10px}
 #jean-stage.kb .jst-char{width:72px;height:72px;--orbit:46px}
 #jean-stage.kb.has-answer .jst-bubble,#jean-stage.kb .jst-bubble-body{max-height:calc(var(--vv-h,60vh) - 210px)}
 #jean-stage.kb.has-answer .jst-bubble{margin-bottom:14px}
 #jean-stage.kb .jst-input{margin-top:12px}
 @media (prefers-reduced-motion:reduce){#jean-stage *{transition:none!important;animation:none!important}
-  body.jean-mode.jean-history #chat,body.jean-mode.jean-history #composer{animation:none}}
+  body.aidros-mode.aidros-history #chat,body.aidros-mode.aidros-history #composer{animation:none}}
 #hist-proj-name{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hist-proj-ic{display:inline-flex}
-body.hist-jean #side-hist .hist-search,body.hist-jean #sess-count,body.hist-jean #history-clear-all{display:none}
+body.hist-aidros #side-hist .hist-search,body.hist-aidros #sess-count,body.hist-aidros #history-clear-all{display:none}
 /* Mode Jean : conversation unique compactée en continu, le compteur ne dit rien d'utile. */
-body.jean-mode #ctx-compactions{display:none!important}
+body.aidros-mode #ctx-compactions{display:none!important}
 
 /* Applications (22-apps.js) : liste dans le menu latéral, mêmes tuiles que
    l'historique ; l'app ouverte couvre la zone de conversation (.main). */
@@ -3017,12 +3017,12 @@ button.th-head:hover{background:var(--t1)}
 .jst-files{display:none;position:absolute;top:14px;right:62px;z-index:7;width:38px;height:38px;border:none;border-radius:50%;margin:0;padding:0;
   background:var(--row-bg);color:var(--dim);cursor:pointer;align-items:center;justify-content:center;transition:background .2s,color .2s}
 .jst-files:hover{background:var(--row-bg-on);color:var(--text)}
-body.jean-mode:not(.jean-history) .jst-files{display:flex}
+body.aidros-mode:not(.aidros-history) .jst-files{display:flex}
 /* Mode vocal de Jean (24-voice-aidros.js) : micro à côté des fichiers, pastille d'état en bas. */
 .jst-voice{display:none;position:absolute;top:14px;right:108px;z-index:7;width:38px;height:38px;border:none;border-radius:50%;margin:0;padding:0;
   background:var(--row-bg);color:var(--dim);cursor:pointer;align-items:center;justify-content:center;transition:background .2s,color .2s,transform .2s}
 .jst-voice:hover{background:var(--row-bg-on);color:var(--text)}
-body.voice-ready.jean-mode:not(.jean-history) .jst-voice{display:flex}
+body.voice-ready.aidros-mode:not(.aidros-history) .jst-voice{display:flex}
 .jst-voice.on{background:var(--accent);color:var(--accent-fg,var(--bg))}
 .jst-voice.on[data-st="rec"]{transform:scale(1.12)}
 .jst-voice.on[data-st="listen"]{animation:jvPulse 2.4s ease-in-out infinite}
@@ -3030,8 +3030,8 @@ body.voice-ready.jean-mode:not(.jean-history) .jst-voice{display:flex}
 .jst-voice-st{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,6px);z-index:7;
   padding:6px 14px;border-radius:999px;background:var(--row-bg);color:var(--dim);font-size:13px;pointer-events:none;cursor:pointer;opacity:0;transition:opacity .25s,transform .25s}
 .jst-voice-st.in{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-body:not(.jean-mode) .jst-voice-st,body.jean-history .jst-voice-st{display:none}
-body.jean-voice #jean-stage .jst-input{display:none}
+body:not(.aidros-mode) .jst-voice-st,body.aidros-history .jst-voice-st{display:none}
+body.aidros-voice #jean-stage .jst-input{display:none}
 
 
 .jf-card{max-width:1040px;height:min(820px,88vh);overflow:hidden}

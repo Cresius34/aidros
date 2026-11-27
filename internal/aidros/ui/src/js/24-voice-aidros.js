@@ -32,7 +32,7 @@
     main.appendChild(pill);
     // Capture : le toucher qui interrompt Jean n'ouvre pas en plus la saisie.
     document.addEventListener('pointerdown', e=>{
-      if(!on || !document.body.classList.contains('jean-mode') || (btn && btn.contains(e.target))) return;
+      if(!on || !document.body.classList.contains('aidros-mode') || (btn && btn.contains(e.target))) return;
       if(interrupt()){ e.preventDefault(); e.stopPropagation(); }
     }, true);
     texts();
@@ -40,7 +40,7 @@
   function texts(){ if(btn) btn.title=btn.ariaLabel=t(on ? 'jean.voice_off' : 'jean.voice_on'); }
   function setState(s){
     state=s;
-    document.body.classList.toggle('jean-voice', on);
+    document.body.classList.toggle('aidros-voice', on);
     if(btn){ btn.classList.toggle('on', on); btn.dataset.st=on ? s : ''; }
     const msg={listen:'jean.voice_listen', rec:'jean.voice_rec', stt:'jean.voice_stt', speak:'jean.voice_speak'}[s];
     if(pill){ pill.textContent=on && msg ? t(msg) : ''; pill.classList.toggle('in', !!(on && msg)); }
@@ -285,7 +285,7 @@
     // Réglages modifiés (25-voice-settings.js) : pris en compte sans recharger.
     window.addEventListener('voice-settings', refresh);
     // Mode Jean quitté : la conversation vocale s'arrête (micro rendu).
-    new MutationObserver(()=>{ if(on && !document.body.classList.contains('jean-mode')) stop(); texts(); })
+    new MutationObserver(()=>{ if(on && !document.body.classList.contains('aidros-mode')) stop(); texts(); })
       .observe(document.body, {attributes:true, attributeFilter:['class']});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
