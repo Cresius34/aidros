@@ -199,8 +199,9 @@ func printHelp() {
 
 Usage: aidros <commande> [args]
 
-Aidros tourne en deux services : ajean-engine (le modèle) et ajean-ui
-(l'interface web, le tunnel d'accès distant et l'endpoint OpenAI).
+Aidros tourne en deux services : ajean-engine (le modèle) et aidros-ui
+(l'interface web, le tunnel d'accès distant et l'endpoint OpenAI). Le premier
+garde son nom d'hier : c'est le nom sous lequel les postes installés le pilotent.
 
 Moteur (ajean-engine) :
   start | stop | restart        gérer le service
@@ -215,7 +216,7 @@ Moteur (ajean-engine) :
   network [on|off|status]       rendre l'endpoint OpenAI joignable depuis le réseau local
                                 (HOST + règle de pare-feu sous Windows)
 
-Interface (ajean-ui) :
+Interface (aidros-ui) :
   ui [start|stop|restart|status]  pilote le service d'interface
   web [PORT]                    sert l'interface au premier plan (défaut :8090) —
                                 ouvre aussi le tunnel si un jeton est enregistré

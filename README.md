@@ -100,8 +100,9 @@ only the graphics driver is required (no `git`, `cmake` or CUDA toolkit).
 `aidros engine` shows what is installed; to force a variant:
 `aidros engine repair --variant=vulkan` (or `cuda`, `rocm`, `cpu`, `auto`).
 
-On Linux, Aidros runs as **two services**: `ajean-engine` runs the model,
-`ajean-ui` serves the interface and the OpenAI endpoint. Restarting the
+On Linux, Aidros runs as **two services**: `ajean-engine` runs the model — it
+**keeps its former name**, which is the name already-installed machines use to
+drive it — and `aidros-ui` serves the interface and the OpenAI endpoint. Restarting the
 interface is instant and never reloads the model.
 
 ### Updating
@@ -359,14 +360,16 @@ stays on your network.
 
 ## Your data
 
-Everything lives under **`$AJEAN_HOME`**: `/etc/aidros` on Linux,
+Everything lives under **`$AIDROS_HOME`**: `/etc/aidros` on Linux,
 `%ProgramData%\Aidros` on Windows (an older install under `ajean` is still
 found and used), `/etc/aidros` or `~/Library/Application Support/Aidros` on
-macOS. `aidros where` shows the exact paths.
+macOS. `aidros where` shows the exact paths. `AJEAN_HOME`, its former name,
+**is still read** second: it is the variable machines installed before 26/11 set.
+The two are **separate** variables; if both exist, `AIDROS_HOME` wins.
 
 | | |
 |---|---|
-| `ajean.db` | settings, conversations, keys (a single [bbolt](https://github.com/etcd-io/bbolt) database) |
+| `bddtchat.db` | settings, conversations, keys (a single [bbolt](https://github.com/etcd-io/bbolt) database); `ajean.db`, its former name, is still accepted |
 | `presets/` | one `.env` file per preset |
 | `memory/` | memory pages, one folder per project |
 | `models/` | model files |
@@ -391,8 +394,10 @@ model you asked for.
 
 ### Commands
 
-What `aidros help` prints, in full. The two services are `ajean-engine` (the
-model) and `ajean-ui` (the interface, the OpenAI endpoint).
+What `aidros help` prints, in substance (the real help is longer: it details
+`serve` and the `Env` section). The two services are `ajean-engine` (the model,
+which **keeps its former name** — installed machines drive it under that name)
+and `aidros-ui` (the interface, the OpenAI endpoint).
 
 ```
 Engine (ajean-engine)
@@ -407,7 +412,7 @@ Engine (ajean-engine)
   set-api-key [key]             protect the engine with a Bearer key
   network [on|off|status]       expose the OpenAI endpoint on the LAN
 
-Interface (ajean-ui)
+Interface (aidros-ui)
   ui [start|stop|restart|status]  drive the interface service
   web [PORT]                      serve the interface in the foreground (:8090)
   set-web-key [key]               protect the control API
@@ -442,8 +447,10 @@ Set with `aidros edit`, or in the settings. The keys that matter most: `MODEL`,
 `BIN`, `CTX`, `NGL`, `KV`, `PORT`, `HOST`, `REASONING_EFFORT`, `COMPACT`,
 `COMPACT_MAX`, `COMPACT_FRAC`, `MEM_MODE`, `MEM_ENCRYPTED`,
 `MACHINES`, `CUDA_VISIBLE_DEVICES`. A MoE preset adds `ENGINE=moe`,
-`MOE_RUNTIME`, `MOE_MODEL`, `MOE_BACKEND`, `MOE_KV`, `MOE_SPEC`, `MOE_VISION`,
-`MOE_VRAM_RESERVE`, `MOE_HELPER`.
+`MOE_RUNTIME`, `MOE_CONFIG`, `MOE_SOURCE`, `MOE_PYTHON`, `MOE_BACKEND`,
+`MOE_TOOLKIT`, `MOE_KV`, `MOE_SPEC`, `MOE_VISION`, `MOE_VRAM_RESERVE`,
+`MOE_HELPER`. **There is no `MOE_MODEL` key**: a MoE's model is named by the JSON
+that `MOE_CONFIG` points at (measured in the code, which never reads `MOE_MODEL`).
 
 Some keys are **per machine** and survive a preset switch (`MEM_MODE`, `HOST`,
 `MEM_ENCRYPTED`, `COMPACT`, `COMPACT_MAX`, `COMPACT_FRAC`,
@@ -454,8 +461,14 @@ name them.
 
 ### Environment variables
 
-`AJEAN_HOME` moves the whole data folder. `AJEAN_SERVICE` names the engine
-service, which is how a machine runs a service that is not llama.cpp.
+`AIDROS_HOME` moves the whole data folder; `AJEAN_HOME`, its former name, **is
+still read** second (the two are separate variables, `AIDROS_HOME` wins).
+`AIDROS_SERVICE` names the engine service, `AJEAN_SERVICE` is still read second —
+with neither set, the service is called `ajean-engine`, the name already-installed
+machines carry. Twenty-one other variables are read **only** under `AJEAN_…`
+(`AJEAN_ENGINE_BIN`, `AJEAN_MODEL_DIRS`, `AJEAN_CHROME`, `AJEAN_BRIDGE`,
+`AJEAN_ENGINE_PORT`…): they are settings a human places on installed machines, and
+renaming them without admitting them would lose them without anyone asking.
 
 ### Control API
 

@@ -83,22 +83,56 @@ Aidros s'appuie sur les composants suivants, chacun sous sa licence :
   Windows téléchargé à l'installation du moteur MoE.
 - **EmbeddingGemma 2** (`google/embeddinggemma-2`) — modèle d'embeddings de la
   mémoire sémantique, sous sa propre licence.
-- **bbolt** (Apache-2.0) — base locale `ajean.db`. Ce fichier **garde son nom** :
-  c'est le nom sous lequel il est écrit sur les machines déjà installées.
+- **bbolt** (Apache-2.0) — base locale. Elle s'appelle **`bddtchat.db`** depuis le
+  26/11, et **`ajean.db` reste admis** en second : une machine installée avant y a
+  déjà ses réglages, et l'application redémarre sur une base vide si elle ne le
+  retrouve pas. Sur la machine de développement, mesuré le 26/11 : `bddtchat.db`
+  présent, `ajean.db` absent.
 
 ## Le nom, et ce qui ne se renomme pas
 
 Le produit, l'exécutable et le paquet Go s'appellent **Aidros** (mesuré : les
 fichiers de release sont `aidros-linux`, `aidros-windows.exe`, etc. ; le paquet
-est `internal/aidros`). Trois choses gardent `ajean`, **parce que le code les
-lit sous ce nom** et que les renommer dans un document serait un mensonge :
+est `internal/aidros`). Le 26/11, une campagne a renommé les identifiants du code
+et ce que l'application **écrit**. Ce qui suit garde le nom d'hier, **parce que le
+code le lit sous ce nom** ou parce que le nom appartient à quelqu'un d'autre :
 
-- les **variables d'environnement** : `AJEAN_HOME`, `AJEAN_SERVICE`,
-  `AJEAN_MODEL_DIRS`, `AJEAN_CHROME`, `AJEAN_DL_CONNS` (mesuré : `AIDROS_HOME`
-  compte **0** occurrence dans le code) ;
-- les **services systemd** `ajean-engine` / `ajean-ui` et le fichier
-  `/etc/ajean` (mesuré : `aidros-engine` compte **0** occurrence) ;
-- la **base** `ajean.db`.
+- **vingt et une variables d'environnement sur vingt-trois** se lisent encore
+  seulement sous `AJEAN_…` : `AJEAN_BRIDGE*`, `AJEAN_ENGINE_BIN`,
+  `AJEAN_MODEL_DIRS`, `AJEAN_CHROME`, `AJEAN_DL_CONNS`, `AJEAN_ENGINE_PORT`,
+  `AJEAN_UI_PORT`, `AJEAN_BROWSER`… (mesuré, en littéraux Go : `AJEAN_MODEL_DIRS`
+  6, `AJEAN_DL_CONNS` 4, `AJEAN_CHROME` 1, `AJEAN_ENGINE_BIN` 1 ; leurs jumeaux
+  `AIDROS_MODEL_DIRS`, `AIDROS_CHROME`, `AIDROS_DL_CONNS` comptent **0**
+  occurrence). Ce sont des réglages posés par l'humain sur des postes déjà
+  installés : les renommer sans les admettre, ce serait lui faire perdre un
+  réglage sans qu'il ait rien demandé.
+- **deux seulement** admettent les deux noms, et ce sont les deux qui déplacent la
+  mémoire : `AIDROS_HOME` **et** `AJEAN_HOME` (mesuré : 2 littéraux pour le neuf,
+  50 pour l'ancien, lu en second), `AIDROS_SERVICE` **et** `AJEAN_SERVICE` (2 et
+  7). Le neuf gagne s'il existe. ⚠ Ce sont **deux variables distinctes**, qui
+  peuvent coexister avec des valeurs différentes : ne pas les poser toutes les
+  deux à deux valeurs.
+- le **service moteur** s'appelle encore `ajean-engine` — c'est le nom que rend
+  `serviceName()` quand aucune variable ne le nomme, donc **un poste qui installe
+  aujourd'hui écrit encore `ajean-engine.service`** (mesuré : `aidros-engine`
+  compte 0 occurrence en littéral). Le changer casserait les postes installés, qui
+  pilotent ce service par son nom.
+- le **relais** `ajean.link` et son domaine : ils appartiennent à l'opérateur de
+  l'amont, pas à nous (mesuré : `ajean.link` résout, `aidros.link` **ne résout
+  pas**). Le texte est renommé, le serveur non ; renommer l'adresse sans le
+  serveur, c'est couper le bouton.
+- le **nom de l'amont** : `nathaninline/ajean`, et l'ancien nom de son produit,
+  cités ici **en tant que noms de l'amont**.
 
-Le dossier de données s'écrit **`aidros`** à l'installation, et **`ajean` reste
-admis** en second — une machine installée avant le renommage y a déjà sa mémoire.
+Ce qui a **basculé** vers le nom neuf, mesuré dans le code : l'unité de
+l'interface est `aidros-ui` (`ajean-ui` reste admise, et le désinstallateur
+cherche les deux — sinon une unité orpheline se relance à chaque démarrage sur un
+poste d'avant) ; le dossier de mémoire du mode, les scripts de l'application et
+les journaux du moteur s'écrivent sous le nom neuf et **lisent l'ancien** s'il
+existe ; le fichier de la base s'écrit `bddtchat.db`.
+
+Le mode de l'assistant s'appelle toujours **Jean** dans l'interface (mesuré : la
+clé d'interface `chat.mode_jean` vaut « Jean » en français comme en anglais). Son
+renomage est une **décision qui reste à prendre**, pas un reste de campagne : c'est
+le nom sous lequel l'humain l'appelle, et son identifiant de session s'échange avec
+le navigateur.

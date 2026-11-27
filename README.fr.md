@@ -103,8 +103,9 @@ variante : `aidros engine repair --variant=vulkan` (ou `cuda`, `rocm`, `cpu`,
 `auto`).
 
 Sous Linux, Aidros tourne en **deux services** : `ajean-engine` fait tourner le
-modèle, `ajean-ui` sert l'interface et l'endpoint OpenAI. Redémarrer l'interface
-est instantané et ne recharge jamais le modèle.
+modèle — il **garde son nom d'hier**, c'est celui sous lequel les postes installés
+le pilotent — et `aidros-ui` sert l'interface et l'endpoint OpenAI. Redémarrer
+l'interface est instantané et ne recharge jamais le modèle.
 
 ### Mise à jour
 
@@ -374,15 +375,17 @@ sur votre réseau.
 
 ## Vos données
 
-Tout est sous **`$AJEAN_HOME`** : `/etc/aidros` sous Linux,
+Tout est sous **`$AIDROS_HOME`** : `/etc/aidros` sous Linux,
 `%ProgramData%\Aidros` sous Windows (une installation plus ancienne sous `ajean`
 est toujours trouvée et utilisée), `/etc/aidros` ou
 `~/Library/Application Support/Aidros` sur macOS. `aidros where` donne les
-chemins exacts.
+chemins exacts. `AJEAN_HOME`, le nom d'hier, **reste lu** : c'est la variable que
+posent les postes installés avant le 26/11. Les deux noms sont deux variables
+**distinctes** ; si les deux existent, `AIDROS_HOME` gagne.
 
 | | |
 |---|---|
-| `ajean.db` | réglages, conversations, clés (une seule base [bbolt](https://github.com/etcd-io/bbolt)) |
+| `bddtchat.db` | réglages, conversations, clés (une seule base [bbolt](https://github.com/etcd-io/bbolt)) ; `ajean.db`, son nom d'hier, reste admis |
 | `presets/` | un fichier `.env` par preset |
 | `memory/` | les pages de mémoire, un dossier par projet |
 | `models/` | les fichiers de modèle |
@@ -407,8 +410,10 @@ nouvelle release, et pour télécharger un modèle que vous avez demandé.
 
 ### Commandes
 
-Ce que `aidros help` affiche, en entier. Les deux services sont `ajean-engine`
-(le modèle) et `ajean-ui` (l'interface, l'endpoint OpenAI).
+Ce que `aidros help` affiche, en substance (l'aide réelle est plus longue : elle
+détaille `serve` et la section `Env`). Les deux services sont `ajean-engine`
+(le modèle, qui **garde son nom d'hier** — les postes installés le pilotent sous
+ce nom) et `aidros-ui` (l'interface, l'endpoint OpenAI).
 
 ```
 Moteur (ajean-engine)
@@ -423,7 +428,7 @@ Moteur (ajean-engine)
   set-api-key [clé]             protéger le moteur par une clé Bearer
   network [on|off|status]       rendre l'endpoint OpenAI joignable du réseau local
 
-Interface (ajean-ui)
+Interface (aidros-ui)
   ui [start|stop|restart|status]  piloter le service d'interface
   web [PORT]                      servir l'interface au premier plan (:8090)
   set-web-key [clé]               protéger l'API de pilotage
@@ -458,8 +463,11 @@ La machine
 `MODEL`, `BIN`, `CTX`, `NGL`, `KV`, `PORT`, `HOST`, `REASONING_EFFORT`,
 `COMPACT`, `COMPACT_MAX`, `COMPACT_FRAC`, `MEM_MODE`, `MEM_ENCRYPTED`,
 `MACHINES`, `CUDA_VISIBLE_DEVICES`. Un preset MoE ajoute
-`ENGINE=moe`, `MOE_RUNTIME`, `MOE_MODEL`, `MOE_BACKEND`, `MOE_KV`, `MOE_SPEC`,
-`MOE_VISION`, `MOE_VRAM_RESERVE`, `MOE_HELPER`.
+`ENGINE=moe`, `MOE_RUNTIME`, `MOE_CONFIG`, `MOE_SOURCE`, `MOE_PYTHON`,
+`MOE_BACKEND`, `MOE_TOOLKIT`, `MOE_KV`, `MOE_SPEC`, `MOE_VISION`,
+`MOE_VRAM_RESERVE`, `MOE_HELPER`. **Il n'existe pas de clé `MOE_MODEL`** : le
+modèle d'un MoE est désigné par le JSON que nomme `MOE_CONFIG` (mesuré dans le
+code, qui ne lit pas `MOE_MODEL`).
 
 Certaines clés sont **par machine** et survivent à un changement de preset
 (`MEM_MODE`, `HOST`, `MEM_ENCRYPTED`, `COMPACT`, `COMPACT_MAX`,
@@ -470,9 +478,15 @@ que si le preset qui arrive ne les nomme pas.
 
 ### Variables d'environnement
 
-`AJEAN_HOME` déplace tout le dossier de données. `AJEAN_SERVICE` nomme le service
-moteur — c'est ainsi qu'une machine fait tourner un service qui n'est pas
-llama.cpp.
+`AIDROS_HOME` déplace tout le dossier de données ; `AJEAN_HOME`, le nom d'hier,
+**reste lu** en second (les deux sont des variables distinctes, `AIDROS_HOME`
+gagne). `AIDROS_SERVICE` nomme le service moteur, `AJEAN_SERVICE` reste lu en
+second — sans l'une ni l'autre, le service s'appelle `ajean-engine`, le nom que
+portent les postes déjà installés. Vingt et une autres variables se lisent
+seulement sous `AJEAN_…` (`AJEAN_ENGINE_BIN`, `AJEAN_MODEL_DIRS`, `AJEAN_CHROME`,
+`AJEAN_BRIDGE`, `AJEAN_ENGINE_PORT`…) : ce sont des réglages que l'humain pose sur
+des postes installés, et les renommer sans les admettre, ce serait les lui faire
+perdre sans qu'il ait rien demandé.
 
 ### API de pilotage
 
