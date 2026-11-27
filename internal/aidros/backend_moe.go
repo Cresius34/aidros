@@ -48,8 +48,61 @@ import (
 const (
 	moeVersion     = "1.1"
 	moeReleaseBase = "https://github.com/nathaninline/ajean/releases/download/moe-v" + moeVersion + "/"
+	// Les DEUX noms ci-dessous sont ceux d'une RELEASE AMONT (nathaninline/ajean) :
+	// ils sont écrits là-bas, et `aidros` les télécharge. Les renommer ici rend un
+	// 404 et le moteur ne s'installe plus — le même cas que le domaine ajean.link
+	// (mesuré 22/11 : il résout, aidros.link non). La constante d'après partage leur
+	// FORME sans partager leur cause ; les quatre sont figées par
+	// TestNomsImposesParLAmontRestent, qui nomme la raison de chacune.
 	moeSrcAsset    = "ajean-moe-src-" + moeVersion + ".tar.gz"
 	moeEngineAsset = "ajean-moe-engine-" + moeVersion + "-linux-x64-cuda12.zip"
+
+	// moeEngineAssetWindows : le nom du PAQUET que l'installeur pose, même si
+	// l'archive ne vient pas de la release (sous Windows, le binaire est compilé
+	// ici). Monté en constante nommée le 27/11 : il était un littéral dans le corps
+	// de moeEngineAssetName, donc hors de portée d'un filet qui cherche « toute
+	// chaîne au nom d'hier doit être portée par une constante nommée ». Et c'est la
+	// VALEUR du marqueur d'installation, comparée pour égalité (moeEngineInstalled) :
+	// la renommer ferait ressortir « moteur non installé » et relancerait une
+	// compilation de plusieurs minutes, sans une erreur.
+	moeEngineAssetWindows = "ajean-moe-engine-" + moeVersion + "-windows-x64-cuda12.zip"
+)
+
+// moeSrcDirNom : le dossier des sources du moteur. Il porte le nom du paquet, parce
+// qu'il est produit par NOTRE extraction de l'archive amont (extractArchive pose ce
+// que l'archive contient) : le code ne choisit pas ce nom, il le retrouve. Le
+// renommer ici, c'est chercher un dossier que l'extraction ne crée pas.
+const moeSrcDirNom = "ajean-moe-"
+
+// Nos écritures de la voie MoE 1.1 (serveMoe), côté nom du produit. Écrire : le
+// NEUF. Le nom d'hier reste nommé là où il désigne ce qui EXISTE déjà sur un poste
+// installé d'avant (le dossier des sources, la porte de moeMigrate) — le patron des
+// paires (dbPath, store.go), rejoué.
+//
+// Ce que chacun est, mesuré le 27/11 avant d'écrire :
+//   - le lanceur : RÉÉCRIT à chaque lancement, et AUCUNE unité systemd ne le nomme
+//     (ExecStart = « <exe> serve », sys_install_linux.go:72 ; `git log --all -S
+//     "ajean-moe"` sur les trois fichiers d'installation ne rend AUCUN commit, l'unité
+//     ne l'a jamais nommé). Sa constante vit dans backend_moe_linux.go, le seul
+//     endroit qui l'écrit : ailleurs elle serait inutilisée à la compilation.
+//   - l'alias : un LIEN (Linux) ou une COPIE (Windows) que moeAlias recrée à chaque
+//     lancement sous le même nom. Le process du moteur porte ce nom ; il est arrêté
+//     par PID (taskkill /PID, sys_service_windows.go:181), jamais par ce nom.
+//   - le journal et le JSON de config : régénérés à chaque lancement. Le JSON est
+//     passé en argument (« --config <chemin> », plus bas dans serveMoe) : c'est nous
+//     qui le relisons, pas un tiers. Les fichiers d'avant restent en place sous leur
+//     nom, inertes — on ne supprime pas la donnée de l'humain sur un geste gratuit.
+const (
+	aidrosAliasMoteur = "aidros-moe-engine"
+	aidrosAliasVision = "aidros-moe-vision"
+
+	// aidrosMoeConfigPref : le NEUF, pour la config finale et son journal.
+	// moeSrcDirNom : l'ANCIEN, et lui seul — c'est le nom que l'archive amont produit.
+	// Figés en paire par TestPairesDeNomsMarque : si l'un bougeait sans l'autre, la
+	// porte de moeMigrate (qui teste moeSrcDirNom) ne reconnaîtrait plus
+	// l'installation d'avant, et le moteur se re-téléchargerait ou se re-compilerait
+	// en silence.
+	aidrosMoeConfigPref = "aidros-moe-"
 )
 
 // moeEngineAssetName : le paquet de moteur attendu sur cette plateforme. Sous
@@ -57,7 +110,7 @@ const (
 // (sources + patch remote-drop) et posé par aidros dans moeSrcDir()/engine-cuda12/.
 func moeEngineAssetName() string {
 	if runtime.GOOS == "windows" {
-		return "ajean-moe-engine-" + moeVersion + "-windows-x64-cuda12.zip"
+		return moeEngineAssetWindows
 	}
 	return moeEngineAsset
 }
@@ -186,7 +239,7 @@ func moeHelperExpertsGB(vramGB float64) float64 { return max(vramGB-2.5, 0) }
 const moeMmapExtraGB = 45
 
 func moeHome() string   { return filepath.Join(AidrosHome(), "moe") }
-func moeSrcDir() string { return filepath.Join(moeHome(), "ajean-moe-"+moeVersion) }
+func moeSrcDir() string { return filepath.Join(moeHome(), moeSrcDirNom+moeVersion) }
 
 // Les deux noms des marqueurs d'installation du moteur. Écrire : le NEUF. Lire : LES
 // DEUX, et le neuf gagne s'il existe — le patron de dbPath (store.go), rejoué ici.
@@ -1192,19 +1245,19 @@ func serveMoe(cfg map[string]string) error {
 	// lanceur, config et journal (les noms d'origine restent dans le dossier
 	// d'installation, qu'ils ne quittent pas).
 	tag := moeConfigTag(path)
-	final["log"] = filepath.Join(moeHome(), "ajean-moe-"+tag+".log")
+	final["log"] = filepath.Join(moeHome(), aidrosMoeConfigPref+tag+".log")
 	if exe, ok := final["exe"].(string); ok {
-		final["exe"] = moeAlias(exe, "ajean-moe-engine")
+		final["exe"] = moeAlias(exe, aidrosAliasMoteur)
 		// le serveur lit la version du moteur dans BUILD.json, à côté du binaire
 		moeAlias(filepath.Join(filepath.Dir(exe), "BUILD.json"), "BUILD.json")
 	}
 	_ = os.Remove(strings.TrimSuffix(path, ".json") + "-ajean.json") // ancien emplacement
 	if v, ok := final["vision"].(map[string]any); ok {
 		if exe, ok := v["exe"].(string); ok {
-			v["exe"] = moeAlias(exe, "ajean-moe-vision")
+			v["exe"] = moeAlias(exe, aidrosAliasVision)
 		}
 	}
-	out := filepath.Join(moeHome(), "ajean-moe-"+tag+".json")
+	out := filepath.Join(moeHome(), aidrosMoeConfigPref+tag+".json")
 	data, _ := json.MarshalIndent(final, "", " ")
 	if err := os.WriteFile(out, data, 0o644); err != nil {
 		return err
@@ -1242,7 +1295,13 @@ func moeMigrate(cfg map[string]string) error {
 	old := strings.TrimSpace(cfg["MOE_CONFIG"])
 	oldDir := filepath.Dir(old)
 	newDir := moeSrcDir()
-	if old == "" || oldDir == newDir || filepath.Dir(oldDir) != moeHome() || !strings.HasPrefix(filepath.Base(oldDir), "ajean-moe-") {
+	// La porte teste le PRÉFIXE du dossier des sources, et le lit via la MÊME
+	// constante que moeSrcDir() : les deux doivent dériver ensemble ou pas du tout.
+	// Renommer moeSrcDirNom sans toucher ici, et la porte ne reconnaîtrait plus
+	// l'installation d'avant — le moteur se re-téléchargerait en silence, sans une
+	// erreur. C'est le seul site où le nom d'hier de CE dossier est lu : le fichier
+	// qu'il désigne est celui que l'archive amont a posé.
+	if old == "" || oldDir == newDir || filepath.Dir(oldDir) != moeHome() || !strings.HasPrefix(filepath.Base(oldDir), moeSrcDirNom) {
 		return nil
 	}
 	newPath := filepath.Join(newDir, filepath.Base(old))

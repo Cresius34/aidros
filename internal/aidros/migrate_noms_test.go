@@ -156,6 +156,31 @@ func TestPairesDeNomsMarque(t *testing.T) {
 	if !strings.HasPrefix(aidrosUnitePrefixe, "aidros-") || !strings.HasPrefix(ajeanUniteAvant, "ajean-") {
 		t.Fatalf("un préfixe d'unité a perdu son tiret : %q / %q", aidrosUnitePrefixe, ajeanUniteAvant)
 	}
+
+	// Le MOTEUR MoE 1.1 : le NEUF que nous écrivons (les alias posés dans bin/, la
+	// config finale et son journal) et l'ANCIEN que nous retrouvons (le dossier des
+	// sources, posé par l'archive amont, et la porte de moeMigrate qui le reconnaît).
+	// Figée ici parce que les deux nomment le MÊME objet — le dossier du moteur — par
+	// deux chemins distincts du code : moeSrcDir() le construit, la porte le
+	// reconnaît. L'un au neuf, l'autre à l'ancien, et l'installation d'avant cesse
+	// d'être reconnue : moeMigrate retourne nil, moeSrcDir cherche un dossier qui
+	// n'existe pas, et la panne s'énonce « le moteur n'est pas installé » au lieu de
+	// « la paire est rompue ». Le re-téléchargement qui suit est silencieux.
+	if aidrosMoeConfigPref != "aidros-moe-" || moeSrcDirNom != "ajean-moe-" {
+		t.Fatalf("préfixe du dossier du moteur MoE : neuf %q / ancien %q", aidrosMoeConfigPref, moeSrcDirNom)
+	}
+	// Le neuf ne doit PAS commencer par l'ancien : la porte de moeMigrate distingue
+	// l'installation d'avant de la courante sur ce seul critère. Un neuf qui débuterait
+	// par l'ancien rendrait la courante « migrable » à chaque lancement.
+	if strings.HasPrefix(aidrosMoeConfigPref, moeSrcDirNom) {
+		t.Fatalf("le préfixe neuf %q commence par l'ancien %q : la porte ne les distingue plus", aidrosMoeConfigPref, moeSrcDirNom)
+	}
+	// Les deux alias portent des noms DISTINCTS : le moteur et son encodeur d'images
+	// sont liés (Linux) ou copiés (Windows) dans le même dossier bin/ sous ces noms.
+	// Égaux, l'un écraserait l'autre et le moteur démarrerait sur le mauvais binaire.
+	if aidrosAliasMoteur == aidrosAliasVision {
+		t.Fatalf("les deux alias du moteur valent %q : ils porteraient le même nom dans bin/", aidrosAliasMoteur)
+	}
 	// Le NOMBRE d'entrées de la table de tolérance n'est pas vérifié ici : il l'est
 	// par TestDeltasModeAvantTable, qui vérifie aussi lesquelles. Deux filets sur la
 	// même mesure, c'est deux fois le même rouge quand une constante bouge.

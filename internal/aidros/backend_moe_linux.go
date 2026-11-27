@@ -98,12 +98,30 @@ func moeRunInstaller(family, quant string, env moeEnv, pre string) error {
 // moeVenvPython : le Python de l'environnement du moteur, dans ses sources.
 func moeVenvPython(srcDir string) string { return filepath.Join(srcDir, ".venv", "bin", "python") }
 
-// moeWriteLauncher : le lanceur moeHome()/ajean-moe (sh) que aidros serve exécute.
+// aidrosLanceurMoteur : le nom NEUF du lanceur. Seule cette plateforme l'écrit,
+// seule cette plateforme le nomme — ailleurs, la constante serait inutilisée à la
+// compilation (le piège que le dépôt marque //lint:ignore U1000).
+const aidrosLanceurMoteur = "aidros-moe"
+
+// moeWriteLauncher : le lanceur moeHome()/aidros-moe (sh) que aidros serve exécute.
 // Renvoie (programme, args) — le sh passe ses args à server.py via "$@", et args
 // est SANS le programme (c'est serveMoe qui le pose en tête, comme pour
 // llama-server).
+//
+// Le nom est passé au neuf (27/11), SANS migration et SANS nettoyage. Mesuré avant
+// d'écrire : ce fichier est RÉÉCRIT à chaque lancement et AUCUNE unité systemd ne le
+// nomme — ExecStart vaut « <exe> serve » (sys_install_linux.go:72), c'est donc aidros
+// qui le relance, jamais l'unité ; et `git log --all -S "ajean-moe"` sur les trois
+// fichiers d'installation ne rend AUCUN commit, l'unité ne l'a jamais nommé.
+//
+// L'ancien porte encore le nom d'hier sur un poste installé d'avant, et on le laisse
+// en place : il est inerte (plus personne ne l'écrit ni ne le relit), et le SUPPRIMER
+// serait un geste sur la donnée de l'humain que git ne peut pas couvrir — un
+// ExecStart qu'il aurait câblé lui-même, à la main, dans une unité qui n'est pas dans
+// le dépôt. Un fichier de deux lignes qui ne coûte rien, contre un fichier que
+// l'humain attendait : le rapport n'est pas bon.
 func moeWriteLauncher(srcDir, py string) (string, []string, error) {
-	p := filepath.Join(moeHome(), "ajean-moe")
+	p := filepath.Join(moeHome(), aidrosLanceurMoteur)
 	body := "#!/bin/sh\n# Aidros MoE : serveur du moteur MoE d'Aidros (lancé par aidros serve)\n" +
 		"cd '" + srcDir + "' && exec '" + py + "' '" + filepath.Join(srcDir, "serve", "server.py") + "' --engine strata \"$@\"\n"
 	if err := os.WriteFile(p+".new", []byte(body), 0o755); err != nil {
