@@ -178,10 +178,16 @@ func machineSystemPrompt(caps Caps) string {
 		// memory reste réservé à ses outils : le modèle essaie parfois de `cat` le
 		// dossier memory, on lui dit explicitement de ne pas le faire (bash/write/edit
 		// le refuseront de toute façon).
-		// En mode Jean, sa mémoire passe par les outils jean_* (pas de mem_* fournis).
+		// En mode Jean, sa mémoire passe par les outils aidros_* (pas de mem_* fournis).
+		// ⚠ Cette ligne est PAYÉE À CHAQUE TOUR (préambule) et elle AFFIRME une famille
+		// d'outils : le 27/11, les outils ont quitté le nom d'hier, l'affirmation doit
+		// dire la langue que le modèle voit, sinon il appelle `jean_read` et tombe dans
+		// outilInconnu. Le nom d'hier reste EXÉCUTÉ (table outilsModeAvant), mais il
+		// n'est plus ce qu'on annonce. Contrôlé par TestPromptModeNommeLesOutilsExistants
+		// (TestSystemPromptStaysLean, lui, ne juge que la TAILLE du préambule).
 		memTools := "mem_*"
 		if caps.Aidros {
-			memTools = "jean_*"
+			memTools = "aidros_*"
 		}
 		b.WriteString(" The memory folder is off-limits to bash, write and edit: use the " + memTools + " tools.")
 	}

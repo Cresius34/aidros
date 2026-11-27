@@ -36,8 +36,8 @@ var liveStateReadTools = map[string]bool{
 	// jamais la même réponse d'une autre IA.
 	"peer": true,
 	// Le mode Jean lit la même mémoire que mem_* : mêmes raisons.
-	"jean_read":   true,
-	"jean_search": true,
+	"aidros_read":   true,
+	"aidros_search": true,
 }
 
 // isLiveStateRead dit si un outil lit un état qui peut avoir changé entre deux

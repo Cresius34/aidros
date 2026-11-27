@@ -36,19 +36,19 @@ func aidrosProjectTools() []Tool {
 	// Un seul outil pour les trois lectures : elles servent rarement, trois
 	// schémas coûtaient ~300 tokens à chaque requête.
 	return []Tool{
-		mk("jean_projects", "READ-ONLY look at the user's Aidros projects. No argument: list them with their shared scripts. project (+ optional page): that project's memory index, or one page in full. path (scripts/... or workspace/...): read a file or list a folder of the projects' space. To reuse something, copy it into your own scripts folder.",
+		mk("aidros_projects", "READ-ONLY look at the user's Aidros projects. No argument: list them with their shared scripts. project (+ optional page): that project's memory index, or one page in full. path (scripts/... or workspace/...): read a file or list a folder of the projects' space. To reuse something, copy it into your own scripts folder.",
 			obj(map[string]any{"project": str("Project slug or name"), "page": str("Memory page, e.g. mail-setup.md"), "path": str("scripts/... or workspace/...")})),
 	}
 }
 
 func isAidrosProjectTool(name string) bool {
-	return name == "jean_projects" || name == "jean_project_mem" || name == "jean_project_file"
+	return name == "aidros_projects" || name == "aidros_project_mem" || name == "aidros_project_file"
 }
 
 func aidrosProjectToolCall(name string, args map[string]any) string {
 	s := func(k string) string { v, _ := args[k].(string); return strings.TrimSpace(v) }
 	switch name {
-	case "jean_projects":
+	case "aidros_projects":
 		// Les anciens noms restent compris : des fils déjà enregistrés les appellent.
 		if s("path") != "" {
 			return aidrosProjectFile(s("path"))
@@ -57,9 +57,9 @@ func aidrosProjectToolCall(name string, args map[string]any) string {
 			return aidrosProjectMem(s("project"), s("page"))
 		}
 		return aidrosListProjects()
-	case "jean_project_mem":
+	case "aidros_project_mem":
 		return aidrosProjectMem(s("project"), s("page"))
-	case "jean_project_file":
+	case "aidros_project_file":
 		return aidrosProjectFile(s("path"))
 	}
 	return "[erreur] outil inconnu"
@@ -104,7 +104,7 @@ func aidrosProjectMem(project, page string) string {
 	// l'enregistrer sous « _jean ». Le refuser sous un seul des deux noms
 	// laisserait lire la mémoire du mode comme s'il s'agissait d'un projet.
 	if !ok || estDossierMode(p.Slug) {
-		return "[erreur] projet introuvable : " + project + " (voir jean_projects)"
+		return "[erreur] projet introuvable : " + project + " (voir aidros_projects)"
 	}
 	root := projectMemoryDir(p.Slug)
 	if page == "" {

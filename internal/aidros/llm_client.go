@@ -1781,7 +1781,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					label, _ = args["file"].(string)
 				case "recall":
 					label, _ = args["id"].(string)
-				case "jean_search", "jean_remember", "jean_forget", "jean_note", "jean_save", "jean_read", "jean_lesson", "jean_patch", "jean_merge", "jean_rule", "jean_projects", "jean_project_mem", "jean_project_file":
+				case "aidros_search", "aidros_remember", "aidros_forget", "aidros_note", "aidros_save", "aidros_read", "aidros_lesson", "aidros_patch", "aidros_merge", "aidros_rule", "aidros_projects", "aidros_project_mem", "aidros_project_file":
 					label = aidrosToolLabel(tc.Function.Name, args)
 				case "bash":
 					label, _ = args["command"].(string)
@@ -2002,7 +2002,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					} else {
 						result = fmt.Sprintf("[ok] page '%s' supprimée", label)
 					}
-				case "jean_search", "jean_remember", "jean_forget", "jean_note", "jean_save", "jean_read", "jean_lesson", "jean_patch", "jean_merge", "jean_rule", "jean_projects", "jean_project_mem", "jean_project_file":
+				case "aidros_search", "aidros_remember", "aidros_forget", "aidros_note", "aidros_save", "aidros_read", "aidros_lesson", "aidros_patch", "aidros_merge", "aidros_rule", "aidros_projects", "aidros_project_mem", "aidros_project_file":
 					if isAidrosReflecting(ctx) && args != nil {
 						args["_silent"] = true // révision, ménage : une relecture n'est pas un usage
 					}

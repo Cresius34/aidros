@@ -183,7 +183,7 @@ func TestAidrosFiches(t *testing.T) {
 		t.Fatalf("recherche : %s", got)
 	}
 	// Une note trop longue est refusée (plus de troncature silencieuse).
-	if _, err := AidrosNote(strings.Repeat("a", aidrosNoteMaxChars+1)); err == nil || !strings.Contains(err.Error(), "jean_save") {
+	if _, err := AidrosNote(strings.Repeat("a", aidrosNoteMaxChars+1)); err == nil || !strings.Contains(err.Error(), "aidros_save") {
 		t.Fatalf("note longue : %v", err)
 	}
 	if _, err := AidrosForget("deployer-ajean"); err != nil {

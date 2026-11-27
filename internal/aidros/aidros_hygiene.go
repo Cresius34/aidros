@@ -203,7 +203,7 @@ func aidrosCheckPitfall(name, text string) string {
 	defer aidrosPitfallConfirmMu.Unlock()
 	if b != "" && !aidrosPitfallConfirm[key] {
 		aidrosPitfallConfirm[key] = true
-		return fmt.Sprintf("[refusé] ce piège semble concerner la fiche « %s » plutôt que « %s ». Rappelle jean_lesson avec fiche=%s ; si « %s » est vraiment la bonne, refais le même appel.", b, name, b, name)
+		return fmt.Sprintf("[refusé] ce piège semble concerner la fiche « %s » plutôt que « %s ». Rappelle aidros_lesson avec fiche=%s ; si « %s » est vraiment la bonne, refais le même appel.", b, name, b, name)
 	}
 	return ""
 }
@@ -243,7 +243,7 @@ func aidrosAnswerThenSave(assistant Message, results []Message) bool {
 	for _, tc := range assistant.ToolCalls {
 		n, _ := toolCallLegacy(tc)
 		switch n {
-		case "jean_save", "jean_patch", "jean_merge", "jean_lesson", "jean_remember", "jean_note", "jean_rule", "jean_forget":
+		case "aidros_save", "aidros_patch", "aidros_merge", "aidros_lesson", "aidros_remember", "aidros_note", "aidros_rule", "aidros_forget":
 		default:
 			return false
 		}

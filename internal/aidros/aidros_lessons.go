@@ -125,7 +125,7 @@ func AidrosLesson(text, fiche string) (string, error) {
 	}
 	all := append(ls, aidrosLessonT{next, text})
 	if len(renderAidrosLessons(all)) > aidrosLessonsMaxChars {
-		return "", fmt.Errorf("leçons pleines (%d car. max). Fusionne deux leçons proches (jean_forget lecon-N puis une seule jean_lesson qui les résume) ou oublie la moins utile. Leçons :\n%s",
+		return "", fmt.Errorf("leçons pleines (%d car. max). Fusionne deux leçons proches (aidros_forget lecon-N puis une seule aidros_lesson qui les résume) ou oublie la moins utile. Leçons :\n%s",
 			aidrosLessonsMaxChars, numberedLessons(ls))
 	}
 	if err := aidrosWrite(aidrosLessonsFile, renderAidrosLessons(all)); err != nil {
@@ -187,7 +187,7 @@ func aidrosLessonsBlock() string {
 	if err != nil || len(ls) == 0 {
 		return ""
 	}
-	return "\nLessons you learned (follow them; edit with jean_lesson / jean_forget lecon-N):\n" + numberedLessons(ls) + "\n"
+	return "\nLessons you learned (follow them; edit with aidros_lesson / aidros_forget lecon-N):\n" + numberedLessons(ls) + "\n"
 }
 
 // jeanFicheAddPitfall ajoute une leçon à la section « Pièges » d'une fiche.
@@ -217,7 +217,7 @@ func jeanFicheAddPitfall(name, text string) (string, error) {
 		f.Content += "\n\n" + aidrosPitfallsHead + "\n- " + text
 	}
 	if n := len([]rune(f.Content)); n > aidrosFicheMaxChars {
-		return "", fmt.Errorf("fiche « %s » pleine : raccourcis-la (jean_patch) avant d'ajouter un piège", name)
+		return "", fmt.Errorf("fiche « %s » pleine : raccourcis-la (aidros_patch) avant d'ajouter un piège", name)
 	}
 	if err := aidrosWrite(ficheFile(name), "# "+name+"\nwhen: "+f.When+"\n\n"+strings.TrimSpace(f.Content)+"\n"); err != nil {
 		return "", err
@@ -231,7 +231,7 @@ func jeanFicheAddPitfall(name, text string) (string, error) {
 func AidrosPatch(name, old, repl string) (string, error) {
 	name = normFicheName(name)
 	if old == "" {
-		return "", fmt.Errorf("'old' vide : donne le passage exact à remplacer (pour ajouter un piège : jean_lesson avec fiche)")
+		return "", fmt.Errorf("'old' vide : donne le passage exact à remplacer (pour ajouter un piège : aidros_lesson avec fiche)")
 	}
 	aidrosMu.Lock()
 	defer aidrosMu.Unlock()
@@ -246,7 +246,7 @@ func AidrosPatch(name, old, repl string) (string, error) {
 	limit := aidrosFicheLimit(len([]rune(f.Content)))
 	switch n := strings.Count(f.Content, old); {
 	case n == 0:
-		return "", fmt.Errorf("passage introuvable dans « %s » : jean_read la fiche et recopie-le exactement", name)
+		return "", fmt.Errorf("passage introuvable dans « %s » : aidros_read la fiche et recopie-le exactement", name)
 	case n > 1:
 		return "", fmt.Errorf("passage présent %d fois dans « %s » : allonge 'old' pour qu'il soit unique", n, name)
 	}

@@ -30,7 +30,7 @@ const (
 	aidrosFichePrefix     = "fiche-"
 	aidrosFicheMaxChars   = 20000
 	aidrosFicheWhenMax    = 160
-	aidrosFicheIndexLimit = 100 // au-delà, l'index n'affiche que les plus récentes (le reste par jean_search)
+	aidrosFicheIndexLimit = 100 // au-delà, l'index n'affiche que les plus récentes (le reste par aidros_search)
 )
 
 var aidrosFicheNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,47}$`)
@@ -134,7 +134,7 @@ func AidrosSave(name, when, content string) (string, error) {
 	// puis youtube-alice-views). Jean complète l'existante à la place.
 	if !aidrosFicheExists(name) {
 		if f, dup := aidrosSimilarFiche(name, when); dup {
-			return "", fmt.Errorf("une fiche couvre déjà ça : « %s » (when: %s). Ne crée pas de doublon : complète-la (jean_read puis jean_patch, ou jean_save sous le nom « %s »)", f.Name, f.When, f.Name)
+			return "", fmt.Errorf("une fiche couvre déjà ça : « %s » (when: %s). Ne crée pas de doublon : complète-la (aidros_read puis aidros_patch, ou aidros_save sous le nom « %s »)", f.Name, f.When, f.Name)
 		}
 	}
 	aidrosMu.Lock()

@@ -178,7 +178,7 @@ func TestToolsSeparatesEtAppelsRegroupes(t *testing.T) {
 		{"file", map[string]any{"action": "edit", "file": "a", "old": "o", "new": "n"}, "edit", "old"},
 		{"recall", map[string]any{"id": "r3"}, "recall", "id"},
 		{"see", map[string]any{"file": "clip.mp4"}, "see_video", "file"},
-		{"jean", map[string]any{"action": "rule", "kind": "replace", "rule_action": "remove"}, "jean_rule", "action"},
+		{"jean", map[string]any{"action": "rule", "kind": "replace", "rule_action": "remove"}, "aidros_rule", "action"},
 		{"bash", map[string]any{"command": "ls"}, "bash", "command"},
 	}
 	for _, c := range cases {
@@ -186,7 +186,7 @@ func TestToolsSeparatesEtAppelsRegroupes(t *testing.T) {
 		if e != "" || n != c.want || a[c.key] == nil {
 			t.Fatalf("%s %v → %s %v %q", c.name, c.args, n, a, e)
 		}
-		if c.want != "jean_rule" && c.name != "bash" && a["action"] != nil {
+		if c.want != "aidros_rule" && c.name != "bash" && a["action"] != nil {
 			t.Fatalf("action laissée dans %v", a)
 		}
 	}

@@ -42,11 +42,11 @@ var toolGroups = []toolGroup{
 			{"type", "browser_type"}, {"key", "browser_key"}, {"scroll", "browser_scroll"}, {"screenshot", "browser_screenshot"}}},
 	{name: "see", intro: "Look at an image or a video file from disk.",
 		members: [][2]string{{"image", "see_image"}, {"video", "see_video"}}},
-	{name: "jean", intro: "Your own memory as Jean: profile, fiches, journal, lessons, rules, projects.",
-		members: [][2]string{{"search", "jean_search"}, {"remember", "jean_remember"}, {"forget", "jean_forget"}, {"note", "jean_note"}, {"save", "jean_save"},
-			{"read", "jean_read"}, {"lesson", "jean_lesson"}, {"patch", "jean_patch"}, {"rule", "jean_rule"}, {"projects", "jean_projects"},
-			{"project_mem", "jean_project_mem"}, {"project_file", "jean_project_file"}},
-		rename: map[string]map[string]string{"jean_rule": {"action": "rule_action"}}},
+	{name: "aidros", intro: "Your own memory as Aidros: profile, fiches, journal, lessons, rules, projects.",
+		members: [][2]string{{"search", "aidros_search"}, {"remember", "aidros_remember"}, {"forget", "aidros_forget"}, {"note", "aidros_note"}, {"save", "aidros_save"},
+			{"read", "aidros_read"}, {"lesson", "aidros_lesson"}, {"patch", "aidros_patch"}, {"rule", "aidros_rule"}, {"projects", "aidros_projects"},
+			{"project_mem", "aidros_project_mem"}, {"project_file", "aidros_project_file"}},
+		rename: map[string]map[string]string{"aidros_rule": {"action": "rule_action"}}},
 }
 
 // groupOf : groupe et action d'un outil interne.
@@ -60,10 +60,52 @@ var groupOf = func() map[string][2]string {
 	return m
 }()
 
+// domainesAvant : le domaine s'appelait du nom d'hier. Rien ne l'annonce au modèle
+// (depuis la 0.18.2 il voit les outils séparés, les groupes sont un filet), mais les
+// fils d'avant portent ses appels dans la base : expandToolCall doit le reconnaître.
+var domainesAvant = map[string]string{
+	"jean": "aidros",
+}
+
+// outilsModeAvant : les outils du mode portaient le nom d'hier (jean_read, jean_save,
+// …). Ils écrivent celui d'aujourd'hui depuis le 27/11, mais l'ANCIEN reste compris, et
+// ce n'est pas une précaution abstraite : un fil déjà enregistré dans la base porte le
+// nom d'hier dans ses tool_calls, et toolCallLegacy le rencontre à chaque relecture
+// (fiches ouvertes, « répondre avant de sauver », compactage, garde-fou de répétition).
+// Sans cette table, l'appel ressort sous son vieil orthographe, ne correspond plus aux
+// comparaisons qui cherchent le nom interne d'aujourd'hui, et la fiche ouverte ne compte
+// plus — rien ne rougit, la mesure devient simplement plus petite. Patron de dbPath.
+var outilsModeAvant = map[string]string{
+	"jean_search":       "aidros_search",
+	"jean_remember":     "aidros_remember",
+	"jean_forget":       "aidros_forget",
+	"jean_note":         "aidros_note",
+	"jean_save":         "aidros_save",
+	"jean_read":         "aidros_read",
+	"jean_lesson":       "aidros_lesson",
+	"jean_rule":         "aidros_rule",
+	"jean_merge":        "aidros_merge",
+	"jean_patch":        "aidros_patch",
+	"jean_projects":     "aidros_projects",
+	"jean_project_mem":  "aidros_project_mem",
+	"jean_project_file": "aidros_project_file",
+}
+
+// domaineLa : le nom d'aujourd'hui d'un domaine, celui d'hier accepté. Un seul point
+// pour les deux lecteurs (expandToolCall, legacyToolName) — deux comparaisons séparées
+// sont deux endroits où l'oublier.
+func domaineLa(name string) string {
+	if neuf, ok := domainesAvant[name]; ok {
+		return neuf
+	}
+	return name
+}
+
 // expandToolCall traduit un appel d'outil de domaine vers l'outil interne et
 // ses arguments. Un outil hors groupe passe tel quel. errMsg non vide : action
 // manquante ou inconnue (l'appel n'est pas exécuté).
 func expandToolCall(name string, args map[string]any) (string, map[string]any, string) {
+	name = domaineLa(name)
 	var g *toolGroup
 	for i := range toolGroups {
 		if toolGroups[i].name == name {
@@ -71,6 +113,12 @@ func expandToolCall(name string, args map[string]any) (string, map[string]any, s
 		}
 	}
 	if g == nil {
+		// Outil du mode appelé sous son nom d'hier (un fil enregistré avant le 27/11,
+		// ou le modèle qui imite ce nom dans une conversation re-lue) : on rend le nom
+		// d'aujourd'hui, sinon les comparaisons en aval ratent l'appel sans un mot.
+		if neuf, ok := outilsModeAvant[name]; ok {
+			return neuf, args, ""
+		}
 		return name, args, ""
 	}
 	act := strings.ToLower(strings.TrimSpace(str(args["action"])))
@@ -114,6 +162,13 @@ func expandToolCall(name string, args map[string]any) (string, map[string]any, s
 // legacyToolName : nom interne d'après le nom de domaine et l'action (même
 // partielle, pendant la frappe). "" si on ne sait pas encore.
 func legacyToolName(name, action string) string {
+	name = domaineLa(name)
+	if neuf, ok := outilsModeAvant[name]; ok {
+		// Le libellé de frappe d'un outil du mode appelé sous son nom d'hier : même
+		// traduction qu'à l'exécution, sinon l'UI annoncerait une chose et l'exécuterait
+		// sous une autre.
+		return neuf
+	}
 	if _, ok := groupOf[name]; ok {
 		return name
 	}

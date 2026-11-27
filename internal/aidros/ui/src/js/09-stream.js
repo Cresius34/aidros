@@ -218,9 +218,13 @@ let JACT='';
 // JEAN_SLEEP_HOLD : juste après « Dormir maintenant », endormi sans attendre le sondage.
 let JEAN_SLEEPING=false, JEAN_SLEEP_HOLD=0;
 function jeanActFor(name){
-  if(/^(jean_search|jean_read|recall|recall_search|mem_search|mem_read)$/.test(name)) return 'jean.act_search';
-  if(/^(jean_remember|jean_note|jean_save|jean_lesson|jean_patch|jean_rule|mem_add|mem_edit)$/.test(name)) return 'jean.act_remember';
-  if(/^(jean_forget|mem_delete)$/.test(name)) return 'jean.act_forget';
+  // Les deux orthographes : le nom interne a changé le 27/11, mais un fil enregistré
+  // avant porte l'ancien, et un modèle qui l'a lu dans l'historique le rejoue. Sans
+  // l'ancien, l'appel perd son habillage et tombe au libellé générique — dégradation
+  // muette, aucune erreur.
+  if(/^(aidros|jean)_(search|read)$|^recall(_search)?$|^mem_(search|read)$/.test(name)) return 'jean.act_search';
+  if(/^(aidros|jean)_(remember|note|save|lesson|patch|rule)$|^mem_(add|edit)$/.test(name)) return 'jean.act_remember';
+  if(/^(aidros|jean)_forget$|^mem_delete$/.test(name)) return 'jean.act_forget';
   if(/^web_/.test(name)) return 'jean.act_web';
   if(/^task_/.test(name)) return 'jean.act_task';
   if(/^browser_/.test(name)) return 'jean.act_browse';

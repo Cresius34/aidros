@@ -83,7 +83,7 @@ func TestAidrosRulesToolAndViolations(t *testing.T) {
 func TestAidrosFicheCorrectedAfterUse(t *testing.T) {
 	testHome(t)
 	_, _ = AidrosSave("courses", "liste de courses", "ajouter en MAJUSCULES")
-	extra := []Message{{Role: "assistant", ToolCalls: []ToolCall{{Function: ToolCallFunc{Name: "jean_read", Arguments: `{"name":"Courses"}`}}}}}
+	extra := []Message{{Role: "assistant", ToolCalls: []ToolCall{{Function: ToolCallFunc{Name: "aidros_read", Arguments: `{"name":"Courses"}`}}}}}
 	aidrosReflect.mu.Lock()
 	aidrosReflect.pending, aidrosReflect.corr, aidrosReflect.corrMsg, aidrosReflect.lastFiches = 0, 0, nil, nil
 	aidrosReflect.mu.Unlock()
@@ -160,11 +160,11 @@ func TestAidrosNoDuplicateFiche(t *testing.T) {
 func TestAidrosBackgroundNotes(t *testing.T) {
 	testHome(t)
 	_, _ = AidrosSave("youtube-vues", "Quand Alice demande ses vues YouTube", "rss")
-	aidrosQueueNotes([]string{aidrosNoteFor("jean_save", "youtube-vues"), aidrosNoteFor("jean_lesson", "Ne jamais scraper la page /videos")})
+	aidrosQueueNotes([]string{aidrosNoteFor("aidros_save", "youtube-vues"), aidrosNoteFor("aidros_lesson", "Ne jamais scraper la page /videos")})
 	if aidrosTakeNotes(true) != "" {
 		t.Fatal("contexte neuf : rien à annoncer")
 	}
-	aidrosQueueNotes([]string{aidrosNoteFor("jean_save", "youtube-vues")})
+	aidrosQueueNotes([]string{aidrosNoteFor("aidros_save", "youtube-vues")})
 	n := aidrosTakeNotes(false)
 	if !strings.Contains(n, "fiche youtube-vues saved (when: Quand Alice demande ses vues YouTube)") {
 		t.Fatalf("note : %q", n)
@@ -174,7 +174,7 @@ func TestAidrosBackgroundNotes(t *testing.T) {
 		t.Fatalf("strip : %q", got)
 	}
 	// Une leçon citée dans la note ne doit pas passer pour une correction de l'utilisateur.
-	aidrosQueueNotes([]string{aidrosNoteFor("jean_lesson", "plus jamais de tirets, je t'ai déjà dit")})
+	aidrosQueueNotes([]string{aidrosNoteFor("aidros_lesson", "plus jamais de tirets, je t'ai déjà dit")})
 	if k := aidrosCorrectionKind("[x] " + aidrosTakeNotes(false) + "salut"); k != aidrosCorrNone {
 		t.Fatalf("note prise pour une correction : %d", k)
 	}

@@ -23,7 +23,7 @@ func TestDedupableToolExemptsBash(t *testing.T) {
 // identique dans le même tour, repeatedCallResult ne rend plus le contenu alors
 // que la page mémoire est intacte sur disque (« rappel trop demandé »).
 func TestDedupableToolExemptsLiveStateReads(t *testing.T) {
-	for _, name := range []string{"mem_read", "mem_search", "recall", "recall_search", "task_list", "tracker", "inspect", "jean_read", "jean_search"} {
+	for _, name := range []string{"mem_read", "mem_search", "recall", "recall_search", "task_list", "tracker", "inspect", "aidros_read", "aidros_search"} {
 		if dedupableTool(name) {
 			t.Errorf("%s ne doit PAS être déduplicable : sa source change entre deux appels identiques", name)
 		}

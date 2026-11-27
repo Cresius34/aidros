@@ -181,8 +181,8 @@ func aidrosSleepV2Fiches(b *strings.Builder, fs []aidrosFiche, usage map[string]
 	}
 	if groups > 0 {
 		b.WriteString("\n## FICHES THAT LOOK RELATED (given in full: deal with these FIRST)\n")
-		b.WriteString(`Each group was matched by name or content; their full text is here, do not jean_read them again. For each pair in a group, decide:
-- SAME TASK (one is a step, an older version, a status log or a follow-up of the other; the user would ask for them the same way): MERGE. Pick the reference (the most complete fiche, or the one other fiches already point to), then ONE call: jean_merge from=<other> into=<reference>. The server copies the other fiche in full as a new section and archives it: nothing is lost, the size limit is higher for a merge. Then, if the new section repeats lines of the reference, remove the repeats with jean_patch. A pointer line is NOT a merge.
+		b.WriteString(`Each group was matched by name or content; their full text is here, do not aidros_read them again. For each pair in a group, decide:
+- SAME TASK (one is a step, an older version, a status log or a follow-up of the other; the user would ask for them the same way): MERGE. Pick the reference (the most complete fiche, or the one other fiches already point to), then ONE call: aidros_merge from=<other> into=<reference>. The server copies the other fiche in full as a new section and archives it: nothing is lost, the size limit is higher for a merge. Then, if the new section repeats lines of the reference, remove the repeats with aidros_patch. A pointer line is NOT a merge.
 - NEIGHBOURS (different tasks that only share a topic or a tool): keep both. Remove from each what belongs to the other (keep it only where it belongs), at most one pointer line.
 Key test: when one fiche's "when" already covers the other's request (a broad fiche "any request about X" and a narrow fiche about one part of X, one past run of X, or one status of X), they are the SAME TASK: the narrow one becomes a section of the broad one. Two fiches the user would reach with the same question must never coexist: future you would open the wrong one.
 Expect at least one merge when two fiches describe the same thing; never merge neighbours.
@@ -204,7 +204,7 @@ Expect at least one merge when two fiches describe the same thing; never merge n
 		recent = append(recent, f.Name)
 		fmt.Fprintf(b, "\n### fiche %s\n%s\n", head(f), f.Content)
 	}
-	b.WriteString("\n## OTHER FICHES (index only, jean_read to open)\n")
+	b.WriteString("\n## OTHER FICHES (index only, aidros_read to open)\n")
 	for _, f := range fs {
 		if !full[f.Name] {
 			fmt.Fprintf(b, "- %s · %d chars\n", head(f), aidrosFicheLen(f))
@@ -219,8 +219,8 @@ func aidrosSleepV2Prompt() string {
 	extra := `
 Also:
 - Start with FICHES THAT LOOK RELATED when that section is there: it is where the duplicates are.
-- A lesson that is only a fact about the user (a name, a date, a taste, with no mistake behind it): jean_remember it in the profile, then jean_forget that lesson.
-- Take a line out only with jean_forget or jean_patch: a line that disappears any other way (a whole fiche rewritten without it) is put back by the memory guard.
+- A lesson that is only a fact about the user (a name, a date, a taste, with no mistake behind it): aidros_remember it in the profile, then aidros_forget that lesson.
+- Take a line out only with aidros_forget or aidros_patch: a line that disappears any other way (a whole fiche rewritten without it) is put back by the memory guard.
 - No dash as punctuation (a comma or a colon instead).`
 	return strings.Replace(p, "\nRules: never invent anything;", extra+"\nRules: never invent anything;", 1)
 }
@@ -330,5 +330,5 @@ func AidrosMerge(from, into string) (string, error) {
 	if err := aidrosArchiveFiche(from); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("[ok] « %s » versée en entier dans « %s » (nouvelle section), puis archivée. Resserre la section avec jean_patch si des lignes y répètent la fiche.", from, into), nil
+	return fmt.Sprintf("[ok] « %s » versée en entier dans « %s » (nouvelle section), puis archivée. Resserre la section avec aidros_patch si des lignes y répètent la fiche.", from, into), nil
 }

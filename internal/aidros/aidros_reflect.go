@@ -69,7 +69,7 @@ func isAidrosReflecting(ctx context.Context) bool {
 // jeanReflectAllowed : les seuls outils d'une révision (mémoire de Jean).
 func aidrosReflectAllowed(name string) bool {
 	switch name {
-	case "jean_search", "jean_remember", "jean_forget", "jean_note", "jean_save", "jean_read", "jean_lesson", "jean_patch", "jean_merge", "jean_rule":
+	case "aidros_search", "aidros_remember", "aidros_forget", "aidros_note", "aidros_save", "aidros_read", "aidros_lesson", "aidros_patch", "aidros_merge", "aidros_rule":
 		return true
 	}
 	return false
@@ -125,7 +125,7 @@ func aidrosReflectNoteTurn(caps Caps, temp float64, userText string, violations 
 	// l'erreur. On le compte et la révision doit la réparer, elle précisément.
 	if k != aidrosCorrNone && len(aidrosReflect.lastFiches) > 0 {
 		aidrosNoteFicheCorrected(aidrosReflect.lastFiches)
-		aidrosReflect.corrMsg = append(aidrosReflect.corrMsg, "[harness check] This correction came right after you followed fiche(s) "+strings.Join(aidrosReflect.lastFiches, ", ")+": fix that fiche (jean_patch) so that following it gives what the user wanted.")
+		aidrosReflect.corrMsg = append(aidrosReflect.corrMsg, "[harness check] This correction came right after you followed fiche(s) "+strings.Join(aidrosReflect.lastFiches, ", ")+": fix that fiche (aidros_patch) so that following it gives what the user wanted.")
 	}
 	aidrosReflect.lastFiches = fichesRead
 	aidrosReflect.work = max(aidrosReflect.work, toolCalls)
@@ -313,7 +313,7 @@ func aidrosSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Mess
 			if debug {
 				fmt.Fprintf(os.Stderr, "[jean] %s → %s %s : %s\n", tag, ev.ToolUsed.Name, ev.ToolUsed.Label, clipRunes(ev.ToolUsed.Result, 200))
 			}
-			if (aidrosReflectAllowed(ev.ToolUsed.Name) || ev.ToolUsed.Name == "write" || ev.ToolUsed.Name == "edit") && ev.ToolUsed.Name != "jean_search" && ev.ToolUsed.Name != "jean_read" &&
+			if (aidrosReflectAllowed(ev.ToolUsed.Name) || ev.ToolUsed.Name == "write" || ev.ToolUsed.Name == "edit") && ev.ToolUsed.Name != "aidros_search" && ev.ToolUsed.Name != "aidros_read" &&
 				strings.HasPrefix(ev.ToolUsed.Result, "[ok]") {
 				r.used = append(r.used, ev.ToolUsed.Name+" "+ev.ToolUsed.Label)
 				if n := aidrosNoteFor(ev.ToolUsed.Name, ev.ToolUsed.Label); n != "" {
@@ -339,10 +339,10 @@ func aidrosSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Mess
 func aidrosReflectPrompt(n, corr int, corrMsg []string) string {
 	return aidrosCorrectionBrief(corr, corrMsg) + fmt.Sprintf(`[MEMORY REVIEW. Silent: the user will not see this message nor your answer.]
 Look back at the last %d exchange(s) of this conversation and save only what will still matter in a month:
-1. A lasting fact about the user that is new or changed (person, date, preference, habit, project) and not already in your profile → jean_remember.
-2. A lesson: the user corrected you, a method failed before the one that worked, or you hit a quirk worth knowing → jean_lesson (with fiche=<name> if it is about a fiche).
-3. A procedure: steps you worked out, or how the user wants a recurring task done (where, format, rules) → jean_save a fiche (steps + pitfalls), not a lesson. A fiche that turned out wrong or incomplete → jean_patch it.
-4. A list the user keeps updating (todo, shopping list…) that lives in journal notes or nowhere durable → put its CURRENT state in one fiche (jean_save), to be updated in place from now on.
+1. A lasting fact about the user that is new or changed (person, date, preference, habit, project) and not already in your profile → aidros_remember.
+2. A lesson: the user corrected you, a method failed before the one that worked, or you hit a quirk worth knowing → aidros_lesson (with fiche=<name> if it is about a fiche).
+3. A procedure: steps you worked out, or how the user wants a recurring task done (where, format, rules) → aidros_save a fiche (steps + pitfalls), not a lesson. A fiche that turned out wrong or incomplete → aidros_patch it.
+4. A list the user keeps updating (todo, shopping list…) that lives in journal notes or nowhere durable → put its CURRENT state in one fiche (aidros_save), to be updated in place from now on.
 Write only what was actually said or shown, never a guess or a generalization (a sister you will visit on Saturday is not "visits her often").
 Never save your own interpretation as a fact (a possible typo is not a nickname). When the user and a tool result disagree, note both as they are, never a rule that ignores the error.
 A pitfall goes in the fiche of the task it is about; skip it if a fiche or lesson already says it. No password, key or token in the profile: those go in the service's fiche.
@@ -390,9 +390,9 @@ func aidrosReviewTask(parent context.Context, base, extra []Message, report stri
 
 const aidrosTaskReviewPrompt = `[TASK REVIEW. Silent: nobody reads this.]
 Look at the task you just ran. Did something fail before you found what works, or did you discover a better or required way to do it?
-- If this task follows a fiche → fix it with jean_patch, or add the pitfall with jean_lesson fiche=<name>.
-- A reusable procedure you had to work out → jean_save a fiche (steps + pitfalls).
-- A general rule worth remembering → jean_lesson.
+- If this task follows a fiche → fix it with aidros_patch, or add the pitfall with aidros_lesson fiche=<name>.
+- A reusable procedure you had to work out → aidros_save a fiche (steps + pitfalls).
+- A general rule worth remembering → aidros_lesson.
 Only what will make the next run faster or safer. Nothing to learn is the usual case. When done, reply with just: OK`
 
 // jeanWorkCalls : à partir de ce nombre d'appels d'outils dans un tour, Jean a
@@ -405,7 +405,7 @@ func aidrosWorkBrief(calls int) string {
 		return ""
 	}
 	return fmt.Sprintf("[PRIORITY] One of these requests took you %d tool calls: you had to find your way. "+
-		"If the user may ask it again (or something similar), save the DIRECT path as a fiche now (jean_save, or jean_patch the existing fiche): "+
+		"If the user may ask it again (or something similar), save the DIRECT path as a fiche now (aidros_save, or aidros_patch the existing fiche): "+
 		"the exact steps, commands, URLs, file names and values that worked, in order, without the dead ends, plus a pitfalls section for what failed. Never store results that change (views, prices, counts): only how to get them. "+
 		"Name it after the request (e.g. youtube-stats), with a 'when' line matching how the user asks. "+
 		"If a script did the job, it must live in your SCRIPTS folder (durable; the workspace can be wiped): if it is only in the workspace or was a one-off command, copy the exact version that worked (from this conversation, unchanged) into a NEW file of your scripts folder (creating is allowed there during this review; changing an existing script is not, you cannot test it here), then give its exact command in the fiche. If an existing script needs a fix, write that fix in the fiche instead: you will apply and test it next time. "+

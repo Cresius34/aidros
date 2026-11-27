@@ -137,7 +137,7 @@ func TestAidrosFilesIndexSearchRecall(t *testing.T) {
 
 	got := AidrosSearch("quand ai-je fait réparer la voiture", 6)
 	if !strings.Contains(got, "notes/entretien.txt") || strings.Contains(got, "voiture.py") {
-		t.Fatalf("jean_search ne trouve pas le bon fichier :\n%s", got)
+		t.Fatalf("aidros_search ne trouve pas le bon fichier :\n%s", got)
 	}
 	rec := aidrosRecallFor("est-ce que la voiture a besoin d'une révision bientôt", time.Now())
 	if !strings.Contains(rec, "From your files") || !strings.Contains(rec, "notes/entretien.txt") || strings.Contains(rec, "cuisine.md") {

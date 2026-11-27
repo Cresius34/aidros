@@ -56,20 +56,20 @@ func aidrosTakeNotes(fresh bool) string {
 // jeanNoteFor : phrase courte pour une écriture d'arrière-plan réussie.
 func aidrosNoteFor(tool, label string) string {
 	switch tool {
-	case "jean_save":
+	case "aidros_save":
 		if f := aidrosFicheWhen(label); f != "" {
 			return "fiche " + normFicheName(label) + " saved (when: " + f + ")"
 		}
 		return "fiche " + normFicheName(label) + " saved"
-	case "jean_patch":
+	case "aidros_patch":
 		return "fiche " + normFicheName(label) + " updated"
-	case "jean_lesson":
+	case "aidros_lesson":
 		return "new lesson: " + clipRunes(label, 160)
-	case "jean_remember":
+	case "aidros_remember":
 		return "profile " + label + " updated"
-	case "jean_rule":
+	case "aidros_rule":
 		return "enforced rule changed"
-	case "jean_forget":
+	case "aidros_forget":
 		return label + " removed or archived"
 	}
 	return ""

@@ -213,12 +213,12 @@ func aidrosRecallFor(text string, since time.Time) string {
 			content := f.Content
 			if len([]rune(content)) > aidrosRecallFicheChars {
 				// Coupée : le dire, sinon le modèle croit tenir toute la procédure.
-				content = string([]rune(content)[:aidrosRecallFicheChars]) + "\n[… fiche coupée ici : jean_read " + f.Name + " pour la suite]"
+				content = string([]rune(content)[:aidrosRecallFicheChars]) + "\n[… fiche coupée ici : aidros_read " + f.Name + " pour la suite]"
 			}
 			fmt.Fprintf(&b, "Fiche %s (when: %s):\n%s\n", f.Name, f.When, content)
 			followed = []string{f.Name}
 		} else {
-			fmt.Fprintf(&b, "Maybe relevant: fiche %s (when: %s), jean_read to open.\n", f.Name, f.When)
+			fmt.Fprintf(&b, "Maybe relevant: fiche %s (when: %s), aidros_read to open.\n", f.Name, f.When)
 		}
 	}
 	var shown []int

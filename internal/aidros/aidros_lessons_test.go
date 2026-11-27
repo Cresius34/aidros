@@ -91,12 +91,12 @@ func TestAidrosReflectGuard(t *testing.T) {
 	if !isAidrosReflecting(ctx) || isAidrosReflecting(context.Background()) {
 		t.Fatal("détection du tour de révision")
 	}
-	for _, n := range []string{"bash", "write", "task_create", "web_open", "jean_projects"} {
+	for _, n := range []string{"bash", "write", "task_create", "web_open", "aidros_projects"} {
 		if aidrosReflectAllowed(n) {
 			t.Fatalf("%s ne doit pas être permis en révision", n)
 		}
 	}
-	if !aidrosReflectAllowed("jean_lesson") || !aidrosReflectAllowed("jean_remember") {
+	if !aidrosReflectAllowed("aidros_lesson") || !aidrosReflectAllowed("aidros_remember") {
 		t.Fatal("les outils de mémoire doivent être permis")
 	}
 }
@@ -245,7 +245,7 @@ func TestAidrosPitfallRouting(t *testing.T) {
 func TestAidrosAnswerThenSave(t *testing.T) {
 	long := strings.Repeat("Tu avais raison, le bug est déjà corrigé. ", 5)
 	tc := func(n string) ToolCall { var c ToolCall; c.Function.Name = n; return c }
-	ok := Message{Role: "assistant", Content: long, ToolCalls: []ToolCall{tc("jean_patch")}}
+	ok := Message{Role: "assistant", Content: long, ToolCalls: []ToolCall{tc("aidros_patch")}}
 	if !aidrosAnswerThenSave(ok, []Message{{Role: "tool", Content: "[ok] fiche modifiée"}}) {
 		t.Fatal("réponse + rangement : le tour aurait dû s'arrêter")
 	}
@@ -255,7 +255,7 @@ func TestAidrosAnswerThenSave(t *testing.T) {
 	if aidrosAnswerThenSave(Message{Role: "assistant", Content: long, ToolCalls: []ToolCall{tc("bash")}}, nil) {
 		t.Fatal("un vrai outil n'est pas un rangement")
 	}
-	if aidrosAnswerThenSave(Message{Role: "assistant", Content: "Je note ça.", ToolCalls: []ToolCall{tc("jean_save")}}, nil) {
+	if aidrosAnswerThenSave(Message{Role: "assistant", Content: "Je note ça.", ToolCalls: []ToolCall{tc("aidros_save")}}, nil) {
 		t.Fatal("texte court : ce n'est pas une réponse")
 	}
 }
