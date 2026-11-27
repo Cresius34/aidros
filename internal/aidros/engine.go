@@ -411,7 +411,7 @@ func engineLegacyDirs() []engineLegacy {
 			out = append(out, engineLegacy{Path: filepath.Join(backendsDir(), n), What: what})
 		}
 	}
-	if d := filepath.Join(AjeanHome(), "exl3"); isDir(d) {
+	if d := filepath.Join(AidrosHome(), "exl3"); isDir(d) {
 		out = append(out, engineLegacy{Path: d, What: "moteur ExLlama (retiré en 0.20)"})
 	}
 	return out

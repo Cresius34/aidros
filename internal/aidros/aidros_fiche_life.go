@@ -25,75 +25,75 @@ import (
 )
 
 const (
-	jeanArchivePrefix    = "archive-fiche-"
-	jeanUsageFile        = "usage-fiches.json"
-	jeanFicheIndexBudget = 3000 // caractères de liste injectée (~750 tokens), à vie
+	aidrosArchivePrefix    = "archive-fiche-"
+	aidrosUsageFile        = "usage-fiches.json"
+	aidrosFicheIndexBudget = 3000 // caractères de liste injectée (~750 tokens), à vie
 )
 
-type jeanFicheUse struct {
+type aidrosFicheUse struct {
 	N         int   `json:"n"`
 	Last      int64 `json:"last"`                // epoch ms de la dernière ouverture
 	Corrected int   `json:"corrected,omitempty"` // corrections reçues juste après l'avoir suivie
 }
 
-func archiveFile(name string) string { return jeanArchivePrefix + name + ".md" }
+func archiveFile(name string) string { return aidrosArchivePrefix + name + ".md" }
 
 // jeanUsage lit les compteurs (jeanMu tenu).
-func jeanUsageLocked() map[string]*jeanFicheUse {
-	u := map[string]*jeanFicheUse{}
-	if s, err := jeanRead(jeanUsageFile); err == nil && s != "" {
+func aidrosUsageLocked() map[string]*aidrosFicheUse {
+	u := map[string]*aidrosFicheUse{}
+	if s, err := aidrosRead(aidrosUsageFile); err == nil && s != "" {
 		_ = json.Unmarshal([]byte(s), &u)
 	}
 	return u
 }
 
-func jeanNoteFicheUse(name string) {
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	u := jeanUsageLocked()
+func aidrosNoteFicheUse(name string) {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	u := aidrosUsageLocked()
 	e := u[name]
 	if e == nil {
-		e = &jeanFicheUse{}
+		e = &aidrosFicheUse{}
 		u[name] = e
 	}
 	e.N++
 	e.Last = time.Now().UnixMilli()
 	if raw, err := json.Marshal(u); err == nil {
-		_ = jeanWrite(jeanUsageFile, string(raw))
+		_ = aidrosWrite(aidrosUsageFile, string(raw))
 	}
 }
 
 // JeanRead renvoie une fiche entière. Une fiche archivée qu'on rouvre revient
 // dans la liste : si on en a de nouveau besoin, c'est qu'elle sert.
-func JeanRead(name string) (string, error) { return jeanReadOpt(name, false) }
+func JeanRead(name string) (string, error) { return aidrosReadOpt(name, false) }
 
 // jeanReadSilent : lecture pendant une révision ou un ménage. Elle ne compte
 // pas comme un usage (les compteurs décident des fiches à archiver ; vu en
 // test, le ménage gonflait le compteur de chaque fiche qu'il relisait) et ne
 // ressort pas une fiche des archives.
-func jeanReadSilent(name string) (string, error) { return jeanReadOpt(name, true) }
+func aidrosReadSilent(name string) (string, error) { return aidrosReadOpt(name, true) }
 
-func jeanReadOpt(name string, silent bool) (string, error) {
+func aidrosReadOpt(name string, silent bool) (string, error) {
 	name = normFicheName(name)
-	jeanMu.Lock()
-	s, err := jeanRead(ficheFile(name))
+	aidrosMu.Lock()
+	s, err := aidrosRead(ficheFile(name))
 	revived := false
 	if err == nil && s == "" && !silent {
-		if a, aerr := jeanRead(archiveFile(name)); aerr == nil && a != "" {
+		if a, aerr := aidrosRead(archiveFile(name)); aerr == nil && a != "" {
 			if os.Rename(filepath.Join(aidrosDir(), archiveFile(name)), filepath.Join(aidrosDir(), ficheFile(name))) == nil {
 				s, revived = a, true
-				jeanMemDirty.Store(true)
-				_ = jeanAppendLocked("fiche", fmt.Sprintf("Fiche « %s » ressortie des archives", name))
+				aidrosMemDirty.Store(true)
+				_ = aidrosAppendLocked("fiche", fmt.Sprintf("Fiche « %s » ressortie des archives", name))
 			}
 		}
 	}
-	jeanMu.Unlock()
+	aidrosMu.Unlock()
 	if err != nil {
 		return "", err
 	}
 	if s == "" {
 		var names []string
-		for _, f := range jeanFiches(false) {
+		for _, f := range aidrosFiches(false) {
 			names = append(names, f.Name)
 		}
 		if len(names) == 0 {
@@ -102,7 +102,7 @@ func jeanReadOpt(name string, silent bool) (string, error) {
 		return "", fmt.Errorf("fiche « %s » introuvable (jean_search peut la retrouver sous un autre nom). Fiches : %s", name, strings.Join(names, ", "))
 	}
 	if !silent {
-		jeanNoteFicheUse(name)
+		aidrosNoteFicheUse(name)
 	}
 	f := parseFiche(name, s)
 	out := "# " + f.Name + "\n(when: " + f.When + ")\n\n" + f.Content
@@ -113,10 +113,10 @@ func jeanReadOpt(name string, silent bool) (string, error) {
 }
 
 // jeanArchiveFiche sort une fiche de la liste sans la perdre.
-func jeanArchiveFiche(name string) error {
+func aidrosArchiveFiche(name string) error {
 	name = normFicheName(name)
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
 	p := filepath.Join(aidrosDir(), ficheFile(name))
 	if _, err := os.Stat(p); err != nil {
 		return fmt.Errorf("fiche « %s » introuvable", name)
@@ -125,22 +125,22 @@ func jeanArchiveFiche(name string) error {
 		return err
 	}
 	_ = os.Remove(p + ".bak")
-	jeanMemDirty.Store(true)
-	_ = jeanAppendLocked("fiche", fmt.Sprintf("Fiche « %s » archivée (plus utilisée)", name))
+	aidrosMemDirty.Store(true)
+	_ = aidrosAppendLocked("fiche", fmt.Sprintf("Fiche « %s » archivée (plus utilisée)", name))
 	return nil
 }
 
 // jeanArchivedFiches : les fiches archivées, contenu compris.
-func jeanArchivedFiches() []jeanFiche {
+func aidrosArchivedFiches() []aidrosFiche {
 	ents, _ := os.ReadDir(aidrosDir())
-	var out []jeanFiche
+	var out []aidrosFiche
 	for _, e := range ents {
 		n := e.Name()
-		if e.IsDir() || !strings.HasPrefix(n, jeanArchivePrefix) || !strings.HasSuffix(n, ".md") {
+		if e.IsDir() || !strings.HasPrefix(n, aidrosArchivePrefix) || !strings.HasSuffix(n, ".md") {
 			continue
 		}
-		if s, err := jeanRead(n); err == nil {
-			out = append(out, parseFiche(strings.TrimSuffix(strings.TrimPrefix(n, jeanArchivePrefix), ".md"), s))
+		if s, err := aidrosRead(n); err == nil {
+			out = append(out, parseFiche(strings.TrimSuffix(strings.TrimPrefix(n, aidrosArchivePrefix), ".md"), s))
 		}
 	}
 	return out
@@ -148,7 +148,7 @@ func jeanArchivedFiches() []jeanFiche {
 
 // jeanFicheScore : ordre de la liste injectée. La dernière fois qu'une fiche a
 // servi (ou a été écrite), plus un bonus pour celles qui servent souvent.
-func jeanFicheScore(f jeanFiche, u *jeanFicheUse) int64 {
+func jeanFicheScore(f aidrosFiche, u *aidrosFicheUse) int64 {
 	last := f.ModTime
 	n := 0
 	if u != nil {
@@ -165,14 +165,14 @@ func jeanFicheScore(f jeanFiche, u *jeanFicheUse) int64 {
 }
 
 // jeanFicheIndex : la liste injectée dans le bloc Jean memory, à budget fixe.
-func jeanFicheIndex() string {
-	fs := jeanFiches(false)
+func aidrosFicheIndex() string {
+	fs := aidrosFiches(false)
 	if len(fs) == 0 {
 		return ""
 	}
-	jeanMu.Lock()
-	u := jeanUsageLocked()
-	jeanMu.Unlock()
+	aidrosMu.Lock()
+	u := aidrosUsageLocked()
+	aidrosMu.Unlock()
 	sort.SliceStable(fs, func(i, j int) bool {
 		return jeanFicheScore(fs[i], u[fs[i].Name]) > jeanFicheScore(fs[j], u[fs[j].Name])
 	})
@@ -181,7 +181,7 @@ func jeanFicheIndex() string {
 	used := 0
 	for i, f := range fs {
 		line := "- " + f.Name + ": " + f.When + "\n"
-		if used+len(line) > jeanFicheIndexBudget || i >= jeanFicheIndexLimit {
+		if used+len(line) > aidrosFicheIndexBudget || i >= aidrosFicheIndexLimit {
 			fmt.Fprintf(&b, "(+%d less used fiches not listed: jean_search finds them)\n", len(fs)-i)
 			break
 		}
@@ -193,9 +193,9 @@ func jeanFicheIndex() string {
 
 // jeanFicheHits : fiches (archivées comprises) qui contiennent au moins la
 // moitié des termes (pour jean_search).
-func jeanFicheHits(terms []string) []string {
+func aidrosFicheHits(terms []string) []string {
 	var out []string
-	match := func(f jeanFiche) bool {
+	match := func(f aidrosFiche) bool {
 		hay := foldSearch(f.Name + " " + f.When + " " + f.Content)
 		matched := 0
 		for _, t := range terms {
@@ -206,12 +206,12 @@ func jeanFicheHits(terms []string) []string {
 		// Au moins la moitié des mots : une requête bavarde ne doit pas tout rater.
 		return matched > 0 && matched*2 >= len(terms)
 	}
-	for _, f := range jeanFiches(true) {
+	for _, f := range aidrosFiches(true) {
 		if match(f) {
 			out = append(out, "- [fiche] "+f.Name+": "+f.When+" (jean_read to open)")
 		}
 	}
-	for _, f := range jeanArchivedFiches() {
+	for _, f := range aidrosArchivedFiches() {
 		if match(f) {
 			out = append(out, "- [fiche archivée] "+f.Name+": "+f.When+" (jean_read brings it back)")
 		}
@@ -220,7 +220,7 @@ func jeanFicheHits(terms []string) []string {
 }
 
 // jeanFicheUsageLine : usage d'une fiche, lisible par le modèle (consolidation).
-func jeanFicheUsageLine(name string, u map[string]*jeanFicheUse) string {
+func aidrosFicheUsageLine(name string, u map[string]*aidrosFicheUse) string {
 	e := u[name]
 	if e == nil || e.N == 0 {
 		return "never opened"
@@ -234,7 +234,7 @@ func jeanFicheUsageLine(name string, u map[string]*jeanFicheUse) string {
 }
 
 // jeanFichesRead : fiches ouvertes (jean_read) pendant un tour.
-func jeanFichesRead(extra []Message) []string {
+func aidrosFichesRead(extra []Message) []string {
 	var out []string
 	for _, m := range extra {
 		for _, tc := range m.ToolCalls {
@@ -251,25 +251,25 @@ func jeanFichesRead(extra []Message) []string {
 }
 
 // jeanNoteFicheCorrected : ces fiches ont été suivies juste avant une correction.
-func jeanNoteFicheCorrected(names []string) {
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	u := jeanUsageLocked()
+func aidrosNoteFicheCorrected(names []string) {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	u := aidrosUsageLocked()
 	for _, n := range names {
 		e := u[n]
 		if e == nil {
-			e = &jeanFicheUse{}
+			e = &aidrosFicheUse{}
 			u[n] = e
 		}
 		e.Corrected++
 	}
 	if raw, err := json.Marshal(u); err == nil {
-		_ = jeanWrite(jeanUsageFile, string(raw))
+		_ = aidrosWrite(aidrosUsageFile, string(raw))
 	}
 }
 
 // jeanToolCallCount : nombre d'appels d'outils d'un tour.
-func jeanToolCallCount(extra []Message) int {
+func aidrosToolCallCount(extra []Message) int {
 	n := 0
 	for _, m := range extra {
 		n += len(m.ToolCalls)
@@ -281,8 +281,8 @@ func jeanToolCallCount(extra []Message) int {
 // Compare les mots importants du nom et du « quand ». Les mots présents dans
 // la plupart des fiches (« quand », « demande », le prénom de l'utilisateur…)
 // ne comptent pas : ils ne distinguent rien.
-func jeanSimilarFiche(name, when string) (jeanFiche, bool) {
-	fs := jeanFiches(false)
+func aidrosSimilarFiche(name, when string) (aidrosFiche, bool) {
+	fs := aidrosFiches(false)
 	terms := func(s string) map[string]bool {
 		m := map[string]bool{}
 		words := strings.FieldsFunc(foldSearch(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
@@ -326,5 +326,5 @@ func jeanSimilarFiche(name, when string) (jeanFiche, bool) {
 			return f, true
 		}
 	}
-	return jeanFiche{}, false
+	return aidrosFiche{}, false
 }

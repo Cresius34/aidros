@@ -90,9 +90,9 @@ func newWebMux() *http.ServeMux {
 		ensureDefaultProject()
 		LoadConversation()
 		// Sommeil de Jean : reprogrammé après un redémarrage (#154).
-		jeanConsolidateArmAtStart()
+		aidrosConsolidateArmAtStart()
 		// Recherche par le sens : rattrape l'indexation du journal (si activée).
-		jeanEmbedKick()
+		aidrosEmbedKick()
 	})
 	// Pré-chauffe les serveurs MCP en tâche de fond : sinon le handshake (plusieurs
 	// secondes pour un serveur lancé via npx) est payé par le premier message.

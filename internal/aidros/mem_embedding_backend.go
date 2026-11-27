@@ -43,7 +43,7 @@ func readEmbeddingDefaults() embeddingConfig {
 	c := embeddingConfig{Port: 18081, Threads: 8}
 	getJSON(bkState, "memory_embeddings", &c)
 	if parallelBuild() {
-		root := filepath.Dir(AjeanHome())
+		root := filepath.Dir(AidrosHome())
 		if filepath.IsAbs(c.Bin) && filepath.Base(filepath.Dir(c.Bin)) == "encoder" {
 			c.Bin = filepath.Join("encoder", filepath.Base(c.Bin))
 		}
@@ -67,7 +67,7 @@ func readEmbeddingConfig() embeddingConfig {
 func saveEmbeddingConfig(c embeddingConfig) error {
 	c = normalizeEmbeddingConfig(c)
 	if parallelBuild() {
-		root := filepath.Dir(AjeanHome())
+		root := filepath.Dir(AidrosHome())
 		paths := []*string{&c.Bin, &c.Model}
 		for _, p := range paths {
 			if *p == "" {
@@ -342,7 +342,7 @@ func startEmbeddingServer(ctx context.Context, c embeddingConfig) (*embeddingHTT
 			return nil, e
 		}
 		key := hex.EncodeToString(secret)
-		log, e := os.OpenFile(filepath.Join(AjeanHome(), "memory-encoder.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		log, e := os.OpenFile(filepath.Join(AidrosHome(), "memory-encoder.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 		if e != nil {
 			embeddingServer.Unlock()
 			return nil, e

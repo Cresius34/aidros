@@ -20,7 +20,7 @@ func TestAidrosSleepWindow(t *testing.T) {
 		{at(5, 0), 22 * time.Hour},
 		{at(2, 30), 30 * time.Minute},
 	} {
-		if got := jeanUntilSleepWindow(c.now); got != c.want {
+		if got := aidrosUntilSleepWindow(c.now); got != c.want {
 			t.Errorf("%s : %v, attendu %v", c.now.Format("15:04"), got, c.want)
 		}
 	}

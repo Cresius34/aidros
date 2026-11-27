@@ -53,7 +53,7 @@ const echangeEnTeteNom = "X-Aidros-Fichier"
 
 // echangeDir : le dossier d'échange, sous le dossier de données du poste. Calé comme moeHome()
 // et presetsDir() (backend_moe.go:188, run.go:262) : même racine, même comportement en portable.
-func echangeDir() string { return filepath.Join(AjeanHome(), "echange") }
+func echangeDir() string { return filepath.Join(AidrosHome(), "echange") }
 
 // echangeRoute : la surface du pont n'est QUE /v1/* (parallel_bridge.go:168 rejette tout le reste
 // par un 404). La route fichiers doit donc vivre SOUS /v1/, sinon elle est écartée avant d'exister.

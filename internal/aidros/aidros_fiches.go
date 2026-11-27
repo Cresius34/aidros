@@ -27,15 +27,15 @@ import (
 )
 
 const (
-	jeanFichePrefix     = "fiche-"
-	jeanFicheMaxChars   = 20000
-	jeanFicheWhenMax    = 160
-	jeanFicheIndexLimit = 100 // au-delà, l'index n'affiche que les plus récentes (le reste par jean_search)
+	aidrosFichePrefix     = "fiche-"
+	aidrosFicheMaxChars   = 20000
+	aidrosFicheWhenMax    = 160
+	aidrosFicheIndexLimit = 100 // au-delà, l'index n'affiche que les plus récentes (le reste par jean_search)
 )
 
-var jeanFicheNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,47}$`)
+var aidrosFicheNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,47}$`)
 
-type jeanFiche struct {
+type aidrosFiche struct {
 	Name, When, Content string
 	ModTime             int64 // epoch ms
 }
@@ -57,10 +57,10 @@ func normFicheName(n string) string {
 	return strings.Trim(b.String(), "-")
 }
 
-func ficheFile(name string) string { return jeanFichePrefix + name + ".md" }
+func ficheFile(name string) string { return aidrosFichePrefix + name + ".md" }
 
-func parseFiche(name, s string) jeanFiche {
-	f := jeanFiche{Name: name}
+func parseFiche(name, s string) aidrosFiche {
+	f := aidrosFiche{Name: name}
 	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
 	i := 0
 	if i < len(lines) && strings.HasPrefix(lines[i], "# ") {
@@ -78,16 +78,16 @@ func parseFiche(name, s string) jeanFiche {
 }
 
 // jeanFiches liste les fiches (sans le contenu si full=false), récentes d'abord.
-func jeanFiches(full bool) []jeanFiche {
+func aidrosFiches(full bool) []aidrosFiche {
 	ents, _ := os.ReadDir(aidrosDir())
-	var out []jeanFiche
+	var out []aidrosFiche
 	for _, e := range ents {
 		n := e.Name()
-		if e.IsDir() || !strings.HasPrefix(n, jeanFichePrefix) || !strings.HasSuffix(n, ".md") {
+		if e.IsDir() || !strings.HasPrefix(n, aidrosFichePrefix) || !strings.HasSuffix(n, ".md") {
 			continue
 		}
-		name := strings.TrimSuffix(strings.TrimPrefix(n, jeanFichePrefix), ".md")
-		s, err := jeanRead(n)
+		name := strings.TrimSuffix(strings.TrimPrefix(n, aidrosFichePrefix), ".md")
+		s, err := aidrosRead(n)
 		if err != nil {
 			continue // chiffrée et verrouillée
 		}
@@ -105,9 +105,9 @@ func jeanFiches(full bool) []jeanFiche {
 }
 
 // JeanSave crée ou REMPLACE une fiche (même nom = nouvelle version).
-func JeanSave(name, when, content string) (string, error) {
+func AidrosSave(name, when, content string) (string, error) {
 	name = normFicheName(name)
-	if !jeanFicheNameRe.MatchString(name) {
+	if !aidrosFicheNameRe.MatchString(name) {
 		return "", fmt.Errorf("nom invalide : court, ex. « deployer-aidros »")
 	}
 	when = strings.Join(strings.Fields(when), " ")
@@ -115,47 +115,47 @@ func JeanSave(name, when, content string) (string, error) {
 		return "", fmt.Errorf("'when' obligatoire : une ligne qui dit quand se servir de cette fiche")
 	}
 	prevLen, prevWhen := 0, 0
-	if old, err := jeanRead(ficheFile(name)); err == nil && old != "" {
+	if old, err := aidrosRead(ficheFile(name)); err == nil && old != "" {
 		pf := parseFiche(name, old)
 		prevLen, prevWhen = len([]rune(pf.Content)), len([]rune(pf.When))
 	}
-	if whenMax := min(max(jeanFicheWhenMax, prevWhen), jeanMergeWhenMax); len([]rune(when)) > whenMax {
+	if whenMax := min(max(aidrosFicheWhenMax, prevWhen), aidrosMergeWhenMax); len([]rune(when)) > whenMax {
 		return "", fmt.Errorf("'when' trop long (%d car. max)", whenMax)
 	}
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return "", fmt.Errorf("contenu vide")
 	}
-	if n := len([]rune(content)); n > jeanFicheLimit(prevLen) {
-		return "", fmt.Errorf("fiche trop longue (%d car., max %d) : découpe-la en plusieurs fiches", n, jeanFicheLimit(prevLen))
+	if n := len([]rune(content)); n > aidrosFicheLimit(prevLen) {
+		return "", fmt.Errorf("fiche trop longue (%d car., max %d) : découpe-la en plusieurs fiches", n, aidrosFicheLimit(prevLen))
 	}
 	// Nouvelle fiche qui double une existante : refusée, sinon la mémoire se
 	// remplit de deux procédures pour la même chose (vu en vrai : youtube-vues
 	// puis youtube-alice-views). Jean complète l'existante à la place.
-	if !jeanFicheExists(name) {
-		if f, dup := jeanSimilarFiche(name, when); dup {
+	if !aidrosFicheExists(name) {
+		if f, dup := aidrosSimilarFiche(name, when); dup {
 			return "", fmt.Errorf("une fiche couvre déjà ça : « %s » (when: %s). Ne crée pas de doublon : complète-la (jean_read puis jean_patch, ou jean_save sous le nom « %s »)", f.Name, f.When, f.Name)
 		}
 	}
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	old, _ := jeanRead(ficheFile(name))
-	if err := jeanWrite(ficheFile(name), "# "+name+"\nwhen: "+when+"\n\n"+content+"\n"); err != nil {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	old, _ := aidrosRead(ficheFile(name))
+	if err := aidrosWrite(ficheFile(name), "# "+name+"\nwhen: "+when+"\n\n"+content+"\n"); err != nil {
 		return "", err
 	}
 	if old != "" {
-		_ = jeanAppendLocked("fiche", fmt.Sprintf("Fiche « %s » mise à jour (%s)", name, when))
+		_ = aidrosAppendLocked("fiche", fmt.Sprintf("Fiche « %s » mise à jour (%s)", name, when))
 		return fmt.Sprintf("[ok] fiche « %s » mise à jour", name), nil
 	}
-	_ = jeanAppendLocked("fiche", fmt.Sprintf("Fiche « %s » créée (%s)", name, when))
+	_ = aidrosAppendLocked("fiche", fmt.Sprintf("Fiche « %s » créée (%s)", name, when))
 	return fmt.Sprintf("[ok] fiche « %s » enregistrée", name), nil
 }
 
 // jeanDeleteFiche supprime une fiche (trace gardée au journal).
-func jeanDeleteFiche(name string) error {
+func aidrosDeleteFiche(name string) error {
 	name = normFicheName(name)
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
 	p := filepath.Join(aidrosDir(), ficheFile(name))
 	if _, err := os.Stat(p); err != nil {
 		return fmt.Errorf("fiche « %s » introuvable", name)
@@ -164,11 +164,11 @@ func jeanDeleteFiche(name string) error {
 		return err
 	}
 	_ = os.Remove(p + ".bak")
-	_ = jeanAppendLocked("fiche", fmt.Sprintf("Fiche « %s » supprimée", name))
+	_ = aidrosAppendLocked("fiche", fmt.Sprintf("Fiche « %s » supprimée", name))
 	return nil
 }
 
-func jeanFicheExists(name string) bool {
+func aidrosFicheExists(name string) bool {
 	_, err := os.Stat(filepath.Join(aidrosDir(), ficheFile(name)))
 	return err == nil
 }

@@ -77,13 +77,13 @@ func TestAidrosEmbedQuantRoundTrip(t *testing.T) {
 // mots retrouve le bon souvenir, que la recherche par mots ratait.
 func TestAidrosSearchByMeaning(t *testing.T) {
 	testHome(t)
-	jeanEmbedTestPort = fakeEmbedServer(t)
-	t.Cleanup(func() { jeanEmbedTestPort = 0 })
-	jeanEmbedCache.Lock()
-	jeanEmbedCache.files = nil
-	jeanEmbedCache.Unlock()
+	aidrosEmbedTestPort = fakeEmbedServer(t)
+	t.Cleanup(func() { aidrosEmbedTestPort = 0 })
+	aidrosEmbedCache.Lock()
+	aidrosEmbedCache.files = nil
+	aidrosEmbedCache.Unlock()
 	for _, n := range []string{"Il faut emmener la Clio au garage jeudi pour la vidange", "La recette de la tarte aux pommes de grand-mère", "Penser à payer la facture d'électricité"} {
-		if _, err := JeanNote(n); err != nil {
+		if _, err := AidrosNote(n); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(2 * time.Millisecond) // identifiants à la milliseconde
@@ -91,31 +91,31 @@ func TestAidrosSearchByMeaning(t *testing.T) {
 	q := "le rendez-vous chez le mécanicien pour la voiture"
 	// Recherche par le sens coupée : les mots ne trouvent rien (et les petits mots
 	// « le », « la », « pour » ne ramènent plus tout le journal).
-	if r := JeanSearch(q, 3); !strings.HasPrefix(r, "[aucun résultat]") {
+	if r := AidrosSearch(q, 3); !strings.HasPrefix(r, "[aucun résultat]") {
 		t.Fatalf("la recherche par mots aurait dû échouer : %s", r)
 	}
 	if err := putBool(bkState, "jean_embed", true); err != nil {
 		t.Fatal(err)
 	}
-	n, err := jeanEmbedIndexOnce(t.Context(), 100)
+	n, err := aidrosEmbedIndexOnce(t.Context(), 100)
 	if err != nil || n != 3 {
 		t.Fatalf("indexation : %d entrées, %v", n, err)
 	}
-	r := JeanSearch(q, 3)
+	r := AidrosSearch(q, 3)
 	if !strings.Contains(r, "Clio") {
 		t.Fatalf("la recherche par le sens n'a pas retrouvé le souvenir : %s", r)
 	}
 	if first := strings.SplitN(r, "\n", 2)[0]; !strings.Contains(first, "Clio") {
 		t.Fatalf("le bon souvenir doit venir en premier : %s", r)
 	}
-	st := jeanEmbedState()
+	st := aidrosEmbedState()
 	if !st.Enabled || st.Indexed != 3 || st.Total != 3 {
 		t.Fatalf("état : %+v", st)
 	}
 	// Moteur coupé : retour à la recherche par mots, sans erreur.
-	jeanEmbedTestPort = 0
+	aidrosEmbedTestPort = 0
 	_ = putBool(bkState, "jean_embed", false)
-	if r := JeanSearch("vidange Clio", 3); !strings.Contains(r, "Clio") {
+	if r := AidrosSearch("vidange Clio", 3); !strings.Contains(r, "Clio") {
 		t.Fatalf("repli par mots : %s", r)
 	}
 }

@@ -230,7 +230,7 @@ func TestDisableMemEncryptionSurvitAuxValeursIllisibles(t *testing.T) {
 	if _, err := EnableMemEncryption("pass-de-test-1234"); err != nil {
 		t.Fatal(err)
 	}
-	if err := jeanWrite("usage-fiches.json", `{"x":1}`); err != nil {
+	if err := aidrosWrite("usage-fiches.json", `{"x":1}`); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(filepath.Join(aidrosDir(), "usage-fiches.json"))
@@ -259,7 +259,7 @@ func TestDisableMemEncryptionSurvitAuxValeursIllisibles(t *testing.T) {
 	if v := getBytes(bkChatHist, "vieille"); len(v) != 0 {
 		t.Fatal("la valeur illisible aurait dû quitter la base")
 	}
-	q, _ := filepath.Glob(filepath.Join(AjeanHome(), "chiffre-illisible-*", "valeurs.json"))
+	q, _ := filepath.Glob(filepath.Join(AidrosHome(), "chiffre-illisible-*", "valeurs.json"))
 	if len(q) != 1 {
 		t.Fatalf("quarantaine attendue, trouvée : %v", q)
 	}

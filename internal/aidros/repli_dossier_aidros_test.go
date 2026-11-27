@@ -43,7 +43,7 @@ func racineFeinte(t *testing.T, noms ...string) string {
 // TestRepliChercheAidros : sur une machine neuve, le repli est Aidros.
 func TestRepliChercheAidros(t *testing.T) {
 	racine := racineFeinte(t) // aucun dossier de repli
-	got := defaultAjeanHome()
+	got := defaultAidrosHome()
 	voulu := filepath.Join(racine, "Aidros")
 	if got != voulu {
 		t.Fatalf("repli d'une machine neuve : obtenu %q, voulu %q", got, voulu)
@@ -60,7 +60,7 @@ func TestRepliChercheAidros(t *testing.T) {
 // silencieuse chez l'utilisateur installé.
 func TestRepliAdmetAjean(t *testing.T) {
 	racine := racineFeinte(t, "ajean")
-	got := defaultAjeanHome()
+	got := defaultAidrosHome()
 	if voulu := filepath.Join(racine, "ajean"); got != voulu {
 		t.Fatalf("machine installée avant le renommage : obtenu %q, voulu %q — sa mémoire serait abandonnée", got, voulu)
 	}
@@ -71,7 +71,7 @@ func TestRepliAdmetAjean(t *testing.T) {
 // temps du ménage : il ne doit pas avoir gagné par ancienneté.
 func TestRepliAidrosGagneSurLesDeux(t *testing.T) {
 	racine := racineFeinte(t, "ajean", "Aidros")
-	got := defaultAjeanHome()
+	got := defaultAidrosHome()
 	if voulu := filepath.Join(racine, "Aidros"); got != voulu {
 		t.Fatalf("les deux existent : obtenu %q, voulu %q", got, voulu)
 	}
@@ -89,7 +89,7 @@ func TestRepliNeCreePasUnFauxVide(t *testing.T) {
 			t.Fatalf("poser %s : %v", f, err)
 		}
 	}
-	got := defaultAjeanHome()
+	got := defaultAidrosHome()
 	if filepath.Base(got) != "ajean" {
 		t.Fatalf("l'installation garnie est abandonnée au profit de %q : la mémoire de l'humain serait perdue en silence", filepath.Base(got))
 	}
@@ -106,7 +106,7 @@ func TestRepliSousAJEANHome(t *testing.T) {
 	racine := racineFeinte(t, "ajean", "Aidros")
 	cible := filepath.Join(racine, "ailleurs")
 	t.Setenv("AJEAN_HOME", cible)
-	if got := AjeanHome(); got != cible {
+	if got := AidrosHome(); got != cible {
 		t.Fatalf("$AJEAN_HOME devrait gagner : obtenu %q, voulu %q", got, cible)
 	}
 }
@@ -119,7 +119,7 @@ func TestRepliContreEpreuve(t *testing.T) {
 	racine := racineFeinte(t)
 	// Un dossier « ajean » qui n'existe PAS ne doit surtout pas être admis :
 	// sinon le test précédent réussirait pour une raison sans rapport.
-	if got := defaultAjeanHome(); got != filepath.Join(racine, "Aidros") {
+	if got := defaultAidrosHome(); got != filepath.Join(racine, "Aidros") {
 		t.Fatalf("machine sans aucun repli : obtenu %q", got)
 	}
 	// Le nom d'avant, présent sous une casse différente (Windows n'est pas
@@ -128,7 +128,7 @@ func TestRepliContreEpreuve(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(racine, "Ajean"), 0o755); err != nil {
 		t.Fatalf("créer Ajean : %v", err)
 	}
-	if got := defaultAjeanHome(); got == filepath.Join(racine, "Aidros") {
+	if got := defaultAidrosHome(); got == filepath.Join(racine, "Aidros") {
 		t.Fatal("un dossier « Ajean » existant n'est pas admis : le repli repartirait sur du vide")
 	}
 }

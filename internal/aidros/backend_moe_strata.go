@@ -81,7 +81,7 @@ func strataSourceDir(backend, toolkit string) string {
 }
 func strataPath(p string) string {
 	if p != "" && !filepath.IsAbs(p) {
-		return filepath.Join(AjeanHome(), p)
+		return filepath.Join(AidrosHome(), p)
 	}
 	return p
 }
@@ -117,7 +117,7 @@ func strataPortableJSON(value any, encode bool) (any, error) {
 			if err := parallelWritablePath(v); err != nil {
 				return nil, err
 			}
-			rel, err := filepath.Rel(AjeanHome(), v)
+			rel, err := filepath.Rel(AidrosHome(), v)
 			if err != nil {
 				return nil, err
 			}
@@ -128,7 +128,7 @@ func strataPortableJSON(value any, encode bool) (any, error) {
 			if strings.HasPrefix(v, strataEcritJeton) {
 				jeton = strataEcritJeton
 			}
-			p := filepath.Join(AjeanHome(), filepath.FromSlash(strings.TrimPrefix(v, jeton)))
+			p := filepath.Join(AidrosHome(), filepath.FromSlash(strings.TrimPrefix(v, jeton)))
 			if err := parallelWritablePath(p); err != nil {
 				return nil, err
 			}
@@ -607,7 +607,7 @@ func strataAbsPath(p string) string {
 	if filepath.IsAbs(p) {
 		return filepath.Clean(p)
 	}
-	return filepath.Clean(filepath.Join(AjeanHome(), p))
+	return filepath.Clean(filepath.Join(AidrosHome(), p))
 }
 
 func runStrataInstallStep(dir, script string, args ...string) error {
@@ -720,7 +720,7 @@ func moeStrataInstall(req moeInstallReq) {
 		lcFail(err)
 		return
 	}
-	rel := func(p string) string { v, _ := filepath.Rel(AjeanHome(), p); return v }
+	rel := func(p string) string { v, _ := filepath.Rel(AidrosHome(), p); return v }
 	cfg := map[string]string{"ENGINE": "moe", "MOE_RUNTIME": "strata-windows", "MOE_BACKEND": r.Backend, "MOE_TOOLKIT": r.Toolkit,
 		"MOE_SOURCE": rel(src), "MOE_PYTHON": rel(filepath.Join(src, "python", "python.exe")), "MOE_CONFIG": rel(path),
 		"MOE_KV": "int8", "MOE_SPEC": "3", "MOE_VISION": map[bool]string{true: "1", false: "0"}[r.Vision], "MOE_VRAM_RESERVE": strconv.Itoa(*r.VRAMReserve),
@@ -879,7 +879,7 @@ func strataSelectEnvironment(cards []moeGPU, backend string, ram, disk float64) 
 	return e
 }
 func moeStrataEnvironment(backend string) moeEnv {
-	disk := float64(diskFree(AjeanHome())) / 1e9
+	disk := float64(diskFree(AidrosHome())) / 1e9
 	return strataSelectEnvironment(strataWindowsCards(), backend, totalRAMGB(), disk)
 }
 

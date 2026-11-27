@@ -21,7 +21,7 @@ import (
 // purgés — sauf ceux marqués « pré-bascule », gardés plus longtemps.
 const memSnapshotsKept = 20
 
-func snapshotsRoot() string { return filepath.Join(AjeanHome(), "backups", "memory") }
+func snapshotsRoot() string { return filepath.Join(AidrosHome(), "backups", "memory") }
 
 // MemSnapshot décrit une copie horodatée.
 type MemSnapshot struct {

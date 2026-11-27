@@ -21,16 +21,16 @@ import (
 )
 
 const (
-	jeanFixKind     = "correctif"
-	jeanFixSeen     = 300 // l'erreur telle qu'elle a été vue
-	jeanFixChars    = 500 // ce qui l'a réglée
-	jeanFixSigChars = 160
-	jeanFixHint     = 260
-	jeanFixFresh    = 30 * 24 * time.Hour // le même correctif dans ce délai : pas réécrit
+	aidrosFixKind     = "correctif"
+	aidrosFixSeen     = 300 // l'erreur telle qu'elle a été vue
+	aidrosFixChars    = 500 // ce qui l'a réglée
+	aidrosFixSigChars = 160
+	aidrosFixHint     = 260
+	aidrosFixFresh    = 30 * 24 * time.Hour // le même correctif dans ce délai : pas réécrit
 )
 
 // jeanFailure : le dernier échec d'une commande, tant qu'aucune n'a marché depuis.
-type jeanFailure struct{ cmd, res string }
+type aidrosFailure struct{ cmd, res string }
 
 // bashFailed : le résultat de l'outil bash dit-il un échec ?
 func bashFailed(res string) bool {
@@ -46,10 +46,10 @@ func bashFailed(res string) bool {
 // jeanNoteBashResult suit les commandes d'un tour Jean : un échec reçoit le
 // correctif connu (s'il y en a un), un succès qui suit un échec proche est
 // gardé comme correctif. Renvoie le résultat, éventuellement complété.
-func jeanNoteBashResult(failedAt map[string]jeanFailure, cmd, res string) string {
+func aidrosNoteBashResult(failedAt map[string]aidrosFailure, cmd, res string) string {
 	if bashFailed(res) {
-		failedAt["bash"] = jeanFailure{cmd, res}
-		return res + jeanKnownFix(res)
+		failedAt["bash"] = aidrosFailure{cmd, res}
+		return res + aidrosKnownFix(res)
 	}
 	if f, ok := failedAt["bash"]; ok {
 		delete(failedAt, "bash")
@@ -91,47 +91,47 @@ func jeanLogFix(errText, fix string) {
 	if sig == "" || strings.TrimSpace(fix) == "" {
 		return
 	}
-	fix = clipRunes(fix, jeanFixChars)
-	since := time.Now().Add(-jeanFixFresh)
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	all := jeanJournalAll()
+	fix = clipRunes(fix, aidrosFixChars)
+	since := time.Now().Add(-aidrosFixFresh)
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	all := aidrosJournalAll()
 	for i := len(all) - 1; i >= 0 && all[i].When.After(since); i-- {
-		if f, ok := parseAidrosFix(all[i].Text); ok && all[i].Kind == jeanFixKind && f.sig == sig && foldSearch(squashSpaces(f.fix)) == foldSearch(squashSpaces(fix)) {
+		if f, ok := parseAidrosFix(all[i].Text); ok && all[i].Kind == aidrosFixKind && f.sig == sig && foldSearch(squashSpaces(f.fix)) == foldSearch(squashSpaces(fix)) {
 			return // déjà connu, et réglé de la même façon
 		}
 	}
-	text := fmt.Sprintf("Erreur : %s\nVue : %s\nCorrectif : %s", sig, clipRunes(squashSpaces(errorLine(errText)), jeanFixSeen), fix)
-	if err := jeanAppendLocked(jeanFixKind, text); err != nil {
+	text := fmt.Sprintf("Erreur : %s\nVue : %s\nCorrectif : %s", sig, clipRunes(squashSpaces(errorLine(errText)), aidrosFixSeen), fix)
+	if err := aidrosAppendLocked(aidrosFixKind, text); err != nil {
 		fmt.Fprintf(os.Stderr, "[jean] correctif non écrit : %v\n", err)
 	}
 }
 
 // jeanKnownFix : "" ou une ligne qui dit ce qui a réglé cette erreur la
 // dernière fois (même signature), à ajouter au résultat de l'appel raté.
-func jeanKnownFix(errText string) string {
+func aidrosKnownFix(errText string) string {
 	sig := errorSignature(errText)
 	if sig == "" {
 		return ""
 	}
-	jeanMu.Lock()
-	all := jeanJournalAll()
-	jeanMu.Unlock()
+	aidrosMu.Lock()
+	all := aidrosJournalAll()
+	aidrosMu.Unlock()
 	for i := len(all) - 1; i >= 0; i-- { // le plus récent d'abord : le dernier qui a marché
-		if all[i].Kind != jeanFixKind {
+		if all[i].Kind != aidrosFixKind {
 			continue
 		}
 		if f, ok := parseAidrosFix(all[i].Text); ok && f.sig == sig {
-			return fmt.Sprintf("\n[mémoire] Erreur déjà rencontrée (%s) : %s", all[i].When.In(loc(defaultTaskTZ())).Format("2006-01-02"), clipRunes(squashSpaces(f.fix), jeanFixHint))
+			return fmt.Sprintf("\n[mémoire] Erreur déjà rencontrée (%s) : %s", all[i].When.In(loc(defaultTaskTZ())).Format("2006-01-02"), clipRunes(squashSpaces(f.fix), aidrosFixHint))
 		}
 	}
 	return ""
 }
 
-type jeanFixNote struct{ sig, fix string }
+type aidrosFixNote struct{ sig, fix string }
 
-func parseAidrosFix(text string) (jeanFixNote, bool) {
-	var f jeanFixNote
+func parseAidrosFix(text string) (aidrosFixNote, bool) {
+	var f aidrosFixNote
 	head, fix, ok := strings.Cut(text, "\nCorrectif : ")
 	if !ok {
 		return f, false
@@ -235,8 +235,8 @@ func errorSignature(s string) string {
 		line = strings.Replace(line, "\x01"+string(rune('a'+i))+"\x02", k, 1)
 	}
 	r := []rune(squashSpaces(line))
-	if len(jeanSearchTerms(sigMarkRe.ReplaceAllString(string(r), " "))) == 0 {
+	if len(aidrosSearchTerms(sigMarkRe.ReplaceAllString(string(r), " "))) == 0 {
 		return "" // rien que des valeurs : impossible de distinguer une erreur d'une autre
 	}
-	return string(r[:min(len(r), jeanFixSigChars)])
+	return string(r[:min(len(r), aidrosFixSigChars)])
 }

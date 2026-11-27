@@ -66,9 +66,9 @@ func lightenMessages(msgs []Message, caps Caps) ([]Message, bool) {
 			continue
 		}
 		switch {
-		case m.Role == "user" && strings.Contains(s, jeanRecallMark):
+		case m.Role == "user" && strings.Contains(s, aidrosRecallMark):
 			// Le rappel d'un ancien message : sa mémoire est encore là, elle le redonnera.
-			out[i].Content = s[:strings.Index(s, jeanRecallMark)]
+			out[i].Content = s[:strings.Index(s, aidrosRecallMark)]
 			changed = true
 		case m.Role == "tool" && canArchive && !strings.Contains(s, lightMark):
 			r := []rune(s)

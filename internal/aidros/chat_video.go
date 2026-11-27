@@ -21,7 +21,7 @@ import (
 
 const vidRefScheme = "ajean-vid:"
 
-func chatVidDir() string { return filepath.Join(AjeanHome(), "chatvid") }
+func chatVidDir() string { return filepath.Join(AidrosHome(), "chatvid") }
 
 var vidExtByMime = map[string]string{
 	"video/mp4":        ".mp4",

@@ -84,7 +84,7 @@ func runScriptTask(t Task) {
 		recordTaskEnd(t.ID, start, "", fmt.Errorf("aucun script associé à la tâche"))
 		return
 	}
-	full, err := scriptsPathIn(scriptsDirFor(t.Jean), name)
+	full, err := scriptsPathIn(scriptsDirFor(t.Aidros), name)
 	if err != nil {
 		recordTaskEnd(t.ID, start, "", err)
 		return
@@ -96,7 +96,7 @@ func runScriptTask(t Task) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), scriptTaskTimeout)
 	defer cancel()
-	if t.Jean {
+	if t.Aidros {
 		ctx = withAidrosSpace(ctx)
 	}
 	// Registre : rend la tâche visible « en cours » dans l'UI et arrêtable via

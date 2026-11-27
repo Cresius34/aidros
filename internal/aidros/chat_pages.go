@@ -32,7 +32,7 @@ const (
 )
 
 // paged : conversations dont le journal est découpé en pages (celles sans fin).
-func paged(convID string) bool { return convID == jeanConvID }
+func paged(convID string) bool { return convID == aidrosConvID }
 
 // pageKey : le premier seq (sur 10 chiffres, pour que l'ordre des clés soit
 // chronologique) et le nombre d'échanges, lisible sans ouvrir la page.

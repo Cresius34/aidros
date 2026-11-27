@@ -43,7 +43,7 @@ func (c *Conversation) RunAutonomous(ctx context.Context, taskID, taskName, prom
 	c.Generating = true
 	c.genStart = time.Now()
 	c.cancel = cancel
-	jeanReflectAbort()
+	aidrosReflectAbort()
 	c.runningTaskID = taskID
 	c.runningTaskName = taskName
 	c.mu.Unlock()
@@ -84,13 +84,13 @@ func (c *Conversation) RunAutonomous(ctx context.Context, taskID, taskName, prom
 	// pour clore la tâche. (Un run sans aucun outil garde son unique réponse.)
 	var content strings.Builder
 	// Tâche de Jean : son activité s'affiche en direct dans la conversation Jean.
-	if caps.Jean {
-		c.jeanTaskStart(taskName)
-		defer c.jeanTaskEnd()
+	if caps.Aidros {
+		c.aidrosTaskStart(taskName)
+		defer c.aidrosTaskEnd()
 	}
 	extra, err := runChat(ctx, InjectSkills(final, caps), temperature, caps, func(ev StreamEvent) bool {
-		if caps.Jean && ev.ToolUsed != nil && !ev.ToolUsed.Done && !ev.ToolUsed.Typing {
-			c.jeanTaskAct(ev.ToolUsed.Name)
+		if caps.Aidros && ev.ToolUsed != nil && !ev.ToolUsed.Done && !ev.ToolUsed.Typing {
+			c.aidrosTaskAct(ev.ToolUsed.Name)
 		}
 		if ev.ToolUsed != nil {
 			content.Reset()
@@ -105,8 +105,8 @@ func (c *Conversation) RunAutonomous(ctx context.Context, taskID, taskName, prom
 	// main, comme un échange (aidros_reflect.go). Même préfixe que la tâche, donc
 	// cache repris : quelques secondes. Ce qui a raté puis marché devient une
 	// leçon ou une correction de fiche, au lieu d'être refait à chaque exécution.
-	if caps.Jean && err == nil && ctx.Err() == nil && jeanReflectEnabled() && jeanTaskWorthReview(extra) {
-		jeanReviewTask(ctx, InjectSkills(final, caps), extra, report, caps, temperature)
+	if caps.Aidros && err == nil && ctx.Err() == nil && aidrosReflectEnabled() && aidrosTaskWorthReview(extra) {
+		aidrosReviewTask(ctx, InjectSkills(final, caps), extra, report, caps, temperature)
 	}
 	return report, err
 }
@@ -193,8 +193,8 @@ func runTask(t Task) {
 	defer setProjectOverride("")
 
 	prompt := t.Prompt
-	if t.Jean {
-		prompt = jeanTaskPrompt(prompt)
+	if t.Aidros {
+		prompt = aidrosTaskPrompt(prompt)
 	}
 	report, err := conv.RunAutonomous(context.Background(), t.ID, t.Name, prompt, t.LastReport, taskCaps(t), 0)
 
@@ -205,8 +205,8 @@ func runTask(t Task) {
 		return
 	}
 	recordTaskEnd(t.ID, start, report, err)
-	if t.Jean && err == nil {
-		go conv.JeanPost(report)
+	if t.Aidros && err == nil {
+		go conv.AidrosPost(report)
 	}
 }
 
@@ -224,9 +224,9 @@ func taskCaps(t Task) Caps {
 	} else {
 		c.Internet = internetEnabled()
 	}
-	if t.Jean {
+	if t.Aidros {
 		// Mémoire de Jean, pas celle d'un projet.
-		c.Mem, c.Jean = MemOff, true
+		c.Mem, c.Aidros = MemOff, true
 	} else if t.NoMem {
 		c.Mem = MemOff
 	} else if m := memMode(); m == MemOff {

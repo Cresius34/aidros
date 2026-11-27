@@ -444,7 +444,7 @@ func cmdServe(args []string) error {
 
 	// Working dir = AJEAN_HOME so relative paths in EXTRA_ARGS (e.g. --mmproj
 	// mmproj-F16.gguf) still resolve.
-	_ = os.Chdir(AjeanHome())
+	_ = os.Chdir(AidrosHome())
 
 	// Port déjà pris (souvent un llama-server orphelin qu'un stop n'a pas pu tuer) :
 	// sous Windows, llama-server peut s'y binder QUAND MÊME et les requêtes se

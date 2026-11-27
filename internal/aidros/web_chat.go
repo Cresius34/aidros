@@ -53,7 +53,7 @@ func capsFromBody(body chatReq) Caps {
 	// Mode Jean : pas de projet ni de mémoire de projet, sa propre mémoire à la place.
 	if body.Mode == "jean" {
 		caps.Mem = MemOff
-		caps.Jean = true
+		caps.Aidros = true
 	}
 	// Les outils dépendent du mode agent : agent coupé, tout est coupé.
 	if !caps.Agent {

@@ -136,8 +136,8 @@ func TestVeilleurEncodeurPython_Decisions(t *testing.T) {
 	t.Run("les seuils sont ceux de la voie llama-server", func(t *testing.T) {
 		// Les deux voies doivent obéir à la même politique, sinon l'interface
 		// mente sur ce qu'« éteindre l'encodeur » veut dire selon le réglage.
-		if embeddingStopRAMMB != jeanEmbedStopMB {
-			t.Errorf("seuil RAM : encodeur Python %d, llama-server %d", embeddingStopRAMMB, jeanEmbedStopMB)
+		if embeddingStopRAMMB != aidrosEmbedStopMB {
+			t.Errorf("seuil RAM : encodeur Python %d, llama-server %d", embeddingStopRAMMB, aidrosEmbedStopMB)
 		}
 		if embeddingIdleStop != jeanEmbedIdle {
 			t.Errorf("garde d'inactivité : encodeur Python %s, llama-server %s", embeddingIdleStop, jeanEmbedIdle)

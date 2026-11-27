@@ -65,8 +65,8 @@ func cmdUI(args []string) error {
 
 // uiPIDPath / uiLogPath : suivi du worker hors systemd (macOS, Windows), où
 // Aidros est une app de bureau lancée sans droits root.
-func uiPIDPath() string { return filepath.Join(AjeanHome(), aidrosUnitName+".pid") }
-func uiLogPath() string { return filepath.Join(AjeanHome(), aidrosUnitName+".log") }
+func uiPIDPath() string { return filepath.Join(AidrosHome(), aidrosUnitName+".pid") }
+func uiLogPath() string { return filepath.Join(AidrosHome(), aidrosUnitName+".log") }
 
 // uiServiceCtl pilote le service de l'interface (start/stop/restart). Sous
 // Linux c'est l'unité systemd ajean-ui (avec sudo non interactif si on n'est
@@ -164,7 +164,7 @@ func uiUserSvcCtl(action string) error {
 	if p, err := filepath.EvalSymlinks(self); err == nil {
 		self = p
 	}
-	if err := os.MkdirAll(AjeanHome(), 0o755); err != nil {
+	if err := os.MkdirAll(AidrosHome(), 0o755); err != nil {
 		return err
 	}
 	logf, err := os.OpenFile(uiLogPath(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)

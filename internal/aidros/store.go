@@ -81,9 +81,9 @@ const nomBaseAvant = "ajean.db"
 // Le cas « les deux existent » est tranché en faveur du nouveau : renommer
 // l'ancien en bddtchat.db EST le geste de bascule, et il doit suffire seul.
 func dbPath() string {
-	nouveau := filepath.Join(AjeanHome(), nomBase)
+	nouveau := filepath.Join(AidrosHome(), nomBase)
 	if !isFile(nouveau) {
-		if ancien := filepath.Join(AjeanHome(), nomBaseAvant); isFile(ancien) {
+		if ancien := filepath.Join(AidrosHome(), nomBaseAvant); isFile(ancien) {
 			return ancien
 		}
 	}

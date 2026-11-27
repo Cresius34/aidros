@@ -110,7 +110,7 @@ func parallelServiceAction(action string) error {
 		return err
 	}
 	cmd := hideCmd(exec.Command(self, "serve"))
-	cmd.Dir = AjeanHome()
+	cmd.Dir = AidrosHome()
 	cmd.Env = os.Environ()
 	cmd.Stdout, cmd.Stderr = log, log
 	prepareBoundChild(cmd)

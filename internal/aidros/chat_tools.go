@@ -30,7 +30,7 @@ func baseSystemPrompt(caps Caps) string {
 	if caps.Terminal {
 		return terminalSystemPrompt(caps)
 	}
-	hasMem := caps.Mem != MemOff || caps.Jean
+	hasMem := caps.Mem != MemOff || caps.Aidros
 	// No tool access at all → no agentic preamble. A plain chat model told to
 	// "call tools immediately" hallucinates textual tool calls (e.g.
 	// default_api:bash) that leak into the answer. Let the user's own system
@@ -86,8 +86,8 @@ func baseSystemPrompt(caps Caps) string {
 	case MemOnDemand:
 		b.WriteString("\nMemory is ON-DEMAND: you have the mem_* tools but do NOT read or write memory on your own. Call mem_search/mem_read only when the user explicitly asks you to recall or look something up, and mem_add/mem_edit only when the user explicitly asks you to remember something. Otherwise leave memory untouched and answer directly.\n")
 	}
-	if caps.Jean {
-		b.WriteString(jeanPromptSection())
+	if caps.Aidros {
+		b.WriteString(aidrosPromptSection())
 	}
 	if caps.Agent {
 		// La règle « write, jamais echo/cat » est INDISPENSABLE (cmd.exe massacre
@@ -160,7 +160,7 @@ func machineSystemPrompt(caps Caps) string {
 		who = u.Username
 	}
 	cwd, scripts := agentWorkspace(), scriptsDir()
-	if caps.Jean {
+	if caps.Aidros {
 		cwd, scripts = aidrosWorkspace(), aidrosScriptsDir()
 	}
 
@@ -180,7 +180,7 @@ func machineSystemPrompt(caps Caps) string {
 		// le refuseront de toute façon).
 		// En mode Jean, sa mémoire passe par les outils jean_* (pas de mem_* fournis).
 		memTools := "mem_*"
-		if caps.Jean {
+		if caps.Aidros {
 			memTools = "jean_*"
 		}
 		b.WriteString(" The memory folder is off-limits to bash, write and edit: use the " + memTools + " tools.")

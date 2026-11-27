@@ -17,9 +17,9 @@ import (
 	"unicode/utf8"
 )
 
-const jeanProjectFileMax = 24 << 10 // 24 Kio lus au plus par fichier
+const aidrosProjectFileMax = 24 << 10 // 24 Kio lus au plus par fichier
 
-func jeanProjectTools() []Tool {
+func aidrosProjectTools() []Tool {
 	str := func(d string) map[string]any { return map[string]any{"type": "string", "description": d} }
 	obj := func(props map[string]any, req ...string) map[string]any {
 		o := map[string]any{"type": "object", "properties": props}
@@ -45,27 +45,27 @@ func isAidrosProjectTool(name string) bool {
 	return name == "jean_projects" || name == "jean_project_mem" || name == "jean_project_file"
 }
 
-func jeanProjectToolCall(name string, args map[string]any) string {
+func aidrosProjectToolCall(name string, args map[string]any) string {
 	s := func(k string) string { v, _ := args[k].(string); return strings.TrimSpace(v) }
 	switch name {
 	case "jean_projects":
 		// Les anciens noms restent compris : des fils déjà enregistrés les appellent.
 		if s("path") != "" {
-			return jeanProjectFile(s("path"))
+			return aidrosProjectFile(s("path"))
 		}
 		if s("project") != "" {
-			return jeanProjectMem(s("project"), s("page"))
+			return aidrosProjectMem(s("project"), s("page"))
 		}
-		return jeanListProjects()
+		return aidrosListProjects()
 	case "jean_project_mem":
-		return jeanProjectMem(s("project"), s("page"))
+		return aidrosProjectMem(s("project"), s("page"))
 	case "jean_project_file":
-		return jeanProjectFile(s("path"))
+		return aidrosProjectFile(s("path"))
 	}
 	return "[erreur] outil inconnu"
 }
 
-func jeanListProjects() string {
+func aidrosListProjects() string {
 	var b strings.Builder
 	b.WriteString("Projects (read-only):\n")
 	for _, p := range listProjects() {
@@ -97,7 +97,7 @@ func jeanResolveProject(q string) (Project, bool) {
 	return Project{}, false
 }
 
-func jeanProjectMem(project, page string) string {
+func aidrosProjectMem(project, page string) string {
 	p, ok := jeanResolveProject(project)
 	// Le dossier du mode n'est pas un projet, sous son nom d'aujourd'hui comme
 	// sous celui d'hier : un poste installé avant la campagne du 26/11 a pu
@@ -121,7 +121,7 @@ func jeanProjectMem(project, page string) string {
 		sort.Strings(names)
 		var b strings.Builder
 		fmt.Fprintf(&b, "Memory of project %s (read-only)\n", p.Name)
-		if txt, err := jeanReadMemFile(filepath.Join(root, "MEMORY.md")); err == nil {
+		if txt, err := aidrosReadMemFile(filepath.Join(root, "MEMORY.md")); err == nil {
 			b.WriteString("\nIndex:\n" + txt + "\n")
 		}
 		b.WriteString("\nPages:\n")
@@ -140,7 +140,7 @@ func jeanProjectMem(project, page string) string {
 	if !strings.HasSuffix(strings.ToLower(full), ".md") {
 		full += ".md"
 	}
-	txt, err := jeanReadMemFile(full)
+	txt, err := aidrosReadMemFile(full)
 	if err != nil {
 		if err == errMemLocked {
 			return "[erreur] mémoire verrouillée (chiffrée)"
@@ -150,7 +150,7 @@ func jeanProjectMem(project, page string) string {
 	return txt
 }
 
-func jeanReadMemFile(path string) (string, error) {
+func aidrosReadMemFile(path string) (string, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
@@ -175,7 +175,7 @@ func jeanSafeJoin(root, rel string) (string, error) {
 	return full, nil
 }
 
-func jeanProjectFile(path string) string {
+func aidrosProjectFile(path string) string {
 	p := strings.TrimPrefix(filepath.ToSlash(path), "./")
 	var root, rel string
 	switch {
@@ -221,14 +221,14 @@ func jeanProjectFile(path string) string {
 		return "[erreur] " + err.Error()
 	}
 	defer f.Close()
-	buf := make([]byte, jeanProjectFileMax)
+	buf := make([]byte, aidrosProjectFileMax)
 	n, _ := f.Read(buf)
 	buf = buf[:n]
-	if !utf8.Valid(buf) && n < jeanProjectFileMax {
+	if !utf8.Valid(buf) && n < aidrosProjectFileMax {
 		return fmt.Sprintf("[fichier binaire, %s, non affiché]", humanBytes(st.Size()))
 	}
 	out := string(buf)
-	if st.Size() > jeanProjectFileMax {
+	if st.Size() > aidrosProjectFileMax {
 		out += fmt.Sprintf("\n[... tronqué : %s au total]", humanBytes(st.Size()))
 	}
 	return out

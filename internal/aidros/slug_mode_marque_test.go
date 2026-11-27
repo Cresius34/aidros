@@ -90,7 +90,7 @@ func TestSlugModeEcritDuNeuf(t *testing.T) {
 	if len(taches) != 1 {
 		t.Fatalf("tâches = %+v", taches)
 	}
-	if !taches[0].Jean {
+	if !taches[0].Aidros {
 		t.Errorf("t.Jean faux : la tâche créée par un tour d'avant n'est pas du mode")
 	}
 	if got := taches[0].Project; got != aidrosTaskSlug {

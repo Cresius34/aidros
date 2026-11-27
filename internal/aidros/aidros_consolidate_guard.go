@@ -24,33 +24,33 @@ import (
 )
 
 const (
-	jeanGuardDir      = "consolidation-avant"
-	jeanGuardCoverage = 0.6 // part des mots importants à retrouver ailleurs
+	aidrosGuardDir      = "consolidation-avant"
+	aidrosGuardCoverage = 0.6 // part des mots importants à retrouver ailleurs
 )
 
-type jeanMemSnap map[string]string // fichier → contenu déchiffré
+type aidrosMemSnap map[string]string // fichier → contenu déchiffré
 
 // jeanSnapMemory lit profil, leçons et fiches (et en garde copie sur disque).
-func jeanSnapMemory() jeanMemSnap {
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	snap := jeanMemSnap{}
+func aidrosSnapMemory() aidrosMemSnap {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	snap := aidrosMemSnap{}
 	ents, _ := os.ReadDir(aidrosDir())
 	for _, e := range ents {
 		n := e.Name()
-		if e.IsDir() || !(n == jeanProfileFile || n == jeanLessonsFile || strings.HasPrefix(n, jeanFichePrefix) && strings.HasSuffix(n, ".md")) {
+		if e.IsDir() || !(n == aidrosProfileFile || n == aidrosLessonsFile || strings.HasPrefix(n, aidrosFichePrefix) && strings.HasSuffix(n, ".md")) {
 			continue
 		}
-		if s, err := jeanRead(n); err == nil {
+		if s, err := aidrosRead(n); err == nil {
 			snap[n] = s
 		}
 	}
 	// Une copie DATÉE par sommeil, les jeanSleepKeep dernières gardées : la
 	// personne peut voir ce qu'un sommeil a changé et revenir avant lui.
 	id := time.Now().Format("20060102-150405")
-	dir := filepath.Join(aidrosDir(), jeanGuardDir, id)
-	jeanLastSnapID = id
-	jeanPruneSleepsLocked()
+	dir := filepath.Join(aidrosDir(), aidrosGuardDir, id)
+	aidrosLastSnapID = id
+	aidrosPruneSleepsLocked()
 	if os.MkdirAll(dir, 0o755) == nil {
 		for n, s := range snap {
 			if out, err := encodeMemContent([]byte(s)); err == nil {
@@ -79,7 +79,7 @@ func jeanUnits(name, s string) []string {
 
 // jeanKeyTerms : mots importants d'une ligne (4 lettres et plus, sans clé de profil).
 func jeanKeyTerms(line string) []string {
-	if m := jeanLineRe.FindStringSubmatch(line); m != nil {
+	if m := aidrosLineRe.FindStringSubmatch(line); m != nil {
 		line = m[2]
 	}
 	if i := strings.Index(line, "] "); strings.HasPrefix(line, "- [lecon-") && i > 0 {
@@ -96,15 +96,15 @@ func jeanKeyTerms(line string) []string {
 
 // jeanGuardCheck compare la mémoire avant/après et restaure ce qui s'est perdu.
 // Renvoie la liste lisible des restaurations.
-func jeanGuardCheck(before jeanMemSnap) []string {
-	after := jeanSnapCurrent()
+func aidrosGuardCheck(before aidrosMemSnap) []string {
+	after := aidrosSnapCurrent()
 	var all strings.Builder
 	for _, s := range after {
 		all.WriteString(foldSearch(s) + "\n")
 	}
 	hay := all.String()
 	newFacts := map[string]bool{}
-	for _, f := range parseAidrosProfile(after[jeanProfileFile]) {
+	for _, f := range parseAidrosProfile(after[aidrosProfileFile]) {
 		newFacts[f.Key] = true
 	}
 	var restored []string
@@ -125,11 +125,11 @@ func jeanGuardCheck(before jeanMemSnap) []string {
 					found++
 				}
 			}
-			if float64(found)/float64(len(terms)) >= jeanGuardCoverage {
+			if float64(found)/float64(len(terms)) >= aidrosGuardCoverage {
 				continue // déplacé ou reformulé : rien de perdu
 			}
 			// Clé de profil réécrite avec une autre valeur : remplacement voulu.
-			if m := jeanLineRe.FindStringSubmatch(u); m != nil && name == jeanProfileFile && newFacts[m[1]] {
+			if m := aidrosLineRe.FindStringSubmatch(u); m != nil && name == aidrosProfileFile && newFacts[m[1]] {
 				continue
 			}
 			lost = append(lost, u)
@@ -138,21 +138,21 @@ func jeanGuardCheck(before jeanMemSnap) []string {
 			continue
 		}
 		switch {
-		case name == jeanProfileFile:
+		case name == aidrosProfileFile:
 			for _, u := range lost {
-				if m := jeanLineRe.FindStringSubmatch(u); m != nil {
-					if _, err := JeanRemember(m[1], m[2]); err == nil {
+				if m := aidrosLineRe.FindStringSubmatch(u); m != nil {
+					if _, err := AidrosRemember(m[1], m[2]); err == nil {
 						restored = append(restored, "profil "+m[1])
 					}
 				}
 			}
-		case name == jeanLessonsFile:
+		case name == aidrosLessonsFile:
 			for _, u := range lost {
 				text := strings.TrimPrefix(u, "- ")
 				if i := strings.Index(text, "] "); strings.HasPrefix(text, "[lecon-") && i > 0 {
 					text = text[i+2:]
 				}
-				if _, err := JeanLesson(text, ""); err == nil {
+				if _, err := AidrosLesson(text, ""); err == nil {
 					restored = append(restored, "leçon « "+clipRunes(text, 60)+" »")
 				}
 			}
@@ -171,35 +171,35 @@ func jeanGuardCheck(before jeanMemSnap) []string {
 					content += u + "\n"
 				}
 			}
-			jeanMu.Lock()
-			err := jeanWrite(name, content)
-			jeanMu.Unlock()
+			aidrosMu.Lock()
+			err := aidrosWrite(name, content)
+			aidrosMu.Unlock()
 			if err == nil {
-				restored = append(restored, "fiche "+strings.TrimSuffix(strings.TrimPrefix(name, jeanFichePrefix), ".md"))
+				restored = append(restored, "fiche "+strings.TrimSuffix(strings.TrimPrefix(name, aidrosFichePrefix), ".md"))
 			}
 		}
 	}
 	return restored
 }
 
-func jeanSnapCurrent() jeanMemSnap {
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	snap := jeanMemSnap{}
+func aidrosSnapCurrent() aidrosMemSnap {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	snap := aidrosMemSnap{}
 	ents, _ := os.ReadDir(aidrosDir())
 	for _, e := range ents {
 		n := e.Name()
-		if e.IsDir() || !(n == jeanProfileFile || n == jeanLessonsFile || (strings.HasPrefix(n, jeanFichePrefix) || strings.HasPrefix(n, jeanArchivePrefix)) && strings.HasSuffix(n, ".md")) {
+		if e.IsDir() || !(n == aidrosProfileFile || n == aidrosLessonsFile || (strings.HasPrefix(n, aidrosFichePrefix) || strings.HasPrefix(n, aidrosArchivePrefix)) && strings.HasSuffix(n, ".md")) {
 			continue
 		}
-		if s, err := jeanRead(n); err == nil {
+		if s, err := aidrosRead(n); err == nil {
 			snap[n] = s
 		}
 	}
 	return snap
 }
 
-func jeanGuardReport(restored []string) string {
+func aidrosGuardReport(restored []string) string {
 	if len(restored) == 0 {
 		return ""
 	}

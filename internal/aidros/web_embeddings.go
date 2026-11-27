@@ -48,7 +48,7 @@ func embeddingStatus() map[string]any {
 		cache = fmt.Sprintf("RAM + disque (%s/%s, %d octets)", dossierCacheMemoire, fichierCacheMemoire, fi.Size())
 	}
 	return map[string]any{"config": readEmbeddingConfig(), "running": running, "ready": ready, "pages": pages, "chunks": chunks,
-		"job": job, "note": note, "project": activeProjectSlug(), "memory_path": root, "home": AjeanHome(),
+		"job": job, "note": note, "project": activeProjectSlug(), "memory_path": root, "home": AidrosHome(),
 		"parallel": parallelBuild(), "version": displayVersion(), "executable": executable, "memory_ui_revision": parallelMemoryRevision, "locked": memLocked(), "cache": cache,
 		"chat_url": ReadConfig()[extKeyURL], "defaults": readEmbeddingDefaults(), "preset_memory_system": ReadConfig()["MEMORY_SYSTEM"],
 		"default_paths": map[string]any{"llama_cpp": map[string]string{"bin": gb, "model": gm}, "transformers": map[string]string{"bin": pb, "model": pm}},

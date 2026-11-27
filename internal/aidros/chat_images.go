@@ -25,7 +25,7 @@ import (
 
 const imgRefScheme = "ajean-img:"
 
-func chatImgDir() string { return filepath.Join(AjeanHome(), "chatimg") }
+func chatImgDir() string { return filepath.Join(AidrosHome(), "chatimg") }
 
 var imgExtByMime = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp"}
 

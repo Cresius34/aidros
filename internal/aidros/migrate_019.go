@@ -215,7 +215,7 @@ func revive018Preset(s service019) error {
 
 // read019Services relit services.json. nil = jamais passé par la 0.19.
 func read019Services() []service019 {
-	b, err := os.ReadFile(filepath.Join(AjeanHome(), "services.json"))
+	b, err := os.ReadFile(filepath.Join(AidrosHome(), "services.json"))
 	if err != nil {
 		return nil
 	}

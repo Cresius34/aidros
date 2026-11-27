@@ -185,7 +185,7 @@ func moeHelperExpertsGB(vramGB float64) float64 { return max(vramGB-2.5, 0) }
 // (experts.bin), à compter en plus du téléchargement.
 const moeMmapExtraGB = 45
 
-func moeHome() string    { return filepath.Join(AjeanHome(), "moe") }
+func moeHome() string    { return filepath.Join(AidrosHome(), "moe") }
 func moeSrcDir() string  { return filepath.Join(moeHome(), "ajean-moe-"+moeVersion) }
 func moeDataDir() string { return filepath.Join(moeHome(), "data") }
 func moeDLDir() string   { return filepath.Join(moeHome(), "dl") }
@@ -235,7 +235,7 @@ func moeDetect() moeEnv {
 		return moeStrataEnvironment("")
 	}
 	env := moeEnv{Main: -1, Helper: -1, RAMGB: totalRAMGB()}
-	if f := diskFree(AjeanHome()); f > 0 {
+	if f := diskFree(AidrosHome()); f > 0 {
 		env.DiskFreeGB = float64(f) / 1e9
 	}
 	if (runtime.GOOS != "linux" && runtime.GOOS != "windows") || runtime.GOARCH != "amd64" {

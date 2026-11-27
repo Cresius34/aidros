@@ -150,7 +150,7 @@ func (f attachInfo) duDossierMode() bool {
 // readAttach lit le contenu d'une pièce jointe, où qu'elle soit rangée.
 func readAttach(f attachInfo) ([]byte, error) {
 	if f.duDossierMode() {
-		abs, err := jeanFilesPath(f.modelPath())
+		abs, err := aidrosFilesPath(f.modelPath())
 		if err != nil {
 			return nil, err
 		}
@@ -183,7 +183,7 @@ func attachFiles(files []string) []attachInfo {
 		// (« Demander à Jean ») : il reste où il est. Gardé seulement en mode
 		// Jean (handleChatSend), et jamais hors de son dossier.
 		if rel, ok := sousPrefixeDossierMode(filepath.ToSlash(f)); ok {
-			abs, err := jeanFilesPath(rel)
+			abs, err := aidrosFilesPath(rel)
 			if err != nil {
 				continue
 			}
@@ -191,7 +191,7 @@ func attachFiles(files []string) []attachInfo {
 			if err != nil || st.IsDir() {
 				continue
 			}
-			out = append(out, attachInfo{Name: filepath.Base(abs), Path: aidrosWSPrefix + jeanRelSlash(aidrosFilesRoot(), abs), Size: st.Size()})
+			out = append(out, attachInfo{Name: filepath.Base(abs), Path: aidrosWSPrefix + aidrosRelSlash(aidrosFilesRoot(), abs), Size: st.Size()})
 			continue
 		}
 		name := safeUploadName(f)
@@ -684,7 +684,7 @@ func handleChatUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		dest := ""
 		if body.Dest != nil {
-			d, err := jeanFilesPath(*body.Dest)
+			d, err := aidrosFilesPath(*body.Dest)
 			if err == nil {
 				if st, serr := os.Stat(d); serr != nil || !st.IsDir() {
 					err = fmt.Errorf("dossier introuvable")
@@ -769,13 +769,13 @@ func handleChatUpload(w http.ResponseWriter, r *http.Request) {
 	if s.dest != "" {
 		// Gestionnaire de fichiers de Jean : rangé dans le dossier choisi, puis lu
 		// par l'indexeur.
-		dst, err := jeanSaveUpload(part, s.dest, s.name)
+		dst, err := aidrosSaveUpload(part, s.dest, s.name)
 		if err != nil {
 			sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
-		jeanEmbedKick()
-		rel := jeanRelSlash(aidrosFilesRoot(), dst)
+		aidrosEmbedKick()
+		rel := aidrosRelSlash(aidrosFilesRoot(), dst)
 		sendJSON(w, 200, map[string]any{"ok": true, "path": aidrosWSPrefix + rel, "rel": rel, "size": s.written})
 		return
 	}

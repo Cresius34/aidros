@@ -182,7 +182,7 @@ func listAllArchives() []convArchiveMeta {
 	seen := map[string]bool{}
 	for id := range metaKeys {
 		var m convArchiveMeta
-		if getStoreJSON(bkChatMeta, id, &m) && m.ID != "" && m.ID != jeanConvID {
+		if getStoreJSON(bkChatMeta, id, &m) && m.ID != "" && m.ID != aidrosConvID {
 			out = append(out, m)
 			seen[m.ID] = true
 		}
@@ -194,7 +194,7 @@ func listAllArchives() []convArchiveMeta {
 	// chaque ouverture de la liste coûtait ~130 ms et 250 Mo d'allocations, pour
 	// n'en garder que les clés.
 	for _, id := range allKeys(bkChatHist) {
-		if seen[id] || id == jeanConvID {
+		if seen[id] || id == aidrosConvID {
 			continue
 		}
 		if a, ok := loadArchive(id); ok && a.ID != "" {
@@ -293,7 +293,7 @@ func (c *Conversation) snapshotForSession() *convArchive {
 	if proj == "" {
 		proj = activeProjectSlug()
 	}
-	if c.ID == jeanConvID {
+	if c.ID == aidrosConvID {
 		proj = aidrosTaskSlug // hors projets
 	}
 	// SavedAt = horodatage de la DERNIÈRE ACTIVITÉ RÉELLE, pas du snapshot. Le
@@ -353,7 +353,7 @@ func (c *Conversation) upsertSessionMeta() {
 	if m.Project == "" {
 		m.Project = activeProjectSlug()
 	}
-	if c.ID == jeanConvID {
+	if c.ID == aidrosConvID {
 		m.Project = aidrosTaskSlug
 	}
 	m.SavedAt = time.Now().UnixMilli()
@@ -397,7 +397,7 @@ func (c *Conversation) SwitchProject(slug string) error {
 	// Jean est hors projets : changer de projet (pour parcourir l'historique d'un
 	// autre) ne doit pas le quitter. Seul le projet actif change ; la prochaine
 	// conversation de projet s'y ouvrira.
-	if c.currentID() == jeanConvID {
+	if c.currentID() == aidrosConvID {
 		return setActiveProject(slug)
 	}
 	if c.currentID() != "" {
@@ -438,7 +438,7 @@ func (c *Conversation) OpenSession(id string) error {
 	if quickMode(a.Mode) {
 		c.Project = activeProjectSlug() // rapide / base : pas de projet à elle
 	}
-	if a.ID == jeanConvID {
+	if a.ID == aidrosConvID {
 		// Jean est hors projets : on garde le projet actif, sinon la conversation
 		// suivante (Reset préserve c.Project) hériterait du pseudo-projet de Jean.
 		c.Project = activeProjectSlug()

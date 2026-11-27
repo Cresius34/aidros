@@ -212,7 +212,7 @@ func devCachePut(bin string, devs []map[string]any) {
 // sans importance pour choisir les cartes et régler la répartition.
 var devPersistMu sync.Mutex
 
-func devPersistPath() string { return filepath.Join(AjeanHome(), "devices.json") }
+func devPersistPath() string { return filepath.Join(AidrosHome(), "devices.json") }
 
 func devPersistLoad() map[string][]map[string]any {
 	m := map[string][]map[string]any{}

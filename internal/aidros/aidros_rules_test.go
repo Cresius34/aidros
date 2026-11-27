@@ -44,67 +44,67 @@ func TestAidrosStreamFilter(t *testing.T) {
 
 func TestAidrosRulesToolAndViolations(t *testing.T) {
 	testHome(t)
-	if _, err := JeanRule("add", "replace", "—", ", ", 0, "Alice déteste"); err != nil {
+	if _, err := AidrosRule("add", "replace", "—", ", ", 0, "Alice déteste"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := JeanRule("add", "max_list_items", "", "", 5, ""); err != nil {
+	if _, err := AidrosRule("add", "max_list_items", "", "", 5, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := JeanRule("add", "be_nice", "", "", 0, ""); err == nil {
+	if _, err := AidrosRule("add", "be_nice", "", "", 0, ""); err == nil {
 		t.Fatal("kind inconnu accepté")
 	}
-	if got := jeanApplyRules("A — B"); strings.Contains(got, "—") || !strings.Contains(got, ",") {
+	if got := aidrosApplyRules("A — B"); strings.Contains(got, "—") || !strings.Contains(got, ",") {
 		t.Fatalf("remplacement : %q", got)
 	}
-	if !strings.Contains(jeanContextMessage().Content.(string), "rule-1") {
+	if !strings.Contains(aidrosContextMessage().Content.(string), "rule-1") {
 		t.Fatal("règles absentes du bloc mémoire")
 	}
 	long := "Voici :\n- a\n- b\n- c\n- d\n- e\n- f\nFin"
-	if v := jeanRuleViolations(long); len(v) != 1 || !strings.Contains(v[0], "6 items") {
+	if v := aidrosRuleViolations(long); len(v) != 1 || !strings.Contains(v[0], "6 items") {
 		t.Fatalf("violation non vue : %v", v)
 	}
 	ok := "Deux listes :\n- a\n- b\n- c\n\nAutre :\n- d\n- e\n- f\n  - sous\n```\n- x\n- y\n- z\n- w\n- v\n- u\n```"
-	if v := jeanRuleViolations(ok); len(v) != 1 {
+	if v := aidrosRuleViolations(ok); len(v) != 1 {
 		// les deux listes séparées par une ligne vide comptent ensemble : 6 > 5
 		t.Logf("listes séparées par du texte : %v", v)
 	}
 	sep := "Liste 1 :\n- a\n- b\n- c\nTexte entre.\n- d\n- e\n- f"
-	if v := jeanRuleViolations(sep); len(v) != 0 {
+	if v := aidrosRuleViolations(sep); len(v) != 0 {
 		t.Fatalf("deux listes distinctes vues comme une : %v", v)
 	}
-	if _, err := JeanRule("remove", "", "rule-2", "", 0, ""); err != nil {
+	if _, err := AidrosRule("remove", "", "rule-2", "", 0, ""); err != nil {
 		t.Fatal(err)
 	}
-	if v := jeanRuleViolations(long); len(v) != 0 {
+	if v := aidrosRuleViolations(long); len(v) != 0 {
 		t.Fatal("règle retirée encore appliquée")
 	}
 }
 
 func TestAidrosFicheCorrectedAfterUse(t *testing.T) {
 	testHome(t)
-	_, _ = JeanSave("courses", "liste de courses", "ajouter en MAJUSCULES")
+	_, _ = AidrosSave("courses", "liste de courses", "ajouter en MAJUSCULES")
 	extra := []Message{{Role: "assistant", ToolCalls: []ToolCall{{Function: ToolCallFunc{Name: "jean_read", Arguments: `{"name":"Courses"}`}}}}}
-	jeanReflect.mu.Lock()
-	jeanReflect.pending, jeanReflect.corr, jeanReflect.corrMsg, jeanReflect.lastFiches = 0, 0, nil, nil
-	jeanReflect.mu.Unlock()
-	jeanReflectNoteTurn(Caps{Jean: true}, 0.7, "ajoute du lait", nil, jeanFichesRead(extra), 1)
-	jeanReflectNoteTurn(Caps{Jean: true}, 0.7, "Non, une majuscule au début seulement", nil, nil, 0)
-	jeanReflect.mu.Lock()
-	msgs := strings.Join(jeanReflect.corrMsg, "\n")
-	jeanReflect.pending, jeanReflect.corr, jeanReflect.corrMsg, jeanReflect.lastFiches = 0, 0, nil, nil
-	if jeanReflect.timer != nil {
-		jeanReflect.timer.Stop()
+	aidrosReflect.mu.Lock()
+	aidrosReflect.pending, aidrosReflect.corr, aidrosReflect.corrMsg, aidrosReflect.lastFiches = 0, 0, nil, nil
+	aidrosReflect.mu.Unlock()
+	aidrosReflectNoteTurn(Caps{Aidros: true}, 0.7, "ajoute du lait", nil, aidrosFichesRead(extra), 1)
+	aidrosReflectNoteTurn(Caps{Aidros: true}, 0.7, "Non, une majuscule au début seulement", nil, nil, 0)
+	aidrosReflect.mu.Lock()
+	msgs := strings.Join(aidrosReflect.corrMsg, "\n")
+	aidrosReflect.pending, aidrosReflect.corr, aidrosReflect.corrMsg, aidrosReflect.lastFiches = 0, 0, nil, nil
+	if aidrosReflect.timer != nil {
+		aidrosReflect.timer.Stop()
 	}
-	if jeanConsolidateTimer.t != nil {
-		jeanConsolidateTimer.t.Stop()
+	if aidrosConsolidateTimer.t != nil {
+		aidrosConsolidateTimer.t.Stop()
 	}
-	jeanReflect.mu.Unlock()
+	aidrosReflect.mu.Unlock()
 	if !strings.Contains(msgs, "fiche(s) courses") {
 		t.Fatalf("fiche suspecte non signalée : %s", msgs)
 	}
-	jeanMu.Lock()
-	u := jeanUsageLocked()
-	jeanMu.Unlock()
+	aidrosMu.Lock()
+	u := aidrosUsageLocked()
+	aidrosMu.Unlock()
 	if u["courses"] == nil || u["courses"].Corrected != 1 {
 		t.Fatalf("correction non comptée : %+v", u["courses"])
 	}
@@ -123,59 +123,59 @@ func TestAidrosReplaceSpacing(t *testing.T) {
 }
 
 func TestAidrosReflectBeforeClear(t *testing.T) {
-	jeanReflect.mu.Lock()
-	jeanReflect.pending, jeanReflect.orphan, jeanReflect.orphanN, jeanReflect.work = 3, nil, 0, 0
-	jeanReflect.mu.Unlock()
+	aidrosReflect.mu.Lock()
+	aidrosReflect.pending, aidrosReflect.orphan, aidrosReflect.orphanN, aidrosReflect.work = 3, nil, 0, 0
+	aidrosReflect.mu.Unlock()
 	old := []Message{{Role: "user", Content: "combien de vues ?"}, {Role: "assistant", Content: "7 245"}}
-	jeanReflectBeforeClear(old)
-	jeanReflect.mu.Lock()
-	n, p, kept := jeanReflect.orphanN, jeanReflect.pending, len(jeanReflect.orphan)
-	jeanReflect.timer.Stop()
-	jeanReflect.orphan, jeanReflect.orphanN = nil, 0
-	jeanReflect.mu.Unlock()
+	aidrosReflectBeforeClear(old)
+	aidrosReflect.mu.Lock()
+	n, p, kept := aidrosReflect.orphanN, aidrosReflect.pending, len(aidrosReflect.orphan)
+	aidrosReflect.timer.Stop()
+	aidrosReflect.orphan, aidrosReflect.orphanN = nil, 0
+	aidrosReflect.mu.Unlock()
 	if n != 3 || p != 0 || kept != 2 {
 		t.Fatalf("fil vidé non gardé pour révision : orphanN=%d pending=%d msgs=%d", n, p, kept)
 	}
-	if jeanWorkBrief(4) != "" || !strings.Contains(jeanWorkBrief(9), "9 tool calls") {
+	if aidrosWorkBrief(4) != "" || !strings.Contains(aidrosWorkBrief(9), "9 tool calls") {
 		t.Fatal("brief de tâche laborieuse")
 	}
 }
 
 func TestAidrosNoDuplicateFiche(t *testing.T) {
 	testHome(t)
-	_, _ = JeanSave("youtube-vues", "Quand Alice demande les vues / stats de ses vidéos YouTube (chaîne Alice Demo)", "rss puis watch")
-	_, _ = JeanSave("courses", "Quand Alice demande d'ajouter à sa liste de courses", "x")
-	_, _ = JeanSave("depenses", "Quand Alice envoie des dépenses à enregistrer", "x")
-	if _, err := JeanSave("youtube-alice-views", "Quand Alice demande ses vues, abonnés ou ses dernières vidéos sur sa chaîne YouTube Alice Demo", "y"); err == nil || !strings.Contains(err.Error(), "youtube-vues") {
+	_, _ = AidrosSave("youtube-vues", "Quand Alice demande les vues / stats de ses vidéos YouTube (chaîne Alice Demo)", "rss puis watch")
+	_, _ = AidrosSave("courses", "Quand Alice demande d'ajouter à sa liste de courses", "x")
+	_, _ = AidrosSave("depenses", "Quand Alice envoie des dépenses à enregistrer", "x")
+	if _, err := AidrosSave("youtube-alice-views", "Quand Alice demande ses vues, abonnés ou ses dernières vidéos sur sa chaîne YouTube Alice Demo", "y"); err == nil || !strings.Contains(err.Error(), "youtube-vues") {
 		t.Fatalf("doublon accepté : %v", err)
 	}
-	if _, err := JeanSave("meteo", "Quand Alice demande la météo de demain", "z"); err != nil {
+	if _, err := AidrosSave("meteo", "Quand Alice demande la météo de demain", "z"); err != nil {
 		t.Fatalf("fiche distincte refusée : %v", err)
 	}
-	if _, err := JeanSave("youtube-vues", "Quand Alice demande ses vues YouTube", "v2"); err != nil {
+	if _, err := AidrosSave("youtube-vues", "Quand Alice demande ses vues YouTube", "v2"); err != nil {
 		t.Fatalf("mise à jour sous le même nom refusée : %v", err)
 	}
 }
 
 func TestAidrosBackgroundNotes(t *testing.T) {
 	testHome(t)
-	_, _ = JeanSave("youtube-vues", "Quand Alice demande ses vues YouTube", "rss")
-	jeanQueueNotes([]string{jeanNoteFor("jean_save", "youtube-vues"), jeanNoteFor("jean_lesson", "Ne jamais scraper la page /videos")})
-	if jeanTakeNotes(true) != "" {
+	_, _ = AidrosSave("youtube-vues", "Quand Alice demande ses vues YouTube", "rss")
+	aidrosQueueNotes([]string{aidrosNoteFor("jean_save", "youtube-vues"), aidrosNoteFor("jean_lesson", "Ne jamais scraper la page /videos")})
+	if aidrosTakeNotes(true) != "" {
 		t.Fatal("contexte neuf : rien à annoncer")
 	}
-	jeanQueueNotes([]string{jeanNoteFor("jean_save", "youtube-vues")})
-	n := jeanTakeNotes(false)
+	aidrosQueueNotes([]string{aidrosNoteFor("jean_save", "youtube-vues")})
+	n := aidrosTakeNotes(false)
 	if !strings.Contains(n, "fiche youtube-vues saved (when: Quand Alice demande ses vues YouTube)") {
 		t.Fatalf("note : %q", n)
 	}
 	msg := "[Friday 2026-10-02 22:00 (Europe/Paris)] " + n + "combien de vues ?"
-	if got := jeanStripNow(msg); got != "combien de vues ?" {
+	if got := aidrosStripNow(msg); got != "combien de vues ?" {
 		t.Fatalf("strip : %q", got)
 	}
 	// Une leçon citée dans la note ne doit pas passer pour une correction de l'utilisateur.
-	jeanQueueNotes([]string{jeanNoteFor("jean_lesson", "plus jamais de tirets, je t'ai déjà dit")})
-	if k := jeanCorrectionKind("[x] " + jeanTakeNotes(false) + "salut"); k != jeanCorrNone {
+	aidrosQueueNotes([]string{aidrosNoteFor("jean_lesson", "plus jamais de tirets, je t'ai déjà dit")})
+	if k := aidrosCorrectionKind("[x] " + aidrosTakeNotes(false) + "salut"); k != aidrosCorrNone {
 		t.Fatalf("note prise pour une correction : %d", k)
 	}
 }
@@ -198,7 +198,7 @@ func TestAidrosReflectScriptWrite(t *testing.T) {
 		{"write", "ok.py", false},     // nom nu d'un script existant : pas d'écrasement
 	}
 	for _, c := range cases {
-		if got := jeanReflectScriptWrite(ctx, c.tool, map[string]any{"file": c.file}); got != c.want {
+		if got := aidrosReflectScriptWrite(ctx, c.tool, map[string]any{"file": c.file}); got != c.want {
 			t.Errorf("%s %s : %v, veut %v", c.tool, c.file, got, c.want)
 		}
 	}
@@ -220,7 +220,7 @@ func TestAidrosReflectReadFile(t *testing.T) {
 		`copy /Y "` + filepath.Join(ws, "poster.py") + `" "` + filepath.Join(aidrosScriptsDir(), "poster.py") + `"`: true,
 		`copy "` + filepath.Join(aidrosScriptsDir(), "a.py") + `" "` + filepath.Join(ws, "a.py") + `"`:              false,
 	} {
-		if got := jeanReflectReadFile(ctx, "bash", map[string]any{"command": cmd}); got != want {
+		if got := aidrosReflectReadFile(ctx, "bash", map[string]any{"command": cmd}); got != want {
 			t.Errorf("%q : %v, veut %v", cmd, got, want)
 		}
 	}

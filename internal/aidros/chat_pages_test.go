@@ -9,7 +9,7 @@ import (
 // retrouve TOUS les échanges, dans l'ordre, lot par lot, sans trou ni doublon.
 func TestChatPagesInfiniteConversation(t *testing.T) {
 	testHome(t)
-	c := &Conversation{ID: jeanConvID, Mode: "jean"}
+	c := &Conversation{ID: aidrosConvID, Mode: "jean"}
 	const total = 300
 	for i := 0; i < total; i++ {
 		c.Seq++
@@ -24,7 +24,7 @@ func TestChatPagesInfiniteConversation(t *testing.T) {
 	if live > pageKeepTurns+pageMinTurns {
 		t.Fatalf("journal vivant non borné : %d échanges", live)
 	}
-	keys := pageKeys(jeanConvID)
+	keys := pageKeys(aidrosConvID)
 	if len(keys) == 0 || live+pagedTurns(keys) != total {
 		t.Fatalf("échanges perdus : %d vivants + %d en pages ≠ %d", live, pagedTurns(keys), total)
 	}
@@ -38,7 +38,7 @@ func TestChatPagesInfiniteConversation(t *testing.T) {
 	// Remontée : on doit retrouver 279, 278, … 0 exactement.
 	before, want := cut+1, total-21
 	for before > 0 {
-		evs, more, err := c.olderEvents(jeanConvID, before, 20)
+		evs, more, err := c.olderEvents(aidrosConvID, before, 20)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,8 +62,8 @@ func TestChatPagesInfiniteConversation(t *testing.T) {
 	}
 
 	// Supprimer la conversation supprime ses pages.
-	deletePages(jeanConvID)
-	if len(pageKeys(jeanConvID)) != 0 {
+	deletePages(aidrosConvID)
+	if len(pageKeys(aidrosConvID)) != 0 {
 		t.Fatal("pages non supprimées")
 	}
 }
@@ -85,7 +85,7 @@ func TestChatPagesOnlyAidros(t *testing.T) {
 // L'export d'une conversation sans fin contient aussi les échanges rangés en pages.
 func TestChatPagesExportComplete(t *testing.T) {
 	testHome(t)
-	c := &Conversation{ID: jeanConvID, Mode: "jean"}
+	c := &Conversation{ID: aidrosConvID, Mode: "jean"}
 	for i := 0; i < 250; i++ {
 		c.Seq++
 		c.Log = append(c.Log, LogEvent{Seq: c.Seq, Delta: map[string]any{"user": fmt.Sprint(i)}})

@@ -12,7 +12,7 @@ import (
 // port. C'est la non-régression du défaut observé en usage réel le 2026-10-16 :
 // AJEAN déduisait « c'est moi » sans vérifier, et ouvrait la fenêtre sur la page
 // d'un autre logiciel — un listing de dossier laissé par l'aperçu d'un IDE.
-func TestAjeanAnswersOn(t *testing.T) {
+func TestAidrosAnswersOn(t *testing.T) {
 	testHome(t)
 
 	portDe := func(t *testing.T, h http.HandlerFunc) int {
@@ -83,14 +83,14 @@ func TestAjeanAnswersOn(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := ajeanAnswersOn(portDe(t, c.h)); got != c.want {
+			if got := aidrosAnswersOn(portDe(t, c.h)); got != c.want {
 				t.Fatalf("attendu %v, obtenu %v", c.want, got)
 			}
 		})
 	}
 
 	// Personne n'écoute : faux, et sans paniquer.
-	if ajeanAnswersOn(1) {
+	if aidrosAnswersOn(1) {
 		t.Error("un port fermé ne doit pas passer pour Aidros")
 	}
 }

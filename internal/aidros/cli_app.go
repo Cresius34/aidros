@@ -45,7 +45,7 @@ func cmdApp(args []string) error {
 		// l'utilisateur jusqu'à l'icône de la zone de notification (observé en
 		// usage réel le 2026-10-16 : un `python -m http.server` laissé par
 		// l'aperçu d'un IDE ; la fenêtre montrait un listing de dossier).
-		if ajeanAnswersOn(appPort) {
+		if aidrosAnswersOn(appPort) {
 			// Une autre instance d'Aidros sert déjà. Si sa fenêtre est ouverte, on
 			// la ramène au premier plan : en ouvrir une autre donnait deux
 			// fenêtres AJEAN côte à côte. Sinon on ouvre la sienne. Pas d'icône
@@ -115,7 +115,7 @@ func waitServerReady(url string) {
 // et lui ouvrir la fenêtre à sa place est pire que d'échouer franchement.
 //
 // /api/ping est le discriminant : il répond {"ok":true,"service":"aidros",…}.
-func ajeanAnswersOn(port int) bool {
+func aidrosAnswersOn(port int) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,

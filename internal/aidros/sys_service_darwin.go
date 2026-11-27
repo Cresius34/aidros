@@ -46,7 +46,7 @@ func launchdPlistPath(svc string) string {
 
 // launchdLogPath : sortie standard/erreur du service, sous AJEAN_HOME (accessible
 // en écriture par l'utilisateur du service après le chown de l'installation).
-func launchdLogPath() string { return filepath.Join(AjeanHome(), serviceName()+".log") }
+func launchdLogPath() string { return filepath.Join(AidrosHome(), serviceName()+".log") }
 
 // serviceAction mappe start/stop/restart/enable/disable sur launchctl. `load -w`
 // (re)active le service ET le rend persistant au boot ; `unload -w` le désactive.
@@ -157,8 +157,8 @@ func serviceIsActive() bool {
 // la fermeture de AJEAN.app, et permet de tuer tout le groupe (llama-server
 // enfant compris) d'un seul signal.
 
-func pidFilePath() string { return filepath.Join(AjeanHome(), serviceName()+".pid") }
-func logFilePath() string { return filepath.Join(AjeanHome(), serviceName()+".log") }
+func pidFilePath() string { return filepath.Join(AidrosHome(), serviceName()+".pid") }
+func logFilePath() string { return filepath.Join(AidrosHome(), serviceName()+".log") }
 
 func userSvcAction(action string) error {
 	switch action {
@@ -196,7 +196,7 @@ func userSvcStart() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(AjeanHome(), 0o755); err != nil {
+	if err := os.MkdirAll(AidrosHome(), 0o755); err != nil {
 		return err
 	}
 	logf, err := os.OpenFile(logFilePath(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
@@ -210,7 +210,7 @@ func userSvcStart() error {
 	// Même répertoire de travail que sous systemd/launchd : les chemins relatifs
 	// de config.env (MODEL=…gguf) se résolvent depuis AJEAN_HOME, pas depuis « / »
 	// que nous hérite le Finder.
-	cmd.Dir = AjeanHome()
+	cmd.Dir = AidrosHome()
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("démarrage de 'aidros serve': %w", err)

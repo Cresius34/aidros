@@ -223,7 +223,7 @@ func importPortableBackend(sourceHome, bin string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Rel(AjeanHome(), filepath.Join(targetRoot, filepath.Base(bin)))
+	return filepath.Rel(AidrosHome(), filepath.Join(targetRoot, filepath.Base(bin)))
 }
 
 func importPortableExtraArgs(sourceHome, extra string) (string, error) {
@@ -256,7 +256,7 @@ func importPortableExtraArgs(sourceHome, extra string) (string, error) {
 			args[i] = prefix + filepath.Join("models", name)
 		} else {
 			rel := filepath.Join("files", filepath.Base(source))
-			if err := copyPortableFile(source, filepath.Join(AjeanHome(), rel)); err != nil {
+			if err := copyPortableFile(source, filepath.Join(AidrosHome(), rel)); err != nil {
 				return "", err
 			}
 			args[i] = prefix + rel
@@ -277,7 +277,7 @@ func prepareParallelPreset(cfg map[string]string) (map[string]string, error) {
 		return nil, err
 	}
 	var err error
-	cfg, err = prepareParallelMemoryFiles(cfg, AjeanHome())
+	cfg, err = prepareParallelMemoryFiles(cfg, AidrosHome())
 	if err != nil {
 		return nil, err
 	}
@@ -310,12 +310,12 @@ func prepareParallelPreset(cfg map[string]string) (map[string]string, error) {
 		}
 		if err := parallelWritablePath(p); err == nil {
 			continue
-		} else if pathWithin(AjeanHome(), p) {
+		} else if pathWithin(AidrosHome(), p) {
 			return nil, fmt.Errorf("%s : %w", key, err)
 		}
 		var err error
 		if key == "BIN" {
-			next[key], err = importPortableBackend(AjeanHome(), p)
+			next[key], err = importPortableBackend(AidrosHome(), p)
 		} else {
 			next[key], err = importPortableModel(p)
 		}
@@ -332,9 +332,9 @@ func prepareParallelPreset(cfg map[string]string) (map[string]string, error) {
 				value = v
 			}
 		}
-		if filepath.IsAbs(value) && !pathWithin(AjeanHome(), value) {
+		if filepath.IsAbs(value) && !pathWithin(AidrosHome(), value) {
 			var err error
-			next["EXTRA_ARGS"], err = importPortableExtraArgs(AjeanHome(), next["EXTRA_ARGS"])
+			next["EXTRA_ARGS"], err = importPortableExtraArgs(AidrosHome(), next["EXTRA_ARGS"])
 			if err != nil {
 				return nil, fmt.Errorf("copie portable EXTRA_ARGS : %w", err)
 			}

@@ -60,16 +60,16 @@ func TestAidrosReadsProjectsReadOnly(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(scriptsDir(), "mail.py"), []byte("print('mail')"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if out := jeanProjectFile("scripts/mail.py"); !strings.Contains(out, "print('mail')") {
+	if out := aidrosProjectFile("scripts/mail.py"); !strings.Contains(out, "print('mail')") {
 		t.Fatalf("lecture du script de projet : %s", out)
 	}
-	if out := jeanProjectFile("scripts/../../etc/passwd"); !strings.HasPrefix(out, "[erreur]") {
+	if out := aidrosProjectFile("scripts/../../etc/passwd"); !strings.HasPrefix(out, "[erreur]") {
 		t.Fatalf("évasion acceptée : %s", out)
 	}
-	if out := jeanProjectFile("/etc/passwd"); !strings.HasPrefix(out, "[erreur]") {
+	if out := aidrosProjectFile("/etc/passwd"); !strings.HasPrefix(out, "[erreur]") {
 		t.Fatalf("chemin absolu accepté : %s", out)
 	}
-	if out := jeanListProjects(); !strings.Contains(out, "scripts/mail.py") {
+	if out := aidrosListProjects(); !strings.Contains(out, "scripts/mail.py") {
 		t.Fatalf("liste : %s", out)
 	}
 }
@@ -79,19 +79,19 @@ func TestAidrosReadsProjectsReadOnly(t *testing.T) {
 func TestAidrosHorsHistorique(t *testing.T) {
 	testHome(t)
 	ensureDefaultProject()
-	if err := saveArchive(&convArchive{ID: jeanConvID, Project: defaultProjectSlug, Title: "Jean", Mode: "jean"}); err != nil {
+	if err := saveArchive(&convArchive{ID: aidrosConvID, Project: defaultProjectSlug, Title: "Jean", Mode: "jean"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := saveArchive(&convArchive{ID: "c1", Project: defaultProjectSlug, Title: "autre"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range listAllArchives() {
-		if m.ID == jeanConvID {
+		if m.ID == aidrosConvID {
 			t.Fatal("Jean listé dans l'historique")
 		}
 	}
 	deleteNonFavIn(listArchives(), "")
-	if _, ok := loadArchive(jeanConvID); !ok {
+	if _, ok := loadArchive(aidrosConvID); !ok {
 		t.Fatal("« tout supprimer » a effacé la conversation de Jean")
 	}
 }
@@ -113,7 +113,7 @@ func TestSwitchProjectGardeAidros(t *testing.T) {
 	if err := conv.SwitchProject(p.Slug); err != nil {
 		t.Fatal(err)
 	}
-	if conv.currentID() != jeanConvID || activeProjectSlug() != p.Slug {
+	if conv.currentID() != aidrosConvID || activeProjectSlug() != p.Slug {
 		t.Fatalf("conv=%q projet=%q", conv.currentID(), activeProjectSlug())
 	}
 }
@@ -158,10 +158,10 @@ func TestAlignConvForMode(t *testing.T) {
 	conv.ID, conv.Mode, conv.Messages = "", "", nil
 	conv.mu.Unlock()
 	conv.NewSession() // l'autre appareil : conversation de projet
-	if err := conv.alignConvForMode("jean"); err != nil || conv.currentID() != jeanConvID {
+	if err := conv.alignConvForMode("jean"); err != nil || conv.currentID() != aidrosConvID {
 		t.Fatalf("mode Jean : conv=%q err=%v", conv.currentID(), err)
 	}
-	if err := conv.alignConvForMode("project"); err != nil || conv.currentID() == jeanConvID {
+	if err := conv.alignConvForMode("project"); err != nil || conv.currentID() == aidrosConvID {
 		t.Fatalf("mode Projet depuis Jean : conv=%q err=%v", conv.currentID(), err)
 	}
 }

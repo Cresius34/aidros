@@ -15,26 +15,26 @@ import (
 )
 
 const (
-	jeanRRFK       = 60
-	jeanExactBonus = 1.0 / jeanRRFK // un jeton exact vaut une première place
+	aidrosRRFK       = 60
+	aidrosExactBonus = 1.0 / aidrosRRFK // un jeton exact vaut une première place
 )
 
 var (
 	// jeanMeasureRe : un nombre et son unité ou son rang (20km, 10h30, 2ème) :
 	// écrit pareil par beaucoup d'entrées, il n'en distingue aucune.
 	jeanMeasureRe = regexp.MustCompile(`^\d+(?:[.,]\d+)?\p{L}{1,4}\d{0,2}$`)
-	jeanHexRe     = regexp.MustCompile(`^0[xX][0-9a-fA-F]{2,}$`)
+	aidrosHexRe   = regexp.MustCompile(`^0[xX][0-9a-fA-F]{2,}$`)
 )
 
 // jeanExactTokens : les jetons exacts de q, repliés (minuscules, sans accents).
-func jeanExactTokens(q string) []string {
+func aidrosExactTokens(q string) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, w := range strings.FieldsFunc(q, func(r rune) bool {
 		return unicode.IsSpace(r) || strings.ContainsRune("\"'`«»“”‘’()[]{}<>,;!?", r)
 	}) {
 		w = strings.TrimRight(w, ".:") // la fin d'une phrase
-		if f := foldSearch(w); jeanExactToken(w) && !seen[f] {
+		if f := foldSearch(w); aidrosExactToken(w) && !seen[f] {
 			seen[f] = true
 			out = append(out, f)
 		}
@@ -42,11 +42,11 @@ func jeanExactTokens(q string) []string {
 	return out
 }
 
-func jeanExactToken(w string) bool {
+func aidrosExactToken(w string) bool {
 	if len([]rune(w)) < 4 {
 		return false
 	}
-	if jeanHexRe.MatchString(w) {
+	if aidrosHexRe.MatchString(w) {
 		return true
 	}
 	if jeanMeasureRe.MatchString(w) {
@@ -92,11 +92,11 @@ func jeanExactHits(text string, exact []string) int {
 // jeanFuse : les entrées que keep accepte, classées par fusion des rangs
 // (reciprocal rank fusion) plus un bonus par jeton exact présent, les
 // meilleures d'abord ; à égalité, la plus récente.
-func jeanFuse(all []jeanEntry, rankings [][]int, exact []string, keep func(i, exactHits int) bool) []int {
+func aidrosFuse(all []aidrosEntry, rankings [][]int, exact []string, keep func(i, exactHits int) bool) []int {
 	score := map[int]float64{}
 	for _, r := range rankings {
 		for k, i := range r {
-			score[i] += 1 / float64(jeanRRFK+k+1)
+			score[i] += 1 / float64(aidrosRRFK+k+1)
 		}
 	}
 	hits := map[int]int{}
@@ -104,7 +104,7 @@ func jeanFuse(all []jeanEntry, rankings [][]int, exact []string, keep func(i, ex
 		for i, e := range all {
 			if n := jeanExactHits(e.Text, exact); n > 0 {
 				hits[i] = n
-				score[i] += jeanExactBonus * float64(n)
+				score[i] += aidrosExactBonus * float64(n)
 			}
 		}
 	}

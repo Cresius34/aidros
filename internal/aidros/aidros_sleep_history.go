@@ -18,9 +18,9 @@ import (
 
 const jeanSleepKeep = 14 // copies datées gardées
 
-var jeanLastSnapID string // copie prise au début du sommeil en cours
+var aidrosLastSnapID string // copie prise au début du sommeil en cours
 
-type jeanSleepMeta struct {
+type aidrosSleepMeta struct {
 	ID      string `json:"id"`
 	When    int64  `json:"when"` // epoch ms
 	Kind    string `json:"kind"` // sommeil | restauration
@@ -28,14 +28,14 @@ type jeanSleepMeta struct {
 	Summary string `json:"summary"`
 }
 
-const jeanSleepMetaFile = "meta.json"
+const aidrosSleepMetaFile = "meta.json"
 
-func jeanSleepDir(id string) string { return filepath.Join(aidrosDir(), jeanGuardDir, id) }
+func aidrosSleepDir(id string) string { return filepath.Join(aidrosDir(), aidrosGuardDir, id) }
 
 // jeanPruneSleepsLocked garde les jeanSleepKeep copies les plus récentes, et retire
 // l'ancienne copie unique (fichiers posés à plat avant cette version).
-func jeanPruneSleepsLocked() {
-	root := filepath.Join(aidrosDir(), jeanGuardDir)
+func aidrosPruneSleepsLocked() {
+	root := filepath.Join(aidrosDir(), aidrosGuardDir)
 	ents, _ := os.ReadDir(root)
 	var ids []string
 	for _, e := range ents {
@@ -53,22 +53,22 @@ func jeanPruneSleepsLocked() {
 }
 
 // jeanSleepSaveMeta note le bilan d'une copie (sommeil fini, interrompu, restauration).
-func jeanSleepSaveMeta(id, kind, status, summary string) {
+func aidrosSleepSaveMeta(id, kind, status, summary string) {
 	if id == "" {
 		return
 	}
-	b, _ := json.Marshal(jeanSleepMeta{ID: id, When: time.Now().UnixMilli(), Kind: kind, Status: status, Summary: clipRunes(summary, 1200)})
+	b, _ := json.Marshal(aidrosSleepMeta{ID: id, When: time.Now().UnixMilli(), Kind: kind, Status: status, Summary: clipRunes(summary, 1200)})
 	if out, err := encodeMemContent(b); err == nil {
-		_ = os.WriteFile(filepath.Join(jeanSleepDir(id), jeanSleepMetaFile), out, 0o600)
+		_ = os.WriteFile(filepath.Join(aidrosSleepDir(id), aidrosSleepMetaFile), out, 0o600)
 	}
 }
 
-func jeanSleepLoadMeta(id string) jeanSleepMeta {
-	m := jeanSleepMeta{ID: id, Kind: "sommeil"}
+func aidrosSleepLoadMeta(id string) aidrosSleepMeta {
+	m := aidrosSleepMeta{ID: id, Kind: "sommeil"}
 	if t, err := time.ParseInLocation("20060102-150405", id, time.Local); err == nil {
 		m.When = t.UnixMilli()
 	}
-	raw, err := os.ReadFile(filepath.Join(jeanSleepDir(id), jeanSleepMetaFile))
+	raw, err := os.ReadFile(filepath.Join(aidrosSleepDir(id), aidrosSleepMetaFile))
 	if err != nil {
 		return m
 	}
@@ -79,16 +79,16 @@ func jeanSleepLoadMeta(id string) jeanSleepMeta {
 }
 
 // jeanSleepSnap relit une copie datée.
-func jeanSleepSnap(id string) (jeanMemSnap, error) {
-	dir := jeanSleepDir(id)
+func jeanSleepSnap(id string) (aidrosMemSnap, error) {
+	dir := aidrosSleepDir(id)
 	ents, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("copie « %s » introuvable", id)
 	}
-	snap := jeanMemSnap{}
+	snap := aidrosMemSnap{}
 	for _, e := range ents {
 		n := e.Name()
-		if e.IsDir() || n == jeanSleepMetaFile {
+		if e.IsDir() || n == aidrosSleepMetaFile {
 			continue
 		}
 		raw, err := os.ReadFile(filepath.Join(dir, n))
@@ -105,24 +105,24 @@ func jeanSleepSnap(id string) (jeanMemSnap, error) {
 }
 
 // jeanCurrentSnap : la mémoire telle qu'elle est (sans prendre de copie).
-func jeanCurrentSnap() jeanMemSnap {
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	snap := jeanMemSnap{}
+func jeanCurrentSnap() aidrosMemSnap {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	snap := aidrosMemSnap{}
 	ents, _ := os.ReadDir(aidrosDir())
 	for _, e := range ents {
 		n := e.Name()
-		if e.IsDir() || !(n == jeanProfileFile || n == jeanLessonsFile || strings.HasPrefix(n, jeanFichePrefix) && strings.HasSuffix(n, ".md")) {
+		if e.IsDir() || !(n == aidrosProfileFile || n == aidrosLessonsFile || strings.HasPrefix(n, aidrosFichePrefix) && strings.HasSuffix(n, ".md")) {
 			continue
 		}
-		if s, err := jeanRead(n); err == nil {
+		if s, err := aidrosRead(n); err == nil {
 			snap[n] = s
 		}
 	}
 	return snap
 }
 
-type jeanFileChange struct {
+type aidrosFileChange struct {
 	Name    string   `json:"name"`
 	Status  string   `json:"status"` // created | removed | changed
 	Added   []string `json:"added,omitempty"`
@@ -131,7 +131,7 @@ type jeanFileChange struct {
 	NDel    int      `json:"n_del"`
 }
 
-func jeanLineSet(s string) (out []string, set map[string]bool) {
+func aidrosLineSet(s string) (out []string, set map[string]bool) {
 	set = map[string]bool{}
 	for _, l := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
 		t := strings.TrimSpace(l)
@@ -145,7 +145,7 @@ func jeanLineSet(s string) (out []string, set map[string]bool) {
 }
 
 // jeanSnapDiff : ce qui a changé entre deux états, fichier par fichier.
-func jeanSnapDiff(before, after jeanMemSnap) []jeanFileChange {
+func jeanSnapDiff(before, after aidrosMemSnap) []aidrosFileChange {
 	names := map[string]bool{}
 	for n := range before {
 		names[n] = true
@@ -153,22 +153,22 @@ func jeanSnapDiff(before, after jeanMemSnap) []jeanFileChange {
 	for n := range after {
 		names[n] = true
 	}
-	var out []jeanFileChange
+	var out []aidrosFileChange
 	for n := range names {
 		a, inA := before[n]
 		b, inB := after[n]
 		if inA && inB && a == b {
 			continue
 		}
-		c := jeanFileChange{Name: n, Status: "changed"}
+		c := aidrosFileChange{Name: n, Status: "changed"}
 		switch {
 		case !inA:
 			c.Status = "created"
 		case !inB:
 			c.Status = "removed"
 		}
-		la, sa := jeanLineSet(a)
-		lb, sb := jeanLineSet(b)
+		la, sa := aidrosLineSet(a)
+		lb, sb := aidrosLineSet(b)
 		for _, l := range lb {
 			if !sa[l] {
 				c.NAdd++
@@ -191,8 +191,8 @@ func jeanSnapDiff(before, after jeanMemSnap) []jeanFileChange {
 	return out
 }
 
-func jeanSleepIDs() []string {
-	ents, _ := os.ReadDir(filepath.Join(aidrosDir(), jeanGuardDir))
+func aidrosSleepIDs() []string {
+	ents, _ := os.ReadDir(filepath.Join(aidrosDir(), aidrosGuardDir))
 	var ids []string
 	for _, e := range ents {
 		if e.IsDir() {
@@ -210,25 +210,25 @@ func jeanSleepRestore(id string) error {
 	if err != nil {
 		return err
 	}
-	jeanReflect.mu.Lock()
-	busy := jeanReflect.cancel != nil
-	jeanReflect.mu.Unlock()
+	aidrosReflect.mu.Lock()
+	busy := aidrosReflect.cancel != nil
+	aidrosReflect.mu.Unlock()
 	if busy {
 		return fmt.Errorf("Jean est en train de réfléchir ou de dormir, réessayer dans un moment")
 	}
-	jeanSnapMemory()
-	jeanSleepSaveMeta(jeanLastSnapID, "restauration", "ok", "Copie prise avant de revenir à l'état du "+jeanSleepLoadMeta(id).whenText())
-	if err := jeanRollback(snap); err != nil {
+	aidrosSnapMemory()
+	aidrosSleepSaveMeta(aidrosLastSnapID, "restauration", "ok", "Copie prise avant de revenir à l'état du "+aidrosSleepLoadMeta(id).whenText())
+	if err := aidrosRollback(snap); err != nil {
 		return err
 	}
-	jeanMu.Lock()
-	_ = jeanAppendLocked("consolidation", "Mémoire remise telle qu'avant le sommeil du "+jeanSleepLoadMeta(id).whenText()+" (à la demande de l'utilisateur)")
-	jeanMu.Unlock()
-	jeanMemDirty.Store(true)
+	aidrosMu.Lock()
+	_ = aidrosAppendLocked("consolidation", "Mémoire remise telle qu'avant le sommeil du "+aidrosSleepLoadMeta(id).whenText()+" (à la demande de l'utilisateur)")
+	aidrosMu.Unlock()
+	aidrosMemDirty.Store(true)
 	return nil
 }
 
-func (m jeanSleepMeta) whenText() string {
+func (m aidrosSleepMeta) whenText() string {
 	return time.UnixMilli(m.When).In(loc(defaultTaskTZ())).Format("02/01 15:04")
 }
 
@@ -262,7 +262,7 @@ func handleAidrosSleeps(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 200, map[string]any{"ok": true})
 		return
 	}
-	ids := jeanSleepIDs()
+	ids := aidrosSleepIDs()
 	var list []map[string]any
 	for i := len(ids) - 1; i >= 0; i-- {
 		before, err := jeanSleepSnap(ids[i])
@@ -277,11 +277,11 @@ func handleAidrosSleeps(w http.ResponseWriter, r *http.Request) {
 		} else if after, err = jeanSleepSnap(ids[i+1]); err != nil {
 			continue
 		}
-		m := jeanSleepLoadMeta(ids[i])
+		m := aidrosSleepLoadMeta(ids[i])
 		list = append(list, map[string]any{"meta": m, "changes": jeanSnapDiff(before, after), "latest": i == len(ids)-1})
 	}
 	var arch []map[string]any
-	for _, f := range jeanArchivedFiches() {
+	for _, f := range aidrosArchivedFiches() {
 		arch = append(arch, map[string]any{"name": f.Name, "when": f.When, "size": len([]rune(f.Content))})
 	}
 	sendJSON(w, 200, map[string]any{"ok": true, "sleeps": list, "archives": arch})
@@ -290,11 +290,11 @@ func handleAidrosSleeps(w http.ResponseWriter, r *http.Request) {
 // jeanSleepSaveAfter garde l'état juste après le sommeil (sous-dossier apres/) :
 // les changements montrés sont alors ceux du sommeil seul, pas ceux de la
 // journée qui a suivi.
-func jeanSleepSaveAfter(id string) {
+func aidrosSleepSaveAfter(id string) {
 	if id == "" {
 		return
 	}
-	dir := filepath.Join(jeanSleepDir(id), "apres")
+	dir := filepath.Join(aidrosSleepDir(id), "apres")
 	if os.MkdirAll(dir, 0o755) != nil {
 		return
 	}

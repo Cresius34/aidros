@@ -51,7 +51,7 @@ const (
 // tours concurrents ne doivent pas se marcher dessus sur app.json.
 var appsMu sync.Mutex
 
-func appsDir() string { return filepath.Join(AjeanHome(), "apps") }
+func appsDir() string { return filepath.Join(AidrosHome(), "apps") }
 
 var appIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 var appScriptRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,47}\.(py|js|sh|ps1|bat|cmd)$`)

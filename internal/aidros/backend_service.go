@@ -184,7 +184,7 @@ func serveServiceCmd(cfg map[string]string, cmd string) error {
 	}
 	dir := strings.TrimSpace(cfg[svcKeyWorkdir])
 	if dir == "" {
-		dir = AjeanHome()
+		dir = AidrosHome()
 	}
 	if err := os.Chdir(dir); err != nil {
 		return fmt.Errorf("dossier de travail du service : %w", err)

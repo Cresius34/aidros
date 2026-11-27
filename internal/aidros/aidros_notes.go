@@ -18,46 +18,46 @@ import (
 	"sync"
 )
 
-const jeanNotesMax = 800
+const aidrosNotesMax = 800
 
-var jeanNotes struct {
+var aidrosNotes struct {
 	mu    sync.Mutex
 	items []string
 }
 
-func jeanQueueNotes(items []string) {
+func aidrosQueueNotes(items []string) {
 	if len(items) == 0 {
 		return
 	}
-	jeanNotes.mu.Lock()
-	defer jeanNotes.mu.Unlock()
-	jeanNotes.items = append(jeanNotes.items, items...)
-	if len(jeanNotes.items) > 20 {
-		jeanNotes.items = jeanNotes.items[len(jeanNotes.items)-20:]
+	aidrosNotes.mu.Lock()
+	defer aidrosNotes.mu.Unlock()
+	aidrosNotes.items = append(aidrosNotes.items, items...)
+	if len(aidrosNotes.items) > 20 {
+		aidrosNotes.items = aidrosNotes.items[len(aidrosNotes.items)-20:]
 	}
 }
 
 // jeanTakeNotes vide la file. fresh = contexte neuf : rien à signaler.
-func jeanTakeNotes(fresh bool) string {
-	jeanNotes.mu.Lock()
-	items := jeanNotes.items
-	jeanNotes.items = nil
-	jeanNotes.mu.Unlock()
+func aidrosTakeNotes(fresh bool) string {
+	aidrosNotes.mu.Lock()
+	items := aidrosNotes.items
+	aidrosNotes.items = nil
+	aidrosNotes.mu.Unlock()
 	if fresh || len(items) == 0 {
 		return ""
 	}
 	s := "[Memory updated in the background since your last answer (newer than your memory block): " + strings.Join(items, " · ")
-	if r := []rune(s); len(r) > jeanNotesMax {
-		s = string(r[:jeanNotesMax]) + "…"
+	if r := []rune(s); len(r) > aidrosNotesMax {
+		s = string(r[:aidrosNotesMax]) + "…"
 	}
 	return s + "]\n"
 }
 
 // jeanNoteFor : phrase courte pour une écriture d'arrière-plan réussie.
-func jeanNoteFor(tool, label string) string {
+func aidrosNoteFor(tool, label string) string {
 	switch tool {
 	case "jean_save":
-		if f := jeanFicheWhen(label); f != "" {
+		if f := aidrosFicheWhen(label); f != "" {
 			return "fiche " + normFicheName(label) + " saved (when: " + f + ")"
 		}
 		return "fiche " + normFicheName(label) + " saved"
@@ -75,10 +75,10 @@ func jeanNoteFor(tool, label string) string {
 	return ""
 }
 
-func jeanFicheWhen(name string) string {
-	jeanMu.Lock()
-	s, err := jeanRead(ficheFile(normFicheName(name)))
-	jeanMu.Unlock()
+func aidrosFicheWhen(name string) string {
+	aidrosMu.Lock()
+	s, err := aidrosRead(ficheFile(normFicheName(name)))
+	aidrosMu.Unlock()
 	if err != nil || s == "" {
 		return ""
 	}

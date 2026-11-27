@@ -44,24 +44,24 @@ const (
 	// d'avant reste à côté, sous le nom de jeanDirNomAvant, car c'est une VALEUR
 	// que chaque poste a déjà sur son disque. La paire est surveillée par
 	// TestPairesDeNomsMarque, et migrate_noms.go renomme le dossier au lancement.
-	aidrosDirName       = "_aidros"
-	jeanDirNomAvant     = "_jean"
-	jeanProfileFile     = "profile.md"
-	jeanRecallsFile     = "recalls.md"
-	jeanProfileMaxChars = 4000 // ~1000 tokens : le prix fixe du mode, à ne pas gonfler
-	jeanValueMaxChars   = 300
-	jeanNoteMaxChars    = 2000
-	jeanAutoExcerpt     = 400 // longueur gardée de chaque côté d'un échange consigné
-	jeanPromoteRecalls  = 3   // rappels (sur jeanPromoteDays jours distincts) avant de suggérer le profil
-	jeanPromoteDays     = 2
-	jeanContextPrefix   = "Jean memory"
+	aidrosDirName         = "_aidros"
+	jeanDirNomAvant       = "_jean"
+	aidrosProfileFile     = "profile.md"
+	aidrosRecallsFile     = "recalls.md"
+	aidrosProfileMaxChars = 4000 // ~1000 tokens : le prix fixe du mode, à ne pas gonfler
+	aidrosValueMaxChars   = 300
+	aidrosNoteMaxChars    = 2000
+	aidrosAutoExcerpt     = 400 // longueur gardée de chaque côté d'un échange consigné
+	aidrosPromoteRecalls  = 3   // rappels (sur jeanPromoteDays jours distincts) avant de suggérer le profil
+	jeanPromoteDays       = 2
+	aidrosContextPrefix   = "Jean memory"
 )
 
 var (
-	jeanMu     sync.Mutex
-	jeanKeyRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,47}$`)
-	jeanLineRe = regexp.MustCompile(`^- ([a-z0-9][a-z0-9._-]{0,47}): (.*)$`)
-	jeanHeadRe = regexp.MustCompile(`^## (\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?: [+-]\d{4})?) · ([a-z0-9]+)(?: · (\w+))?$`)
+	aidrosMu     sync.Mutex
+	aidrosKeyRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,47}$`)
+	aidrosLineRe = regexp.MustCompile(`^- ([a-z0-9][a-z0-9._-]{0,47}): (.*)$`)
+	aidrosHeadRe = regexp.MustCompile(`^## (\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?: [+-]\d{4})?) · ([a-z0-9]+)(?: · (\w+))?$`)
 )
 
 // aidrosDir résout le dossier de mémoire du mode.
@@ -96,7 +96,7 @@ func estDossierMode(slug string) bool {
 }
 
 // jeanRead lit un fichier du dossier Jean (déchiffré si besoin). Absent = vide.
-func jeanRead(name string) (string, error) {
+func aidrosRead(name string) (string, error) {
 	raw, err := os.ReadFile(filepath.Join(aidrosDir(), name))
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
@@ -112,7 +112,7 @@ func jeanRead(name string) (string, error) {
 }
 
 // jeanWrite écrit un fichier du dossier Jean (chiffré si la mémoire l'est).
-func jeanWrite(name, content string) error {
+func aidrosWrite(name, content string) error {
 	out, err := encodeMemContent([]byte(content))
 	if err != nil {
 		return err
@@ -120,27 +120,27 @@ func jeanWrite(name, content string) error {
 	if err := os.MkdirAll(aidrosDir(), 0o755); err != nil {
 		return err
 	}
-	if name == jeanProfileFile || name == jeanLessonsFile || strings.HasPrefix(name, jeanFichePrefix) {
-		jeanMemDirty.Store(true) // à consolider (aidros_consolidate.go)
+	if name == aidrosProfileFile || name == aidrosLessonsFile || strings.HasPrefix(name, aidrosFichePrefix) {
+		aidrosMemDirty.Store(true) // à consolider (aidros_consolidate.go)
 	}
 	return memWriteFileVerified(filepath.Join(aidrosDir(), name), out, 0o600)
 }
 
 // ---- le profil ---------------------------------------------------------------
 
-type jeanFact struct{ Key, Value string }
+type aidrosFact struct{ Key, Value string }
 
-func parseAidrosProfile(s string) []jeanFact {
-	var out []jeanFact
+func parseAidrosProfile(s string) []aidrosFact {
+	var out []aidrosFact
 	for _, l := range strings.Split(s, "\n") {
-		if m := jeanLineRe.FindStringSubmatch(strings.TrimRight(l, "\r")); m != nil {
-			out = append(out, jeanFact{m[1], m[2]})
+		if m := aidrosLineRe.FindStringSubmatch(strings.TrimRight(l, "\r")); m != nil {
+			out = append(out, aidrosFact{m[1], m[2]})
 		}
 	}
 	return out
 }
 
-func renderAidrosProfile(facts []jeanFact) string {
+func renderAidrosProfile(facts []aidrosFact) string {
 	var b strings.Builder
 	b.WriteString("# Profil Jean\n\n")
 	for _, f := range facts {
@@ -149,8 +149,8 @@ func renderAidrosProfile(facts []jeanFact) string {
 	return b.String()
 }
 
-func jeanProfile() ([]jeanFact, error) {
-	s, err := jeanRead(jeanProfileFile)
+func aidrosProfile() ([]aidrosFact, error) {
+	s, err := aidrosRead(aidrosProfileFile)
 	if err != nil {
 		return nil, err
 	}
@@ -165,24 +165,24 @@ func normAidrosKey(k string) string {
 }
 
 // JeanRemember pose ou REMPLACE un fait du profil. Refuse au-delà du budget.
-func JeanRemember(key, value string) (string, error) {
+func AidrosRemember(key, value string) (string, error) {
 	key = normAidrosKey(key)
-	if !jeanKeyRe.MatchString(key) {
+	if !aidrosKeyRe.MatchString(key) {
 		return "", fmt.Errorf("clé invalide : courte, en minuscules, ex. « famille.mere.anniversaire »")
 	}
 	value = strings.Join(strings.Fields(value), " ") // une seule ligne
 	if value == "" {
 		return "", fmt.Errorf("valeur vide (pour retirer une ligne : jean_forget)")
 	}
-	if jeanLooksSecret(value) {
+	if aidrosLooksSecret(value) {
 		return "", fmt.Errorf("refusé : le profil est relu à chaque message, aucun mot de passe, clé ni jeton dedans. Mets l'identifiant dans la fiche du service (jean_save / jean_patch) et, ici, seulement un renvoi (ex. « identifiants dans la fiche media-server »)")
 	}
-	if len([]rune(value)) > jeanValueMaxChars {
-		return "", fmt.Errorf("valeur trop longue (%d car. max) : garde l'essentiel, le détail va dans jean_note", jeanValueMaxChars)
+	if len([]rune(value)) > aidrosValueMaxChars {
+		return "", fmt.Errorf("valeur trop longue (%d car. max) : garde l'essentiel, le détail va dans jean_note", aidrosValueMaxChars)
 	}
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	facts, err := jeanProfile()
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	facts, err := aidrosProfile()
 	if err != nil {
 		return "", err
 	}
@@ -195,33 +195,33 @@ func JeanRemember(key, value string) (string, error) {
 		}
 	}
 	if !found {
-		facts = append(facts, jeanFact{key, value})
+		facts = append(facts, aidrosFact{key, value})
 	}
-	if out := renderAidrosProfile(facts); len(out) > jeanProfileMaxChars {
+	if out := renderAidrosProfile(facts); len(out) > aidrosProfileMaxChars {
 		keys := make([]string, 0, len(facts))
 		for _, f := range facts {
 			keys = append(keys, f.Key)
 		}
 		return "", fmt.Errorf("profil plein (%d car. max). Fusionne ou raccourcis une ligne existante, ou jean_forget une ligne moins utile (elle reste dans le journal). Clés : %s",
-			jeanProfileMaxChars, strings.Join(keys, ", "))
+			aidrosProfileMaxChars, strings.Join(keys, ", "))
 	}
-	if err := jeanWrite(jeanProfileFile, renderAidrosProfile(facts)); err != nil {
+	if err := aidrosWrite(aidrosProfileFile, renderAidrosProfile(facts)); err != nil {
 		return "", err
 	}
 	// L'ancienne valeur n'est pas perdue : elle part dans le journal (froid).
 	if found && replaced != value {
-		_ = jeanAppendLocked("profil", fmt.Sprintf("Profil « %s » remplacé. Avant : %s. Maintenant : %s", key, replaced, value))
+		_ = aidrosAppendLocked("profil", fmt.Sprintf("Profil « %s » remplacé. Avant : %s. Maintenant : %s", key, replaced, value))
 		return fmt.Sprintf("[ok] « %s » mis à jour (ancienne valeur archivée dans le journal)", key), nil
 	}
 	return fmt.Sprintf("[ok] « %s » retenu", key), nil
 }
 
 // jeanForgetFact retire une ligne du profil ; sa valeur est archivée dans le journal.
-func jeanForgetFact(key string) (string, error) {
+func aidrosForgetFact(key string) (string, error) {
 	key = normAidrosKey(key)
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	facts, err := jeanProfile()
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	facts, err := aidrosProfile()
 	if err != nil {
 		return "", err
 	}
@@ -230,10 +230,10 @@ func jeanForgetFact(key string) (string, error) {
 			continue
 		}
 		facts = append(facts[:i], facts[i+1:]...)
-		if err := jeanWrite(jeanProfileFile, renderAidrosProfile(facts)); err != nil {
+		if err := aidrosWrite(aidrosProfileFile, renderAidrosProfile(facts)); err != nil {
 			return "", err
 		}
-		_ = jeanAppendLocked("profil", fmt.Sprintf("Retiré du profil « %s » : %s", f.Key, f.Value))
+		_ = aidrosAppendLocked("profil", fmt.Sprintf("Retiré du profil « %s » : %s", f.Key, f.Value))
 		return fmt.Sprintf("[ok] « %s » retiré du profil (toujours retrouvable par jean_search)", key), nil
 	}
 	return "", errAidrosNoFact
@@ -242,15 +242,15 @@ func jeanForgetFact(key string) (string, error) {
 var errAidrosNoFact = errors.New("clé absente du profil")
 
 // JeanForget (outil jean_forget) : une ligne du profil, à défaut une fiche du même nom.
-func JeanForget(key string) (string, error) {
-	if out, isLesson, err := jeanForgetLesson(key); isLesson {
+func AidrosForget(key string) (string, error) {
+	if out, isLesson, err := aidrosForgetLesson(key); isLesson {
 		return out, err
 	}
-	out, err := jeanForgetFact(key)
+	out, err := aidrosForgetFact(key)
 	if !errors.Is(err, errAidrosNoFact) {
 		return out, err
 	}
-	if jeanArchiveFiche(key) == nil {
+	if aidrosArchiveFiche(key) == nil {
 		return fmt.Sprintf("[ok] fiche « %s » archivée : hors de ta liste, jean_search la retrouve et la relire la ramène", normFicheName(key)), nil
 	}
 	return "", fmt.Errorf("« %s » n'est ni une clé du profil ni une fiche", key)
@@ -259,10 +259,10 @@ func JeanForget(key string) (string, error) {
 // jeanContextMessage : le profil et la liste des fiches, injectés UNE FOIS en tête
 // de conversation (et après un compactage). Toujours renvoyé, même vide : l'IA
 // doit savoir que le profil existe pour penser à le remplir.
-func jeanContextMessage() Message {
-	facts, err := jeanProfile()
+func aidrosContextMessage() Message {
+	facts, err := aidrosProfile()
 	var b strings.Builder
-	b.WriteString(jeanContextPrefix + " — what you know about the user for sure (profile, kept short; edit with jean_remember / jean_forget). Everything else is in your journal: jean_search.\n")
+	b.WriteString(aidrosContextPrefix + " — what you know about the user for sure (profile, kept short; edit with jean_remember / jean_forget). Everything else is in your journal: jean_search.\n")
 	b.WriteString("Each user message starts with the current date and time [in brackets]: rely on it, never on an older one. Task schedules use that same time zone.\n\n")
 	switch {
 	case err != nil:
@@ -275,16 +275,16 @@ func jeanContextMessage() Message {
 		}
 	}
 	if err == nil {
-		b.WriteString(jeanLessonsBlock())
-		b.WriteString(jeanRulesBlock())
-		b.WriteString(jeanFicheIndex())
+		b.WriteString(aidrosLessonsBlock())
+		b.WriteString(aidrosRulesBlock())
+		b.WriteString(aidrosFicheIndex())
 	}
 	return Message{Role: "system", Content: strings.TrimRight(b.String(), "\n")}
 }
 
 func hasAidrosContext(msgs []Message) bool {
 	for _, m := range msgs {
-		if s, ok := m.Content.(string); ok && m.Role == "system" && strings.HasPrefix(s, jeanContextPrefix) {
+		if s, ok := m.Content.(string); ok && m.Role == "system" && strings.HasPrefix(s, aidrosContextPrefix) {
 			return true
 		}
 	}
@@ -295,32 +295,32 @@ func ensureAidrosContextFront(msgs []Message) []Message {
 	if hasAidrosContext(msgs) {
 		return msgs
 	}
-	return append([]Message{jeanContextMessage()}, msgs...)
+	return append([]Message{aidrosContextMessage()}, msgs...)
 }
 
 // ---- le journal --------------------------------------------------------------
 
-type jeanEntry struct {
+type aidrosEntry struct {
 	ID   string
 	When time.Time
 	Kind string // echange / note / profil / fiche / message
 	Text string
 }
 
-func jeanJournalFile(t time.Time) string { return "journal-" + t.Format("2006-01") + ".md" }
+func aidrosJournalFile(t time.Time) string { return "journal-" + t.Format("2006-01") + ".md" }
 
 // JeanNote ajoute une note au journal (appelée par l'outil jean_note).
-func JeanNote(text string) (string, error) {
+func AidrosNote(text string) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return "", fmt.Errorf("note vide")
 	}
-	if n := len([]rune(text)); n > jeanNoteMaxChars {
-		return "", fmt.Errorf("note trop longue (%d car., max %d) : une procédure ou un long texte à garder va dans une fiche (jean_save)", n, jeanNoteMaxChars)
+	if n := len([]rune(text)); n > aidrosNoteMaxChars {
+		return "", fmt.Errorf("note trop longue (%d car., max %d) : une procédure ou un long texte à garder va dans une fiche (jean_save)", n, aidrosNoteMaxChars)
 	}
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	if err := jeanAppendLocked("note", text); err != nil {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	if err := aidrosAppendLocked("note", text); err != nil {
 		return "", err
 	}
 	return "[ok] noté dans le journal", nil
@@ -328,11 +328,11 @@ func JeanNote(text string) (string, error) {
 
 // jeanLogExchange consigne un échange (fin de tour) : c'est ce qui permet à Jean
 // de « se souvenir de tout » sans rien coûter au modèle. Extraits bornés.
-func jeanLogExchange(user, answer string) {
+func aidrosLogExchange(user, answer string) {
 	// L'entrée est déjà datée : le préfixe « [date heure (fuseau)] » ajouté au
 	// message pour le modèle (voir jeanNow) ferait doublon.
-	user = jeanCleanUserText(user) // ni la date, ni la note d'arrière-plan, ni celle des pièces jointes
-	user, answer = clipRunes(strings.TrimSpace(user), jeanAutoExcerpt), clipRunes(strings.TrimSpace(answer), jeanAutoExcerpt)
+	user = aidrosCleanUserText(user) // ni la date, ni la note d'arrière-plan, ni celle des pièces jointes
+	user, answer = clipRunes(strings.TrimSpace(user), aidrosAutoExcerpt), clipRunes(strings.TrimSpace(answer), aidrosAutoExcerpt)
 	if user == "" {
 		return
 	}
@@ -340,9 +340,9 @@ func jeanLogExchange(user, answer string) {
 	if answer != "" {
 		text += "\nJean : " + answer
 	}
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	if err := jeanAppendLocked("echange", text); err != nil {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	if err := aidrosAppendLocked("echange", text); err != nil {
 		fmt.Fprintf(os.Stderr, "[jean] journal non écrit : %v\n", err)
 	}
 }
@@ -355,10 +355,10 @@ func clipRunes(s string, n int) string {
 	return string(r[:n]) + "…"
 }
 
-func jeanAppendLocked(kind, text string) error {
+func aidrosAppendLocked(kind, text string) error {
 	now := time.Now()
-	name := jeanJournalFile(now)
-	cur, err := jeanRead(name)
+	name := aidrosJournalFile(now)
+	cur, err := aidrosRead(name)
 	if err != nil {
 		return err
 	}
@@ -369,16 +369,16 @@ func jeanAppendLocked(kind, text string) error {
 	// Heure de l'utilisateur, décalage explicite : sans lui l'heure du serveur
 	// (UTC) passait pour l'heure française (« vers 13h30 » au lieu de 15h30).
 	cur += "\n## " + now.In(loc(defaultTaskTZ())).Format("2006-01-02 15:04 -0700") + " · " + id + " · " + kind + "\n" + text + "\n"
-	if err := jeanWrite(name, cur); err != nil {
+	if err := aidrosWrite(name, cur); err != nil {
 		return err
 	}
-	jeanEmbedKick() // la nouvelle entrée sera indexée par le sens, en fond
+	aidrosEmbedKick() // la nouvelle entrée sera indexée par le sens, en fond
 	return nil
 }
 
-func parseAidrosJournal(s string) []jeanEntry {
-	var out []jeanEntry
-	var cur *jeanEntry
+func parseAidrosJournal(s string) []aidrosEntry {
+	var out []aidrosEntry
+	var cur *aidrosEntry
 	var body []string
 	flush := func() {
 		if cur != nil {
@@ -388,14 +388,14 @@ func parseAidrosJournal(s string) []jeanEntry {
 	}
 	for _, l := range strings.Split(s, "\n") {
 		l = strings.TrimRight(l, "\r")
-		if m := jeanHeadRe.FindStringSubmatch(l); m != nil {
+		if m := aidrosHeadRe.FindStringSubmatch(l); m != nil {
 			flush()
 			// Anciennes entrées sans décalage : écrites à l'heure du serveur.
 			t, err := time.Parse("2006-01-02 15:04 -0700", m[1])
 			if err != nil {
 				t, _ = time.ParseInLocation("2006-01-02 15:04", m[1], time.Local)
 			}
-			cur, body = &jeanEntry{ID: m[2], When: t, Kind: m[3]}, nil
+			cur, body = &aidrosEntry{ID: m[2], When: t, Kind: m[3]}, nil
 			continue
 		}
 		if cur != nil {
@@ -406,9 +406,9 @@ func parseAidrosJournal(s string) []jeanEntry {
 	return out
 }
 
-func jeanJournalAll() []jeanEntry {
+func aidrosJournalAll() []aidrosEntry {
 	ents, _ := os.ReadDir(aidrosDir())
-	var out []jeanEntry
+	var out []aidrosEntry
 	for _, e := range ents {
 		n := e.Name()
 		if e.IsDir() || !strings.HasPrefix(n, "journal-") || !strings.HasSuffix(n, ".md") {
@@ -418,18 +418,18 @@ func jeanJournalAll() []jeanEntry {
 		if err != nil {
 			continue
 		}
-		jeanJournalCacheMu.Lock()
-		c, ok := jeanJournalCache[filepath.Join(aidrosDir(), n)]
-		jeanJournalCacheMu.Unlock()
+		aidrosJournalCacheMu.Lock()
+		c, ok := aidrosJournalCache[filepath.Join(aidrosDir(), n)]
+		aidrosJournalCacheMu.Unlock()
 		if !ok || !c.mod.Equal(info.ModTime()) || c.size != info.Size() {
-			s, err := jeanRead(n)
+			s, err := aidrosRead(n)
 			if err != nil {
 				continue // mois chiffré et mémoire verrouillée : ignoré
 			}
-			c = jeanJournalMonth{info.ModTime(), info.Size(), parseAidrosJournal(s)}
-			jeanJournalCacheMu.Lock()
-			jeanJournalCache[filepath.Join(aidrosDir(), n)] = c
-			jeanJournalCacheMu.Unlock()
+			c = aidrosJournalMonth{info.ModTime(), info.Size(), parseAidrosJournal(s)}
+			aidrosJournalCacheMu.Lock()
+			aidrosJournalCache[filepath.Join(aidrosDir(), n)] = c
+			aidrosJournalCacheMu.Unlock()
 		}
 		out = append(out, c.ents...)
 	}
@@ -439,15 +439,15 @@ func jeanJournalAll() []jeanEntry {
 // Cache des mois du journal déjà lus : seul le mois en cours change, les autres
 // ne sont déchiffrés et analysés qu'une fois par démarrage. Sans lui, chaque
 // recherche relisait toutes les années de journal (lent au bout de quelques ans).
-type jeanJournalMonth struct {
+type aidrosJournalMonth struct {
 	mod  time.Time
 	size int64
-	ents []jeanEntry
+	ents []aidrosEntry
 }
 
 var (
-	jeanJournalCacheMu sync.Mutex
-	jeanJournalCache   = map[string]jeanJournalMonth{}
+	aidrosJournalCacheMu sync.Mutex
+	aidrosJournalCache   = map[string]aidrosJournalMonth{}
 )
 
 // jeanRecall : compteur de rappels d'une note (nombre + jours distincts).
@@ -460,7 +460,7 @@ type jeanRecall struct {
 // termes : couverture des termes d'abord, puis rareté (IDF) et fréquence, une
 // note pesant plus qu'un échange, la fraîcheur en simple départage. Renvoie les
 // indices dans all, du meilleur au moins bon.
-func jeanKeywordRank(terms []string, all []jeanEntry, now time.Time) []int {
+func jeanKeywordRank(terms []string, all []aidrosEntry, now time.Time) []int {
 	hays := make([]string, len(all))
 	df := map[string]int{}
 	for i, e := range all {
@@ -528,7 +528,7 @@ var jeanStopWords = func() map[string]bool {
 
 // jeanSearchTerms : les termes utiles d'une requête (minuscules, sans accents,
 // sans ponctuation ni mots vides, 3 lettres au moins).
-func jeanSearchTerms(query string) []string {
+func aidrosSearchTerms(query string) []string {
 	var out []string
 	for _, t := range uniqueTerms(foldSearch(query)) {
 		t = strings.TrimFunc(t, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
@@ -542,39 +542,39 @@ func jeanSearchTerms(query string) []string {
 // jeanSemanticFloor : sous cette similarité, un résultat du sens n'a rien à voir
 // avec la requête (mesuré : 0,21 à 0,35 pour des questions sans réponse dans le
 // journal, 0,30 au minimum pour un vrai souvenir ; on ne coupe que le net bruit).
-const jeanSemanticFloor = 0.25
+const aidrosSemanticFloor = 0.25
 
 // JeanSearch cherche dans le journal. Par le SENS quand c'est possible (voir
 // aidros_embed.go : mesuré 92 % de souvenirs retrouvés dans les 5 premiers contre
 // 43 % par mots, sur des questions reformulées) ; sinon par mots (couverture des
 // termes puis rareté, fraîcheur en départage). Chaque note renvoyée voit son
 // compteur de rappels augmenter.
-func JeanSearch(query string, limit int) string {
+func AidrosSearch(query string, limit int) string {
 	if limit <= 0 || limit > 15 {
 		limit = 6
 	}
 	if strings.TrimSpace(query) == "" {
 		return "[erreur] requête vide"
 	}
-	terms := jeanSearchTerms(query)
+	terms := aidrosSearchTerms(query)
 	if len(terms) == 0 {
 		terms = uniqueTerms(foldSearch(query)) // que des mots courts : on les garde
 	}
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	all := jeanJournalAll()
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	all := aidrosJournalAll()
 	now := time.Now()
-	type hit struct{ e jeanEntry }
+	type hit struct{ e aidrosEntry }
 	var hits []hit
 	// Un code d'erreur, un nom de fichier, une adresse : seule une
 	// correspondance exacte les retrouve, le sens les confond (aidros_exact.go).
-	exact := jeanExactTokens(query)
+	exact := aidrosExactTokens(query)
 	var order []int
-	q := jeanQueryVec(query)
-	if sem, cos := jeanSemanticRank(q, all); sem != nil {
+	q := aidrosQueryVec(query)
+	if sem, cos := aidrosSemanticRank(q, all); sem != nil {
 		var near []int
 		for _, i := range sem {
-			if cos[i] < jeanSemanticFloor {
+			if cos[i] < aidrosSemanticFloor {
 				break
 			}
 			near = append(near, i)
@@ -583,16 +583,16 @@ func JeanSearch(query string, limit int) string {
 		for _, i := range near {
 			in[i] = true
 		}
-		order = jeanFuse(all, [][]int{near}, exact, func(i, n int) bool { return in[i] || n > 0 })
+		order = aidrosFuse(all, [][]int{near}, exact, func(i, n int) bool { return in[i] || n > 0 })
 	} else {
-		order = jeanFuse(all, [][]int{jeanKeywordRank(terms, all, now)}, exact, func(int, int) bool { return true })
+		order = aidrosFuse(all, [][]int{jeanKeywordRank(terms, all, now)}, exact, func(int, int) bool { return true })
 	}
 	for _, i := range order {
 		hits = append(hits, hit{all[i]})
 	}
-	fiches := jeanFicheHits(terms)
+	fiches := aidrosFicheHits(terms)
 	// Les fichiers de son dossier qui en parlent (aidros_files.go), par le sens.
-	files := jeanFileHits(q, jeanSemanticFloor, 1, 4)
+	files := aidrosFileHits(q, aidrosSemanticFloor, 1, 4)
 	if len(hits) == 0 && len(fiches) == 0 && len(files) == 0 {
 		return "[aucun résultat] (essaie d'autres mots, un synonyme, ou un seul mot-clé)"
 	}
@@ -600,7 +600,7 @@ func JeanSearch(query string, limit int) string {
 		hits = hits[:limit]
 	}
 	recalls := map[string]*jeanRecall{}
-	if s, err := jeanRead(jeanRecallsFile); err == nil && s != "" {
+	if s, err := aidrosRead(aidrosRecallsFile); err == nil && s != "" {
 		_ = json.Unmarshal([]byte(s), &recalls)
 	}
 	today := now.Format("2006-01-02")
@@ -610,7 +610,7 @@ func JeanSearch(query string, limit int) string {
 	for _, f := range fiches {
 		b.WriteString(f + "\n")
 	}
-	b.WriteString(jeanFormatFileHits(files, 600))
+	b.WriteString(aidrosFormatFileHits(files, 600))
 	for _, h := range hits {
 		r := recalls[h.e.ID]
 		if r == nil {
@@ -625,12 +625,12 @@ func JeanSearch(query string, limit int) string {
 			}
 		}
 		fmt.Fprintf(&b, "- [%s · %s] %s\n", h.e.When.In(userLoc).Format("2006-01-02 15:04"), h.e.Kind, clipRunes(h.e.Text, 600))
-		if h.e.Kind != "profil" && r.N >= jeanPromoteRecalls && len(r.Days) >= jeanPromoteDays {
+		if h.e.Kind != "profil" && r.N >= aidrosPromoteRecalls && len(r.Days) >= jeanPromoteDays {
 			fmt.Fprintf(&b, "  (recalled %d times on %d days: if it's a lasting fact, put it in the profile with jean_remember)\n", r.N, len(r.Days))
 		}
 	}
 	if raw, err := json.Marshal(recalls); err == nil {
-		_ = jeanWrite(jeanRecallsFile, string(raw))
+		_ = aidrosWrite(aidrosRecallsFile, string(raw))
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
@@ -638,7 +638,7 @@ func JeanSearch(query string, limit int) string {
 // ---- outils exposés au modèle (mode Jean) ------------------------------------
 
 // Schémas volontairement minuscules : un petit modèle local les lit à chaque tour.
-func jeanTools() []Tool {
+func aidrosTools() []Tool {
 	obj := func(props map[string]any, req ...string) map[string]any {
 		o := map[string]any{"type": "object", "properties": props}
 		// Pas de « required: null » : les API OpenAI strictes (DeepSeek…) le
@@ -673,11 +673,11 @@ func jeanTools() []Tool {
 			obj(map[string]any{"name": str("Fiche name"), "old": str("Exact passage to replace"), "new": str("Replacement (empty = delete)")}, "name", "old", "new")),
 		mk("jean_note", "Write a note in your journal: details or events to find later (not changing lists, those live in a fiche).",
 			obj(map[string]any{"text": str("The note")}, "text")),
-	}, jeanProjectTools()...)
+	}, aidrosProjectTools()...)
 }
 
 // jeanToolCall exécute un outil jean_*. ok=false si le nom n'en est pas un.
-func jeanToolCall(name string, args map[string]any) (result string, ok bool) {
+func aidrosToolCall(name string, args map[string]any) (result string, ok bool) {
 	s := func(k string) string { v, _ := args[k].(string); return v }
 	// Nom de fiche : « name », ou « fiche » (le paramètre de lesson porte ce nom
 	// dans l'outil jean regroupé, et le modèle le prenait pour patch ou read).
@@ -694,45 +694,45 @@ func jeanToolCall(name string, args map[string]any) (result string, ok bool) {
 		if v, ok := args["limit"].(float64); ok {
 			lim = int(v)
 		}
-		return JeanSearch(s("query"), lim), true
+		return AidrosSearch(s("query"), lim), true
 	case "jean_remember":
-		result, err = JeanRemember(s("key"), s("value"))
+		result, err = AidrosRemember(s("key"), s("value"))
 	case "jean_forget":
-		result, err = JeanForget(s("key"))
+		result, err = AidrosForget(s("key"))
 	case "jean_note":
-		result, err = JeanNote(s("text"))
+		result, err = AidrosNote(s("text"))
 	case "jean_save":
 		if fiche() == "" {
 			return "[erreur] paramètre name manquant (nom de la fiche)", true
 		}
-		result, err = JeanSave(fiche(), s("when"), s("content"))
+		result, err = AidrosSave(fiche(), s("when"), s("content"))
 	case "jean_rule":
 		mx := 0
 		if v, ok := args["max"].(float64); ok {
 			mx = int(v)
 		}
-		result, err = JeanRule(s("action"), s("kind"), s("from"), s("to"), mx, s("why"))
+		result, err = AidrosRule(s("action"), s("kind"), s("from"), s("to"), mx, s("why"))
 	case "jean_read":
 		if fiche() == "" {
 			return "[erreur] paramètre name manquant (nom de la fiche)", true
 		}
 		if silent, _ := args["_silent"].(bool); silent {
-			result, err = jeanReadSilent(fiche())
+			result, err = aidrosReadSilent(fiche())
 		} else {
 			result, err = JeanRead(fiche())
 		}
 	case "jean_lesson":
-		result, err = JeanLesson(s("text"), s("fiche"))
+		result, err = AidrosLesson(s("text"), s("fiche"))
 	case "jean_merge":
-		result, err = JeanMerge(s("from"), s("into"))
+		result, err = AidrosMerge(s("from"), s("into"))
 	case "jean_patch":
 		if fiche() == "" {
 			return "[erreur] paramètre name manquant (nom de la fiche à modifier)", true
 		}
-		result, err = JeanPatch(fiche(), s("old"), s("new"))
+		result, err = AidrosPatch(fiche(), s("old"), s("new"))
 	default:
 		if isAidrosProjectTool(name) {
-			return jeanProjectToolCall(name, args), true
+			return aidrosProjectToolCall(name, args), true
 		}
 		return "", false
 	}
@@ -743,7 +743,7 @@ func jeanToolCall(name string, args map[string]any) (result string, ok bool) {
 }
 
 // jeanToolLabel : libellé affiché dans la bulle d'outil.
-func jeanToolLabel(name string, args map[string]any) string {
+func aidrosToolLabel(name string, args map[string]any) string {
 	for _, k := range []string{"path", "page", "project", "query", "key", "name", "fiche", "text", "from", "kind"} {
 		if v, ok := args[k].(string); ok && v != "" {
 			return clipRunes(v, 80)
@@ -754,7 +754,7 @@ func jeanToolLabel(name string, args map[string]any) string {
 
 // jeanPromptSection : consignes du mode Jean, ajoutées au préambule système.
 // Courtes à dessein (voir baseSystemPrompt) : un petit modèle doit les suivre.
-func jeanPromptSection() string {
+func aidrosPromptSection() string {
 	return "\nYou are the user's personal assistant and you remember everything.\n" +
 		"Memory (the \"Jean memory\" block is always in front of you):\n" +
 		"- Profile: lasting facts about the user (name, family, dates, preferences, habits, places, projects). Save each new one at once with jean_remember, without asking. Only what they said or confirmed: never your guess, a nickname you assumed, or a secret (passwords, keys, tokens live in the fiche of the service, the profile at most points to it).\n" +
@@ -813,7 +813,7 @@ func lastUserText(msgs []Message) string {
 // navigateur, voir defaultTaskTZ), pas celui du serveur. Préfixées à chaque message
 // en mode Jean : dans un fil sans fin, une heure donnée une seule fois au début
 // devient fausse, et une heure UTC décalait les rappels de deux heures.
-func jeanNow() string {
+func aidrosNow() string {
 	tz := defaultTaskTZ()
 	now := time.Now().In(loc(tz))
 	return now.Format("Monday 2006-01-02 15:04") + " (" + tzLabel(tz) + ")"

@@ -118,7 +118,7 @@ func TestParallelImportPresetsAndSharedFilesReadOnly(t *testing.T) {
 	if b, _ := os.ReadFile(path); string(b) != original {
 		t.Fatal("source modifiée")
 	}
-	for source, target := range map[string]string{model: filepath.Join(modelsDir(), "Swift.gguf"), bin: filepath.Join(AjeanHome(), cfg["BIN"])} {
+	for source, target := range map[string]string{model: filepath.Join(modelsDir(), "Swift.gguf"), bin: filepath.Join(AidrosHome(), cfg["BIN"])} {
 		equal, err := portableFilesEqual(source, target)
 		if err != nil || !equal {
 			t.Fatalf("copie portable différente : %s %v", target, err)
@@ -298,7 +298,7 @@ func TestParallelNativePresetSaveCopiesExternalModel(t *testing.T) {
 	if cfg["MODEL"] != "Swift.gguf" || cfg["MMPROJ"] != "vision.gguf" || filepath.IsAbs(cfg["BIN"]) || strings.Contains(raw, source) {
 		t.Fatalf("preset dépendant de la source : %s", raw)
 	}
-	for from, to := range map[string]string{model: filepath.Join(modelsDir(), "Swift.gguf"), projector: filepath.Join(modelsDir(), "vision.gguf"), template: filepath.Join(AjeanHome(), "files", "template.jinja")} {
+	for from, to := range map[string]string{model: filepath.Join(modelsDir(), "Swift.gguf"), projector: filepath.Join(modelsDir(), "vision.gguf"), template: filepath.Join(AidrosHome(), "files", "template.jinja")} {
 		if equal, err := portableFilesEqual(from, to); err != nil || !equal {
 			t.Fatalf("copie incorrecte : %s : %v", to, err)
 		}

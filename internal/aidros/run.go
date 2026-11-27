@@ -288,7 +288,7 @@ const (
 // Précédence : $AIDROS_HOME → $AJEAN_HOME → /etc/default/aidros → /etc/default/ajean
 // (unix) → défaut plateforme. Les deux noms à chaque étage : un poste d'avant ne porte
 // que ceux-là, et rien ne le préviendrait qu'il vient de perdre sa racine.
-func AjeanHome() string {
+func AidrosHome() string {
 	if h := os.Getenv(aidrosHomeEnv); h != "" {
 		return h
 	}
@@ -298,7 +298,7 @@ func AjeanHome() string {
 	if h := readEtcDefault(); h != "" {
 		return h
 	}
-	return defaultAjeanHome()
+	return defaultAidrosHome()
 }
 
 // readEtcDefault lit la racine des données dans /etc/default/aidros, puis dans
@@ -343,21 +343,21 @@ func lireDefautSous(chemin string) string {
 // Arborescence de $AJEAN_HOME. Elle tient en six dossiers, et rien d'autre :
 // tout le reste (config, préférences, conversation, clés, drapeaux) vit dans la
 // base bddtchat.db — voir store.go.
-func backendsDir() string { return filepath.Join(AjeanHome(), "backends") }
-func binDir() string      { return filepath.Join(AjeanHome(), "bin") }
-func presetsDir() string  { return filepath.Join(AjeanHome(), "presets") }
+func backendsDir() string { return filepath.Join(AidrosHome(), "backends") }
+func binDir() string      { return filepath.Join(AidrosHome(), "bin") }
+func presetsDir() string  { return filepath.Join(AidrosHome(), "presets") }
 
 // memoryDir est le dossier mémoire du projet ACTIF (memory/<slug>). Tout le code
 // mémoire passe par ici : il hérite du cloisonnement par projet sans le savoir.
 func memoryDir() string    { return projectMemoryDir(activeProjectSlug()) }
-func modelsDir() string    { return filepath.Join(AjeanHome(), "models") }
-func workspaceDir() string { return filepath.Join(AjeanHome(), "workspace") }
+func modelsDir() string    { return filepath.Join(AidrosHome(), "models") }
+func workspaceDir() string { return filepath.Join(AidrosHome(), "workspace") }
 
 // scriptsDir est le dossier des scripts de l'agent : à côté de memory/presets,
 // HORS du workspace. Le workspace est un bac à sable jetable (clones, tests) qu'un
 // nettoyage peut raser ; les scripts qu'on veut CONSERVER vivent ici, protégés par
 // guardDestructive (voir chat_scripts.go) contre toute suppression récursive.
-func scriptsDir() string { return filepath.Join(AjeanHome(), "scripts") }
+func scriptsDir() string { return filepath.Join(AidrosHome(), "scripts") }
 
 // serviceName est le nom de l'unité qui exécute llama-server. Son pendant est
 // aidrosUnitName (« aidros-ui », « ajean-ui » avant la campagne du 26/11), qui
@@ -414,10 +414,10 @@ const (
 // si elle échoue (journal tenu ouvert par une instance qui tourne, droits), la
 // lecture retombe sur l'ancien et l'application démarre.
 func journalMoteurSous(nouveau, avant string) (ecrire, lire string) {
-	ecrire = filepath.Join(AjeanHome(), nouveau)
+	ecrire = filepath.Join(AidrosHome(), nouveau)
 	lire = ecrire
 	if !isFile(lire) {
-		if a := filepath.Join(AjeanHome(), avant); isFile(a) {
+		if a := filepath.Join(AidrosHome(), avant); isFile(a) {
 			lire = a
 		}
 	}
@@ -432,8 +432,8 @@ func journalMoteurSous(nouveau, avant string) (ecrire, lire string) {
 // effacé un fichier de côté.
 func journalMoteurDesDeuxNoms(nouveau, avant string) []string {
 	return []string{
-		filepath.Join(AjeanHome(), nouveau),
-		filepath.Join(AjeanHome(), avant),
+		filepath.Join(AidrosHome(), nouveau),
+		filepath.Join(AidrosHome(), avant),
 	}
 }
 

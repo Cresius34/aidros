@@ -54,7 +54,7 @@ const (
 // projectsRoot est le dossier racine de la mémoire, qui contient un sous-dossier
 // par projet (memory/<slug>/...). C'est l'ancien dossier `memory` plat, promu en
 // racine de projets.
-func projectsRoot() string { return filepath.Join(AjeanHome(), "memory") }
+func projectsRoot() string { return filepath.Join(AidrosHome(), "memory") }
 
 // projectMemoryDir renvoie le dossier mémoire d'un projet donné (par slug).
 func projectMemoryDir(slug string) string {
@@ -474,7 +474,7 @@ func ensureDefaultProject() {
 				// Le keyvault mémoire devient GLOBAL (AJEAN_HOME/.keyvault) : la DEK est
 				// unique pour tous les projets.
 				if name == ".keyvault" {
-					dst := filepath.Join(AjeanHome(), ".keyvault")
+					dst := filepath.Join(AidrosHome(), ".keyvault")
 					if _, err := os.Stat(dst); os.IsNotExist(err) {
 						_ = os.Rename(src, dst)
 					}

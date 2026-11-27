@@ -70,7 +70,7 @@ type migrationNoms struct {
 // LockFileEx) et ne crée aucun fichier de côté — mesuré aussi sur le disque :
 // seul bddtchat.db existe à la racine du home.
 func migrationsNomsMarque() []migrationNoms {
-	home := AjeanHome()
+	home := AidrosHome()
 	m := []migrationNoms{
 		// La base d'abord : dbPath préfère déjà le nouveau nom, donc le renommage
 		// ne fait que rapprocher ce que la lecture admettait.
@@ -146,7 +146,7 @@ func migrationsNomsMarque() []migrationNoms {
 // et, s'il y en a, la première erreur : le compte-rendu se affiche, l'application
 // démarre quand même.
 func migrateNomsMarque() (int, error) {
-	marker := filepath.Join(AjeanHome(), marqueurNomsMarque)
+	marker := filepath.Join(AidrosHome(), marqueurNomsMarque)
 	// Le marqueur est écrit AVANT le premier geste et retiré à la fin : reste-t-il
 	// en place qu'il raconte une migration coupée (coupure, arrêt brutal). Le geste
 	// se rejoue alors, sans danger : une source absente ne se renomme pas.

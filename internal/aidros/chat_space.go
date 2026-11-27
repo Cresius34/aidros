@@ -18,18 +18,18 @@ import (
 	"strings"
 )
 
-type jeanSpaceKey struct{}
+type aidrosSpaceKey struct{}
 
 // withAidrosSpace marque le contexte comme appartenant au mode Jean.
 func withAidrosSpace(ctx context.Context) context.Context {
-	return context.WithValue(ctx, jeanSpaceKey{}, true)
+	return context.WithValue(ctx, aidrosSpaceKey{}, true)
 }
 
 func isAidrosSpace(ctx context.Context) bool {
 	if ctx == nil {
 		return false
 	}
-	v, _ := ctx.Value(jeanSpaceKey{}).(bool)
+	v, _ := ctx.Value(aidrosSpaceKey{}).(bool)
 	return v
 }
 
@@ -91,9 +91,9 @@ const (
 // nom d'aujourd'hui gagne s'il existe, sinon celui d'hier : un poste qui n'a
 // pas encore basculé doit retrouver ses scripts, pas repartir d'un dossier vide.
 func aidrosScriptsDir() string {
-	nouveau := filepath.Join(AjeanHome(), aidrosScriptsNom)
+	nouveau := filepath.Join(AidrosHome(), aidrosScriptsNom)
 	if !isDir(nouveau) {
-		if ancien := filepath.Join(AjeanHome(), jeanScriptsNomAvant); isDir(ancien) {
+		if ancien := filepath.Join(AidrosHome(), jeanScriptsNomAvant); isDir(ancien) {
 			return ancien
 		}
 	}

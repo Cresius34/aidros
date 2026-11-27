@@ -28,8 +28,8 @@ func TestHomeAdmetLesDeuxNoms(t *testing.T) {
 	// chaque chemin relatif à la racine du disque.
 	t.Setenv(aidrosHomeEnv, "")
 	t.Setenv(ajeanHomeAvant, "")
-	if h := AjeanHome(); h == "" || h != defaultAjeanHome() {
-		t.Errorf("ni AIDROS_HOME ni AJEAN_HOME : AjeanHome() rend %q, veut le défaut %q", h, defaultAjeanHome())
+	if h := AidrosHome(); h == "" || h != defaultAidrosHome() {
+		t.Errorf("ni AIDROS_HOME ni AJEAN_HOME : AjeanHome() rend %q, veut le défaut %q", h, defaultAidrosHome())
 	}
 
 	noveux := t.TempDir()
@@ -39,12 +39,12 @@ func TestHomeAdmetLesDeuxNoms(t *testing.T) {
 	// celui d'hier et ne doit surtout pas retomber sur un défaut.
 	t.Setenv(aidrosHomeEnv, noveux)
 	t.Setenv(ajeanHomeAvant, "")
-	if h := AjeanHome(); h != noveux {
+	if h := AidrosHome(); h != noveux {
 		t.Errorf("%s posé seul : AjeanHome() rend %q", aidrosHomeEnv, h)
 	}
 	t.Setenv(aidrosHomeEnv, "")
 	t.Setenv(ajeanHomeAvant, ancien)
-	if h := AjeanHome(); h != ancien {
+	if h := AidrosHome(); h != ancien {
 		t.Errorf("%s posé seul (le poste d'avant) : AjeanHome() rend %q, veut %q — la racine "+
 			"de sa mémoire serait perdue sans un mot", ajeanHomeAvant, h, ancien)
 	}
@@ -56,7 +56,7 @@ func TestHomeAdmetLesDeuxNoms(t *testing.T) {
 	// donc réel chez l'humain — un t.Skipf ici aurait rendu un vert qui ne prouve rien.
 	t.Setenv(aidrosHomeEnv, noveux)
 	t.Setenv(ajeanHomeAvant, ancien)
-	if h := AjeanHome(); h != noveux {
+	if h := AidrosHome(); h != noveux {
 		t.Errorf("les deux posés : AjeanHome() rend %q, veut le nom neuf %q", h, noveux)
 	}
 }

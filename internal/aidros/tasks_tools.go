@@ -265,7 +265,7 @@ func toolTaskCreate(args map[string]any) string {
 		// Rattache la tâche à son espace (projet actif, ou Jean) : l'IA ne crée,
 		// ne voit et ne pilote que les tâches de cet espace.
 		Project: taskScope(args),
-		Jean:    taskScope(args) == aidrosTaskSlug,
+		Aidros:  taskScope(args) == aidrosTaskSlug,
 	}
 	t.NextRun = computeNextRun(schedule, tz, time.Now())
 	if err := saveTask(t); err != nil {

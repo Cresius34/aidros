@@ -103,7 +103,7 @@ func resetConvEmpty(mode string) {
 	conv.epoch++
 	conv.ID, conv.Mode = newSessionID(), ""
 	if mode == "jean" {
-		conv.ID, conv.Mode = jeanConvID, "jean"
+		conv.ID, conv.Mode = aidrosConvID, "jean"
 	}
 }
 

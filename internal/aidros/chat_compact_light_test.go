@@ -25,13 +25,13 @@ func TestLightenMessages(t *testing.T) {
 	big := "DEBUT " + strings.Repeat("ligne de page web lue. ", 300) + " FIN"
 	msgs := []Message{
 		{Role: "system", Content: "sys"},
-		{Role: "user", Content: "cherche la doc" + jeanRecallMark + ". Follow the fiche…]\nFiche x"},
+		{Role: "user", Content: "cherche la doc" + aidrosRecallMark + ". Follow the fiche…]\nFiche x"},
 		{Role: "assistant", ToolCalls: []ToolCall{{ID: "c1", Type: "function", Function: ToolCallFunc{Name: "web_read"}}}},
 		{Role: "tool", ToolCallID: "c1", Content: big},
 		{Role: "assistant", Content: "voilà"},
 		{Role: "user", Content: "et ensuite ?"},
 		{Role: "assistant", Content: "ensuite"},
-		{Role: "user", Content: "dernier" + jeanRecallMark + ". x]\nFiche y"},
+		{Role: "user", Content: "dernier" + aidrosRecallMark + ". x]\nFiche y"},
 		{Role: "tool", ToolCallID: "c2", Content: big},
 	}
 	out, changed := lightenMessages(msgs, Caps{Agent: true})

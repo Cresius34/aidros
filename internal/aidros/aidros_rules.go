@@ -27,8 +27,8 @@ import (
 )
 
 const (
-	jeanRulesFile = "rules.json"
-	jeanRulesMax  = 30
+	aidrosRulesFile = "rules.json"
+	aidrosRulesMax  = 30
 )
 
 type jeanRule struct {
@@ -56,39 +56,39 @@ func (r jeanRule) String() string {
 	return fmt.Sprintf("rule-%d: %s", r.N, r.Kind)
 }
 
-func jeanRulesLocked() []jeanRule {
+func aidrosRulesLocked() []jeanRule {
 	var rs []jeanRule
-	if s, err := jeanRead(jeanRulesFile); err == nil && s != "" {
+	if s, err := aidrosRead(aidrosRulesFile); err == nil && s != "" {
 		_ = json.Unmarshal([]byte(s), &rs)
 	}
 	return rs
 }
 
-func jeanRules() []jeanRule {
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	return jeanRulesLocked()
+func aidrosRules() []jeanRule {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	return aidrosRulesLocked()
 }
 
 // JeanRule (outil jean_rule) : ajoute ou retire une règle appliquée.
-func JeanRule(action, kind, from, to string, max int, why string) (string, error) {
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	rs := jeanRulesLocked()
+func AidrosRule(action, kind, from, to string, max int, why string) (string, error) {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	rs := aidrosRulesLocked()
 	if strings.EqualFold(action, "remove") {
 		n := 0
 		fmt.Sscanf(strings.TrimPrefix(strings.ToLower(from), "rule-"), "%d", &n)
 		for i, r := range rs {
 			if r.N == n {
 				rs = append(rs[:i], rs[i+1:]...)
-				if err := jeanSaveRulesLocked(rs); err != nil {
+				if err := aidrosSaveRulesLocked(rs); err != nil {
 					return "", err
 				}
-				_ = jeanAppendLocked("lecon", "Règle appliquée retirée : "+r.String())
+				_ = aidrosAppendLocked("lecon", "Règle appliquée retirée : "+r.String())
 				return fmt.Sprintf("[ok] rule-%d retirée", n), nil
 			}
 		}
-		return "", fmt.Errorf("pour retirer : action=remove, from=rule-N (règles : %s)", jeanRulesSummary(rs))
+		return "", fmt.Errorf("pour retirer : action=remove, from=rule-N (règles : %s)", aidrosRulesSummary(rs))
 	}
 	r := jeanRule{Kind: strings.TrimSpace(kind), From: from, To: to, Max: max, Why: strings.TrimSpace(why)}
 	if strings.TrimSpace(r.To) == "-" {
@@ -114,7 +114,7 @@ func JeanRule(action, kind, from, to string, max int, why string) (string, error
 	for i, o := range rs {
 		if o.Kind == r.Kind && o.From == r.From {
 			rs[i].To, rs[i].Max, rs[i].Why = r.To, r.Max, r.Why // même règle : mise à jour
-			if err := jeanSaveRulesLocked(rs); err != nil {
+			if err := aidrosSaveRulesLocked(rs); err != nil {
 				return "", err
 			}
 			return fmt.Sprintf("[ok] règle mise à jour (rule-%d)", o.N), nil
@@ -123,27 +123,27 @@ func JeanRule(action, kind, from, to string, max int, why string) (string, error
 			next = o.N + 1
 		}
 	}
-	if len(rs) >= jeanRulesMax {
-		return "", fmt.Errorf("trop de règles appliquées (%d) : retire-en une", jeanRulesMax)
+	if len(rs) >= aidrosRulesMax {
+		return "", fmt.Errorf("trop de règles appliquées (%d) : retire-en une", aidrosRulesMax)
 	}
 	r.N = next
 	rs = append(rs, r)
-	if err := jeanSaveRulesLocked(rs); err != nil {
+	if err := aidrosSaveRulesLocked(rs); err != nil {
 		return "", err
 	}
-	_ = jeanAppendLocked("lecon", "Règle appliquée ajoutée : "+r.String())
+	_ = aidrosAppendLocked("lecon", "Règle appliquée ajoutée : "+r.String())
 	return fmt.Sprintf("[ok] %s. Le harnais l'appliquera désormais à tout ce que tu écris.", r.String()), nil
 }
 
-func jeanSaveRulesLocked(rs []jeanRule) error {
+func aidrosSaveRulesLocked(rs []jeanRule) error {
 	raw, err := json.MarshalIndent(rs, "", " ")
 	if err != nil {
 		return err
 	}
-	return jeanWrite(jeanRulesFile, string(raw))
+	return aidrosWrite(aidrosRulesFile, string(raw))
 }
 
-func jeanRulesSummary(rs []jeanRule) string {
+func aidrosRulesSummary(rs []jeanRule) string {
 	var p []string
 	for _, r := range rs {
 		p = append(p, r.String())
@@ -152,8 +152,8 @@ func jeanRulesSummary(rs []jeanRule) string {
 }
 
 // jeanRulesBlock : la section du bloc Jean memory (le modèle sait qu'elles existent).
-func jeanRulesBlock() string {
-	rs := jeanRules()
+func aidrosRulesBlock() string {
+	rs := aidrosRules()
 	if len(rs) == 0 {
 		return ""
 	}
@@ -168,15 +168,15 @@ func jeanRulesBlock() string {
 // ---- application pendant la diffusion -------------------------------------------
 
 var (
-	jeanNumItemRe    = regexp.MustCompile(`^(\s*)\d{1,3}[.)]\s`)
-	jeanNumPendingRe = regexp.MustCompile(`^\d{1,3}[.)]?$`)
+	aidrosNumItemRe    = regexp.MustCompile(`^(\s*)\d{1,3}[.)]\s`)
+	aidrosNumPendingRe = regexp.MustCompile(`^\d{1,3}[.)]?$`)
 )
 
 // jeanStreamFilter applique les règles à un texte qui arrive par morceaux. Il ne
 // retient que le strict nécessaire : le début d'une ligne tant qu'on ne sait pas
 // si c'est un élément numéroté, et les quelques derniers octets qui pourraient
 // commencer un texte interdit.
-type jeanStreamFilter struct {
+type aidrosStreamFilter struct {
 	rules []jeanRule
 
 	numbered   bool // règle no_numbered_lists active
@@ -185,8 +185,8 @@ type jeanStreamFilter struct {
 	inFence    bool
 }
 
-func newAidrosStreamFilter(rs []jeanRule) *jeanStreamFilter {
-	f := &jeanStreamFilter{}
+func newAidrosStreamFilter(rs []jeanRule) *aidrosStreamFilter {
+	f := &aidrosStreamFilter{}
 	for _, r := range rs {
 		switch r.Kind {
 		case "replace":
@@ -205,7 +205,7 @@ func newAidrosStreamFilter(rs []jeanRule) *jeanStreamFilter {
 }
 
 // Push reçoit un morceau et renvoie ce qui peut déjà partir.
-func (f *jeanStreamFilter) Push(s string) string {
+func (f *aidrosStreamFilter) Push(s string) string {
 	if f == nil {
 		return s
 	}
@@ -226,7 +226,7 @@ func (f *jeanStreamFilter) Push(s string) string {
 }
 
 // Flush rend tout ce qui reste (fin de réponse).
-func (f *jeanStreamFilter) Flush() string {
+func (f *aidrosStreamFilter) Flush() string {
 	if f == nil || f.pend == "" {
 		return ""
 	}
@@ -237,7 +237,7 @@ func (f *jeanStreamFilter) Flush() string {
 
 // linePrefix traite le début de ligne : bascule de bloc de code, numérotation.
 // ok=false : pas encore assez de texte pour décider.
-func (f *jeanStreamFilter) linePrefix(s string, final bool) (string, bool) {
+func (f *aidrosStreamFilter) linePrefix(s string, final bool) (string, bool) {
 	t := strings.TrimLeft(s, " \t")
 	if strings.HasPrefix(t, "```") {
 		return s, true
@@ -246,18 +246,18 @@ func (f *jeanStreamFilter) linePrefix(s string, final bool) (string, bool) {
 		return "", false // « 1 », « 12. », « `` » : on attend la suite
 	}
 	if f.numbered && !f.inFence {
-		if m := jeanNumItemRe.FindString(s); m != "" {
+		if m := aidrosNumItemRe.FindString(s); m != "" {
 			ws := m[:len(m)-len(strings.TrimLeft(m, " \t"))]
 			return ws + "- " + s[len(m):], true
 		}
-		if !final && jeanNumPendingRe.MatchString(t) {
+		if !final && aidrosNumPendingRe.MatchString(t) {
 			return "", false // « 10 », « 10) » : l'espace qui suit décidera
 		}
 	}
 	return s, true
 }
 
-func (f *jeanStreamFilter) finishLine(line string) string {
+func (f *aidrosStreamFilter) finishLine(line string) string {
 	if !f.prefixDone {
 		line, _ = f.linePrefix(line, true)
 	}
@@ -273,7 +273,7 @@ func (f *jeanStreamFilter) finishLine(line string) string {
 }
 
 // partial : morceau de ligne en cours, émis jusqu'au point sûr.
-func (f *jeanStreamFilter) partial() string {
+func (f *aidrosStreamFilter) partial() string {
 	if f.pend == "" {
 		return ""
 	}
@@ -313,7 +313,7 @@ func (f *jeanStreamFilter) partial() string {
 	return out.String()
 }
 
-func (f *jeanStreamFilter) matchAt(s string) (jeanRule, bool) {
+func (f *aidrosStreamFilter) matchAt(s string) (jeanRule, bool) {
 	for _, r := range f.rules {
 		if strings.HasPrefix(s, r.From) {
 			return r, true
@@ -323,7 +323,7 @@ func (f *jeanStreamFilter) matchAt(s string) (jeanRule, bool) {
 }
 
 // couldStart : s (fin du tampon) est-il le début incomplet d'un texte interdit ?
-func (f *jeanStreamFilter) couldStart(s string) bool {
+func (f *aidrosStreamFilter) couldStart(s string) bool {
 	for _, r := range f.rules {
 		if len(s) < len(r.From) && strings.HasPrefix(r.From, s) {
 			return true
@@ -332,7 +332,7 @@ func (f *jeanStreamFilter) couldStart(s string) bool {
 	return false
 }
 
-func (f *jeanStreamFilter) replaceAll(s string) string {
+func (f *aidrosStreamFilter) replaceAll(s string) string {
 	for _, r := range f.rules {
 		s = strings.ReplaceAll(s, r.From, r.To)
 	}
@@ -340,8 +340,8 @@ func (f *jeanStreamFilter) replaceAll(s string) string {
 }
 
 // jeanApplyRules : version d'un bloc (messages de tâche, textes déjà complets).
-func jeanApplyRules(s string) string {
-	f := newAidrosStreamFilter(jeanRules())
+func aidrosApplyRules(s string) string {
+	f := newAidrosStreamFilter(aidrosRules())
 	if f == nil {
 		return s
 	}
@@ -350,13 +350,13 @@ func jeanApplyRules(s string) string {
 
 // ---- vérification après la réponse ----------------------------------------------
 
-var jeanListItemRe = regexp.MustCompile(`^\s*([-*•]|\d{1,3}[.)])\s+\S`)
+var aidrosListItemRe = regexp.MustCompile(`^\s*([-*•]|\d{1,3}[.)])\s+\S`)
 
 // jeanRuleViolations : règles enfreintes par une réponse (celles qu'on ne
 // corrige pas à la volée). Chaque niveau d'indentation compte comme une liste.
-func jeanRuleViolations(text string) []string {
+func aidrosRuleViolations(text string) []string {
 	var out []string
-	for _, r := range jeanRules() {
+	for _, r := range aidrosRules() {
 		if r.Kind != "max_list_items" {
 			continue
 		}
@@ -371,7 +371,7 @@ func jeanRuleViolations(text string) []string {
 				continue
 			}
 			switch {
-			case jeanListItemRe.MatchString(l) && !strings.HasPrefix(l, "  ") && !strings.HasPrefix(l, "\t"):
+			case aidrosListItemRe.MatchString(l) && !strings.HasPrefix(l, "  ") && !strings.HasPrefix(l, "\t"):
 				run++
 				worst = max(worst, run)
 			case strings.TrimSpace(l) == "" || strings.HasPrefix(l, "  ") || strings.HasPrefix(l, "\t"):

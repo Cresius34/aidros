@@ -18,14 +18,14 @@ import (
 )
 
 const (
-	jeanBriefDays  = 90
-	jeanBriefLines = 8
+	aidrosBriefDays  = 90
+	aidrosBriefLines = 8
 )
 
 // jeanRecurringErrors : les erreurs rencontrées plusieurs fois (journal des
 // correctifs), avec le dernier correctif. jeanMu tenu.
-func jeanRecurringErrors(all []jeanEntry, now time.Time) string {
-	since := now.AddDate(0, 0, -jeanBriefDays)
+func aidrosRecurringErrors(all []aidrosEntry, now time.Time) string {
+	since := now.AddDate(0, 0, -aidrosBriefDays)
 	type agg struct {
 		n   int
 		fix string
@@ -33,7 +33,7 @@ func jeanRecurringErrors(all []jeanEntry, now time.Time) string {
 	}
 	by := map[string]*agg{}
 	for _, e := range all {
-		if e.Kind != jeanFixKind || e.When.Before(since) {
+		if e.Kind != aidrosFixKind || e.When.Before(since) {
 			continue
 		}
 		f, ok := parseAidrosFix(e.Text)
@@ -58,7 +58,7 @@ func jeanRecurringErrors(all []jeanEntry, now time.Time) string {
 	}
 	sort.Slice(sigs, func(i, j int) bool { return by[sigs[i]].n > by[sigs[j]].n })
 	var b strings.Builder
-	for _, s := range sigs[:min(len(sigs), jeanBriefLines)] {
+	for _, s := range sigs[:min(len(sigs), aidrosBriefLines)] {
 		fmt.Fprintf(&b, "- %s (%d times) · last fix: %s\n", s, by[s].n, clipRunes(squashSpaces(by[s].fix), 200))
 	}
 	return b.String()
@@ -66,11 +66,11 @@ func jeanRecurringErrors(all []jeanEntry, now time.Time) string {
 
 // jeanBriefSections : ce qui est ajouté au dump de la consolidation ("" quand il
 // n'y a rien à signaler). jeanMu tenu.
-func jeanBriefSections() string {
-	all := jeanJournalAll()
+func aidrosBriefSections() string {
+	all := aidrosJournalAll()
 	now := time.Now()
 	var b strings.Builder
-	if s := jeanRecurringErrors(all, now); s != "" {
+	if s := aidrosRecurringErrors(all, now); s != "" {
 		b.WriteString("\n## ERRORS MET AGAIN AND AGAIN (last 90 days)\n" + s)
 	}
 	return b.String()

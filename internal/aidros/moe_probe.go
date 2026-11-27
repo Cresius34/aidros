@@ -142,7 +142,7 @@ func handleMoeProbe(w http.ResponseWriter, r *http.Request) {
 	result.Backend, result.Context = c["MOE_BACKEND"], c["CTX"]
 	path := filepath.Join(moeHome(), "proofs", "test-"+time.Now().UTC().Format("20060102-150405.000000000")+".json")
 	if err := parallelWritablePath(path); err == nil {
-		result.Report, _ = filepath.Rel(AjeanHome(), path)
+		result.Report, _ = filepath.Rel(AidrosHome(), path)
 		if err = strataWriteJSON(path, result); err != nil {
 			result.OK = false
 			result.Error = "rapport local non enregistré : " + err.Error()

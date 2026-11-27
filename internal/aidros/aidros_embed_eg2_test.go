@@ -43,22 +43,22 @@ func TestEG2ModeleUnique(t *testing.T) {
 	}
 
 	// Le nom attendu, et lui seul, comme fichier modèle.
-	if filepath.Base(jeanEmbedModelFile) != "embeddinggemma-2-Q8_0.gguf" {
-		t.Errorf("jeanEmbedModelFile = %q", jeanEmbedModelFile)
+	if filepath.Base(aidrosEmbedModelFile) != "embeddinggemma-2-Q8_0.gguf" {
+		t.Errorf("jeanEmbedModelFile = %q", aidrosEmbedModelFile)
 	}
-	if !strings.Contains(jeanEmbedModelURL, "ggml-org/embeddinggemma-2-GGUF") {
-		t.Errorf("jeanEmbedModelURL = %q", jeanEmbedModelURL)
+	if !strings.Contains(aidrosEmbedModelURL, "ggml-org/embeddinggemma-2-GGUF") {
+		t.Errorf("jeanEmbedModelURL = %q", aidrosEmbedModelURL)
 	}
-	if jeanEmbedModelSize != 309855456 {
-		t.Errorf("jeanEmbedModelSize = %d (fiche ggml-org à la révision épinglée)", jeanEmbedModelSize)
+	if aidrosEmbedModelSize != 309855456 {
+		t.Errorf("jeanEmbedModelSize = %d (fiche ggml-org à la révision épinglée)", aidrosEmbedModelSize)
 	}
-	if len(jeanEmbedModelSHA) != 64 {
-		t.Errorf("jeanEmbedModelSHA = %q", jeanEmbedModelSHA)
+	if len(aidrosEmbedModelSHA) != 64 {
+		t.Errorf("jeanEmbedModelSHA = %q", aidrosEmbedModelSHA)
 	}
 	// L'étiquette de l'espace vectoriel doit avoir changé avec le modèle : c'est
 	// elle qui jette l'ancien index au lieu de le relire comme s'il allait.
-	if strings.Contains(jeanEmbedTag, "300") {
-		t.Errorf("jeanEmbedTag = %q : l'index de l'ancien modèle serait relu", jeanEmbedTag)
+	if strings.Contains(aidrosEmbedTag, "300") {
+		t.Errorf("jeanEmbedTag = %q : l'index de l'ancien modèle serait relu", aidrosEmbedTag)
 	}
 }
 
@@ -85,12 +85,12 @@ func TestEG2CheminsParDefaut(t *testing.T) {
 // sur la machine et deux espaces coexistent sans que personne le voie.
 func TestEG2UnSeulModelePourDeuxRecherches(t *testing.T) {
 	_, memModel := embeddingDefaultPaths("llama_cpp")
-	if filepath.Base(jeanEmbedModelFile) != filepath.Base(memModel) {
-		t.Fatalf("deux modèles différents : journal=%q mémoire=%q", jeanEmbedModelFile, memModel)
+	if filepath.Base(aidrosEmbedModelFile) != filepath.Base(memModel) {
+		t.Fatalf("deux modèles différents : journal=%q mémoire=%q", aidrosEmbedModelFile, memModel)
 	}
 	// Le chemin du journal suit la configuration de la mémoire quand le fichier
 	// porte le bon nom (un EG2 posé ailleurs sert aux deux).
-	if filepath.Base(jeanEmbedModelPath()) != jeanEmbedModelFile {
+	if filepath.Base(jeanEmbedModelPath()) != aidrosEmbedModelFile {
 		t.Errorf("jeanEmbedModelPath() = %q", jeanEmbedModelPath())
 	}
 }
@@ -99,22 +99,22 @@ func TestEG2UnSeulModelePourDeuxRecherches(t *testing.T) {
 // officielle d'EG2 (task pour la requête, text pour le document). Sans eux, la
 // qualité chute sans la moindre erreur visible.
 func TestEG2Prefixes(t *testing.T) {
-	e := jeanEntry{Text: "une entrée du journal"}
-	if got := jeanEmbedDocText(e); !strings.HasPrefix(got, "title: none | text: ") {
+	e := aidrosEntry{Text: "une entrée du journal"}
+	if got := aidrosEmbedDocText(e); !strings.HasPrefix(got, "title: none | text: ") {
 		t.Errorf("préfixe document = %q", got)
 	}
-	if got := jeanEmbedQueryText("vidange Clio"); got != "task: search result | query: vidange Clio" {
+	if got := aidrosEmbedQueryText("vidange Clio"); got != "task: search result | query: vidange Clio" {
 		t.Errorf("requête = %q", got)
 	}
 	// Le texte du document passe par la troncature : au-delà, l'entrée est coupée
 	// mais le préfixe doit rester intact. clipRunes ajoute une ellipse, d'où +1.
 	const prefix = "title: none | text: "
-	long := jeanEmbedDocText(jeanEntry{Text: strings.Repeat("a", jeanEmbedDocChars+500)})
+	long := aidrosEmbedDocText(aidrosEntry{Text: strings.Repeat("a", aidrosEmbedDocChars+500)})
 	if !strings.HasPrefix(long, prefix) {
 		t.Error("préfixe document abîmé par la troncature")
 	}
-	if got := len([]rune(long)); got != jeanEmbedDocChars+len(prefix)+1 {
-		t.Errorf("troncature = %d caractères, attendu %d", got, jeanEmbedDocChars+len(prefix)+1)
+	if got := len([]rune(long)); got != aidrosEmbedDocChars+len(prefix)+1 {
+		t.Errorf("troncature = %d caractères, attendu %d", got, aidrosEmbedDocChars+len(prefix)+1)
 	}
 }
 

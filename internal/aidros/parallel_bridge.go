@@ -1079,7 +1079,7 @@ func cmdParallelBridge(args []string) error {
 // tray, rien d'exposé d'autre que /v1/*. Le moteur local est démarré s'il
 // manque — un pont qui prête un cerveau sans cerveau ne sert à rien.
 func parallelBridgeServe() error {
-	fmt.Printf("données : %s\n", AjeanHome())
+	fmt.Printf("données : %s\n", AidrosHome())
 	if readAPIKey() == "" {
 		return errors.New("le pont exige une clé API machine : aidros set-api-key <clé>")
 	}

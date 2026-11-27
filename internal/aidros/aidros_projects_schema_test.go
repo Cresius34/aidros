@@ -10,7 +10,7 @@ import (
 
 // Issue #106 : aucun schéma d'outil Jean ne doit porter « required: null ».
 func TestAidrosToolSchemasSansRequiredNull(t *testing.T) {
-	for _, tl := range jeanTools() {
+	for _, tl := range aidrosTools() {
 		b, _ := json.Marshal(tl.Function.Parameters)
 		if strings.Contains(string(b), `"required":null`) {
 			t.Errorf("%s : %s", tl.Function.Name, b)

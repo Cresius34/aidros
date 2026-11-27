@@ -70,7 +70,7 @@ func homeRoot() string {
 // Le cas « les deux existent » est tranché en faveur d'Aidros : le renommage
 // d'un old en Aidros est LE geste de bascule, et il doit être suffisant pour
 // compter, sans avoir à supprimer l'ancien le même jour.
-func defaultAjeanHome() string {
+func defaultAidrosHome() string {
 	nouveau := filepath.Join(homeRoot(), "Aidros")
 	if !isDir(nouveau) {
 		if ancien := filepath.Join(homeRoot(), "ajean"); isDir(ancien) {

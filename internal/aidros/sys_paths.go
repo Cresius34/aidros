@@ -15,7 +15,7 @@ import (
 // modèles et les fichiers que l'agent écrit. On centralise donc la réponse ici,
 // et on l'expose à la fois en ligne de commande (`aidros where`) et dans l'UI.
 
-type ajeanPaths struct {
+type aidrosPaths struct {
 	Home      string `json:"home"`      // AJEAN_HOME : racine des données
 	Database  string `json:"database"`  // bddtchat.db : config, préférences, conversation, clés
 	Exe       string `json:"exe"`       // binaire en cours d'exécution
@@ -82,13 +82,13 @@ func aliasAvecCote(canonique string) string {
 	return filepath.Join(filepath.Dir(canonique), exeName(nomVieuxProduit))
 }
 
-func currentPaths() ajeanPaths {
+func currentPaths() aidrosPaths {
 	exe, _ := os.Executable()
 	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = resolved
 	}
-	return ajeanPaths{
-		Home:      AjeanHome(),
+	return aidrosPaths{
+		Home:      AidrosHome(),
 		Database:  dbPath(),
 		Exe:       exe,
 		Installed: installedExePath(),

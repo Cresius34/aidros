@@ -43,7 +43,7 @@ func cmdInstall(args []string) error {
 	if err != nil {
 		return fmt.Errorf("utilisateur '%s' introuvable: %w", targetUser, err)
 	}
-	ajeanHome := defaultAjeanHome()
+	ajeanHome := defaultAidrosHome()
 	// Les deux noms, dans l'ordre de AjeanHome() : un poste d'avant ne porte que celui
 	// d'hier, et l'installeur ne doit pas lui imposer une racine.
 	for _, cle := range []string{aidrosHomeEnv, ajeanHomeAvant} {

@@ -190,7 +190,7 @@ func prewarmTarget() (mode string, ok bool) {
 	if !prewarmModeValid(mode) {
 		return "", false
 	}
-	if (mode == "jean") != (id == jeanConvID) {
+	if (mode == "jean") != (id == aidrosConvID) {
 		return "", false
 	}
 	return mode, true
@@ -224,7 +224,7 @@ func prewarmPrefix(caps Caps) (system string, tools []Tool, ok bool) {
 	// Mode Jean : runChat ajoute à chaque outil le champ « description »
 	// (chat_tool_desc.go). Sans lui, les schémas chauffés diffèrent de ceux du
 	// vrai tour et le cache ne se raccorde pas au-delà du bloc système.
-	if caps.Jean {
+	if caps.Aidros {
 		tools, _ = withToolDesc(tools)
 	}
 	return system, tools, system != "" || len(tools) > 0

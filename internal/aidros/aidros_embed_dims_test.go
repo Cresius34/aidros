@@ -54,7 +54,7 @@ func TestEG2DimensionsExigees(t *testing.T) {
 		{"largeur inconnue", jeanEmbedDims - 1, "dimensions"},
 		{"vecteur vide", 0, "dimensions"},
 	} {
-		jeanEmbedTestPort = fakeEmbedRawServer(t, func(n int) [][]float64 {
+		aidrosEmbedTestPort = fakeEmbedRawServer(t, func(n int) [][]float64 {
 			vs := make([][]float64, n)
 			for i := range vs {
 				vs[i] = make([]float64, tc.dims)
@@ -64,7 +64,7 @@ func TestEG2DimensionsExigees(t *testing.T) {
 			}
 			return vs
 		})
-		got, err := jeanEmbed(context.Background(), []string{"title: none | text: un souvenir"})
+		got, err := aidrosEmbed(context.Background(), []string{"title: none | text: un souvenir"})
 		switch {
 		case tc.want == "" && err != nil:
 			t.Errorf("%s : r\u00e9ponse rejet\u00e9e \u00e0 tort : %v", tc.name, err)
@@ -76,7 +76,7 @@ func TestEG2DimensionsExigees(t *testing.T) {
 			t.Errorf("%s : erreur %q, attendu %q", tc.name, err.Error(), tc.want)
 		}
 	}
-	jeanEmbedTestPort = 0
+	aidrosEmbedTestPort = 0
 }
 
 // TestEG2VecteurNonFini : NaN ou ±Infini vient d'un moteur en difficulté. Il
@@ -84,7 +84,7 @@ func TestEG2DimensionsExigees(t *testing.T) {
 // la quantification int8 en ferait un nombre arbitraire.
 func TestEG2VecteurNonFini(t *testing.T) {
 	for _, mauvais := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
-		jeanEmbedTestPort = fakeEmbedRawServer(t, func(n int) [][]float64 {
+		aidrosEmbedTestPort = fakeEmbedRawServer(t, func(n int) [][]float64 {
 			vs := make([][]float64, n)
 			for i := range vs {
 				vs[i] = make([]float64, jeanEmbedDims)
@@ -95,25 +95,25 @@ func TestEG2VecteurNonFini(t *testing.T) {
 			}
 			return vs
 		})
-		if _, err := jeanEmbed(context.Background(), []string{"title: none | text: un souvenir"}); err == nil {
+		if _, err := aidrosEmbed(context.Background(), []string{"title: none | text: un souvenir"}); err == nil {
 			t.Errorf("vecteur non fini accept\u00e9 (%v)", mauvais)
 		}
 	}
-	jeanEmbedTestPort = 0
+	aidrosEmbedTestPort = 0
 }
 
 // TestEG2NombreDeVecteurs : un moteur qui n'en renvoie pas un par texte
 // décalerait chaque vecteur sur la mauvaise entrée du journal.
 func TestEG2NombreDeVecteurs(t *testing.T) {
-	jeanEmbedTestPort = fakeEmbedRawServer(t, func(int) [][]float64 {
+	aidrosEmbedTestPort = fakeEmbedRawServer(t, func(int) [][]float64 {
 		v := make([]float64, jeanEmbedDims)
 		for j := range v {
 			v[j] = 0.01
 		}
 		return [][]float64{v} // un seul, quelle que soit la demande
 	})
-	if _, err := jeanEmbed(context.Background(), []string{"a", "b", "c"}); err == nil {
+	if _, err := aidrosEmbed(context.Background(), []string{"a", "b", "c"}); err == nil {
 		t.Error("trois textes pour un vecteur accept\u00e9s")
 	}
-	jeanEmbedTestPort = 0
+	aidrosEmbedTestPort = 0
 }

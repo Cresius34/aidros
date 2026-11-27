@@ -394,7 +394,7 @@ func resumeMemMigration() {
 // un fichier daté de AJEAN_HOME, avec une copie du keyvault à côté : elles
 // restent récupérables si l'ancienne clé est retrouvée.
 func quarantineUnreadable(bad []unreadableValue) error {
-	dir := filepath.Join(AjeanHome(), "chiffre-illisible-"+time.Now().Format("20060102-150405"))
+	dir := filepath.Join(AidrosHome(), "chiffre-illisible-"+time.Now().Format("20060102-150405"))
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}

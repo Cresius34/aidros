@@ -28,40 +28,40 @@ import (
 )
 
 const (
-	jeanSleepV2Budget  = 110000 // caractères de fiches donnés en entier au plus (~30 000 tokens)
-	jeanSleepV2MaxIter = 60     // actions quand il y a des groupes à traiter
-	jeanSleepNameSim   = 1      // mots de nom en commun pour rapprocher deux fiches
-	jeanSleepBodySim   = 0.5    // part des mots de la petite fiche présents dans la grande
+	aidrosSleepV2Budget  = 110000 // caractères de fiches donnés en entier au plus (~30 000 tokens)
+	aidrosSleepV2MaxIter = 60     // actions quand il y a des groupes à traiter
+	aidrosSleepNameSim   = 1      // mots de nom en commun pour rapprocher deux fiches
+	aidrosSleepBodySim   = 0.5    // part des mots de la petite fiche présents dans la grande
 )
 
 // jeanSleepCtxKey : le tour est un sommeil. Plus strict qu'une révision : aucun
 // fichier écrit (vu au banc : le sommeil « testait » l'outil d'écriture).
-type jeanSleepCtxKey struct{}
+type aidrosSleepCtxKey struct{}
 
 func isAidrosSleepCtx(ctx context.Context) bool {
-	v, _ := ctx.Value(jeanSleepCtxKey{}).(bool)
+	v, _ := ctx.Value(aidrosSleepCtxKey{}).(bool)
 	return v
 }
 
 // jeanSleepTimeout : durée max d'un sommeil. La v2 fait jusqu'à 60 actions à
 // ~30 s chacune sur un gros modèle : 15 min coupaient au milieu.
-func jeanSleepTimeout() time.Duration {
-	if jeanSleepV1 {
+func aidrosSleepTimeout() time.Duration {
+	if aidrosSleepV1 {
 		return 15 * time.Minute
 	}
 	return 40 * time.Minute
 }
 
 // jeanSleepV1 : force l'ancien sommeil (banc d'essai, comparaison).
-var jeanSleepV1 = os.Getenv("AJEAN_JEAN_SLEEP_V1") != ""
+var aidrosSleepV1 = os.Getenv("AJEAN_JEAN_SLEEP_V1") != ""
 
 // Mots de nom trop généraux pour rapprocher deux fiches à eux seuls.
-var jeanSleepNameStop = map[string]bool{"fiche": true, "jean": true, "aidros": true, "suivi": true, "etat": true, "lire": true, "note": true, "liste": true, "faire": true, "propre": true, "dernier": true, "envoi": true}
+var aidrosSleepNameStop = map[string]bool{"fiche": true, "jean": true, "aidros": true, "suivi": true, "etat": true, "lire": true, "note": true, "liste": true, "faire": true, "propre": true, "dernier": true, "envoi": true}
 
-func jeanNameWords(name string) map[string]bool {
+func aidrosNameWords(name string) map[string]bool {
 	out := map[string]bool{}
 	for _, w := range strings.Split(foldSearch(name), "-") {
-		if len([]rune(w)) >= 4 && !jeanSleepNameStop[w] {
+		if len([]rune(w)) >= 4 && !aidrosSleepNameStop[w] {
 			out[w] = true
 		}
 	}
@@ -69,7 +69,7 @@ func jeanNameWords(name string) map[string]bool {
 }
 
 // jeanFicheGroups : les fiches qui se ressemblent, par groupes de 2 ou plus.
-func jeanFicheGroups(fs []jeanFiche) [][]jeanFiche {
+func aidrosFicheGroups(fs []aidrosFiche) [][]aidrosFiche {
 	n := len(fs)
 	parent := make([]int, n)
 	for i := range parent {
@@ -85,8 +85,8 @@ func jeanFicheGroups(fs []jeanFiche) [][]jeanFiche {
 	names := make([]map[string]bool, n)
 	bodies := make([]map[string]bool, n)
 	for i, f := range fs {
-		names[i] = jeanNameWords(f.Name)
-		bodies[i] = jeanWords(f.When + " " + f.Content)
+		names[i] = aidrosNameWords(f.Name)
+		bodies[i] = aidrosWords(f.When + " " + f.Content)
 	}
 	for i := 0; i < n; i++ {
 		for j := i + 1; j < n; j++ {
@@ -100,16 +100,16 @@ func jeanFicheGroups(fs []jeanFiche) [][]jeanFiche {
 			if len(small) > len(big) {
 				small, big = big, small
 			}
-			if shared >= jeanSleepNameSim || len(small) >= 20 && jeanSimilar(small, big) >= jeanSleepBodySim {
+			if shared >= aidrosSleepNameSim || len(small) >= 20 && aidrosSimilar(small, big) >= aidrosSleepBodySim {
 				parent[find(i)] = find(j)
 			}
 		}
 	}
-	byRoot := map[int][]jeanFiche{}
+	byRoot := map[int][]aidrosFiche{}
 	for i, f := range fs {
 		byRoot[find(i)] = append(byRoot[find(i)], f)
 	}
-	var out [][]jeanFiche
+	var out [][]aidrosFiche
 	for _, g := range byRoot {
 		if len(g) >= 2 {
 			out = append(out, g)
@@ -130,23 +130,25 @@ func jeanFicheGroups(fs []jeanFiche) [][]jeanFiche {
 // grande que la limite ordinaire (fruit d'une fusion) peut être retouchée ou
 // réécrite tant qu'elle ne grossit pas, sans dépasser la limite d'une fusion :
 // sinon même une retouche qui la raccourcit était refusée.
-func jeanFicheLimit(current int) int { return min(max(jeanFicheMaxChars, current), jeanMergeMaxChars) }
+func aidrosFicheLimit(current int) int {
+	return min(max(aidrosFicheMaxChars, current), jeanMergeMaxChars)
+}
 
-func jeanFicheLen(f jeanFiche) int { return len([]rune(f.Content)) }
+func aidrosFicheLen(f aidrosFiche) int { return len([]rune(f.Content)) }
 
 // jeanSleepV2Fiches écrit la partie FICHES du sommeil v2. Renvoie le nombre de
 // groupes donnés en entier.
-func jeanSleepV2Fiches(b *strings.Builder, fs []jeanFiche, usage map[string]*jeanFicheUse) int {
+func aidrosSleepV2Fiches(b *strings.Builder, fs []aidrosFiche, usage map[string]*aidrosFicheUse) int {
 	userLoc := loc(defaultTaskTZ())
-	head := func(f jeanFiche) string {
+	head := func(f aidrosFiche) string {
 		changed := time.UnixMilli(f.ModTime).In(userLoc).Format("2006-01-02 15:04")
-		return fmt.Sprintf("%s (when: %s) · changed %s · %s", f.Name, f.When, changed, jeanFicheUsageLine(f.Name, usage))
+		return fmt.Sprintf("%s (when: %s) · changed %s · %s", f.Name, f.When, changed, aidrosFicheUsageLine(f.Name, usage))
 	}
 	total := 0
 	for _, f := range fs {
-		total += jeanFicheLen(f)
+		total += aidrosFicheLen(f)
 	}
-	if total <= jeanConsolidateFullChars {
+	if total <= aidrosConsolidateFullChars {
 		b.WriteString("\n## FICHES (most recently changed first)\n")
 		for _, f := range fs {
 			fmt.Fprintf(b, "\n### fiche %s\n%s\n", head(f), f.Content)
@@ -154,13 +156,13 @@ func jeanSleepV2Fiches(b *strings.Builder, fs []jeanFiche, usage map[string]*jea
 		return 0
 	}
 	full := map[string]bool{}
-	budget := jeanSleepV2Budget
+	budget := aidrosSleepV2Budget
 	groups := 0
 	var gb strings.Builder
-	for _, g := range jeanFicheGroups(fs) {
+	for _, g := range aidrosFicheGroups(fs) {
 		size := 0
 		for _, f := range g {
-			size += jeanFicheLen(f)
+			size += aidrosFicheLen(f)
 		}
 		if size > budget {
 			continue
@@ -188,16 +190,16 @@ Expect at least one merge when two fiches describe the same thing; never merge n
 		b.WriteString(gb.String())
 	}
 	// Fiches changées depuis le dernier sommeil, dans ce qui reste du budget.
-	last, _ := jeanMemTimes()
+	last, _ := aidrosMemTimes()
 	var recent []string
 	for _, f := range fs {
-		if full[f.Name] || !time.UnixMilli(f.ModTime).After(last) || jeanFicheLen(f) > budget {
+		if full[f.Name] || !time.UnixMilli(f.ModTime).After(last) || aidrosFicheLen(f) > budget {
 			continue
 		}
 		if len(recent) == 0 {
 			b.WriteString("\n## FICHES CHANGED SINCE THE LAST SLEEP (given in full)\n")
 		}
-		budget -= jeanFicheLen(f)
+		budget -= aidrosFicheLen(f)
 		full[f.Name] = true
 		recent = append(recent, f.Name)
 		fmt.Fprintf(b, "\n### fiche %s\n%s\n", head(f), f.Content)
@@ -205,15 +207,15 @@ Expect at least one merge when two fiches describe the same thing; never merge n
 	b.WriteString("\n## OTHER FICHES (index only, jean_read to open)\n")
 	for _, f := range fs {
 		if !full[f.Name] {
-			fmt.Fprintf(b, "- %s · %d chars\n", head(f), jeanFicheLen(f))
+			fmt.Fprintf(b, "- %s · %d chars\n", head(f), aidrosFicheLen(f))
 		}
 	}
 	return groups
 }
 
 // jeanSleepV2Prompt : la consigne v1 plus ce que Sillage a appris.
-func jeanSleepV2Prompt() string {
-	p := jeanConsolidatePrompt()
+func aidrosSleepV2Prompt() string {
+	p := aidrosConsolidatePrompt()
 	extra := `
 Also:
 - Start with FICHES THAT LOOK RELATED when that section is there: it is where the duplicates are.
@@ -226,9 +228,9 @@ Also:
 // jeanRollback remet la mémoire telle que dans snap : fichiers réécrits, fiches
 // créées pendant le sommeil retirées, fiches archivées pendant le sommeil
 // ressorties.
-func jeanRollback(snap jeanMemSnap) error {
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
+func aidrosRollback(snap aidrosMemSnap) error {
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
 	dir := aidrosDir()
 	ents, _ := os.ReadDir(dir)
 	for _, e := range ents {
@@ -236,13 +238,13 @@ func jeanRollback(snap jeanMemSnap) error {
 		if e.IsDir() {
 			continue
 		}
-		if strings.HasPrefix(n, jeanFichePrefix) && strings.HasSuffix(n, ".md") {
+		if strings.HasPrefix(n, aidrosFichePrefix) && strings.HasSuffix(n, ".md") {
 			if _, ok := snap[n]; !ok {
 				_ = os.Remove(filepath.Join(dir, n))
 			}
 		}
-		if strings.HasPrefix(n, jeanArchivePrefix) {
-			orig := jeanFichePrefix + strings.TrimPrefix(n, jeanArchivePrefix)
+		if strings.HasPrefix(n, aidrosArchivePrefix) {
+			orig := aidrosFichePrefix + strings.TrimPrefix(n, aidrosArchivePrefix)
 			if _, ok := snap[orig]; ok {
 				_ = os.Remove(filepath.Join(dir, n))
 			}
@@ -264,29 +266,29 @@ func jeanRollback(snap jeanMemSnap) error {
 // (vu au banc : la fiche principale à 16 600 car. ne pouvait recevoir aucune de
 // ses petites sœurs sous 20 000, le sommeil renonçait à fusionner).
 const (
-	jeanMergeMaxChars = 32000
-	jeanMergeWhenMax  = 400 // la phrase « quand » d'une fiche fusionnée cumule les déclencheurs
+	jeanMergeMaxChars  = 32000
+	aidrosMergeWhenMax = 400 // la phrase « quand » d'une fiche fusionnée cumule les déclencheurs
 )
 
 // JeanMerge (outil jean_merge) : verse une fiche ENTIÈRE dans une autre, comme
 // nouvelle section, puis archive la source. Rien ne se perd ; un sommeil suivant
 // peut resserrer la section (jean_patch).
-func JeanMerge(from, into string) (string, error) {
+func AidrosMerge(from, into string) (string, error) {
 	from, into = normFicheName(from), normFicheName(into)
 	if from == "" || into == "" || from == into {
 		return "", fmt.Errorf("donne deux fiches différentes : from (absorbée) et into (référence)")
 	}
-	jeanMu.Lock()
-	src, err := jeanRead(ficheFile(from))
+	aidrosMu.Lock()
+	src, err := aidrosRead(ficheFile(from))
 	if err == nil && src == "" {
 		err = fmt.Errorf("fiche « %s » introuvable", from)
 	}
-	dst, err2 := jeanRead(ficheFile(into))
+	dst, err2 := aidrosRead(ficheFile(into))
 	if err == nil && err2 == nil && dst == "" {
 		err2 = fmt.Errorf("fiche « %s » introuvable", into)
 	}
 	if err != nil || err2 != nil {
-		jeanMu.Unlock()
+		aidrosMu.Unlock()
 		if err != nil {
 			return "", err
 		}
@@ -311,21 +313,21 @@ func JeanMerge(from, into string) (string, error) {
 	// Les déclencheurs de la fiche absorbée rejoignent ceux de la référence : sinon
 	// la question qui menait à elle ne mène plus nulle part.
 	if sf.When != "" && !strings.Contains(df.When, sf.When) {
-		df.When = clipRunes(strings.TrimSpace(df.When)+" ; aussi : "+sf.When, jeanMergeWhenMax)
+		df.When = clipRunes(strings.TrimSpace(df.When)+" ; aussi : "+sf.When, aidrosMergeWhenMax)
 	}
 	if n := len([]rune(df.Content)); n > jeanMergeMaxChars {
-		jeanMu.Unlock()
+		aidrosMu.Unlock()
 		return "", fmt.Errorf("fusion trop longue (%d car., max %d) : resserre d'abord une des deux fiches", n, jeanMergeMaxChars)
 	}
-	err = jeanWrite(ficheFile(into), "# "+into+"\nwhen: "+df.When+"\n\n"+df.Content+"\n")
+	err = aidrosWrite(ficheFile(into), "# "+into+"\nwhen: "+df.When+"\n\n"+df.Content+"\n")
 	if err == nil {
-		_ = jeanAppendLocked("fiche", fmt.Sprintf("Fiche « %s » fusionnée dans « %s »", from, into))
+		_ = aidrosAppendLocked("fiche", fmt.Sprintf("Fiche « %s » fusionnée dans « %s »", from, into))
 	}
-	jeanMu.Unlock()
+	aidrosMu.Unlock()
 	if err != nil {
 		return "", err
 	}
-	if err := jeanArchiveFiche(from); err != nil {
+	if err := aidrosArchiveFiche(from); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("[ok] « %s » versée en entier dans « %s » (nouvelle section), puis archivée. Resserre la section avec jean_patch si des lignes y répètent la fiche.", from, into), nil

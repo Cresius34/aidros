@@ -313,7 +313,7 @@ type Caps struct {
 	// Jean = mode « Jean » (assistant personnel) : mémoire propre à ce mode, hors
 	// projets (profil toujours injecté, fiches, journal cherchable). Voir
 	// aidros_memory.go.
-	Jean bool
+	Aidros bool
 }
 
 // globalCaps reads the machine-wide config — the default when a request doesn't
@@ -443,7 +443,7 @@ func isProjectSystem(m Message) bool {
 		strings.HasPrefix(s, projectContextPrefix) ||
 		strings.HasPrefix(s, memIndexPrefix) ||
 		strings.HasPrefix(s, trackerIndexPrefix) ||
-		strings.HasPrefix(s, jeanContextPrefix)
+		strings.HasPrefix(s, aidrosContextPrefix)
 }
 
 // prependToFirstUser place ctx en tête du premier message user de msgs (modifié en
@@ -526,8 +526,8 @@ func EnabledTools(caps Caps) []Tool {
 		tools = append(tools, trackerTool())
 	}
 	// Mode Jean : ses outils mémoire propres (profil, fiches, journal) remplacent mem_*.
-	if caps.Jean {
-		tools = append(tools, jeanTools()...)
+	if caps.Aidros {
+		tools = append(tools, aidrosTools()...)
 	}
 	// Outils web : seulement si le mode agent ET l'accès internet sont actifs.
 	// caps.Internet intègre déjà la joignabilité (globalCaps / override web_server.go),
@@ -1049,7 +1049,7 @@ func isNetTimeout(err error) bool {
 // `messages` (vue modèle) ET à `extra` (persistance), dans l'ordre.
 func runChat(ctx context.Context, messages []Message, temperature float64, caps Caps, cb ChatCallback, injectQueued func() []Message) ([]Message, error) {
 	// Mode Jean : son propre espace (workspace + scripts), cloisonné des projets.
-	if caps.Jean {
+	if caps.Aidros {
 		ctx = withAidrosSpace(ctx)
 	}
 	var extra []Message
@@ -1095,7 +1095,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 	// résultat est gardé avec l'« ère » du contexte au moment de l'exécution
 	// (cf. ctxEpoch).
 	doneCalls := map[string]callMemo{}
-	jeanFailed := map[string]jeanFailure{} // mode Jean : dernière commande ratée, pour ses correctifs (aidros_fixes.go)
+	aidrosFailed := map[string]aidrosFailure{} // mode Jean : dernière commande ratée, pour ses correctifs (aidros_fixes.go)
 	// Ère du contexte : incrémentée chaque fois que l'historique est RÉÉCRIT en
 	// vol (compaction réactive, réduction d'urgence, compaction d'en-tour). Une
 	// telle réécriture efface ou résume des blocs déjà lus : le résultat rappelé
@@ -1782,7 +1782,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				case "recall":
 					label, _ = args["id"].(string)
 				case "jean_search", "jean_remember", "jean_forget", "jean_note", "jean_save", "jean_read", "jean_lesson", "jean_patch", "jean_merge", "jean_rule", "jean_projects", "jean_project_mem", "jean_project_file":
-					label = jeanToolLabel(tc.Function.Name, args)
+					label = aidrosToolLabel(tc.Function.Name, args)
 				case "bash":
 					label, _ = args["command"].(string)
 				case "web_open", "web_read":
@@ -1833,7 +1833,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				// Arguments illisibles : l'exécuter avec des arguments vides donnait une
 				// erreur trompeuse (« fichier manquant », « commande vide »). On le dit
 				// tel quel au modèle, pour qu'il renvoie un appel complet.
-				if isAidrosReflecting(ctx) && !jeanReflectAllowed(tc.Function.Name) && (isAidrosSleepCtx(ctx) || !jeanReflectScriptWrite(ctx, tc.Function.Name, args)) && !jeanReflectReadFile(ctx, tc.Function.Name, args) {
+				if isAidrosReflecting(ctx) && !aidrosReflectAllowed(tc.Function.Name) && (isAidrosSleepCtx(ctx) || !aidrosReflectScriptWrite(ctx, tc.Function.Name, args)) && !aidrosReflectReadFile(ctx, tc.Function.Name, args) {
 					result = "[erreur] pendant une révision de la mémoire, seul l'outil jean (mémoire) est permis"
 					cb(StreamEvent{ToolUsed: fillToolResult(&ToolUsedEvent{Name: tc.Function.Name, Desc: desc, Label: label, Done: true, ArgToks: flushArgToks()}, result)})
 					toolMsg := Message{Role: "tool", ToolCallID: tc.ID, Content: result}
@@ -1874,7 +1874,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				}
 				// Mode Jean : les outils task_* travaillent sur les tâches de Jean (pas
 				// celles du projet actif), et une tâche créée parlera dans son fil.
-				if caps.Jean && args != nil && strings.HasPrefix(tc.Function.Name, "task_") {
+				if caps.Aidros && args != nil && strings.HasPrefix(tc.Function.Name, "task_") {
 					// Les deux noms : taskScope admet l'un et l'autre, et un appel
 					// déjà construit (rejoué par le garde anti-répétition) peut porter
 					// celui d'hier.
@@ -2006,7 +2006,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					if isAidrosReflecting(ctx) && args != nil {
 						args["_silent"] = true // révision, ménage : une relecture n'est pas un usage
 					}
-					result, _ = jeanToolCall(tc.Function.Name, args)
+					result, _ = aidrosToolCall(tc.Function.Name, args)
 				case "recall":
 					result = toolRecall(args)
 				case "recall_search":
@@ -2068,9 +2068,9 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					}
 				}
 				result = capToolResult(result)
-				if caps.Jean && tc.Function.Name == "bash" && !isAidrosReflecting(ctx) {
+				if caps.Aidros && tc.Function.Name == "bash" && !isAidrosReflecting(ctx) {
 					cmd, _ := args["command"].(string)
-					result = jeanNoteBashResult(jeanFailed, cmd, result)
+					result = aidrosNoteBashResult(aidrosFailed, cmd, result)
 				}
 				failed := strings.HasPrefix(result, "[erreur]")
 				shot := ""
@@ -2163,7 +2163,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			// Mode Jean : réponse écrite PUIS rangement de la mémoire dans le même
 			// message. La réponse est déjà affichée ; relancer le modèle la faisait
 			// répéter en entier (vu en test) ou finir sur « j'ai noté… ».
-			if caps.Jean && jeanAnswerThenSave(assistant, stepMsgs) {
+			if caps.Aidros && aidrosAnswerThenSave(assistant, stepMsgs) {
 				return extra, nil
 			}
 			continue

@@ -28,7 +28,7 @@ const (
 	createNoWindow        = 0x08000000 // CREATE_NO_WINDOW (aucune console pour l'enfant)
 )
 
-func pidFilePath() string { return filepath.Join(AjeanHome(), serviceName()+".pid") }
+func pidFilePath() string { return filepath.Join(AidrosHome(), serviceName()+".pid") }
 
 // engineLogInUse = chemin RÉELLEMENT écrit pour le journal du moteur. Vide tant
 // qu'aucun démarrage n'a résolu le chemin ; renseigné par openEngineLog, qui bascule
@@ -41,7 +41,7 @@ func logFilePath() string {
 	if engineLogInUse != "" {
 		return engineLogInUse
 	}
-	return filepath.Join(AjeanHome(), serviceName()+".log")
+	return filepath.Join(AidrosHome(), serviceName()+".log")
 }
 
 // openEngineLog ouvre le journal du moteur en écriture, avec repli : d'abord dans
@@ -50,8 +50,8 @@ func logFilePath() string {
 // même, simplement sans journal redirigé : ne jamais faire échouer le démarrage juste
 // parce qu'on n'a pas pu ouvrir un fichier de log.
 func openEngineLog() *os.File {
-	primary := filepath.Join(AjeanHome(), serviceName()+".log")
-	if err := os.MkdirAll(AjeanHome(), 0o755); err == nil {
+	primary := filepath.Join(AidrosHome(), serviceName()+".log")
+	if err := os.MkdirAll(AidrosHome(), 0o755); err == nil {
 		if f, err := os.OpenFile(primary, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
 			engineLogInUse = primary
 			return f
@@ -114,7 +114,7 @@ func svcStart() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(AjeanHome(), 0o755); err != nil {
+	if err := os.MkdirAll(AidrosHome(), 0o755); err != nil {
 		return err
 	}
 	// Journal résilient : un échec d'ouverture ne DOIT PAS empêcher le moteur de
@@ -130,7 +130,7 @@ func svcStart() error {
 		cmd.Stdout = logf
 		cmd.Stderr = logf
 	}
-	cmd.Dir = AjeanHome() // les chemins relatifs de config.env se résolvent depuis AJEAN_HOME
+	cmd.Dir = AidrosHome() // les chemins relatifs de config.env se résolvent depuis AJEAN_HOME
 	// createNoWindow + HideWindow : le service enfant (`aidros serve`) ne doit JAMAIS
 	// faire clignoter de console noire quand AJEAN est lancé en mode app (double-clic).
 	cmd.SysProcAttr = &syscall.SysProcAttr{

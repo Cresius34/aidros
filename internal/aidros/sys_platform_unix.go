@@ -27,7 +27,7 @@ import (
 // que lit readEtcDefault (run.go:249), sur une machine déjà installée. Le
 // renommer sans lire l'ancien rendrait la racine introuvable chez l'utilisateur
 // qui l'a. Il n'est donc PAS question d'y toucher ici.
-func defaultAjeanHome() string { return unixHome("aidros", "ajean") }
+func defaultAidrosHome() string { return unixHome("aidros", "ajean") }
 
 // unixHome rend le chemin du dossier de données. Le nom d'aujourd'hui
 // (nouveau) gagne ; le nom d'hier (ancien) n'est retenu QUE s'il existe déjà,

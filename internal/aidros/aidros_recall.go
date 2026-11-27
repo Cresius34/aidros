@@ -24,23 +24,23 @@ import (
 )
 
 const (
-	jeanRecallFicheChars = 2500 // la fiche qui correspond, en entier jusqu'à ça
-	jeanRecallPast       = 2    // souvenirs du journal (échanges, notes, correctifs)
-	jeanRecallPastChars  = 250
+	aidrosRecallFicheChars = 2500 // la fiche qui correspond, en entier jusqu'à ça
+	aidrosRecallPast       = 2    // souvenirs du journal (échanges, notes, correctifs)
+	aidrosRecallPastChars  = 250
 	// Mesuré avec EmbeddingGemma sur des demandes en français : le but d'une
 	// fiche obtenait 0,29 à 0,66 pour les demandes qu'elle sert et au plus 0,21
 	// pour les autres ; un échange passé 0,31 à 0,60 contre au plus 0,28.
-	jeanRecallFicheFloor  = 0.30
-	jeanRecallFollowFloor = 0.45 // au-dessus : la fiche visée, donnée en entier et jugée par le message suivant
-	jeanRecallPastFloor   = 0.32
-	jeanRecallBand        = 0.10 // au-delà du seuil, seulement ce qui est proche du meilleur
-	jeanRecallSame        = 0.92 // deux entrées aussi proches disent la même chose
+	aidrosRecallFicheFloor  = 0.30
+	aidrosRecallFollowFloor = 0.45 // au-dessus : la fiche visée, donnée en entier et jugée par le message suivant
+	aidrosRecallPastFloor   = 0.32
+	aidrosRecallBand        = 0.10 // au-delà du seuil, seulement ce qui est proche du meilleur
+	aidrosRecallSame        = 0.92 // deux entrées aussi proches disent la même chose
 	// Fichiers du dossier de Jean (aidros_files.go) : le seuil des souvenirs, deux
 	// fichiers au plus, leur meilleur passage en court.
-	jeanRecallFileFloor = jeanRecallPastFloor
-	jeanRecallFiles     = 2
-	jeanRecallWait      = 3 * time.Second
-	jeanRecallMark      = "\n\n[Recalled from memory for this message"
+	aidrosRecallFileFloor = aidrosRecallPastFloor
+	aidrosRecallFiles     = 2
+	aidrosRecallWait      = 3 * time.Second
+	aidrosRecallMark      = "\n\n[Recalled from memory for this message"
 )
 
 // jeanRecalled : les fiches données en entier au dernier tour, jugées comme si
@@ -50,7 +50,7 @@ var jeanRecalled struct {
 	names []string
 }
 
-func jeanTakeRecalled() []string {
+func aidrosTakeRecalled() []string {
 	jeanRecalled.mu.Lock()
 	defer jeanRecalled.mu.Unlock()
 	n := jeanRecalled.names
@@ -64,15 +64,15 @@ var jeanFicheVecs = struct {
 	m map[string][]float32
 }{m: map[string][]float32{}}
 
-func jeanFichePurpose(f jeanFiche) string { return "title: " + f.Name + " | text: " + f.When }
+func aidrosFichePurpose(f aidrosFiche) string { return "title: " + f.Name + " | text: " + f.When }
 
 // jeanCarryMark ouvre la reprise du dernier échange après une pause.
 const jeanCarryMark = "[Before the pause, the last exchange was. "
 
 // jeanCarryNote : le dernier échange du contexte qu'on vient de vider, en court
 // ("" s'il n'y en a pas).
-func jeanCarryNote(old []Message) string {
-	user := clipRunes(squashSpaces(jeanTurnUserText(old)), 300)
+func aidrosCarryNote(old []Message) string {
+	user := clipRunes(squashSpaces(aidrosTurnUserText(old)), 300)
 	if user == "" {
 		return ""
 	}
@@ -84,7 +84,7 @@ func jeanCarryNote(old []Message) string {
 				break
 			}
 		}
-		if old[i].Role == "user" && !jeanHarnessUserMsg(lastUserText(old[i:i+1])) {
+		if old[i].Role == "user" && !aidrosHarnessUserMsg(lastUserText(old[i:i+1])) {
 			break // pas de réponse après le dernier message : seulement la question
 		}
 	}
@@ -96,7 +96,7 @@ func jeanCarryNote(old []Message) string {
 }
 
 // jeanStripCarry retire la reprise du dernier échange en tête de s.
-func jeanStripCarry(s string) string {
+func aidrosStripCarry(s string) string {
 	if strings.HasPrefix(s, jeanCarryMark) {
 		if i := strings.Index(s, "]\n"); i > 0 {
 			return s[i+2:]
@@ -108,7 +108,7 @@ func jeanStripCarry(s string) string {
 // jeanContextSince : depuis quand le contexte actuel du modèle court (dernier
 // vidage, sinon début du fil). fresh : le prochain message part d'un contexte
 // vide, tout le journal est alors du passé.
-func jeanContextSince(log []LogEvent, fresh bool) time.Time {
+func aidrosContextSince(log []LogEvent, fresh bool) time.Time {
 	if fresh || len(log) == 0 {
 		return time.Now()
 	}
@@ -123,45 +123,45 @@ func jeanContextSince(log []LogEvent, fresh bool) time.Time {
 // jeanRecallFor : le bloc de mémoire à joindre au message text ("" si rien ne
 // correspond nettement). Les entrées du journal postérieures à since sont déjà
 // dans le fil : laissées de côté.
-func jeanRecallFor(text string, since time.Time) string {
+func aidrosRecallFor(text string, since time.Time) string {
 	jeanRecalled.mu.Lock()
 	jeanRecalled.names = nil // ce tour ne juge que ce qu'il a lui-même rappelé
 	jeanRecalled.mu.Unlock()
-	clean := jeanCleanUserText(text)
+	clean := aidrosCleanUserText(text)
 	if len(strings.Fields(clean)) < 3 {
 		return "" // « ok », « merci beaucoup » : rien à rappeler
 	}
-	terms := jeanSearchTerms(clean)
-	exact := jeanExactTokens(clean)
+	terms := aidrosSearchTerms(clean)
+	exact := aidrosExactTokens(clean)
 	from := since.Truncate(time.Minute) // le journal est daté à la minute
-	fiches := jeanFiches(true)
-	jeanMu.Lock()
-	var past []jeanEntry
-	for _, e := range jeanJournalAll() {
+	fiches := aidrosFiches(true)
+	aidrosMu.Lock()
+	var past []aidrosEntry
+	for _, e := range aidrosJournalAll() {
 		switch e.Kind {
-		case "echange", "note", jeanFixKind:
+		case "echange", "note", aidrosFixKind:
 			if e.When.Before(from) {
 				past = append(past, e)
 			}
 		}
 	}
-	jeanMu.Unlock()
+	aidrosMu.Unlock()
 
-	var top []jeanFiche
+	var top []aidrosFiche
 	var topCos float32
 	var order []int
 	var vecs map[string][]float32
-	var files []jeanFileHit
+	var files []aidrosFileHit
 	meaning := false
-	if jeanEmbedEnabled() {
-		ctx, cancel := context.WithTimeout(context.Background(), jeanRecallWait)
-		vs, err := jeanEmbed(ctx, []string{jeanEmbedQueryText(clean)})
+	if aidrosEmbedEnabled() {
+		ctx, cancel := context.WithTimeout(context.Background(), aidrosRecallWait)
+		vs, err := aidrosEmbed(ctx, []string{aidrosEmbedQueryText(clean)})
 		cancel()
 		if err == nil {
 			q := vs[0]
-			files = jeanFileHits(q, jeanRecallFileFloor, jeanRecallBand, jeanRecallFiles)
+			files = aidrosFileHits(q, aidrosRecallFileFloor, aidrosRecallBand, aidrosRecallFiles)
 			top, topCos, meaning = jeanFichesByMeaning(q, fiches)
-			vecs = jeanJournalVecs()
+			vecs = aidrosJournalVecs()
 			cos := make([]float32, len(past))
 			var near []int
 			best := float32(0)
@@ -174,7 +174,7 @@ func jeanRecallFor(text string, since time.Time) string {
 				}
 			}
 			for i, c := range cos {
-				if c >= jeanRecallPastFloor && c >= best-jeanRecallBand {
+				if c >= aidrosRecallPastFloor && c >= best-aidrosRecallBand {
 					near = append(near, i)
 				}
 			}
@@ -189,7 +189,7 @@ func jeanRecallFor(text string, since time.Time) string {
 					unindexed = append(unindexed, i)
 				}
 			}
-			order = jeanFuse(past, [][]int{near, jeanRecallByWords(terms, past, unindexed)}, exact, func(i, n int) bool {
+			order = aidrosFuse(past, [][]int{near, jeanRecallByWords(terms, past, unindexed)}, exact, func(i, n int) bool {
 				return in[i] || n > 0 || cos[i] < 0 && jeanRecallCovers(terms, past[i].Text)
 			})
 		}
@@ -199,7 +199,7 @@ func jeanRecallFor(text string, since time.Time) string {
 		for i := range every {
 			every[i] = i
 		}
-		order = jeanFuse(past, [][]int{jeanRecallByWords(terms, past, every)}, exact, func(i, n int) bool {
+		order = aidrosFuse(past, [][]int{jeanRecallByWords(terms, past, every)}, exact, func(i, n int) bool {
 			return n > 0 || jeanRecallCovers(terms, past[i].Text)
 		})
 		top = jeanFichesByWords(terms, fiches)
@@ -209,11 +209,11 @@ func jeanRecallFor(text string, since time.Time) string {
 	var followed []string
 	if len(top) > 0 {
 		f := top[0]
-		if !meaning || topCos >= jeanRecallFollowFloor {
+		if !meaning || topCos >= aidrosRecallFollowFloor {
 			content := f.Content
-			if len([]rune(content)) > jeanRecallFicheChars {
+			if len([]rune(content)) > aidrosRecallFicheChars {
 				// Coupée : le dire, sinon le modèle croit tenir toute la procédure.
-				content = string([]rune(content)[:jeanRecallFicheChars]) + "\n[… fiche coupée ici : jean_read " + f.Name + " pour la suite]"
+				content = string([]rune(content)[:aidrosRecallFicheChars]) + "\n[… fiche coupée ici : jean_read " + f.Name + " pour la suite]"
 			}
 			fmt.Fprintf(&b, "Fiche %s (when: %s):\n%s\n", f.Name, f.When, content)
 			followed = []string{f.Name}
@@ -223,7 +223,7 @@ func jeanRecallFor(text string, since time.Time) string {
 	}
 	var shown []int
 	for _, i := range order {
-		if len(shown) >= jeanRecallPast {
+		if len(shown) >= aidrosRecallPast {
 			break
 		}
 		if !jeanRecallSameAs(past, vecs, i, shown) {
@@ -239,10 +239,10 @@ func jeanRecallFor(text string, since time.Time) string {
 			b.WriteString("From your journal (newest first; an older line that disagrees with a newer one, your profile or your lessons is outdated):\n")
 		}
 		e := past[i]
-		fmt.Fprintf(&b, "- [%s · %s] %s\n", e.When.In(userLoc).Format("2006-01-02"), e.Kind, clipRunes(squashSpaces(e.Text), jeanRecallPastChars))
+		fmt.Fprintf(&b, "- [%s · %s] %s\n", e.When.In(userLoc).Format("2006-01-02"), e.Kind, clipRunes(squashSpaces(e.Text), aidrosRecallPastChars))
 	}
 	if len(files) > 0 {
-		b.WriteString("From your files (paths in your workspace):\n" + jeanFormatFileHits(files, jeanRecallPastChars))
+		b.WriteString("From your files (paths in your workspace):\n" + aidrosFormatFileHits(files, aidrosRecallPastChars))
 	}
 	if b.Len() == 0 {
 		return ""
@@ -250,41 +250,41 @@ func jeanRecallFor(text string, since time.Time) string {
 	jeanRecalled.mu.Lock()
 	jeanRecalled.names = followed
 	jeanRecalled.mu.Unlock()
-	return jeanRecallMark + ". Follow the fiche if it fits the request; ignore what does not apply.]\n" + strings.TrimRight(b.String(), "\n")
+	return aidrosRecallMark + ". Follow the fiche if it fits the request; ignore what does not apply.]\n" + strings.TrimRight(b.String(), "\n")
 }
 
 // jeanFichesByMeaning : les fiches dont le BUT est proche du message, la
 // meilleure d'abord. ok=false quand une fiche n'a pu être vectorisée à temps :
 // les mots jugent alors toutes les fiches, plutôt que d'en laisser une de côté.
-func jeanFichesByMeaning(q []float32, fiches []jeanFiche) (_ []jeanFiche, top float32, ok bool) {
+func jeanFichesByMeaning(q []float32, fiches []aidrosFiche) (_ []aidrosFiche, top float32, ok bool) {
 	jeanFicheVecs.Lock()
 	defer jeanFicheVecs.Unlock()
 	var missing []string
 	for _, f := range fiches {
-		if p := jeanFichePurpose(f); jeanFicheVecs.m[p] == nil {
+		if p := aidrosFichePurpose(f); jeanFicheVecs.m[p] == nil {
 			missing = append(missing, p)
 		}
 	}
 	if len(missing) > 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), jeanRecallWait)
-		vs, err := jeanEmbed(ctx, missing)
+		ctx, cancel := context.WithTimeout(context.Background(), aidrosRecallWait)
+		vs, err := aidrosEmbed(ctx, missing)
 		cancel()
 		if err != nil {
 			return nil, 0, false
 		}
 		k := 0
 		for _, f := range fiches {
-			if p := jeanFichePurpose(f); jeanFicheVecs.m[p] == nil {
+			if p := aidrosFichePurpose(f); jeanFicheVecs.m[p] == nil {
 				jeanFicheVecs.m[p] = vs[k]
 				k++
 			}
 		}
 	}
 	cos := map[string]float32{}
-	var out []jeanFiche
+	var out []aidrosFiche
 	for _, f := range fiches {
-		if v := jeanFicheVecs.m[jeanFichePurpose(f)]; v != nil {
-			if c := dotVec(q, v); c >= jeanRecallFicheFloor {
+		if v := jeanFicheVecs.m[aidrosFichePurpose(f)]; v != nil {
+			if c := dotVec(q, v); c >= aidrosRecallFicheFloor {
 				cos[f.Name] = c
 				out = append(out, f)
 			}
@@ -295,7 +295,7 @@ func jeanFichesByMeaning(q []float32, fiches []jeanFiche) (_ []jeanFiche, top fl
 		top = cos[out[0].Name]
 	}
 	for k, f := range out {
-		if cos[f.Name] < top-jeanRecallBand {
+		if cos[f.Name] < top-aidrosRecallBand {
 			return out[:k], top, true
 		}
 	}
@@ -305,7 +305,7 @@ func jeanFichesByMeaning(q []float32, fiches []jeanFiche) (_ []jeanFiche, top fl
 // jeanRecallNeed : le nombre de mots de la requête qu'une entrée doit couvrir.
 func jeanRecallNeed(terms []string) int { return max(2, (len(terms)+2)/3) }
 
-func jeanRecallCount(terms []string, text string) int {
+func aidrosRecallCount(terms []string, text string) int {
 	f, n := foldSearch(text), 0
 	for _, t := range terms {
 		if strings.Contains(f, t) {
@@ -317,12 +317,12 @@ func jeanRecallCount(terms []string, text string) int {
 
 // jeanRecallCovers : l'entrée couvre-t-elle assez de mots de la requête ?
 func jeanRecallCovers(terms []string, text string) bool {
-	return len(terms) > 0 && jeanRecallCount(terms, text) >= jeanRecallNeed(terms)
+	return len(terms) > 0 && aidrosRecallCount(terms, text) >= jeanRecallNeed(terms)
 }
 
 // jeanRecallByWords : les entrées past[idx] qui couvrent assez de mots, les
 // mieux couvertes d'abord (index dans past).
-func jeanRecallByWords(terms []string, past []jeanEntry, idx []int) []int {
+func jeanRecallByWords(terms []string, past []aidrosEntry, idx []int) []int {
 	var out []int
 	for _, i := range idx {
 		if jeanRecallCovers(terms, past[i].Text) {
@@ -330,23 +330,23 @@ func jeanRecallByWords(terms []string, past []jeanEntry, idx []int) []int {
 		}
 	}
 	sort.SliceStable(out, func(a, b int) bool {
-		return jeanRecallCount(terms, past[out[a]].Text) > jeanRecallCount(terms, past[out[b]].Text)
+		return aidrosRecallCount(terms, past[out[a]].Text) > aidrosRecallCount(terms, past[out[b]].Text)
 	})
 	return out
 }
 
 // jeanFichesByWords : le repli par mots. La demande doit correspondre au BUT de
 // la fiche (nom, « quand »), pas seulement à des mots de ses étapes.
-func jeanFichesByWords(terms []string, fiches []jeanFiche) []jeanFiche {
+func jeanFichesByWords(terms []string, fiches []aidrosFiche) []aidrosFiche {
 	if len(terms) == 0 {
 		return nil
 	}
 	need := jeanRecallNeed(terms)
 	score := map[string]int{}
-	var out []jeanFiche
+	var out []aidrosFiche
 	for _, f := range fiches {
-		purpose := jeanRecallCount(terms, f.Name+" "+f.When)
-		if all := jeanRecallCount(terms, f.Name+" "+f.When+" "+f.Content); purpose > 0 && all >= need {
+		purpose := aidrosRecallCount(terms, f.Name+" "+f.When)
+		if all := aidrosRecallCount(terms, f.Name+" "+f.When+" "+f.Content); purpose > 0 && all >= need {
 			score[f.Name] = all + 2*purpose
 			out = append(out, f)
 		}
@@ -357,11 +357,11 @@ func jeanFichesByWords(terms []string, fiches []jeanFiche) []jeanFiche {
 
 // jeanRecallSameAs : past[i] dit-il la même chose qu'une des entrées choisies ?
 // Par leurs vecteurs quand les deux sont indexées, sinon par leur texte.
-func jeanRecallSameAs(past []jeanEntry, vecs map[string][]float32, i int, chosen []int) bool {
+func jeanRecallSameAs(past []aidrosEntry, vecs map[string][]float32, i int, chosen []int) bool {
 	for _, j := range chosen {
 		a, b := vecs[past[i].ID], vecs[past[j].ID]
 		if a != nil && b != nil {
-			if dotVec(a, b) > jeanRecallSame {
+			if dotVec(a, b) > aidrosRecallSame {
 				return true
 			}
 			continue

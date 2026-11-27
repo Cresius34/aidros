@@ -75,15 +75,15 @@ func jeanFilesDir() (string, error) {
 // jeanFilesPath : le chemin absolu de rel dans le dossier de Jean, ou une erreur
 // s'il en sortirait, par son texte ou par un lien symbolique (Jean peut en créer
 // avec bash).
-func jeanFilesPath(rel string) (string, error) {
+func aidrosFilesPath(rel string) (string, error) {
 	root, err := jeanFilesDir()
 	if err != nil {
 		return "", err
 	}
-	return jeanInSpace(root, rel)
+	return aidrosInSpace(root, rel)
 }
 
-func jeanInSpace(root, rel string) (string, error) {
+func aidrosInSpace(root, rel string) (string, error) {
 	p := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(strings.ReplaceAll(rel, `\`, "/"), "/")))
 	if !jeanWithin(root, p) {
 		return "", errAidrosFilesOut
@@ -118,7 +118,7 @@ func jeanWithin(root, p string) bool {
 	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
 }
 
-func jeanIsRoot(root, p string) bool {
+func aidrosIsRoot(root, p string) bool {
 	r, err := filepath.Rel(root, p)
 	return err == nil && r == "."
 }
@@ -128,7 +128,7 @@ var jeanReserved = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com\d|lpt\d)(\..*)?
 
 // jeanCleanName : un nom de fichier ou de dossier tapé dans l'app, sans chemin.
 // Refusé plutôt que corrigé en douce : la personne voit ce qui ne va pas.
-func jeanCleanName(name string) (string, error) {
+func aidrosCleanName(name string) (string, error) {
 	name = strings.TrimSpace(path.Base(path.Clean("/" + strings.ReplaceAll(name, `\`, "/"))))
 	if name == "" || name == "." || name == "/" || name == ".." || strings.HasPrefix(name, ".") ||
 		strings.ContainsAny(name, `:*?"<>|()`) || strings.HasSuffix(name, ".") || jeanReserved.MatchString(name) || len(name) > 160 {
@@ -160,11 +160,11 @@ func jeanSameContent(a, b string) bool {
 	if err1 != nil || err2 != nil || !ib.Mode().IsRegular() || ia.Size() != ib.Size() {
 		return false
 	}
-	ha, hb := jeanFileHash(a), jeanFileHash(b)
+	ha, hb := aidrosFileHash(a), aidrosFileHash(b)
 	return ha != nil && bytes.Equal(ha, hb)
 }
 
-func jeanFileHash(p string) []byte {
+func aidrosFileHash(p string) []byte {
 	f, err := os.Open(p)
 	if err != nil {
 		return nil
@@ -207,7 +207,7 @@ func jeanMoveFile(from, to string) error {
 // jeanSaveUpload range un fichier reçu (tmp) dans dir sous name, et renvoie son
 // chemin. Un fichier du même nom et du même contenu est le même, renvoyé : il
 // est gardé, pas copié en « nom-2 ». Un autre contenu prend un nom libre.
-func jeanSaveUpload(tmp, dir, name string) (string, error) {
+func aidrosSaveUpload(tmp, dir, name string) (string, error) {
 	if same := filepath.Join(dir, name); jeanSameContent(tmp, same) {
 		_ = os.Remove(tmp)
 		return same, nil
@@ -220,14 +220,14 @@ func jeanSaveUpload(tmp, dir, name string) (string, error) {
 	return dst, nil
 }
 
-type jeanFileEntry struct {
+type aidrosFileEntry struct {
 	Name string `json:"name"`
 	Dir  bool   `json:"dir"`
 	Size int64  `json:"size"`
 	Mod  int64  `json:"mod"` // unix millisecondes
 }
 
-type jeanFilesReq struct {
+type aidrosFilesReq struct {
 	Dir   string   `json:"dir"`
 	Path  string   `json:"path"`
 	Paths []string `json:"paths"`
@@ -236,8 +236,8 @@ type jeanFilesReq struct {
 	Q     string   `json:"q"`
 }
 
-func jeanFilesDecode(w http.ResponseWriter, r *http.Request) (jeanFilesReq, bool) {
-	var req jeanFilesReq
+func aidrosFilesDecode(w http.ResponseWriter, r *http.Request) (aidrosFilesReq, bool) {
+	var req aidrosFilesReq
 	if r.Method != http.MethodPost {
 		sendJSON(w, 405, map[string]any{"ok": false, "error": "POST attendu"})
 		return req, false
@@ -249,28 +249,28 @@ func jeanFilesDecode(w http.ResponseWriter, r *http.Request) (jeanFilesReq, bool
 	return req, true
 }
 
-func jeanFilesFail(w http.ResponseWriter, err error) {
+func aidrosFilesFail(w http.ResponseWriter, err error) {
 	sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 }
 
 // handleAidrosFiles : POST {dir} → le contenu d'un dossier (dossiers d'abord), et
 // combien de fichiers Jean a lus.
 func handleAidrosFiles(w http.ResponseWriter, r *http.Request) {
-	req, ok := jeanFilesDecode(w, r)
+	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
 		return
 	}
-	dir, err := jeanFilesPath(req.Dir)
+	dir, err := aidrosFilesPath(req.Dir)
 	if err != nil {
-		jeanFilesFail(w, err)
+		aidrosFilesFail(w, err)
 		return
 	}
 	ents, err := os.ReadDir(dir)
 	if err != nil {
-		jeanFilesFail(w, errors.New("dossier introuvable"))
+		aidrosFilesFail(w, errors.New("dossier introuvable"))
 		return
 	}
-	list := []jeanFileEntry{}
+	list := []aidrosFileEntry{}
 	for _, e := range ents {
 		info, err := e.Info()
 		if err != nil || strings.HasPrefix(e.Name(), ".") {
@@ -278,14 +278,14 @@ func handleAidrosFiles(w http.ResponseWriter, r *http.Request) {
 		}
 		isDir := e.IsDir()
 		if e.Type()&fs.ModeSymlink != 0 { // un lien : ce vers quoi il pointe, s'il reste chez Jean
-			if _, err := jeanInSpace(aidrosFilesRoot(), jeanRelSlash(aidrosFilesRoot(), filepath.Join(dir, e.Name()))); err != nil {
+			if _, err := aidrosInSpace(aidrosFilesRoot(), aidrosRelSlash(aidrosFilesRoot(), filepath.Join(dir, e.Name()))); err != nil {
 				continue
 			}
 			if st, err := os.Stat(filepath.Join(dir, e.Name())); err == nil {
 				info, isDir = st, st.IsDir()
 			}
 		}
-		list = append(list, jeanFileEntry{e.Name(), isDir, info.Size(), info.ModTime().UnixMilli()})
+		list = append(list, aidrosFileEntry{e.Name(), isDir, info.Size(), info.ModTime().UnixMilli()})
 	}
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].Dir != list[j].Dir {
@@ -293,23 +293,23 @@ func handleAidrosFiles(w http.ResponseWriter, r *http.Request) {
 		}
 		return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
 	})
-	indexed, total := jeanFilesCount()
+	indexed, total := aidrosFilesCount()
 	sendJSON(w, 200, map[string]any{"ok": true, "root": aidrosFilesRoot(), "entries": list,
-		"indexed": indexed, "total": total, "meaning": jeanEmbedEnabled()})
+		"indexed": indexed, "total": total, "meaning": aidrosEmbedEnabled()})
 }
 
 // handleAidrosFilesMkdir : POST {dir, name} → nouveau dossier.
 func handleAidrosFilesMkdir(w http.ResponseWriter, r *http.Request) {
-	req, ok := jeanFilesDecode(w, r)
+	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
 		return
 	}
-	dir, err := jeanFilesPath(req.Dir)
+	dir, err := aidrosFilesPath(req.Dir)
 	if err != nil {
-		jeanFilesFail(w, err)
+		aidrosFilesFail(w, err)
 		return
 	}
-	name, err := jeanCleanName(req.Name)
+	name, err := aidrosCleanName(req.Name)
 	if err == nil {
 		err = os.Mkdir(filepath.Join(dir, name), 0o755)
 		if errors.Is(err, os.ErrExist) {
@@ -317,7 +317,7 @@ func handleAidrosFilesMkdir(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		jeanFilesFail(w, err)
+		aidrosFilesFail(w, err)
 		return
 	}
 	sendJSON(w, 200, map[string]any{"ok": true, "name": name})
@@ -326,7 +326,7 @@ func handleAidrosFilesMkdir(w http.ResponseWriter, r *http.Request) {
 // handleAidrosFilesDelete : POST {paths} → supprimés (un dossier avec tout ce
 // qu'il contient). Le dossier de Jean lui-même reste.
 func handleAidrosFilesDelete(w http.ResponseWriter, r *http.Request) {
-	req, ok := jeanFilesDecode(w, r)
+	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
 		return
 	}
@@ -337,8 +337,8 @@ func handleAidrosFilesDelete(w http.ResponseWriter, r *http.Request) {
 	var failed []string
 	done := 0
 	for _, rel := range req.Paths {
-		p, err := jeanFilesPath(rel)
-		if err == nil && jeanIsRoot(root, p) {
+		p, err := aidrosFilesPath(rel)
+		if err == nil && aidrosIsRoot(root, p) {
 			err = errors.New("le dossier de Jean lui-même reste")
 		}
 		if err == nil {
@@ -351,7 +351,7 @@ func handleAidrosFilesDelete(w http.ResponseWriter, r *http.Request) {
 		done++
 	}
 	if done > 0 {
-		jeanEmbedKick() // ses passages sortent de l'index
+		aidrosEmbedKick() // ses passages sortent de l'index
 	}
 	if len(failed) > 0 {
 		sendJSON(w, 400, map[string]any{"ok": false, "done": done, "error": strings.Join(failed, " ; ")})
@@ -363,30 +363,30 @@ func handleAidrosFilesDelete(w http.ResponseWriter, r *http.Request) {
 // handleAidrosFilesMove : POST {paths, to} → rangés dans un autre dossier (glisser-
 // déposer). Un nom déjà pris là-bas en prend un libre.
 func handleAidrosFilesMove(w http.ResponseWriter, r *http.Request) {
-	req, ok := jeanFilesDecode(w, r)
+	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
 		return
 	}
 	if req.Path != "" {
 		req.Paths = append(req.Paths, req.Path)
 	}
-	to, err := jeanFilesPath(req.To)
+	to, err := aidrosFilesPath(req.To)
 	if err != nil {
-		jeanFilesFail(w, err)
+		aidrosFilesFail(w, err)
 		return
 	}
 	if st, err := os.Stat(to); err != nil || !st.IsDir() {
-		jeanFilesFail(w, errors.New("ce n'est pas un dossier"))
+		aidrosFilesFail(w, errors.New("ce n'est pas un dossier"))
 		return
 	}
 	root := aidrosFilesRoot()
 	var failed []string
 	done := 0
 	for _, rel := range req.Paths {
-		from, err := jeanFilesPath(rel)
+		from, err := aidrosFilesPath(rel)
 		switch {
 		case err != nil:
-		case jeanIsRoot(root, from) || jeanWithin(from, to):
+		case aidrosIsRoot(root, from) || jeanWithin(from, to):
 			err = errors.New("un dossier ne peut pas aller dans lui-même")
 		case filepath.Dir(from) == to:
 			continue // déjà là
@@ -400,7 +400,7 @@ func handleAidrosFilesMove(w http.ResponseWriter, r *http.Request) {
 		done++
 	}
 	if done > 0 {
-		jeanEmbedKick() // réindexé sous son nouveau chemin
+		aidrosEmbedKick() // réindexé sous son nouveau chemin
 	}
 	if len(failed) > 0 {
 		sendJSON(w, 400, map[string]any{"ok": false, "done": done, "error": strings.Join(failed, " ; ")})
@@ -413,26 +413,26 @@ func handleAidrosFilesMove(w http.ResponseWriter, r *http.Request) {
 // Un fichier renommé sans extension garde la sienne : « photo » pour
 // « IMG_1.jpeg » donne « photo.jpeg ».
 func handleAidrosFilesRename(w http.ResponseWriter, r *http.Request) {
-	req, ok := jeanFilesDecode(w, r)
+	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
 		return
 	}
-	from, err := jeanFilesPath(req.Path)
+	from, err := aidrosFilesPath(req.Path)
 	if err != nil {
-		jeanFilesFail(w, err)
+		aidrosFilesFail(w, err)
 		return
 	}
-	name, err := jeanCleanName(req.Name)
+	name, err := aidrosCleanName(req.Name)
 	info, serr := os.Stat(from)
 	switch {
 	case err != nil:
-	case jeanIsRoot(aidrosFilesRoot(), from):
+	case aidrosIsRoot(aidrosFilesRoot(), from):
 		err = errors.New("le dossier de Jean garde son nom")
 	case serr != nil:
 		err = errors.New("introuvable")
 	}
 	if err != nil {
-		jeanFilesFail(w, err)
+		aidrosFilesFail(w, err)
 		return
 	}
 	if !info.IsDir() && filepath.Ext(name) == "" {
@@ -443,14 +443,14 @@ func handleAidrosFilesRename(w http.ResponseWriter, r *http.Request) {
 		// Jamais par-dessus un autre fichier ; le même sous une autre casse est un
 		// renommage (sous Windows, « a » et « A » sont un seul fichier).
 		if other, err := os.Stat(to); err == nil && !os.SameFile(info, other) {
-			jeanFilesFail(w, errors.New(name+" existe déjà ici"))
+			aidrosFilesFail(w, errors.New(name+" existe déjà ici"))
 			return
 		}
 		if err := os.Rename(from, to); err != nil {
-			jeanFilesFail(w, err)
+			aidrosFilesFail(w, err)
 			return
 		}
-		jeanEmbedKick() // réindexé sous son nouveau nom
+		aidrosEmbedKick() // réindexé sous son nouveau nom
 	}
 	sendJSON(w, 200, map[string]any{"ok": true, "name": name})
 }
@@ -458,26 +458,26 @@ func handleAidrosFilesRename(w http.ResponseWriter, r *http.Request) {
 // handleAidrosFilesSearch : POST {q} → les fichiers qui en parlent. Par le sens
 // quand le moteur répond, sinon par le nom.
 func handleAidrosFilesSearch(w http.ResponseWriter, r *http.Request) {
-	req, ok := jeanFilesDecode(w, r)
+	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
 		return
 	}
 	q := strings.TrimSpace(req.Q)
 	if q == "" {
-		sendJSON(w, 200, map[string]any{"ok": true, "hits": []jeanFileHit{}})
+		sendJSON(w, 200, map[string]any{"ok": true, "hits": []aidrosFileHit{}})
 		return
 	}
-	if jeanEmbedEnabled() {
+	if aidrosEmbedEnabled() {
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		vs, err := jeanEmbed(ctx, []string{jeanEmbedQueryText(q)})
+		vs, err := aidrosEmbed(ctx, []string{aidrosEmbedQueryText(q)})
 		cancel()
 		if err == nil {
-			hits := jeanFileHits(vs[0], jeanSemanticFloor, 1, 30)
+			hits := aidrosFileHits(vs[0], aidrosSemanticFloor, 1, 30)
 			for i := range hits {
 				hits[i].Passage = clipRunes(squashSpaces(hits[i].Passage), 240)
 			}
 			if hits == nil {
-				hits = []jeanFileHit{}
+				hits = []aidrosFileHit{}
 			}
 			sendJSON(w, 200, map[string]any{"ok": true, "hits": hits, "by": "meaning"})
 			return
@@ -485,10 +485,10 @@ func handleAidrosFilesSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	// Repli : les fichiers dont le chemin contient tous les mots.
 	terms := uniqueTerms(foldSearch(q))
-	hits := []jeanFileHit{}
+	hits := []aidrosFileHit{}
 	if root := aidrosFilesRoot(); root != "" && len(terms) > 0 {
-		jeanFilesWalk(root, func(p string, d fs.DirEntry) {
-			rel := jeanRelSlash(root, p)
+		aidrosFilesWalk(root, func(p string, d fs.DirEntry) {
+			rel := aidrosRelSlash(root, p)
 			f := foldSearch(rel)
 			for _, t := range terms {
 				if !strings.Contains(f, t) {
@@ -496,7 +496,7 @@ func handleAidrosFilesSearch(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if len(hits) < 30 {
-				hits = append(hits, jeanFileHit{Rel: rel, Kind: jeanFileKind(rel)})
+				hits = append(hits, aidrosFileHit{Rel: rel, Kind: aidrosFileKind(rel)})
 			}
 		})
 	}

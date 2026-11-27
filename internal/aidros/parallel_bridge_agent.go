@@ -291,7 +291,7 @@ func bridgeAgentTurn(w http.ResponseWriter, r *http.Request) {
 	// La conversation Jean est le journal de la mémoire personnelle de l'assistant :
 	// le trafic du canal n'y entre pas.
 	conv.mu.Lock()
-	onAidros := conv.ID == jeanConvID
+	onAidros := conv.ID == aidrosConvID
 	modeCourant := conv.Mode
 	conv.mu.Unlock()
 	if onAidros {

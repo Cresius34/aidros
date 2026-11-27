@@ -43,7 +43,7 @@ func embeddingPresetConfig(c embeddingConfig, cfg map[string]string) embeddingCo
 			if key == "MODEL" && !strings.ContainsAny(*dest, `/\`) {
 				*dest = filepath.Join(modelsDir(), *dest)
 			} else {
-				*dest = filepath.Join(AjeanHome(), *dest)
+				*dest = filepath.Join(AidrosHome(), *dest)
 			}
 		}
 	}

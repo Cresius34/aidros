@@ -26,7 +26,7 @@ func prepareParallelMemoryFiles(cfg map[string]string, sourceHome string) (map[s
 		if err := parallelPackagePath(p); err == nil {
 			next[key] = p
 			continue
-		} else if pathWithin(filepath.Dir(AjeanHome()), p) {
+		} else if pathWithin(filepath.Dir(AidrosHome()), p) {
 			return nil, err
 		}
 		var err error
@@ -62,7 +62,7 @@ func prepareParallelMemoryFiles(cfg map[string]string, sourceHome string) (map[s
 					}
 					return copyPortableFile(from, filepath.Join(target, rel))
 				})
-				next[key], _ = filepath.Rel(AjeanHome(), target)
+				next[key], _ = filepath.Rel(AidrosHome(), target)
 			} else if err == nil {
 				var name string
 				name, err = importPortableModel(p)

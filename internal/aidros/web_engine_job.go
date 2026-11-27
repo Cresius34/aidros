@@ -123,7 +123,7 @@ func lcRestore() {
 	// Job d'une version d'avant la 0.20 (compilation, moteur personnalisé,
 	// ExLlama) : il ne correspond plus à rien, on l'oublie.
 	_ = putBytes(bkState, "build_job", nil)
-	_ = os.Remove(filepath.Join(AjeanHome(), "ajean-build.log"))
+	_ = os.Remove(filepath.Join(AidrosHome(), "ajean-build.log"))
 
 	var p lcPersisted
 	if !getJSON(bkState, "engine_job", &p) || p.Action == "" {

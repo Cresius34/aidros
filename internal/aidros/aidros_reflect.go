@@ -35,14 +35,14 @@ import (
 )
 
 const (
-	jeanReflectBatch   = 3 // échanges en attente pour passer au délai court
-	jeanReflectMaxIter = 8 // appels d'outils max d'une révision
+	aidrosReflectBatch   = 3 // échanges en attente pour passer au délai court
+	aidrosReflectMaxIter = 8 // appels d'outils max d'une révision
 )
 
 // Délais d'inactivité avant la révision : court quand plusieurs échanges
 // attendent, long pour un ou deux. AJEAN_JEAN_REFLECT_DELAY (secondes) les
 // écrase tous deux : sert aux essais, pas à l'usage.
-var jeanReflectSoon, jeanReflectLater = func() (time.Duration, time.Duration) {
+var aidrosReflectSoon, aidrosReflectLater = func() (time.Duration, time.Duration) {
 	if n, err := strconv.Atoi(os.Getenv("AJEAN_JEAN_REFLECT_DELAY")); err == nil && n > 0 {
 		return time.Duration(n) * time.Second, time.Duration(n) * time.Second
 	}
@@ -58,16 +58,16 @@ var jeanReflectUrgent = func() time.Duration {
 	return 45 * time.Second
 }()
 
-type jeanReflectKey struct{}
+type aidrosReflectKey struct{}
 
 // isAidrosReflecting : le tour en cours est une révision (outils restreints).
 func isAidrosReflecting(ctx context.Context) bool {
-	v, _ := ctx.Value(jeanReflectKey{}).(bool)
+	v, _ := ctx.Value(aidrosReflectKey{}).(bool)
 	return v
 }
 
 // jeanReflectAllowed : les seuls outils d'une révision (mémoire de Jean).
-func jeanReflectAllowed(name string) bool {
+func aidrosReflectAllowed(name string) bool {
 	switch name {
 	case "jean_search", "jean_remember", "jean_forget", "jean_note", "jean_save", "jean_read", "jean_lesson", "jean_patch", "jean_merge", "jean_rule":
 		return true
@@ -75,7 +75,7 @@ func jeanReflectAllowed(name string) bool {
 	return false
 }
 
-var jeanReflect struct {
+var aidrosReflect struct {
 	mu      sync.Mutex
 	pending int // échanges pas encore révisés
 	caps    Caps
@@ -96,7 +96,7 @@ var jeanReflect struct {
 	work int
 }
 
-func jeanReflectEnabled() bool {
+func aidrosReflectEnabled() bool {
 	switch strings.ToLower(strings.TrimSpace(ReadConfig()["JEAN_REFLECT"])) {
 	case "off", "false", "0", "no", "non":
 		return false
@@ -106,55 +106,55 @@ func jeanReflectEnabled() bool {
 
 // jeanReflectNoteTurn : fin d'un tour Jean réussi. (Re)programme la révision ;
 // chaque nouveau tour repousse l'échéance : on attend que la conversation se pose.
-func jeanReflectNoteTurn(caps Caps, temp float64, userText string, violations []string, fichesRead []string, toolCalls int) {
-	if !jeanReflectEnabled() {
+func aidrosReflectNoteTurn(caps Caps, temp float64, userText string, violations []string, fichesRead []string, toolCalls int) {
+	if !aidrosReflectEnabled() {
 		return
 	}
-	jeanReflect.mu.Lock()
-	defer jeanReflect.mu.Unlock()
-	jeanReflect.pending++
-	jeanReflect.caps, jeanReflect.temp = caps, temp
+	aidrosReflect.mu.Lock()
+	defer aidrosReflect.mu.Unlock()
+	aidrosReflect.pending++
+	aidrosReflect.caps, aidrosReflect.temp = caps, temp
 	// Règle appliquée enfreinte (détectée par le harnais, pas par l'utilisateur) :
 	// traitée comme une erreur répétée, la règle existait déjà.
 	for _, v := range violations {
-		jeanReflect.corr = jeanCorrRepeat
-		jeanReflect.corrMsg = append(jeanReflect.corrMsg, "[harness check] "+v)
+		aidrosReflect.corr = aidrosCorrRepeat
+		aidrosReflect.corrMsg = append(aidrosReflect.corrMsg, "[harness check] "+v)
 	}
-	k := jeanCorrectionKind(userText)
+	k := aidrosCorrectionKind(userText)
 	// Correction juste après avoir suivi une fiche : c'est la fiche qui a mené à
 	// l'erreur. On le compte et la révision doit la réparer, elle précisément.
-	if k != jeanCorrNone && len(jeanReflect.lastFiches) > 0 {
-		jeanNoteFicheCorrected(jeanReflect.lastFiches)
-		jeanReflect.corrMsg = append(jeanReflect.corrMsg, "[harness check] This correction came right after you followed fiche(s) "+strings.Join(jeanReflect.lastFiches, ", ")+": fix that fiche (jean_patch) so that following it gives what the user wanted.")
+	if k != aidrosCorrNone && len(aidrosReflect.lastFiches) > 0 {
+		aidrosNoteFicheCorrected(aidrosReflect.lastFiches)
+		aidrosReflect.corrMsg = append(aidrosReflect.corrMsg, "[harness check] This correction came right after you followed fiche(s) "+strings.Join(aidrosReflect.lastFiches, ", ")+": fix that fiche (jean_patch) so that following it gives what the user wanted.")
 	}
-	jeanReflect.lastFiches = fichesRead
-	jeanReflect.work = max(jeanReflect.work, toolCalls)
-	if k != jeanCorrNone {
-		jeanReflect.corr = max(jeanReflect.corr, k)
-		jeanReflect.corrMsg = append(jeanReflect.corrMsg, clipRunes(jeanStripNow(userText), 400))
-		if len(jeanReflect.corrMsg) > 5 {
-			jeanReflect.corrMsg = jeanReflect.corrMsg[len(jeanReflect.corrMsg)-5:]
+	aidrosReflect.lastFiches = fichesRead
+	aidrosReflect.work = max(aidrosReflect.work, toolCalls)
+	if k != aidrosCorrNone {
+		aidrosReflect.corr = max(aidrosReflect.corr, k)
+		aidrosReflect.corrMsg = append(aidrosReflect.corrMsg, clipRunes(aidrosStripNow(userText), 400))
+		if len(aidrosReflect.corrMsg) > 5 {
+			aidrosReflect.corrMsg = aidrosReflect.corrMsg[len(aidrosReflect.corrMsg)-5:]
 		}
 	}
-	jeanConsolidateArmLocked(jeanConsolidateDelay())
-	jeanReflectArmLocked()
+	aidrosConsolidateArmLocked(aidrosConsolidateDelay())
+	aidrosReflectArmLocked()
 }
 
-func jeanReflectArmLocked() {
-	d := jeanReflectLater
-	if jeanReflect.pending >= jeanReflectBatch {
-		d = jeanReflectSoon
+func aidrosReflectArmLocked() {
+	d := aidrosReflectLater
+	if aidrosReflect.pending >= aidrosReflectBatch {
+		d = aidrosReflectSoon
 	}
-	if jeanReflect.orphan != nil && jeanReflectSoon < d {
-		d = jeanReflectSoon // fil vidé en attente : ne pas le laisser traîner
+	if aidrosReflect.orphan != nil && aidrosReflectSoon < d {
+		d = aidrosReflectSoon // fil vidé en attente : ne pas le laisser traîner
 	}
-	if (jeanReflect.corr != jeanCorrNone || jeanReflect.work >= jeanWorkCalls) && jeanReflectUrgent < d {
+	if (aidrosReflect.corr != aidrosCorrNone || aidrosReflect.work >= jeanWorkCalls) && jeanReflectUrgent < d {
 		d = jeanReflectUrgent // une correction n'attend pas
 	}
-	if jeanReflect.timer != nil {
-		jeanReflect.timer.Stop()
+	if aidrosReflect.timer != nil {
+		aidrosReflect.timer.Stop()
 	}
-	jeanReflect.timer = time.AfterFunc(d, runAidrosReflect)
+	aidrosReflect.timer = time.AfterFunc(d, runAidrosReflect)
 }
 
 // jeanReflectAbort : un tour (utilisateur ou tâche) démarre. On annule une
@@ -162,15 +162,15 @@ func jeanReflectArmLocked() {
 // repousser, pas oublier. Une tâche de fond qui démarre ne doit pas faire perdre
 // la révision des échanges d'avant (le timer, en tombant pendant la tâche, verra
 // le moteur occupé et se reprogrammera).
-func jeanReflectAbort() {
-	jeanReflect.mu.Lock()
-	defer jeanReflect.mu.Unlock()
-	if jeanReflect.cancel != nil {
-		jeanReflect.cancel()
-		jeanReflect.cancel = nil
+func aidrosReflectAbort() {
+	aidrosReflect.mu.Lock()
+	defer aidrosReflect.mu.Unlock()
+	if aidrosReflect.cancel != nil {
+		aidrosReflect.cancel()
+		aidrosReflect.cancel = nil
 	}
-	if jeanReflect.pending > 0 || jeanReflect.orphan != nil {
-		jeanReflectArmLocked()
+	if aidrosReflect.pending > 0 || aidrosReflect.orphan != nil {
+		aidrosReflectArmLocked()
 	}
 }
 
@@ -180,39 +180,39 @@ func runAidrosReflect() {
 	// RunAutonomous appellent jeanReflectAbort en tenant c.mu ; prendre ici
 	// c.mu en tenant jeanReflect.mu pouvait bloquer les deux pour toujours.
 	c.mu.Lock()
-	busy, isAidros := c.Generating, c.ID == jeanConvID
+	busy, isAidros := c.Generating, c.ID == aidrosConvID
 	msgs := append([]Message(nil), c.Messages...)
 	ctxUsed := c.CtxUsed
 	c.mu.Unlock()
-	jeanReflect.mu.Lock()
-	pending, caps, temp := jeanReflect.pending, jeanReflect.caps, jeanReflect.temp
-	corr, corrMsg := jeanReflect.corr, append([]string(nil), jeanReflect.corrMsg...)
-	work := jeanReflect.work
-	orphan := jeanReflect.orphan != nil
+	aidrosReflect.mu.Lock()
+	pending, caps, temp := aidrosReflect.pending, aidrosReflect.caps, aidrosReflect.temp
+	corr, corrMsg := aidrosReflect.corr, append([]string(nil), aidrosReflect.corrMsg...)
+	work := aidrosReflect.work
+	orphan := aidrosReflect.orphan != nil
 	if orphan {
 		// Contexte vidé avant la révision : on révise l'ancien fil, gardé à part.
-		msgs, pending, isAidros, ctxUsed = jeanReflect.orphan, jeanReflect.orphanN, true, 0
+		msgs, pending, isAidros, ctxUsed = aidrosReflect.orphan, aidrosReflect.orphanN, true, 0
 	}
-	if pending == 0 || jeanReflect.cancel != nil {
-		jeanReflect.mu.Unlock()
+	if pending == 0 || aidrosReflect.cancel != nil {
+		aidrosReflect.mu.Unlock()
 		return
 	}
 	switch {
 	case !isAidros || len(msgs) == 0:
 		// Conversation Jean plus ouverte (ou contexte vidé) : le fil n'est plus là,
 		// le journal le garde. On n'y revient pas.
-		jeanReflect.pending = 0
-		jeanReflect.mu.Unlock()
+		aidrosReflect.pending = 0
+		aidrosReflect.mu.Unlock()
 		return
 	case busy || !healthCheck() || compactWouldTrigger(msgs, ctxUsed):
-		jeanReflectArmLocked() // plus tard
-		jeanReflect.mu.Unlock()
+		aidrosReflectArmLocked() // plus tard
+		aidrosReflect.mu.Unlock()
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	ctx = context.WithValue(ctx, jeanReflectKey{}, true)
-	jeanReflect.cancel = cancel
-	jeanReflect.mu.Unlock()
+	ctx = context.WithValue(ctx, aidrosReflectKey{}, true)
+	aidrosReflect.cancel = cancel
+	aidrosReflect.mu.Unlock()
 	defer cancel()
 
 	// Même vue modèle que generate (prompt système + skills) : c'est ce qui garde
@@ -232,45 +232,45 @@ func runAidrosReflect() {
 	if shown > users {
 		shown = users
 	}
-	final = append(final, Message{Role: "user", Content: jeanWorkBrief(work) + jeanReflectPrompt(shown, corr, corrMsg)})
+	final = append(final, Message{Role: "user", Content: aidrosWorkBrief(work) + aidrosReflectPrompt(shown, corr, corrMsg)})
 
-	r := jeanSilentRun(ctx, cancel, InjectSkills(final, caps), caps, temp, jeanReflectMaxIter, "révision")
+	r := aidrosSilentRun(ctx, cancel, InjectSkills(final, caps), caps, temp, aidrosReflectMaxIter, "révision")
 	used, iter, err := r.used, r.iter, r.err
 
-	jeanReflect.mu.Lock()
-	aborted := ctx.Err() == context.Canceled && iter < jeanReflectMaxIter
-	if jeanReflect.cancel != nil {
-		jeanReflect.cancel = nil
+	aidrosReflect.mu.Lock()
+	aborted := ctx.Err() == context.Canceled && iter < aidrosReflectMaxIter
+	if aidrosReflect.cancel != nil {
+		aidrosReflect.cancel = nil
 	}
 	if aborted || (err != nil && iter == 0) {
 		// Interrompue par l'utilisateur ou moteur indisponible : les échanges
 		// restent à réviser, la prochaine fin de tour reprogramme.
-		jeanReflect.mu.Unlock()
+		aidrosReflect.mu.Unlock()
 		return
 	}
 	if orphan {
-		jeanReflect.orphan, jeanReflect.orphanN = nil, 0
-		if jeanReflect.pending > 0 {
-			jeanReflectArmLocked() // le nouveau fil a aussi des échanges à réviser
+		aidrosReflect.orphan, aidrosReflect.orphanN = nil, 0
+		if aidrosReflect.pending > 0 {
+			aidrosReflectArmLocked() // le nouveau fil a aussi des échanges à réviser
 		}
 	} else {
-		jeanReflect.pending -= pending
+		aidrosReflect.pending -= pending
 	}
-	jeanReflect.work = 0
-	if len(jeanReflect.corrMsg) <= len(corrMsg) {
-		jeanReflect.corr, jeanReflect.corrMsg = jeanCorrNone, nil
+	aidrosReflect.work = 0
+	if len(aidrosReflect.corrMsg) <= len(corrMsg) {
+		aidrosReflect.corr, aidrosReflect.corrMsg = aidrosCorrNone, nil
 	} else { // corrections arrivées pendant la révision : gardées pour la suivante
-		jeanReflect.corrMsg = jeanReflect.corrMsg[len(corrMsg):]
+		aidrosReflect.corrMsg = aidrosReflect.corrMsg[len(corrMsg):]
 	}
-	if jeanReflect.pending < 0 {
-		jeanReflect.pending = 0
+	if aidrosReflect.pending < 0 {
+		aidrosReflect.pending = 0
 	}
-	jeanReflect.mu.Unlock()
+	aidrosReflect.mu.Unlock()
 
 	if len(used) > 0 {
-		jeanMu.Lock()
-		_ = jeanAppendLocked("revision", "Révision de la mémoire ("+fmt.Sprint(pending)+" échanges) : "+strings.Join(used, " · "))
-		jeanMu.Unlock()
+		aidrosMu.Lock()
+		_ = aidrosAppendLocked("revision", "Révision de la mémoire ("+fmt.Sprint(pending)+" échanges) : "+strings.Join(used, " · "))
+		aidrosMu.Unlock()
 	}
 	fmt.Fprintf(os.Stderr, "[jean] révision : %d échange(s), %d écriture(s), prompt %d tokens dont %d calculés\n", pending, len(used), r.totalToks, r.newToks)
 }
@@ -289,7 +289,7 @@ type jeanSilent struct {
 // (ctx porte jeanReflectKey), rien n'est publié dans la conversation. cancel
 // coupe le tour au-delà de maxIter appels : un petit modèle qui s'emballe ne
 // monopolise pas le moteur.
-func jeanSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Message, caps Caps, temp float64, maxIter int, tag string) jeanSilent {
+func aidrosSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Message, caps Caps, temp float64, maxIter int, tag string) jeanSilent {
 	var r jeanSilent
 	var said strings.Builder
 	debug := os.Getenv("AJEAN_JEAN_REFLECT_DEBUG") != ""
@@ -313,10 +313,10 @@ func jeanSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Messag
 			if debug {
 				fmt.Fprintf(os.Stderr, "[jean] %s → %s %s : %s\n", tag, ev.ToolUsed.Name, ev.ToolUsed.Label, clipRunes(ev.ToolUsed.Result, 200))
 			}
-			if (jeanReflectAllowed(ev.ToolUsed.Name) || ev.ToolUsed.Name == "write" || ev.ToolUsed.Name == "edit") && ev.ToolUsed.Name != "jean_search" && ev.ToolUsed.Name != "jean_read" &&
+			if (aidrosReflectAllowed(ev.ToolUsed.Name) || ev.ToolUsed.Name == "write" || ev.ToolUsed.Name == "edit") && ev.ToolUsed.Name != "jean_search" && ev.ToolUsed.Name != "jean_read" &&
 				strings.HasPrefix(ev.ToolUsed.Result, "[ok]") {
 				r.used = append(r.used, ev.ToolUsed.Name+" "+ev.ToolUsed.Label)
-				if n := jeanNoteFor(ev.ToolUsed.Name, ev.ToolUsed.Label); n != "" {
+				if n := aidrosNoteFor(ev.ToolUsed.Name, ev.ToolUsed.Label); n != "" {
 					r.notes = append(r.notes, n)
 				}
 			}
@@ -327,7 +327,7 @@ func jeanSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Messag
 		return true
 	}, nil)
 	r.said = strings.TrimSpace(said.String())
-	jeanQueueNotes(r.notes)
+	aidrosQueueNotes(r.notes)
 	if debug && r.said != "" {
 		fmt.Fprintf(os.Stderr, "[jean] %s, réponse : %s\n", tag, clipRunes(r.said, 300))
 	}
@@ -336,8 +336,8 @@ func jeanSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Messag
 
 // jeanReflectPrompt : la consigne de révision. Courte et concrète : un petit
 // modèle doit savoir quoi chercher, et surtout qu'il est normal de ne rien noter.
-func jeanReflectPrompt(n, corr int, corrMsg []string) string {
-	return jeanCorrectionBrief(corr, corrMsg) + fmt.Sprintf(`[MEMORY REVIEW. Silent: the user will not see this message nor your answer.]
+func aidrosReflectPrompt(n, corr int, corrMsg []string) string {
+	return aidrosCorrectionBrief(corr, corrMsg) + fmt.Sprintf(`[MEMORY REVIEW. Silent: the user will not see this message nor your answer.]
 Look back at the last %d exchange(s) of this conversation and save only what will still matter in a month:
 1. A lasting fact about the user that is new or changed (person, date, preference, habit, project) and not already in your profile → jean_remember.
 2. A lesson: the user corrected you, a method failed before the one that worked, or you hit a quirk worth knowing → jean_lesson (with fiche=<name> if it is about a fiche).
@@ -350,12 +350,12 @@ Do NOT save: small talk, one-off details, what is already in your profile, lesso
 Do not answer the user. When done, reply with just: OK`, n)
 }
 
-const jeanTaskReviewMaxIter = 5
+const aidrosTaskReviewMaxIter = 5
 
 // jeanTaskWorthReview : la tâche a-t-elle de quoi apprendre ? Au moins un outil
 // en erreur, ou un vrai travail (3 appels et plus). Une tâche qui lit une valeur
 // et la rapporte n'a rien à enseigner : pas de tour en plus.
-func jeanTaskWorthReview(extra []Message) bool {
+func aidrosTaskWorthReview(extra []Message) bool {
 	calls := 0
 	for _, m := range extra {
 		calls += len(m.ToolCalls)
@@ -370,25 +370,25 @@ func jeanTaskWorthReview(extra []Message) bool {
 }
 
 // jeanReviewTask : révision d'une tâche de Jean, à la suite de son propre fil.
-func jeanReviewTask(parent context.Context, base, extra []Message, report string, caps Caps, temp float64) {
+func aidrosReviewTask(parent context.Context, base, extra []Message, report string, caps Caps, temp float64) {
 	ctx, cancel := context.WithTimeout(parent, 3*time.Minute)
 	defer cancel()
-	ctx = context.WithValue(ctx, jeanReflectKey{}, true)
+	ctx = context.WithValue(ctx, aidrosReflectKey{}, true)
 	msgs := append(append([]Message(nil), base...), extra...)
 	if report != "" {
 		msgs = append(msgs, Message{Role: "assistant", Content: report})
 	}
-	msgs = append(msgs, Message{Role: "user", Content: jeanTaskReviewPrompt})
-	r := jeanSilentRun(ctx, cancel, msgs, caps, temp, jeanTaskReviewMaxIter, "révision de tâche")
+	msgs = append(msgs, Message{Role: "user", Content: aidrosTaskReviewPrompt})
+	r := aidrosSilentRun(ctx, cancel, msgs, caps, temp, aidrosTaskReviewMaxIter, "révision de tâche")
 	if len(r.used) > 0 {
-		jeanMu.Lock()
-		_ = jeanAppendLocked("revision", "Révision après tâche : "+strings.Join(r.used, " · "))
-		jeanMu.Unlock()
+		aidrosMu.Lock()
+		_ = aidrosAppendLocked("revision", "Révision après tâche : "+strings.Join(r.used, " · "))
+		aidrosMu.Unlock()
 	}
 	fmt.Fprintf(os.Stderr, "[jean] révision de tâche : %d écriture(s), prompt %d tokens dont %d calculés\n", len(r.used), r.totalToks, r.newToks)
 }
 
-const jeanTaskReviewPrompt = `[TASK REVIEW. Silent: nobody reads this.]
+const aidrosTaskReviewPrompt = `[TASK REVIEW. Silent: nobody reads this.]
 Look at the task you just ran. Did something fail before you found what works, or did you discover a better or required way to do it?
 - If this task follows a fiche → fix it with jean_patch, or add the pitfall with jean_lesson fiche=<name>.
 - A reusable procedure you had to work out → jean_save a fiche (steps + pitfalls).
@@ -400,7 +400,7 @@ Only what will make the next run faster or safer. Nothing to learn is the usual 
 // la prochaine fois, la même demande se fait en deux appels au lieu de dix.
 const jeanWorkCalls = 5
 
-func jeanWorkBrief(calls int) string {
+func aidrosWorkBrief(calls int) string {
 	if calls < jeanWorkCalls {
 		return ""
 	}
@@ -416,23 +416,23 @@ func jeanWorkBrief(calls int) string {
 // S'il reste des échanges à réviser, on garde le fil à part et on lance la
 // révision tout de suite : le modèle a encore ce fil en cache, elle coûte peu.
 // À appeler SANS tenir c.mu.
-func jeanReflectBeforeClear(old []Message) {
-	jeanReflect.mu.Lock()
-	defer jeanReflect.mu.Unlock()
-	if jeanReflect.pending == 0 || len(old) == 0 {
+func aidrosReflectBeforeClear(old []Message) {
+	aidrosReflect.mu.Lock()
+	defer aidrosReflect.mu.Unlock()
+	if aidrosReflect.pending == 0 || len(old) == 0 {
 		return
 	}
-	if jeanReflect.orphan != nil {
+	if aidrosReflect.orphan != nil {
 		// Déjà un fil en attente : on garde le plus récent, l'ancien est au journal.
-		jeanReflect.orphanN = 0
+		aidrosReflect.orphanN = 0
 	}
-	jeanReflect.orphan = append([]Message(nil), old...)
-	jeanReflect.orphanN = jeanReflect.pending
-	jeanReflect.pending = 0
-	if jeanReflect.timer != nil {
-		jeanReflect.timer.Stop()
+	aidrosReflect.orphan = append([]Message(nil), old...)
+	aidrosReflect.orphanN = aidrosReflect.pending
+	aidrosReflect.pending = 0
+	if aidrosReflect.timer != nil {
+		aidrosReflect.timer.Stop()
 	}
-	jeanReflect.timer = time.AfterFunc(2*time.Second, runAidrosReflect)
+	aidrosReflect.timer = time.AfterFunc(2*time.Second, runAidrosReflect)
 }
 
 // jeanReflectScriptWrite : pendant une révision, écrire ou retoucher un fichier
@@ -444,7 +444,7 @@ func jeanReflectBeforeClear(old []Message) {
 // le script, donc pas le tester. Vu en vrai : elle avait réécrit de mémoire un
 // script qui marchait, et la version réécrite plantait. Un script existant ne se
 // touche que pendant un vrai tour, où Jean peut le lancer.
-func jeanReflectScriptWrite(ctx context.Context, tool string, args map[string]any) bool {
+func aidrosReflectScriptWrite(ctx context.Context, tool string, args map[string]any) bool {
 	if tool != "write" {
 		return false
 	}
@@ -473,17 +473,17 @@ func jeanReflectScriptWrite(ctx context.Context, tool string, args map[string]an
 // (travail, scripts) avec « type » ou « cat », rien d'autre. Sans ça, elle ne
 // pouvait pas garder un script qui venait de marcher : faute de pouvoir le
 // relire, la fiche finissait sur « script à recréer si perdu ».
-var jeanReflectReadRe = regexp.MustCompile(`^(?:type|cat)\s+"?([^"&|<>;]+?)"?\s*$`)
+var aidrosReflectReadRe = regexp.MustCompile(`^(?:type|cat)\s+"?([^"&|<>;]+?)"?\s*$`)
 
-func jeanReflectReadFile(ctx context.Context, tool string, args map[string]any) bool {
+func aidrosReflectReadFile(ctx context.Context, tool string, args map[string]any) bool {
 	if tool != "bash" {
 		return false
 	}
 	cmd, _ := args["command"].(string)
-	if jeanReflectCopyOK(ctx, strings.TrimSpace(cmd)) {
+	if aidrosReflectCopyOK(ctx, strings.TrimSpace(cmd)) {
 		return true
 	}
-	m := jeanReflectReadRe.FindStringSubmatch(strings.TrimSpace(cmd))
+	m := aidrosReflectReadRe.FindStringSubmatch(strings.TrimSpace(cmd))
 	if m == nil {
 		return false
 	}
@@ -499,10 +499,10 @@ func jeanReflectReadFile(ctx context.Context, tool string, args map[string]any) 
 // Copier un script du dossier de travail vers celui des scripts : c'est le
 // geste naturel pour garder un script qui vient de marcher (vu en test), et le
 // plus sûr (copie exacte, rien de réécrit de mémoire). Création seulement.
-var jeanReflectCopyRe = regexp.MustCompile(`(?i)^(?:copy|cp)(?:\s+/y)?\s+("[^"]+"|[^\s"&|<>;]+)\s+("[^"]+"|[^\s"&|<>;]+)\s*$`)
+var aidrosReflectCopyRe = regexp.MustCompile(`(?i)^(?:copy|cp)(?:\s+/y)?\s+("[^"]+"|[^\s"&|<>;]+)\s+("[^"]+"|[^\s"&|<>;]+)\s*$`)
 
-func jeanReflectCopyOK(ctx context.Context, cmd string) bool {
-	m := jeanReflectCopyRe.FindStringSubmatch(cmd)
+func aidrosReflectCopyOK(ctx context.Context, cmd string) bool {
+	m := aidrosReflectCopyRe.FindStringSubmatch(cmd)
 	if m == nil {
 		return false
 	}

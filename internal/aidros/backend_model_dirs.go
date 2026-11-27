@@ -111,7 +111,7 @@ func baseName(p string) string {
 // d'aller déclarer le dossier dans l'interface web.
 func resolveServeModelPath(name string) (string, error) {
 	if parallelBuild() && !filepath.IsAbs(name) && strings.ContainsAny(name, `/\`) {
-		p := filepath.Join(AjeanHome(), name)
+		p := filepath.Join(AidrosHome(), name)
 		if err := parallelWritablePath(p); err == nil && strings.EqualFold(filepath.Ext(p), ".gguf") {
 			if fi, e := os.Stat(p); e == nil && fi.Mode().IsRegular() {
 				return p, nil

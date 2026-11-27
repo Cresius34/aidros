@@ -452,7 +452,7 @@ func (c *Conversation) compactAndPublish(ctx context.Context, epoch int, phase s
 	// garde, une conversation en chat pur assez longue pour compacter se verrait
 	// (ré)ajouter index/contexte/trackers, alors que memIndexMessage se fie à
 	// memMode() (mode du projet) et pas à caps.
-	if caps.Jean {
+	if caps.Aidros {
 		compacted = ensureAidrosContextFront(compacted)
 	} else if caps.Agent && !caps.Terminal {
 		// Rappel des pages mémoire LUES : après compactage, leur contenu n'est plus
@@ -516,7 +516,7 @@ func (c *Conversation) state() map[string]any {
 		// Non vide seulement quand une tâche de fond occupe le verrou de génération.
 		"running_task":    c.runningTaskName,
 		"running_task_id": c.runningTaskID,
-		"sleeping":        jeanSleeping.Load(), // Jean range sa mémoire (aidros_consolidate.go)
+		"sleeping":        aidrosSleeping.Load(), // Jean range sa mémoire (aidros_consolidate.go)
 	}
 }
 
@@ -549,13 +549,13 @@ func (c *Conversation) StartTurn(text string, files []attachInfo, caps Caps, tem
 	// Mode Jean : la mémoire qui correspond au message, calculée hors verrou (le
 	// moteur d'embeddings peut prendre un instant). Rien quand rien ne correspond.
 	recall := ""
-	if caps.Jean {
+	if caps.Aidros {
 		c.mu.Lock()
-		isAidros := c.ID == jeanConvID
-		since := jeanContextSince(c.Log, len(c.Messages) == 0 || jeanIdleExpired(c.Log, time.Now()))
+		isAidros := c.ID == aidrosConvID
+		since := aidrosContextSince(c.Log, len(c.Messages) == 0 || aidrosIdleExpired(c.Log, time.Now()))
 		c.mu.Unlock()
 		if isAidros {
-			recall = jeanRecallFor(text, since)
+			recall = aidrosRecallFor(text, since)
 		}
 	}
 	c.mu.Lock()
@@ -568,7 +568,7 @@ func (c *Conversation) StartTurn(text string, files []attachInfo, caps Caps, tem
 	// Le message de l'utilisateur passe devant tout pré-chauffage interne : le
 	// tour va de toute façon traiter le préfixe et garder le cache KV.
 	cancelLLMPrewarmForTurn()
-	jeanReflectAbort() // le moteur est à l'utilisateur, la révision attendra
+	aidrosReflectAbort() // le moteur est à l'utilisateur, la révision attendra
 	ctx, cancel := context.WithCancel(context.Background())
 	c.cancel = cancel
 	// Envoi sans un mot, juste un fichier : la bulle reste vide (les pastilles
@@ -589,17 +589,17 @@ func (c *Conversation) StartTurn(text string, files []attachInfo, caps Caps, tem
 	// le garde-fou explicite ici : agent off, aucun contexte.
 	// Mode Jean : après une longue inactivité, on repart d'un contexte vide (comme le
 	// bouton « Vider le contexte »). Le fil affiché et le journal ne bougent pas.
-	jeanIdleCleared := false
-	var jeanOld []Message
-	if caps.Jean && c.ID == jeanConvID && len(c.Messages) > 0 && jeanIdleExpired(c.Log, time.Now()) {
-		jeanOld = c.Messages
+	aidrosIdleCleared := false
+	var aidrosOld []Message
+	if caps.Aidros && c.ID == aidrosConvID && len(c.Messages) > 0 && aidrosIdleExpired(c.Log, time.Now()) {
+		aidrosOld = c.Messages
 		c.Messages = nil
 		c.CtxUsed = 0
-		jeanIdleCleared = true
+		aidrosIdleCleared = true
 	}
-	if len(c.Messages) == 0 && caps.Jean {
+	if len(c.Messages) == 0 && caps.Aidros {
 		// Mode Jean : son profil seul, ni projet, ni index, ni trackers.
-		c.Messages = append(c.Messages, jeanContextMessage())
+		c.Messages = append(c.Messages, aidrosContextMessage())
 	} else if len(c.Messages) == 0 && caps.Agent && !caps.Terminal {
 		// Contexte projet (description) d'abord : l'IA sait sur quoi elle travaille
 		// avant même de lire l'index de ses pages mémoire.
@@ -617,21 +617,21 @@ func (c *Conversation) StartTurn(text string, files []attachInfo, caps Caps, tem
 	}
 	// Content = simple texte d'ordinaire ; format multimodal (texte + images) quand
 	// la vision est active et qu'une pièce jointe est une image (userMessageContent).
-	if caps.Jean {
+	if caps.Aidros {
 		// Ce que l'arrière-plan a appris depuis (aidros_notes.go), sauf sur un contexte
 		// neuf : le bloc mémoire qu'on vient d'y mettre est déjà à jour.
 		// Contexte vidé après une pause : le dernier échange d'avant suit, en court,
 		// pour qu'un « et du coup ? » le lendemain ait encore de quoi répondre.
-		if jeanIdleCleared {
-			prompt = jeanCarryNote(jeanOld) + prompt
+		if aidrosIdleCleared {
+			prompt = aidrosCarryNote(aidrosOld) + prompt
 		}
-		prompt = "[" + jeanNow() + "] " + jeanTakeNotes(len(c.Messages) <= 1) + prompt + recall
+		prompt = "[" + aidrosNow() + "] " + aidrosTakeNotes(len(c.Messages) <= 1) + prompt + recall
 	}
 	c.Messages = append(c.Messages, Message{Role: "user", Content: userMessageContent(files, prompt)})
 	epoch := c.epoch
 	c.mu.Unlock()
-	if jeanIdleCleared {
-		jeanReflectBeforeClear(jeanOld) // révisé plus tard, après ce tour (moteur occupé)
+	if aidrosIdleCleared {
+		aidrosReflectBeforeClear(aidrosOld) // révisé plus tard, après ce tour (moteur occupé)
 		c.appendDelta(epoch, map[string]any{"ctx_cleared": true})
 	}
 
@@ -708,8 +708,8 @@ func (c *Conversation) drainQueued(epoch int) []Message {
 		if strings.TrimSpace(prompt) == "" {
 			prompt = "Prends-en connaissance."
 		}
-		if q.caps.Jean {
-			prompt = "[" + jeanNow() + "] " + jeanTakeNotes(false) + prompt
+		if q.caps.Aidros {
+			prompt = "[" + aidrosNow() + "] " + aidrosTakeNotes(false) + prompt
 		}
 		out = append(out, Message{Role: "user", Content: userMessageContent(q.files, prompt)})
 	}
@@ -846,9 +846,9 @@ func (c *Conversation) generate(ctx context.Context, caps Caps, temperature floa
 	var content strings.Builder
 	// Mode Jean : ses règles appliquées (aidros_rules.go) filtrent le texte pendant
 	// la diffusion. nil hors Jean ou sans règle : le texte passe tel quel.
-	var rulesF *jeanStreamFilter
-	if caps.Jean {
-		rulesF = newAidrosStreamFilter(jeanRules())
+	var rulesF *aidrosStreamFilter
+	if caps.Aidros {
+		rulesF = newAidrosStreamFilter(aidrosRules())
 	}
 	flushRules := func() {
 		if t := rulesF.Flush(); t != "" {
@@ -923,7 +923,7 @@ func (c *Conversation) generate(ctx context.Context, caps Caps, temperature floa
 			}
 			// Le retrait ci-dessus emporte aussi les contextes injectés en tête (profil de
 			// Jean, contexte et index du projet) : on les remet, comme compactAndPublish.
-			if caps.Jean {
+			if caps.Aidros {
 				base = ensureAidrosContextFront(base)
 			} else if caps.Agent && !caps.Terminal {
 				base = ensureMemIndexFront(base)
@@ -993,12 +993,12 @@ func (c *Conversation) generate(ctx context.Context, caps Caps, temperature floa
 	c.mu.Unlock()
 
 	// Mode Jean : l'échange part au journal (froid), sans coût pour le modèle.
-	if caps.Jean && !stale && ctx.Err() == nil {
-		jeanLogExchange(jeanTurnUserText(msgs), jeanVisibleAnswer(extra, content.String()))
+	if caps.Aidros && !stale && ctx.Err() == nil {
+		aidrosLogExchange(aidrosTurnUserText(msgs), aidrosVisibleAnswer(extra, content.String()))
 		// Une fiche donnée en entier par le rappel compte comme suivie : le message
 		// suivant la crédite ou la corrige, comme une fiche ouverte (aidros_recall.go).
-		read := append(jeanFichesRead(extra), jeanTakeRecalled()...)
-		jeanReflectNoteTurn(caps, temperature, jeanTurnUserText(msgs), jeanRuleViolations(content.String()), read, jeanToolCallCount(extra))
+		read := append(aidrosFichesRead(extra), aidrosTakeRecalled()...)
+		aidrosReflectNoteTurn(caps, temperature, aidrosTurnUserText(msgs), aidrosRuleViolations(content.String()), read, aidrosToolCallCount(extra))
 	}
 
 	// Compaction de FIN DE TOUR. C'était LE trou : le seuil n'était testé qu'au

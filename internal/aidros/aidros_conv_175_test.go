@@ -17,11 +17,11 @@ func TestOpenAidrosGardeLeFilVivant(t *testing.T) {
 	conv.mu.Lock()
 	conv.ID, conv.Mode, conv.Messages, conv.Log = "", "", nil, nil
 	conv.mu.Unlock()
-	conv.JeanPost("vieux message") // fil Jean pas affiché : il part dans l'archive
-	if _, ok := loadArchive(jeanConvID); !ok {
+	conv.AidrosPost("vieux message") // fil Jean pas affiché : il part dans l'archive
+	if _, ok := loadArchive(aidrosConvID); !ok {
 		t.Fatal("archive Jean absente")
 	}
-	live := map[string]any{"id": jeanConvID, "mode": "jean", "seq": 999,
+	live := map[string]any{"id": aidrosConvID, "mode": "jean", "seq": 999,
 		"messages": []map[string]any{{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}, {"role": "user", "content": "récent"}},
 		"log":      []any{}}
 	b, _ := json.Marshal(live)
@@ -40,7 +40,7 @@ func TestOpenAidrosGardeLeFilVivant(t *testing.T) {
 	conv.mu.Lock()
 	id, n, seq := conv.ID, len(conv.Messages), conv.Seq
 	conv.mu.Unlock()
-	if id != jeanConvID || n != 3 || seq != 999 {
+	if id != aidrosConvID || n != 3 || seq != 999 {
 		t.Fatalf("fil Jean = id %q, %d messages, seq %d ; attendu le fil vivant (3, 999)", id, n, seq)
 	}
 	disk := liveConvOnDisk()

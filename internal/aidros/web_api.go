@@ -394,7 +394,7 @@ func handleReasoning(w http.ResponseWriter, r *http.Request) {
 func handleModels(w http.ResponseWriter, r *http.Request) {
 	out := []map[string]any{}
 	seen := map[string]bool{}
-	home := AjeanHome()
+	home := AidrosHome()
 	for _, dir := range modelDirs() {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -1199,11 +1199,11 @@ func handleMemUnlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setMemDEK(dek)
-	resumeMemMigration()           // si une migration attendait le déverrouillage
-	reloadEncryptedStores()        // recharge la conversation chiffrée en RAM
-	startSlimArchives()            // allègement des anciennes conversations (attendait la clé)
-	startHistSearchBackfill()      // index plein-texte des archives (attendait la clé), #98
-	go jeanConsolidateArmAtStart() // une consolidation empêchée par le verrou (#159)
+	resumeMemMigration()             // si une migration attendait le déverrouillage
+	reloadEncryptedStores()          // recharge la conversation chiffrée en RAM
+	startSlimArchives()              // allègement des anciennes conversations (attendait la clé)
+	startHistSearchBackfill()        // index plein-texte des archives (attendait la clé), #98
+	go aidrosConsolidateArmAtStart() // une consolidation empêchée par le verrou (#159)
 	// Migration douce : chiffre les conversations restées en clair (ex. mémoire
 	// activée avant que le chiffrement des conversations existe). Idempotent :
 	// n'encode que ce qui ne l'est pas encore.

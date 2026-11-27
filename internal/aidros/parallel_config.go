@@ -121,12 +121,12 @@ func normalizeParallelConfig(cfg map[string]string) (map[string]string, error) {
 				return nil, fmt.Errorf("%s absent du preset MoE portable", key)
 			}
 			if !filepath.IsAbs(p) {
-				p = filepath.Join(AjeanHome(), p)
+				p = filepath.Join(AidrosHome(), p)
 			}
 			if err := parallelWritablePath(p); err != nil {
 				return nil, err
 			}
-			rel, err := filepath.Rel(AjeanHome(), p)
+			rel, err := filepath.Rel(AidrosHome(), p)
 			if err != nil {
 				return nil, err
 			}
@@ -142,12 +142,12 @@ func normalizeParallelConfig(cfg map[string]string) (map[string]string, error) {
 	for _, key := range []string{"MEMORY_EMBED_BIN", "MEMORY_EMBED_MODEL"} {
 		if p := next[key]; p != "" {
 			if !filepath.IsAbs(p) {
-				p = filepath.Join(AjeanHome(), p)
+				p = filepath.Join(AidrosHome(), p)
 			}
 			if err := parallelPackagePath(p); err != nil {
 				return nil, err
 			}
-			rel, err := filepath.Rel(AjeanHome(), p)
+			rel, err := filepath.Rel(AidrosHome(), p)
 			if err != nil {
 				return nil, err
 			}
@@ -165,7 +165,7 @@ func normalizeParallelConfig(cfg map[string]string) (map[string]string, error) {
 					}
 					return nil, fmt.Errorf("%s : utiliser Copier-Presets pour créer une copie portable (%w)", key, err)
 				}
-				rel, err := filepath.Rel(AjeanHome(), p)
+				rel, err := filepath.Rel(AidrosHome(), p)
 				if err != nil {
 					return nil, err
 				}
@@ -186,7 +186,7 @@ func normalizeParallelConfig(cfg map[string]string) (map[string]string, error) {
 				if err := parallelWritablePath(value); err != nil {
 					return nil, fmt.Errorf("EXTRA_ARGS : copier le fichier dans le dossier portable : %w", err)
 				}
-				rel, err := filepath.Rel(AjeanHome(), value)
+				rel, err := filepath.Rel(AidrosHome(), value)
 				if err != nil {
 					return nil, err
 				}
@@ -209,7 +209,7 @@ func resolveParallelConfig(cfg map[string]string) map[string]string {
 	for _, key := range []string{"BIN", "MODEL", "MMPROJ", "MODEL_DRAFT", "MOE_CONFIG", "MOE_SOURCE", "MOE_PYTHON"} {
 		p := next[key]
 		if p != "" && !filepath.IsAbs(p) && (key == "BIN" || strings.ContainsAny(p, `/\`)) {
-			next[key] = filepath.Join(AjeanHome(), p)
+			next[key] = filepath.Join(AidrosHome(), p)
 		}
 	}
 	return next
@@ -218,11 +218,11 @@ func resolveParallelConfig(cfg map[string]string) map[string]string {
 // Existing shared binaries and weights may be read/executed, but management
 // operations can only change files physically inside this copy's data folder.
 func parallelWritablePath(path string) error {
-	return parallelPathUnder(AjeanHome(), path)
+	return parallelPathUnder(AidrosHome(), path)
 }
 
 func parallelPackagePath(path string) error {
-	return parallelPathUnder(filepath.Dir(AjeanHome()), path)
+	return parallelPathUnder(filepath.Dir(AidrosHome()), path)
 }
 
 func parallelPathUnder(base, path string) error {

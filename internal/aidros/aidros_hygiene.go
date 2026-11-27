@@ -17,13 +17,13 @@ import (
 // Un secret : mot-clé d'identifiant suivi d'une valeur, ou une longue suite
 // hexadécimale / base64 (clé d'API, jeton).
 var (
-	jeanSecretWordRe = regexp.MustCompile(`(?i)\b(mdp|mot de passe|password|passwd|pwd|identifiants?|credentials?|api[ _-]?key|cl[eé] (d')?api|token|jeton|secret)\b`)
-	jeanSecretBlobRe = regexp.MustCompile(`\b[A-Za-z0-9_\-]{32,}\b`)
+	aidrosSecretWordRe = regexp.MustCompile(`(?i)\b(mdp|mot de passe|password|passwd|pwd|identifiants?|credentials?|api[ _-]?key|cl[eé] (d')?api|token|jeton|secret)\b`)
+	aidrosSecretBlobRe = regexp.MustCompile(`\b[A-Za-z0-9_\-]{32,}\b`)
 )
 
 // jeanLooksSecret : la valeur contient-elle un identifiant ou une clé ?
-func jeanLooksSecret(v string) bool {
-	for _, b := range jeanSecretBlobRe.FindAllString(v, -1) {
+func aidrosLooksSecret(v string) bool {
+	for _, b := range aidrosSecretBlobRe.FindAllString(v, -1) {
 		// Une clé mêle chiffres et lettres ; « xxxx… » ou un long mot n'en est pas une.
 		if strings.ContainsAny(b, "0123456789") && strings.IndexFunc(b, func(r rune) bool { return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' }) >= 0 {
 			return true
@@ -31,7 +31,7 @@ func jeanLooksSecret(v string) bool {
 	}
 	// « mdp X », « password: X » : un mot-clé ne suffit pas (« identifiants dans
 	// la fiche media-server » est justement ce qu'on veut), il faut une valeur.
-	for _, loc := range jeanSecretWordRe.FindAllStringIndex(v, -1) {
+	for _, loc := range aidrosSecretWordRe.FindAllStringIndex(v, -1) {
 		rest := strings.TrimLeft(v[loc[1]:], " :=")
 		w := strings.Fields(rest)
 		if len(w) == 0 {
@@ -49,11 +49,11 @@ func jeanLooksSecret(v string) bool {
 
 // jeanCleanUserText : le texte de l'utilisateur tel qu'il l'a écrit, sans les
 // notes du harnais (pièces jointes) : pour le journal et la révision.
-func jeanCleanUserText(s string) string {
-	if i := strings.Index(s, jeanRecallMark); i >= 0 { // le rappel joint au message (aidros_recall.go)
+func aidrosCleanUserText(s string) string {
+	if i := strings.Index(s, aidrosRecallMark); i >= 0 { // le rappel joint au message (aidros_recall.go)
 		s = s[:i]
 	}
-	s = strings.TrimSpace(jeanStripCarry(jeanStripNow(strings.TrimSpace(s))))
+	s = strings.TrimSpace(aidrosStripCarry(aidrosStripNow(strings.TrimSpace(s))))
 	if strings.HasPrefix(s, "Image jointe à ce message") || strings.HasPrefix(s, "Images jointes à ce message") {
 		lines := strings.Split(s, "\n")
 		var names []string
@@ -68,7 +68,7 @@ func jeanCleanUserText(s string) string {
 			}
 			names = append(names, p)
 		}
-		rest := strings.TrimSpace(jeanStripNow(strings.TrimSpace(strings.Join(lines[i:], "\n"))))
+		rest := strings.TrimSpace(aidrosStripNow(strings.TrimSpace(strings.Join(lines[i:], "\n"))))
 		s = "[image : " + strings.Join(names, ", ") + "]"
 		if rest != "" {
 			s += " " + rest
@@ -79,40 +79,40 @@ func jeanCleanUserText(s string) string {
 
 // jeanHarnessUserMsg : message « user » injecté par le harnais (image demandée
 // par see_image ou capture du navigateur), pas écrit par l'utilisateur.
-func jeanHarnessUserMsg(t string) bool {
+func aidrosHarnessUserMsg(t string) bool {
 	t = strings.TrimSpace(t)
 	return t == "Image :" || (strings.HasPrefix(t, "Image demandée (") && strings.HasSuffix(t, ") :"))
 }
 
 // jeanTurnUserText : dernier message vraiment écrit par l'utilisateur.
-func jeanTurnUserText(msgs []Message) string {
+func aidrosTurnUserText(msgs []Message) string {
 	for i := len(msgs) - 1; i >= 0; i-- {
 		if msgs[i].Role != "user" {
 			continue
 		}
 		t := lastUserText(msgs[i : i+1])
-		if jeanHarnessUserMsg(t) {
+		if aidrosHarnessUserMsg(t) {
 			continue
 		}
-		return jeanCleanUserText(t)
+		return aidrosCleanUserText(t)
 	}
 	return ""
 }
 
 // --- pertinence et doublons des leçons ---
 
-var jeanWordRe = regexp.MustCompile(`[a-z0-9]{4,}`)
+var aidrosWordRe = regexp.MustCompile(`[a-z0-9]{4,}`)
 
-func jeanWords(s string) map[string]bool {
+func aidrosWords(s string) map[string]bool {
 	out := map[string]bool{}
-	for _, w := range jeanWordRe.FindAllString(foldSearch(s), -1) {
+	for _, w := range aidrosWordRe.FindAllString(foldSearch(s), -1) {
 		out[w] = true
 	}
 	return out
 }
 
 // jeanSimilar : part des mots de a présents dans b (0..1).
-func jeanSimilar(a, b map[string]bool) float64 {
+func aidrosSimilar(a, b map[string]bool) float64 {
 	if len(a) == 0 {
 		return 0
 	}
@@ -126,15 +126,15 @@ func jeanSimilar(a, b map[string]bool) float64 {
 }
 
 // jeanDupInFiches : fiche dont une ligne dit déjà la même chose que text.
-func jeanDupInFiches(text string) string {
-	tw := jeanWords(text)
+func aidrosDupInFiches(text string) string {
+	tw := aidrosWords(text)
 	if len(tw) < 4 {
 		return ""
 	}
-	for _, f := range jeanFiches(true) {
+	for _, f := range aidrosFiches(true) {
 		for _, line := range strings.Split(f.Content, "\n") {
-			lw := jeanWords(line)
-			if len(lw) >= 4 && jeanSimilar(tw, lw) >= 0.7 && jeanSimilar(lw, tw) >= 0.5 {
+			lw := aidrosWords(line)
+			if len(lw) >= 4 && aidrosSimilar(tw, lw) >= 0.7 && aidrosSimilar(lw, tw) >= 0.5 {
 				return f.Name
 			}
 		}
@@ -146,20 +146,20 @@ func jeanDupInFiches(text string) string {
 // piège que celle visée ? On compare le texte au nom + « when » de chaque fiche,
 // sans les mots communs à la plupart des fiches (« alice », « demande »).
 func jeanBetterFiche(target, text string) string {
-	fs := jeanFiches(false)
+	fs := aidrosFiches(false)
 	if len(fs) < 2 {
 		return ""
 	}
 	desc := map[string]map[string]bool{}
 	df := map[string]int{}
 	for _, f := range fs {
-		w := jeanWords(strings.ReplaceAll(f.Name, "-", " ") + " " + f.When)
+		w := aidrosWords(strings.ReplaceAll(f.Name, "-", " ") + " " + f.When)
 		desc[f.Name] = w
 		for k := range w {
 			df[k]++
 		}
 	}
-	tw := jeanWords(text)
+	tw := aidrosWords(text)
 	score := func(name string) int {
 		n := 0
 		for k := range desc[name] {
@@ -187,22 +187,22 @@ func jeanBetterFiche(target, text string) string {
 // Pièges refusés une fois pour mauvaise fiche : redemandés à l'identique, ils
 // passent (le modèle a confirmé son choix).
 var (
-	jeanPitfallConfirm   = map[string]bool{}
-	jeanPitfallConfirmMu sync.Mutex
+	aidrosPitfallConfirm   = map[string]bool{}
+	aidrosPitfallConfirmMu sync.Mutex
 )
 
 // jeanCheckPitfall : "" si le piège peut aller dans la fiche, sinon le refus.
 // Appelé jeanMu NON tenu (jeanFiches lit le dossier).
-func jeanCheckPitfall(name, text string) string {
-	if d := jeanDupInFiches(text); d != "" {
+func aidrosCheckPitfall(name, text string) string {
+	if d := aidrosDupInFiches(text); d != "" {
 		return fmt.Sprintf("[ok] déjà dit dans la fiche « %s » : rien ajouté", d)
 	}
 	key := name + "\x00" + foldSearch(text)
 	b := jeanBetterFiche(name, text)
-	jeanPitfallConfirmMu.Lock()
-	defer jeanPitfallConfirmMu.Unlock()
-	if b != "" && !jeanPitfallConfirm[key] {
-		jeanPitfallConfirm[key] = true
+	aidrosPitfallConfirmMu.Lock()
+	defer aidrosPitfallConfirmMu.Unlock()
+	if b != "" && !aidrosPitfallConfirm[key] {
+		aidrosPitfallConfirm[key] = true
 		return fmt.Sprintf("[refusé] ce piège semble concerner la fiche « %s » plutôt que « %s ». Rappelle jean_lesson avec fiche=%s ; si « %s » est vraiment la bonne, refais le même appel.", b, name, b, name)
 	}
 	return ""
@@ -214,7 +214,7 @@ func jeanCheckPitfall(name, text string) string {
 // répondait PUIS rangeait sa mémoire (journal : « J'ai aussi gardé le script… »).
 // On garde le plus long bloc du tour (la réponse), suivi de la fin s'il diffère ;
 // les petites phrases de suivi (« je filtre… ») restent hors du journal.
-func jeanVisibleAnswer(extra []Message, final string) string {
+func aidrosVisibleAnswer(extra []Message, final string) string {
 	final = strings.TrimSpace(final)
 	best := ""
 	for _, m := range extra {
@@ -236,7 +236,7 @@ func jeanVisibleAnswer(extra []Message, final string) string {
 // jeanAnswerThenSave : le message porte une vraie réponse (texte assez long) et
 // ses seuls outils sont des écritures de mémoire, toutes réussies. Une écriture
 // refusée laisse le tour continuer : le modèle doit pouvoir la corriger.
-func jeanAnswerThenSave(assistant Message, results []Message) bool {
+func aidrosAnswerThenSave(assistant Message, results []Message) bool {
 	if len([]rune(strings.TrimSpace(msgText(assistant)))) < 150 || len(assistant.ToolCalls) == 0 {
 		return false
 	}

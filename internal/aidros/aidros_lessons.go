@@ -21,23 +21,23 @@ import (
 )
 
 const (
-	jeanLessonsFile     = "lessons.md"
-	jeanLessonsSeqFile  = "lessons-seq.txt" // prochain numéro de leçon (jamais réutilisé)
-	jeanLessonsMaxChars = 2500              // ~600 tokens toujours injectés : à ne pas gonfler
-	jeanLessonMaxChars  = 300
-	jeanPitfallsHead    = "## Pièges"
+	aidrosLessonsFile     = "lessons.md"
+	aidrosLessonsSeqFile  = "lessons-seq.txt" // prochain numéro de leçon (jamais réutilisé)
+	aidrosLessonsMaxChars = 2500              // ~600 tokens toujours injectés : à ne pas gonfler
+	aidrosLessonMaxChars  = 300
+	aidrosPitfallsHead    = "## Pièges"
 )
 
 // Chaque leçon garde son numéro à vie : avec une liste renumérotée, retirer
 // lecon-1 puis lecon-2 effaçait la mauvaise (vu en essai : le modèle oublie
 // plusieurs leçons d'affilée en se fiant aux numéros qu'il a sous les yeux).
-type jeanLessonT struct {
+type aidrosLessonT struct {
 	N    int
 	Text string
 }
 
-func parseAidrosLessons(s string) []jeanLessonT {
-	var out []jeanLessonT
+func parseAidrosLessons(s string) []aidrosLessonT {
+	var out []aidrosLessonT
 	next := 1
 	for _, l := range strings.Split(s, "\n") {
 		t, ok := strings.CutPrefix(strings.TrimRight(l, "\r"), "- ")
@@ -58,12 +58,12 @@ func parseAidrosLessons(s string) []jeanLessonT {
 		if n >= next {
 			next = n + 1
 		}
-		out = append(out, jeanLessonT{n, strings.TrimSpace(t)})
+		out = append(out, aidrosLessonT{n, strings.TrimSpace(t)})
 	}
 	return out
 }
 
-func renderAidrosLessons(ls []jeanLessonT) string {
+func renderAidrosLessons(ls []aidrosLessonT) string {
 	var b strings.Builder
 	b.WriteString("# Leçons de Jean\n\n")
 	for _, l := range ls {
@@ -72,8 +72,8 @@ func renderAidrosLessons(ls []jeanLessonT) string {
 	return b.String()
 }
 
-func jeanLessons() ([]jeanLessonT, error) {
-	s, err := jeanRead(jeanLessonsFile)
+func aidrosLessons() ([]aidrosLessonT, error) {
+	s, err := aidrosRead(aidrosLessonsFile)
 	if err != nil {
 		return nil, err
 	}
@@ -81,27 +81,27 @@ func jeanLessons() ([]jeanLessonT, error) {
 }
 
 // JeanLesson (outil jean_lesson) : une leçon générale, ou attachée à une fiche.
-func JeanLesson(text, fiche string) (string, error) {
+func AidrosLesson(text, fiche string) (string, error) {
 	text = strings.Join(strings.Fields(text), " ")
 	if text == "" {
 		return "", fmt.Errorf("leçon vide")
 	}
-	if n := len([]rune(text)); n > jeanLessonMaxChars {
-		return "", fmt.Errorf("leçon trop longue (%d car., max %d) : une phrase, la règle à suivre et pourquoi", n, jeanLessonMaxChars)
+	if n := len([]rune(text)); n > aidrosLessonMaxChars {
+		return "", fmt.Errorf("leçon trop longue (%d car., max %d) : une phrase, la règle à suivre et pourquoi", n, aidrosLessonMaxChars)
 	}
 	if strings.TrimSpace(fiche) != "" {
 		name := normFicheName(fiche)
-		if msg := jeanCheckPitfall(name, text); msg != "" {
+		if msg := aidrosCheckPitfall(name, text); msg != "" {
 			return msg, nil
 		}
 		return jeanFicheAddPitfall(name, text)
 	}
-	if d := jeanDupInFiches(text); d != "" {
+	if d := aidrosDupInFiches(text); d != "" {
 		return fmt.Sprintf("[ok] déjà dit dans la fiche « %s » : rien ajouté", d), nil
 	}
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	ls, err := jeanLessons()
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	ls, err := aidrosLessons()
 	if err != nil {
 		return "", err
 	}
@@ -109,7 +109,7 @@ func JeanLesson(text, fiche string) (string, error) {
 	// lecon-1 puis en écrire une » redonnait lecon-1, et un appel en retard
 	// (révision, consolidation) visait la nouvelle au lieu de l'ancienne.
 	next := 1
-	if s, _ := jeanRead(jeanLessonsSeqFile); s != "" {
+	if s, _ := aidrosRead(aidrosLessonsSeqFile); s != "" {
 		next, _ = strconv.Atoi(strings.TrimSpace(s))
 	}
 	for _, l := range ls {
@@ -123,20 +123,20 @@ func JeanLesson(text, fiche string) (string, error) {
 	if next < 1 {
 		next = 1
 	}
-	all := append(ls, jeanLessonT{next, text})
-	if len(renderAidrosLessons(all)) > jeanLessonsMaxChars {
+	all := append(ls, aidrosLessonT{next, text})
+	if len(renderAidrosLessons(all)) > aidrosLessonsMaxChars {
 		return "", fmt.Errorf("leçons pleines (%d car. max). Fusionne deux leçons proches (jean_forget lecon-N puis une seule jean_lesson qui les résume) ou oublie la moins utile. Leçons :\n%s",
-			jeanLessonsMaxChars, numberedLessons(ls))
+			aidrosLessonsMaxChars, numberedLessons(ls))
 	}
-	if err := jeanWrite(jeanLessonsFile, renderAidrosLessons(all)); err != nil {
+	if err := aidrosWrite(aidrosLessonsFile, renderAidrosLessons(all)); err != nil {
 		return "", err
 	}
-	_ = jeanWrite(jeanLessonsSeqFile, strconv.Itoa(next+1))
-	_ = jeanAppendLocked("lecon", text)
+	_ = aidrosWrite(aidrosLessonsSeqFile, strconv.Itoa(next+1))
+	_ = aidrosAppendLocked("lecon", text)
 	return fmt.Sprintf("[ok] leçon retenue (lecon-%d)", next), nil
 }
 
-func numberedLessons(ls []jeanLessonT) string {
+func numberedLessons(ls []aidrosLessonT) string {
 	var b strings.Builder
 	for _, l := range ls {
 		fmt.Fprintf(&b, "lecon-%d: %s\n", l.N, l.Text)
@@ -146,7 +146,7 @@ func numberedLessons(ls []jeanLessonT) string {
 
 // jeanForgetLesson retire « lecon-N » (trace gardée au journal). Les autres
 // leçons gardent leur numéro.
-func jeanForgetLesson(key string) (string, bool, error) {
+func aidrosForgetLesson(key string) (string, bool, error) {
 	k, isLesson := strings.ToLower(strings.TrimSpace(key)), false
 	for _, p := range []string{"lecon-", "leçon-", "lecon ", "leçon "} {
 		if rest, ok := strings.CutPrefix(k, p); ok {
@@ -161,9 +161,9 @@ func jeanForgetLesson(key string) (string, bool, error) {
 	if err != nil {
 		return "", true, fmt.Errorf("« %s » : une leçon s'oublie par son numéro, ex. lecon-3", key)
 	}
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	ls, err := jeanLessons()
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	ls, err := aidrosLessons()
 	if err != nil {
 		return "", true, err
 	}
@@ -172,18 +172,18 @@ func jeanForgetLesson(key string) (string, bool, error) {
 			continue
 		}
 		ls = append(ls[:i], ls[i+1:]...)
-		if err := jeanWrite(jeanLessonsFile, renderAidrosLessons(ls)); err != nil {
+		if err := aidrosWrite(aidrosLessonsFile, renderAidrosLessons(ls)); err != nil {
 			return "", true, err
 		}
-		_ = jeanAppendLocked("lecon", "Leçon retirée : "+l.Text)
+		_ = aidrosAppendLocked("lecon", "Leçon retirée : "+l.Text)
 		return fmt.Sprintf("[ok] lecon-%d retirée", n), true, nil
 	}
 	return "", true, fmt.Errorf("lecon-%d n'existe pas. Leçons :\n%s", n, numberedLessons(ls))
 }
 
 // jeanLessonsBlock : la section injectée dans le bloc Jean memory.
-func jeanLessonsBlock() string {
-	ls, err := jeanLessons()
+func aidrosLessonsBlock() string {
+	ls, err := aidrosLessons()
 	if err != nil || len(ls) == 0 {
 		return ""
 	}
@@ -192,9 +192,9 @@ func jeanLessonsBlock() string {
 
 // jeanFicheAddPitfall ajoute une leçon à la section « Pièges » d'une fiche.
 func jeanFicheAddPitfall(name, text string) (string, error) {
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	s, err := jeanRead(ficheFile(name))
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	s, err := aidrosRead(ficheFile(name))
 	if err != nil {
 		return "", err
 	}
@@ -205,37 +205,37 @@ func jeanFicheAddPitfall(name, text string) (string, error) {
 	if strings.Contains(foldSearch(f.Content), foldSearch(text)) {
 		return "[ok] piège déjà noté dans la fiche", nil
 	}
-	if i := strings.Index(f.Content, jeanPitfallsHead); i >= 0 {
+	if i := strings.Index(f.Content, aidrosPitfallsHead); i >= 0 {
 		// Ajout en fin de section (avant le titre ## suivant s'il y en a un).
-		rest := f.Content[i+len(jeanPitfallsHead):]
+		rest := f.Content[i+len(aidrosPitfallsHead):]
 		end := len(f.Content)
 		if j := strings.Index(rest, "\n## "); j >= 0 {
-			end = i + len(jeanPitfallsHead) + j
+			end = i + len(aidrosPitfallsHead) + j
 		}
 		f.Content = strings.TrimRight(f.Content[:end], "\n") + "\n- " + text + "\n" + f.Content[end:]
 	} else {
-		f.Content += "\n\n" + jeanPitfallsHead + "\n- " + text
+		f.Content += "\n\n" + aidrosPitfallsHead + "\n- " + text
 	}
-	if n := len([]rune(f.Content)); n > jeanFicheMaxChars {
+	if n := len([]rune(f.Content)); n > aidrosFicheMaxChars {
 		return "", fmt.Errorf("fiche « %s » pleine : raccourcis-la (jean_patch) avant d'ajouter un piège", name)
 	}
-	if err := jeanWrite(ficheFile(name), "# "+name+"\nwhen: "+f.When+"\n\n"+strings.TrimSpace(f.Content)+"\n"); err != nil {
+	if err := aidrosWrite(ficheFile(name), "# "+name+"\nwhen: "+f.When+"\n\n"+strings.TrimSpace(f.Content)+"\n"); err != nil {
 		return "", err
 	}
-	_ = jeanAppendLocked("lecon", fmt.Sprintf("Fiche « %s », piège ajouté : %s", name, text))
+	_ = aidrosAppendLocked("lecon", fmt.Sprintf("Fiche « %s », piège ajouté : %s", name, text))
 	return fmt.Sprintf("[ok] piège ajouté à la fiche « %s »", name), nil
 }
 
 // JeanPatch (outil jean_patch) : remplacement exact dans une fiche. old doit y
 // figurer une seule fois ; new vide = suppression du passage.
-func JeanPatch(name, old, repl string) (string, error) {
+func AidrosPatch(name, old, repl string) (string, error) {
 	name = normFicheName(name)
 	if old == "" {
 		return "", fmt.Errorf("'old' vide : donne le passage exact à remplacer (pour ajouter un piège : jean_lesson avec fiche)")
 	}
-	jeanMu.Lock()
-	defer jeanMu.Unlock()
-	s, err := jeanRead(ficheFile(name))
+	aidrosMu.Lock()
+	defer aidrosMu.Unlock()
+	s, err := aidrosRead(ficheFile(name))
 	if err != nil {
 		return "", err
 	}
@@ -243,7 +243,7 @@ func JeanPatch(name, old, repl string) (string, error) {
 		return "", fmt.Errorf("fiche « %s » introuvable", name)
 	}
 	f := parseFiche(name, s)
-	limit := jeanFicheLimit(len([]rune(f.Content)))
+	limit := aidrosFicheLimit(len([]rune(f.Content)))
 	switch n := strings.Count(f.Content, old); {
 	case n == 0:
 		return "", fmt.Errorf("passage introuvable dans « %s » : jean_read la fiche et recopie-le exactement", name)
@@ -254,9 +254,9 @@ func JeanPatch(name, old, repl string) (string, error) {
 	if n := len([]rune(f.Content)); n > limit {
 		return "", fmt.Errorf("fiche trop longue après modification (%d car., max %d)", n, limit)
 	}
-	if err := jeanWrite(ficheFile(name), "# "+name+"\nwhen: "+f.When+"\n\n"+f.Content+"\n"); err != nil {
+	if err := aidrosWrite(ficheFile(name), "# "+name+"\nwhen: "+f.When+"\n\n"+f.Content+"\n"); err != nil {
 		return "", err
 	}
-	_ = jeanAppendLocked("fiche", fmt.Sprintf("Fiche « %s » retouchée", name))
+	_ = aidrosAppendLocked("fiche", fmt.Sprintf("Fiche « %s » retouchée", name))
 	return fmt.Sprintf("[ok] fiche « %s » modifiée", name), nil
 }

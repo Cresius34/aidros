@@ -17,7 +17,7 @@ import (
 // (aidros start / stop / status), which needs no admin rights.
 
 func cmdInstall(args []string) error {
-	ajeanHome := AjeanHome()
+	ajeanHome := AidrosHome()
 
 	fmt.Printf("Installation (Windows)\n")
 	fmt.Printf("  AJEAN_HOME = %s\n", ajeanHome)
@@ -256,7 +256,7 @@ func cmdUninstall(args []string) error {
 	}
 
 	if !keepData {
-		ajeanHome := AjeanHome()
+		ajeanHome := AidrosHome()
 		if err := os.RemoveAll(ajeanHome); err != nil {
 			return fmt.Errorf("suppression de %s: %w", ajeanHome, err)
 		}

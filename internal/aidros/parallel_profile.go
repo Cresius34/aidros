@@ -229,7 +229,7 @@ func initParallelProfile() error {
 	}
 	var saved embeddingConfig
 	if !getJSON(bkState, "memory_embeddings", &saved) {
-		model := filepath.Join(AjeanHome(), "models", "embeddinggemma-2-Q8_0.gguf")
+		model := filepath.Join(AidrosHome(), "models", "embeddinggemma-2-Q8_0.gguf")
 		_, e := os.Stat(model)
 		binName := "llama-server"
 		if strings.EqualFold(filepath.Ext(exe), ".exe") {
@@ -394,7 +394,7 @@ func cmdParallelApp() error {
 		}
 	}
 	go parallelBridgeWatch(bridgeStop)
-	fmt.Printf("Aidros — %s\n%s\nDonnées : %s\nMoteur local : 127.0.0.1:%s ; API existante disponible par preset.\n", displayVersion(), url, AjeanHome(), parallelLocalEnginePort())
+	fmt.Printf("Aidros — %s\n%s\nDonnées : %s\nMoteur local : 127.0.0.1:%s ; API existante disponible par preset.\n", displayVersion(), url, AidrosHome(), parallelLocalEnginePort())
 	_ = openBrowser(url) // normal browser tab: a separate profile is unnecessary
 	runTray(url)
 	return nil

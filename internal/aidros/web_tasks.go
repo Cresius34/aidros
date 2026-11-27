@@ -22,7 +22,7 @@ func handleTasks(w http.ResponseWriter, r *http.Request) {
 	// pseudo-projet (son champ Project portait alors le projet actif du moment) :
 	// sinon la réenregistrer depuis l'UI lui faisait perdre son statut sans le dire.
 	for i := range tasks {
-		if tasks[i].Jean {
+		if tasks[i].Aidros {
 			// Le nom NEUF, et lui seul : c'est ce que le navigateur reÃ§oit, et ce
 			// qu'il renverra Ã  handleTaskSave. Ã‰crire le nom d'hier ici ferait
 			// survivre le vieux slug partout oÃ¹ la bascule est dÃ©jÃ  passÃ©e.
@@ -52,9 +52,9 @@ func handleTasks(w http.ResponseWriter, r *http.Request) {
 		scripts = []scriptInfo{}
 	}
 	// Ceux du mode Jean, dans son propre dossier (cloisonné des projets).
-	jeanScripts, _ := listScriptsIn(aidrosScriptsDir())
-	if jeanScripts == nil {
-		jeanScripts = []scriptInfo{}
+	aidrosScripts, _ := listScriptsIn(aidrosScriptsDir())
+	if aidrosScripts == nil {
+		aidrosScripts = []scriptInfo{}
 	}
 	// Projets, pour le sélecteur « mémoire du projet » du formulaire de tâche.
 	// « Jean » en tête : les tâches du mode Jean (mémoire de Jean, compte-rendu
@@ -71,7 +71,7 @@ func handleTasks(w http.ResponseWriter, r *http.Request) {
 		"running_id":   runningID,
 		"presets":      presets,
 		"scripts":      scripts,
-		"jean_scripts": jeanScripts,
+		"jean_scripts": aidrosScripts,
 		"projects":     projects,
 		// État global mémoire/web, pour proposer des défauts cohérents à la création.
 		"mem_on": memMode() != MemOff,
@@ -146,7 +146,7 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	// dans le JSON de bbolt : comparer au seul nom d'aujourd'hui lui ferait PERDRE
 	// son statut sans un mot, et tasks_run.go:188 la renverrait vers le projet PAR
 	// DÉFAUT — donc lire la mémoire d'un projet au lieu de celle du mode.
-	t.Jean = estTacheDuMode(req.Project)
+	t.Aidros = estTacheDuMode(req.Project)
 	t.NoMem, t.NoWeb = req.NoMem, req.NoWeb
 	t.Kind, t.Script = req.Kind, req.Script
 	// Recalcule NextRun si la fréquence a changé (ou à la création).

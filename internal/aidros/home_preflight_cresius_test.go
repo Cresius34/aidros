@@ -89,7 +89,7 @@ func TestPreflightSurLeVraiHome(t *testing.T) {
 // et « version figee » (l'appairage engine/BUILD.json, l'autre defaut de la
 // série Gyro). Un home inexistant n'est pas un preset mal ecrit.
 func TestPreflightSurLeRepli(t *testing.T) {
-	repli := defaultAjeanHome()
+	repli := defaultAidrosHome()
 	t.Setenv("AJEAN_HOME", repli)
 	if _, err := os.Stat(filepath.Join(repli, "moe")); err == nil {
 		t.Skip("le repli a un data\\moe : la demonstration ne tient plus ici")
