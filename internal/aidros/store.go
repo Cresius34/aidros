@@ -174,6 +174,31 @@ func putBytes(bucket, key string, val []byte) error {
 
 func getStr(bucket, key string) string { return string(getBytes(bucket, key)) }
 
+// getStrLa : une clé d'état qui a quitté le nom d'hier — le nom d'aujourd'hui d'abord,
+// celui d'hier ensuite. dbPath fait déjà ce travail pour le FICHIER de la base ; ces
+// clés-là, migrate_noms ne les nomme pas, donc le réglage de l'humain ne vit plus que
+// sous son orthographe d'hier tant qu'il n'a pas retouché le panneau. Sans cette
+// branche, la valeur ne devient pas invalide : elle devient ABSENTE, et chaque clé a
+// son défaut propre (mesuré, écrit sur ses constantes).
+func getStrLa(bucket, neuf, avant string) string {
+	if v := getStr(bucket, neuf); v != "" {
+		return v
+	}
+	return getStr(bucket, avant)
+}
+
+// putStrLa : écrire sous le nom d'aujourd'hui et RETIRER celui d'hier. Retirer n'est
+// pas un nettoyage cosmétique : putStr sur une chaîne vide SUPPRIME la clé, donc sans
+// ce retrait « effacer le réglage » n'effacerait rien — la relecture retomberait sur la
+// valeur d'hier et la ressortirait. Le cas n'est pas théorique : l'interface envoie la
+// chaîne vide pour « pas de preset particulier » (aidros_sleep_preset).
+func putStrLa(bucket, neuf, avant, val string) error {
+	if err := putStr(bucket, neuf, val); err != nil {
+		return err
+	}
+	return putStr(bucket, avant, "")
+}
+
 // putStr écrit une chaîne ; une chaîne vide supprime la clé, pour que « absent »
 // et « vide » ne soient jamais deux états distincts à distinguer.
 func putStr(bucket, key, val string) error {

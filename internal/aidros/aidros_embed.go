@@ -87,18 +87,29 @@ func jeanEmbedModelPath() string {
 	return filepath.Join(modelsDir(), aidrosEmbedModelFile)
 }
 
-// jeanEmbedEnabled : réglage de l'appareil (bucket état), ACTIF par défaut : la
+// aidrosEmbedKey : réglage de l'appareil (bucket état), ACTIF par défaut : la
 // recherche par le sens retrouve deux fois plus de souvenirs que par mots, et
 // ses garde-fous (RAM, inactivité, jamais pendant une réponse) la rendent sans
 // risque. Seul un « 0 » enregistré (coupé dans le panneau) la désactive.
-func aidrosEmbedEnabled() bool { return getStr(bkState, "jean_embed") != "0" }
+//
+// La clé s'appelait « jean_embed » ; elle est lue sous les deux noms (getStrLa).
+// Le défaut propre de CETTE clé, mesuré : elle gouverne l'encodeur des souvenirs.
+// Perdre la valeur par un renommage sans branche de lecture ne fait pas rougir
+// l'application, ça la fait revenir au sens large — deux fois moins de souvenirs
+// retrouvés, sans un mot. Figée dans TestPairesDeNomsMarque.
+const (
+	aidrosEmbedKey    = "aidros_embed"
+	jeanEmbedKeyAvant = "jean_embed"
+)
+
+func aidrosEmbedEnabled() bool { return getStrLa(bkState, aidrosEmbedKey, jeanEmbedKeyAvant) != "0" }
 
 func setAidrosEmbedEnabled(on bool) error {
 	v := "0"
 	if on {
 		v = "1"
 	}
-	if err := putStr(bkState, "jean_embed", v); err != nil {
+	if err := putStrLa(bkState, aidrosEmbedKey, jeanEmbedKeyAvant, v); err != nil {
 		return err
 	}
 	if on {

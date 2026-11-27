@@ -163,9 +163,27 @@ const (
 	aidrosSleepSpan        = 2 // heures
 )
 
+// Les deux clés de réglage du sommeil portaient le nom d'hier ; elles sont lues sous
+// les deux (getStrLa) et écrites sous celui d'aujourd'hui, l'ancienne retirée
+// (putStrLa). Leurs défauts propres, mesurés et nommés :
+//
+//	aidros_sleep_hour   — perdu, l'heure retombe sur aidrosSleepDefaultHour (3 h) :
+//	                      la consolidation se joue à une heure que l'humain n'a pas
+//	                      choisie, et rien ne le dit.
+//	aidros_sleep_preset — perdu, la consolidation repart sur le preset ACTIF : elle
+//	                      consomme le moteur que l'humain a sélectionné pour lui.
+//
+// Figées dans TestPairesDeNomsMarque.
+const (
+	aidrosSleepHourKey      = "aidros_sleep_hour"
+	jeanSleepHourKeyAvant   = "jean_sleep_hour"
+	aidrosSleepPresetKey    = "aidros_sleep_preset"
+	jeanSleepPresetKeyAvant = "jean_sleep_preset"
+)
+
 // jeanSleepHour : heure de début du sommeil (0-23), réglée par l'utilisateur.
 func jeanSleepHour() int {
-	v := strings.TrimSpace(getStr(bkState, "jean_sleep_hour"))
+	v := strings.TrimSpace(getStrLa(bkState, aidrosSleepHourKey, jeanSleepHourKeyAvant))
 	if h, err := strconv.Atoi(v); err == nil && h >= 0 && h < 24 {
 		return h
 	}
@@ -559,7 +577,9 @@ func aidrosStaleChange(text, current string) bool {
 
 // jeanSleepPreset : id du preset qui fait la consolidation ("" = preset actif).
 // En base et non dans la config : une bascule de preset réécrit la config.
-func jeanSleepPreset() string { return getStr(bkState, "jean_sleep_preset") }
+func jeanSleepPreset() string {
+	return getStrLa(bkState, aidrosSleepPresetKey, jeanSleepPresetKeyAvant)
+}
 
 // GET : preset du sommeil + presets disponibles. POST {preset} : le règle.
 func handleAidrosSleep(w http.ResponseWriter, r *http.Request) {
@@ -571,7 +591,7 @@ func handleAidrosSleep(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&b)
 		if b.Preset != nil {
-			if err := putStr(bkState, "jean_sleep_preset", strings.TrimSpace(*b.Preset)); err != nil {
+			if err := putStrLa(bkState, aidrosSleepPresetKey, jeanSleepPresetKeyAvant, strings.TrimSpace(*b.Preset)); err != nil {
 				sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 				return
 			}
@@ -581,7 +601,7 @@ func handleAidrosSleep(w http.ResponseWriter, r *http.Request) {
 				sendJSON(w, 400, map[string]any{"ok": false, "error": "heure invalide"})
 				return
 			}
-			if err := putStr(bkState, "jean_sleep_hour", strconv.Itoa(*b.Hour)); err != nil {
+			if err := putStrLa(bkState, aidrosSleepHourKey, jeanSleepHourKeyAvant, strconv.Itoa(*b.Hour)); err != nil {
 				sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 				return
 			}

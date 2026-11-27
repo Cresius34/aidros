@@ -83,6 +83,27 @@ func TestPairesDeNomsMarque(t *testing.T) {
 	if aidrosEngineTestLogNom != "aidros-embedding-test.log" || ajeanEngineTestLogAvant != "ajean-embedding-test.log" {
 		t.Fatalf("journal du moteur portable : %q / %q", aidrosEngineTestLogNom, ajeanEngineTestLogAvant)
 	}
+
+	// Les CLÉS D'ÉTAT du mode, dans le bucket state. Elles ne sont PAS dans la liste
+	// de migrate_noms (qui ne nomme que des fichiers et des dossiers) : leur valeur
+	// ne vit que sous le nom sous lequel elle a été écrite. Renommer la clé sans la
+	// branche de lecture ne rend pas le réglage invalide, il le rend ABSENT — et le
+	// défaut de chacune est différent, c'est pour ça qu'elles sont nommées ici :
+	// encodeur qui revient au sens large, consolidation à 3 h du matin, consolidation
+	// qui consomme le preset que l'humain s'est réservé. Mesuré sur la base EN SERVICE
+	// du poste (27/11, ouverture bbolt en lecture seule) : ces trois clés y sont
+	// ABSENTES, l'humain ne les a jamais touchées ici. Leur client est un poste où il
+	// les a réglées avant de changer de binaire — et le 26/11, la bascule a été JOUÉE
+	// sur un poste reconstitué : la migration des fichiers y a mordu, pas celle-ci.
+	if aidrosEmbedKey != "aidros_embed" || jeanEmbedKeyAvant != "jean_embed" {
+		t.Fatalf("clé de l'encodeur : %q / %q", aidrosEmbedKey, jeanEmbedKeyAvant)
+	}
+	if aidrosSleepHourKey != "aidros_sleep_hour" || jeanSleepHourKeyAvant != "jean_sleep_hour" {
+		t.Fatalf("clé de l'heure de consolidation : %q / %q", aidrosSleepHourKey, jeanSleepHourKeyAvant)
+	}
+	if aidrosSleepPresetKey != "aidros_sleep_preset" || jeanSleepPresetKeyAvant != "jean_sleep_preset" {
+		t.Fatalf("clé du preset de consolidation : %q / %q", aidrosSleepPresetKey, jeanSleepPresetKeyAvant)
+	}
 }
 
 // TestMigrateNomsJournauxMoteur joue l'ordre du 26/11 (« même ajean-engine.log
