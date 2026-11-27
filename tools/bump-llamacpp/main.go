@@ -1,6 +1,6 @@
-// bump-llamacpp épingle la version de llama.cpp que livre AJEAN.
+// bump-llamacpp épingle la version de llama.cpp que livre Aidros.
 //
-// AJEAN fonctionne comme Ollama : UNE version de llama.cpp par version d'AJEAN,
+// Aidros fonctionne comme Ollama : UNE version de llama.cpp par version d'Aidros,
 // choisie et testée par le mainteneur, jamais par l'utilisateur. Cette version
 // tient en deux fichiers versionnés avec le code :
 //
@@ -12,7 +12,7 @@
 //	go run ./tools/bump-llamacpp b12345
 //
 // puis suivre la liste de contrôle de docs/moteur.md (drapeaux de lancement,
-// /health, lignes de journal lues par AJEAN, tests avec un vrai modèle) AVANT
+// /health, lignes de journal lues par Aidros, tests avec un vrai modèle) AVANT
 // de publier. Les empreintes viennent de l'API GitHub (champ « digest ») : le
 // binaire qu'installe une machine est exactement celui qui a été validé.
 package main
@@ -74,13 +74,21 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage : go run ./tools/bump-llamacpp <tag>   (ex. b12257)")
 		os.Exit(2)
 	}
-	if err := run(os.Args[1], filepath.Join("internal", "ajean")); err != nil {
+	if err := run(os.Args[1], filepath.Join("internal", "aidros")); err != nil {
 		fmt.Fprintln(os.Stderr, "bump-llamacpp:", err)
 		os.Exit(1)
 	}
 }
 
 func run(tag, dir string) error {
+	// ⚠ Le dossier est VÉRIFIÉ AVANT le réseau. J'ai cassé ce chemin sans le savoir le
+	// 26/11 en renommant internal/ajean en internal/aidros : l'outil partait chercher
+	// sa release sur GitHub, puis échouait au WriteFile, plus bas. Un chemin en DUR dans
+	// un outil que go build ne parcourt jamais (il ne fait que le compiler) rend un outil
+	// AVEUGLE, muet au premier coup d'œil. Ici, le dire tout de suite et nommer le chemin.
+	if _, err := os.Stat(filepath.Join(dir, "LLAMA_CPP_VERSION")); err != nil {
+		return fmt.Errorf("%s : le fichier de la version épinglée est introuvable (le paquet a-t-il changé de nom ?) : %w", dir, err)
+	}
 	req, err := http.NewRequest("GET", "https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/"+tag, nil)
 	if err != nil {
 		return err
