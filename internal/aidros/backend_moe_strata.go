@@ -50,15 +50,32 @@ const strataControlVersion = "0.1.67"
 //lint:ignore U1000 même raison que strataSourceVersion : le commit réellement téléchargé est celui du manifeste JSON (moe_windows_manifest.json:3, :8, :11, mesuré), la constante Go est là pour qu'un humain sache sur quel arbre l'installeur déplie.
 const strataSourceCommit = "d46f5f268f8ed797e83a5c63a69bffbd7a581cf6"
 
-// Le jeton qui remplace la racine des données dans les chemins d'un preset.
-// ⚠ Il est GRAVÉ SUR LE DISQUE, dans chaque preset .env portable posé par
-// l'installateur : le changer d'un seul coup rendrait chaque preset incapable de
-// retrouver son moteur, et migrate_noms.go ne migrate PAS les presets. Donc
-// strataEcritJeton pour ce qu'on écrit, strataLitJeton pour ce qu'on admet.
+// Le jeton qui remplace la racine des données dans les chemins d'un préréglage.
+//
+// ⚠ Il est GRAVÉ SUR LE DISQUE, dans les JSON du moteur posés par l'installateur
+// (mesuré le 27/11 sur un poste : 202 occurrences de ${AJEAN_HOME}/ sur 11 fichiers,
+// sous data\moe\strata-<millésime>-hip\*.json). Le changer d'un seul coup rendrait
+// chaque préréglage incapable de retrouver son moteur, et migrate_noms.go ne migrate
+// PAS les préréglages (mesuré : le fichier ne nomme ni preset, ni moe, ni strata).
+// Donc strataEcritJeton pour ce qu'on écrit, strataLitJeton pour ce qu'on admet.
+//
+// ⚠ Le nom d'AVANT, pas le nom NEUF, est celui qui est sur le disque aujourd'hui.
+//
+// CE QU'IL NE GRAVE PAS, relu le 27/11 parce que mon commentaire d'avant le disait :
+// les presets .env, eux, ne portent AUCUN jeton (mesuré : ${AJEAN_HOME} ×0,
+// ${AIDROS_HOME} ×0, et aucune clé AJEAN_HOME=). Leur portabilité vient d'ailleurs :
+// des chemins RELATIFS (« moe\strata-0.1.67-hip\… », « models\… », « ..\encoder\… »)
+// que strataAbsPath résout contre AidrosHome(). Et le jeton ne sort jamais de chez
+// nous : strataPortableJSON(…, false) le décode AVANT de lancer le moteur (strataStart
+// le relit à la ligne 186, puis teste exe et serve/server.py), et les .py de Strata ne
+// nomment ni l'un ni l'autre (mesuré : 0 occurrence dans le moteur posé).
 const (
 	strataEcritJeton = "${AIDROS_HOME}/"
 	strataLitJeton   = "${AJEAN_HOME}/"
-	strataPathToken  = strataLitJeton
+	// strataPathToken : le jeton d'AVANT, tel quel. Lu par le seul test qui joue
+	// l'évasion de chemin (backend_moe_strata_test.go:133, « ../production/secret ») :
+	// il épingle le nom du disque, pas celui qu'on écrit aujourd'hui. Ne pas retirer.
+	strataPathToken = strataLitJeton
 )
 
 //go:embed moe_portable_install.ps1

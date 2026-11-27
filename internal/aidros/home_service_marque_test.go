@@ -165,7 +165,7 @@ func TestPaireHomeServiceFigee(t *testing.T) {
 		t.Fatalf("repli du nom de service : %q", ajeanServiceNomAvant)
 	}
 	if strataEcritJeton != "${AIDROS_HOME}/" || strataLitJeton != "${AJEAN_HOME}/" {
-		t.Fatalf("jeton des presets : %q / %q", strataEcritJeton, strataLitJeton)
+		t.Fatalf("jeton des chemins portables : %q / %q", strataEcritJeton, strataLitJeton)
 	}
 	// Le jeton d'écriture porte bien la variable d'environnement neuve, sinon les deux
 	// surfaces se contredisent sans que rien ne le dise.
