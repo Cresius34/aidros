@@ -33,6 +33,7 @@ func TestPairesDeNomsMarque(t *testing.T) {
 		// paire pour les deux usages ; la nommer séparément ici dit à quel point elle
 		// sert — il ne faut pas les laisser diverger.
 		{aidrosTaskSlug, jeanTaskSlugAvant, "le pseudo-projet des tâches du mode"},
+		{aidrosModeVal, jeanModeValAvant, "la valeur du mode, dans les archives et le navigateur"},
 	}
 	for _, p := range paires {
 		if p.nouveau == "" || p.avant == "" {
@@ -126,6 +127,16 @@ func TestPairesDeNomsMarque(t *testing.T) {
 	}
 	if aidrosScriptsCle != "aidros_scripts" || jeanScriptsCleAvant != "jean_scripts" {
 		t.Fatalf("clé HTTP des scripts du mode : %q / %q", aidrosScriptsCle, jeanScriptsCleAvant)
+	}
+
+	if aidrosModeVal != "aidros" || jeanModeValAvant != "jean" {
+		t.Fatalf("valeur du mode : %q / %q", aidrosModeVal, jeanModeValAvant)
+	}
+	if strings.HasPrefix(aidrosModeVal, jeanModeValAvant) {
+		t.Fatalf("la valeur du mode %q commence par l'ancien %q", aidrosModeVal, jeanModeValAvant)
+	}
+	if aidrosConvID != jeanModeValAvant {
+		t.Logf("la clé de conversation %q n'est plus la valeur d'hier %q : les deux surfaces ont divergé — vérifier que l'étape « clé bbolt » est bien jouée", aidrosConvID, jeanModeValAvant)
 	}
 
 	// Le FICHIER /etc/default/<nom>, la racine des données pour les invocations root.

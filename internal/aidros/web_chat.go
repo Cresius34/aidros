@@ -51,7 +51,7 @@ func capsFromBody(body chatReq) Caps {
 		caps = Caps{Mem: MemOff}
 	}
 	// Mode Jean : pas de projet ni de mémoire de projet, sa propre mémoire à la place.
-	if body.Mode == "jean" {
+	if body.Mode == aidrosModeVal {
 		caps.Mem = MemOff
 		caps.Aidros = true
 	}
@@ -159,7 +159,7 @@ func handleChatSend(w http.ResponseWriter, r *http.Request) {
 	// suivante est vide (voir prewarmTarget).
 	rememberChatMode(mode)
 	applyChatMode(&body, mode)
-	if mode == "jean" {
+	if mode == aidrosModeVal {
 		files = moveUploadsToAidros(files)
 	} else {
 		// Un fichier du dossier de Jean ne part pas dans un projet (espaces
@@ -511,8 +511,10 @@ var accentFold = map[rune]rune{
 // requestedMode : mode demandé par le client (champ mode, ou anciens drapeaux).
 func requestedMode(b chatReq) string {
 	switch {
-	case b.Mode == "fast" || b.Mode == "project" || b.Mode == "base" || b.Mode == "jean":
+	case b.Mode == "fast" || b.Mode == "project" || b.Mode == "base" || b.Mode == aidrosModeVal:
 		return b.Mode
+	case b.Mode == jeanModeValAvant:
+		return aidrosModeVal
 	case b.Raw:
 		return "base"
 	case b.Fast:

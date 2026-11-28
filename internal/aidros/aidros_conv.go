@@ -3,7 +3,6 @@ package aidros
 // aidros_conv.go — la conversation UNIQUE et sans fin du mode Jean. Choisir le mode
 // Jean rouvre toujours ce même fil (id fixe), jamais une conversation neuve : le
 // compactage (mémoire longue) le garde léger, le journal garde tout le reste.
-//
 // Jean peut aussi y écrire DE LUI-MÊME : le compte-rendu d'une tâche créée en
 // mode Jean (rappel, veille…) arrive dans ce fil comme un message de Jean, avec
 // une notification push, et son travail s'y affiche en direct pendant qu'elle
@@ -42,16 +41,16 @@ const (
 	// PERSISTÉS : chaque événement du champ Log d'une conversation archivée (bbolt)
 	// porte le nom sous lequel il a été écrit. migrate_noms ne migre que les
 	// fichiers du disque, PAS les valeurs de bbolt.
-	//
 	// ⚠ LE RISQUE N'EST PAS UNE ERREUR, C'UNE DISPARITION. Le fil d'un poste d'avant
 	// se rejoue depuis la base : lu sous un seul nom, un delta ne lève pas d'erreur,
 	// il ne fait pas partie du fil. La conversation de Jean devient PLUS COURTE à
 	// l'écran, sans que rien ne rougisse — exactement le piège des noms d'outils du
 	// 27/11 (les fiches cessent de compter), au même endroit.
-	//
 	// DONC : écrire le neuf, LIRE les deux, des deux côtés du contrat. La table
 	// s'appelle ici deltasModeAvant ; le JavaScript a la sienne (09-stream.js), et
 	// les deux sont surveillées par TestPairesDeNomsMarque.
+	aidrosModeVal      = "aidros"
+	jeanModeValAvant   = "jean"
 	aidrosTaskDelta    = "aidros_task"
 	jeanTaskDeltaAvant = "jean_task"
 	aidrosPostDelta    = "aidros_post"
@@ -92,6 +91,13 @@ func deltaDuMode(log map[string]any, neuf string) (v any, trouvé bool) {
 	return nil, false
 }
 
+func modeDuJour(m string) string {
+	if m == jeanModeValAvant {
+		return aidrosModeVal
+	}
+	return m
+}
+
 // ---- ouvrir / vider la conversation ------------------------------------------
 
 // OpenAidros fait de la conversation Jean la conversation active (créée au besoin).
@@ -116,7 +122,7 @@ func (c *Conversation) OpenAidros() error {
 	c.Reset()
 	c.mu.Lock()
 	c.ID = aidrosConvID
-	c.Mode = "jean"
+	c.Mode = aidrosModeVal
 	c.ActiveTitle = "Jean"
 	c.mu.Unlock()
 	c.persist()
@@ -215,7 +221,7 @@ func (c *Conversation) AidrosPost(text string) {
 func jeanPostToArchive(text string) error {
 	a, ok := loadArchive(aidrosConvID)
 	if !ok {
-		a = &convArchive{ID: aidrosConvID, Project: aidrosTaskSlug, Title: "Jean", Mode: "jean"}
+		a = &convArchive{ID: aidrosConvID, Project: aidrosTaskSlug, Title: "Jean", Mode: aidrosModeVal}
 	}
 	now := time.Now().UnixMilli()
 	a.Messages = append(a.Messages, Message{Role: "assistant", Content: text})
@@ -352,13 +358,13 @@ var errOtherConvBusy = fmt.Errorf("une réponse est en cours dans une autre conv
 // Jamais pendant une génération (on ne coupe pas une réponse en cours ailleurs).
 func (c *Conversation) alignConvForMode(want string) error {
 	onAidros := c.currentID() == aidrosConvID
-	if (want == "jean") == onAidros {
+	if (want == aidrosModeVal) == onAidros {
 		return nil
 	}
 	if c.isGenerating() {
 		return errOtherConvBusy
 	}
-	if want == "jean" {
+	if want == aidrosModeVal {
 		return c.OpenAidros()
 	}
 	c.NewSession()
@@ -393,7 +399,7 @@ func (c *Conversation) restoreLive(live *Conversation) {
 	c.CompactCount = live.CompactCount
 	c.ActiveTitle = live.ActiveTitle
 	c.ActiveFav = live.ActiveFav
-	c.Mode = "jean"
+	c.Mode = aidrosModeVal
 	c.epoch++
 	c.pendingReplay = true
 	c.Generating = false

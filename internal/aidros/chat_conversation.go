@@ -209,6 +209,7 @@ func LoadConversation() {
 	if conv.Project == "" {
 		conv.Project = activeProjectSlug()
 	}
+	conv.Mode = modeDuJour(conv.Mode)
 	// Une génération n'a pas pu survivre à l'arrêt du process : on repart propre.
 	conv.Generating = false
 	conv.cancel = nil

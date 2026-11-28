@@ -568,7 +568,7 @@ function renderToolMsg(el, tu){
   // dans le fil et dit ce qui se passe vraiment.
   if(tu.desc){ lbl = tu.desc; el.classList.add('has-desc'); }
   // Mode Jean : la phrase seule, sans compteur ni détail.
-  if(tu.desc && MODE==='jean'){ setLabel(el, lbl); return; }
+  if(tu.desc && MODE===MODE_VAL){ setLabel(el, lbl); return; }
   // Indication du volume de la réponse de l'outil (~tokens, estimation 1 tok ≈ 4 car).
   // On utilise la taille RÉELLE (result_chars) quand le flux n'a envoyé qu'un aperçu,
   // sinon on retombe sur la longueur du résultat présent.
@@ -756,7 +756,7 @@ async function clearJeanContext(){
 // puis son reset vide le chat (chatClearAnimated) et le fil vierge apparaît.
 function resetChat(){
   if(typeof closeAppRun==='function') closeAppRun();
-  if(MODE==='jean'){ openJean(); return; } // Jean : une seule conversation, on y revient
+  if(MODE===MODE_VAL){ openJean(); return; }
   const chat=document.getElementById('chat');
   const go=()=>{ jfetch('/api/chat/reset',{method:'POST'}).catch(()=>{}); toast(t('chat.new_conversation')); };
   if(!chat || !chat.querySelector('.msg') || matchMedia('(prefers-reduced-motion: reduce)').matches){ go(); return; }
@@ -961,7 +961,7 @@ function histAppend(box, list, animate){
 async function loadHistory(){
   const box = document.getElementById('history-list'); if(!box) return;
   // Mode Jean : une seule conversation, pas d'historique (on change de mode pour le voir).
-  if(MODE==='jean'){ HIST_ST={off:0,total:0,active:'',section:'',loading:false,sig:'jean'}; box.innerHTML='<span class="muted" style="font-size:12px">'+t('jean.no_history')+'</span>'; return; }
+  if(MODE===MODE_VAL){ HIST_ST={off:0,total:0,active:'',section:'',loading:false,sig:'aucun-historique'}; box.innerHTML='<span class="muted" style="font-size:12px">'+t('jean.no_history')+'</span>'; return; }
   let r;
   try{ r = await jget(histUrl(0)); }
   catch(_){ if(!box.children.length) box.innerHTML = '<span class="muted" style="font-size:12px">'+t('chat.session.load_error')+'</span>'; return; }

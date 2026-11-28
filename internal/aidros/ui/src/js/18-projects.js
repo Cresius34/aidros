@@ -206,11 +206,11 @@ function togglePlusMenu(e){
   if(e){ e.stopPropagation(); e.preventDefault(); }
   popMenu(document.getElementById('plus-btn'), [
     COMPACT_AVAILABLE && {icon:PLUS_IC.compact, label:t('projects.compact_context'), run:compactContext}, // contexte ≥ 50 %, en tête
-    MODE==='jean' && {icon:PLUS_IC.mem, label:t('jean.mem_title'), run:openJeanMem},
-    MODE==='jean' && {icon:PLUS_IC.folder, label:t('jean.files_title'), run:openJeanFiles},
+    MODE===MODE_VAL && {icon:PLUS_IC.mem, label:t('jean.mem_title'), run:openJeanMem},
+    MODE===MODE_VAL && {icon:PLUS_IC.folder, label:t('jean.files_title'), run:openJeanFiles},
     {icon:PLUS_IC.file, label:t('projects.attach_file'), run:()=>document.getElementById('attach-input').click()},
     // Mode Jean : une seule conversation, on n'en ouvre pas d'autre, on vide le contexte.
-    MODE==='jean' ? {icon:PLUS_IC.clear, label:t('jean.clear_ctx'), run:clearJeanContext}
+    MODE===MODE_VAL ? {icon:PLUS_IC.clear, label:t('jean.clear_ctx'), run:clearJeanContext}
                   : {icon:PLUS_IC.chat, label:t('chat.new_chat_btn'), run:newChatFromTop},
   ], {side:'above', align:'left', gap:14, keepOnScroll:true}); // le chat défile pendant la génération
 }
@@ -223,7 +223,7 @@ function togglePlusMenu(e){
 // contexte MEM_VIEW_PROJECT (lu par loadAgent / openMem / setMemMode / moveMemUI) et
 // on affiche le nom du projet consulté dans l'en-tête du modal.
 function openMemHub(slug, name){
-  if(!slug && MODE==='jean'){ openJeanMem(); return; } // mode Jean : sa propre mémoire
+  if(!slug && MODE===MODE_VAL){ openJeanMem(); return; }
   const other = slug && (typeof ACTIVE_PROJECT==='undefined' || slug!==ACTIVE_PROJECT);
   if(typeof MEM_VIEW_PROJECT!=='undefined') MEM_VIEW_PROJECT = other ? slug : '';
   const tag=document.getElementById('mem-proj');

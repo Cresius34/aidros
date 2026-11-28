@@ -110,6 +110,7 @@ func loadArchive(id string) (*convArchive, bool) {
 	if !getStoreJSON(bkChatHist, id, &a) || a.ID == "" {
 		return nil, false
 	}
+	a.Mode = modeDuJour(a.Mode)
 	return &a, true
 }
 
@@ -183,6 +184,7 @@ func listAllArchives() []convArchiveMeta {
 	for id := range metaKeys {
 		var m convArchiveMeta
 		if getStoreJSON(bkChatMeta, id, &m) && m.ID != "" && m.ID != aidrosConvID {
+			m.Mode = modeDuJour(m.Mode)
 			out = append(out, m)
 			seen[m.ID] = true
 		}

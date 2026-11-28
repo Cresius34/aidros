@@ -133,7 +133,7 @@ func setPrewarmEnabled(on bool) error {
 // prewarmModeValid : modes de chat que le serveur connaît (voir requestedMode).
 func prewarmModeValid(mode string) bool {
 	switch mode {
-	case "project", "fast", "base", "jean":
+	case "project", "fast", "base", aidrosModeVal:
 		return true
 	}
 	return false
@@ -187,10 +187,11 @@ func prewarmTarget() (mode string, ok bool) {
 	if mode == "" {
 		mode = getStr(bkState, lastChatModeKey)
 	}
+	mode = modeDuJour(mode)
 	if !prewarmModeValid(mode) {
 		return "", false
 	}
-	if (mode == "jean") != (id == aidrosConvID) {
+	if (mode == aidrosModeVal) != (id == aidrosConvID) {
 		return "", false
 	}
 	return mode, true

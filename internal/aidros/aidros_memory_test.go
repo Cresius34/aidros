@@ -79,7 +79,7 @@ func TestAidrosConversation(t *testing.T) {
 	conv.mu.Lock()
 	id, mode, n := conv.ID, conv.Mode, len(conv.Messages)
 	conv.mu.Unlock()
-	if id != aidrosConvID || mode != "jean" || n != 1 {
+	if id != aidrosConvID || mode != aidrosModeVal || n != 1 {
 		t.Fatalf("fil Jean = id %q mode %q %d messages", id, mode, n)
 	}
 	// Fil affiché : le message arrive en direct.

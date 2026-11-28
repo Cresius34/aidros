@@ -2508,7 +2508,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 <div id="csel-menu" class="menu" style="display:none" role="listbox"></div>
 <div id="mode-menu" class="menu" style="display:none">
   <button data-mode="project" onclick="pickMode('project')"><svg class="mm-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="mm-t"><span data-i18n="chat.mode_project">Projet</span><span class="rm-h" data-i18n="chat.mode_project_hint">mémoire, projets, web</span></span></button>
-  <button data-mode="jean" onclick="pickMode('jean')"><svg class="mm-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="mm-t"><span><span data-i18n="chat.mode_jean">Jean</span></span><span class="rm-h" data-i18n="chat.mode_jean_hint">assistant personnel, se souvient de tout</span></span></button>
+  <button data-mode="aidros" onclick="pickMode('aidros')"><svg class="mm-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="mm-t"><span><span data-i18n="chat.mode_jean">Jean</span></span><span class="rm-h" data-i18n="chat.mode_jean_hint">assistant personnel, se souvient de tout</span></span></button>
 </div>
 <div id="reason-menu" class="menu" style="display:none">
   <button data-eff="low" onclick="pickReason('low')">low <span class="rm-h" data-i18n="reason.hint_fast">rapide</span></button>
@@ -9924,7 +9924,7 @@ function renderToolMsg(el, tu){
   setIcon(el, meta.ico);
   let lbl = meta.lbl;
   if(tu.desc){ lbl = tu.desc; el.classList.add('has-desc'); }
-  if(tu.desc && MODE==='jean'){ setLabel(el, lbl); return; }
+  if(tu.desc && MODE===MODE_VAL){ setLabel(el, lbl); return; }
   const realChars = tu.result_chars || (tu.result ? tu.result.length : 0);
   if(realChars){ lbl += '  ·  ' + Math.max(1, Math.round(realChars/4)) + ' ' + t('chat.tok_unit'); }
   setLabel(el, lbl);
@@ -10063,7 +10063,7 @@ async function clearJeanContext(){
 }
 function resetChat(){
   if(typeof closeAppRun==='function') closeAppRun();
-  if(MODE==='jean'){ openJean(); return; } 
+  if(MODE===MODE_VAL){ openJean(); return; }
   const chat=document.getElementById('chat');
   const go=()=>{ jfetch('/api/chat/reset',{method:'POST'}).catch(()=>{}); toast(t('chat.new_conversation')); };
   if(!chat || !chat.querySelector('.msg') || matchMedia('(prefers-reduced-motion: reduce)').matches){ go(); return; }
@@ -10220,7 +10220,7 @@ function histAppend(box, list, animate){
 }
 async function loadHistory(){
   const box = document.getElementById('history-list'); if(!box) return;
-  if(MODE==='jean'){ HIST_ST={off:0,total:0,active:'',section:'',loading:false,sig:'jean'}; box.innerHTML='<span class="muted" style="font-size:12px">'+t('jean.no_history')+'</span>'; return; }
+  if(MODE===MODE_VAL){ HIST_ST={off:0,total:0,active:'',section:'',loading:false,sig:'aucun-historique'}; box.innerHTML='<span class="muted" style="font-size:12px">'+t('jean.no_history')+'</span>'; return; }
   let r;
   try{ r = await jget(histUrl(0)); }
   catch(_){ if(!box.children.length) box.innerHTML = '<span class="muted" style="font-size:12px">'+t('chat.session.load_error')+'</span>'; return; }
@@ -10500,7 +10500,7 @@ function jeanActFor(name){
 }
 function setJeanAct(k, txt){
   const id=k+' '+(txt||'');
-  if(MODE!=='jean' || REPLAYING || id===JACT) return;
+  if(MODE!==MODE_VAL || REPLAYING || id===JACT) return;
   JACT=id;
   const a=GENEL && GENEL.querySelector('.jact'); if(!a) return;
   a.textContent=txt || (k ? t(k) : '');
@@ -10994,9 +10994,11 @@ setInterval(loadStatus, 5000);
 setInterval(loadTelemetry, 3000);
 let MODE='project', AGENT_ON=false;
 const USER_TZ=(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(_){ return ''; } })();
-try{ MODE=localStorage.getItem('ajean-mode') || 'project'; }catch(e){}
-if(!['project','jean'].includes(MODE)) MODE='project';
-const MODE_KEYS={project:'chat.mode_project',jean:'chat.mode_jean'};
+const MODE_VAL='aidros', MODE_VAL_AVANT='jean';
+const modeDuJour=(m)=> m===MODE_VAL_AVANT ? MODE_VAL : m;
+try{ MODE=modeDuJour(localStorage.getItem('ajean-mode') || 'project'); }catch(e){}
+if(!['project',MODE_VAL].includes(MODE)) MODE='project';
+const MODE_KEYS={project:'chat.mode_project',[MODE_VAL]:'chat.mode_jean'};
 function saveMode(){ try{ localStorage.setItem('ajean-mode',MODE); }catch(e){} }
 function applyFastBtn(){
   const l=document.getElementById('mode-btn-label'); if(!l) return;
@@ -11005,7 +11007,7 @@ function applyFastBtn(){
   const ic=document.getElementById('mode-btn-ic'), src=document.querySelector('#mode-menu button[data-mode="'+MODE+'"] .mm-ic');
   if(ic && src) ic.innerHTML=src.outerHTML;
   document.body.classList.toggle('fast-mode',MODE!=='project');
-  document.body.classList.toggle('aidros-mode',MODE==='jean');
+  document.body.classList.toggle('aidros-mode',MODE===MODE_VAL);
   histHeadLabel();
   if(typeof loadHistory==='function' && APPLIED_MODE!==MODE){ APPLIED_MODE=MODE; loadHistory(); }
 }
@@ -11014,9 +11016,9 @@ function histHeadLabel(){
   const hl=document.getElementById('hist-proj-name'); if(!hl) return;
   const ic=document.getElementById('hist-proj-ic');
   if(ic && !ic._folder) ic._folder=ic.innerHTML;
-  const jean=MODE==='jean';
-  document.body.classList.toggle('hist-aidros', jean);
-  if(jean){
+  const duMode=MODE===MODE_VAL;
+  document.body.classList.toggle('hist-aidros', duMode);
+  if(duMode){
     hl.textContent=t(MODE_KEYS[MODE]);
     const src=document.querySelector('#mode-menu button[data-mode="'+MODE+'"] svg.mm-ic');
     if(ic && src){ const s=src.cloneNode(true); s.removeAttribute('class'); s.setAttribute('width','13'); s.setAttribute('height','13'); ic.replaceChildren(s); }
@@ -11044,16 +11046,18 @@ function swapModeLabel(){
 }
 async function pickMode(m){
   closeModeMenu();
+  m=modeDuJour(m);
   if(m===MODE || !MODE_KEYS[m]) return;
   if(!AGENT_ON && !await enableAgent()) return; 
   const prev=MODE;
   MODE=m; saveMode();
   swapModeLabel();
-  if(m==='jean'){ openJean(); return; }
-  if(prev==='jean'){ resetChat(); return; }
+  if(m===MODE_VAL){ openJean(); return; }
+  if(prev===MODE_VAL){ resetChat(); return; }
   if(document.querySelector('#chat .msg')) resetChat();
 }
 function setModeFromConv(m){
+  m=modeDuJour(m);
   if(!MODE_KEYS[m] || m===MODE) return;
   MODE=m; saveMode(); swapModeLabel();
 }
@@ -13160,7 +13164,7 @@ function fillProjectSelect(selected){
     sel.appendChild(o);
   });
   const firstProject = TASK_PROJECTS.find(p=>p.slug!=='_aidros' && p.slug!=='_jean');
-  const fallback = (MODE==='jean' && '_aidros') ||
+  const fallback = (MODE===MODE_VAL && '_aidros') ||
     (typeof ACTIVE_PROJECT !== 'undefined' && ACTIVE_PROJECT) ||
     (firstProject && firstProject.slug) || '';
   sel.value = selected || fallback;
@@ -13490,15 +13494,15 @@ function togglePlusMenu(e){
   if(e){ e.stopPropagation(); e.preventDefault(); }
   popMenu(document.getElementById('plus-btn'), [
     COMPACT_AVAILABLE && {icon:PLUS_IC.compact, label:t('projects.compact_context'), run:compactContext}, 
-    MODE==='jean' && {icon:PLUS_IC.mem, label:t('jean.mem_title'), run:openJeanMem},
-    MODE==='jean' && {icon:PLUS_IC.folder, label:t('jean.files_title'), run:openJeanFiles},
+    MODE===MODE_VAL && {icon:PLUS_IC.mem, label:t('jean.mem_title'), run:openJeanMem},
+    MODE===MODE_VAL && {icon:PLUS_IC.folder, label:t('jean.files_title'), run:openJeanFiles},
     {icon:PLUS_IC.file, label:t('projects.attach_file'), run:()=>document.getElementById('attach-input').click()},
-    MODE==='jean' ? {icon:PLUS_IC.clear, label:t('jean.clear_ctx'), run:clearJeanContext}
+    MODE===MODE_VAL ? {icon:PLUS_IC.clear, label:t('jean.clear_ctx'), run:clearJeanContext}
                   : {icon:PLUS_IC.chat, label:t('chat.new_chat_btn'), run:newChatFromTop},
   ], {side:'above', align:'left', gap:14, keepOnScroll:true}); 
 }
 function openMemHub(slug, name){
-  if(!slug && MODE==='jean'){ openJeanMem(); return; } 
+  if(!slug && MODE===MODE_VAL){ openJeanMem(); return; }
   const other = slug && (typeof ACTIVE_PROJECT==='undefined' || slug!==ACTIVE_PROJECT);
   if(typeof MEM_VIEW_PROJECT!=='undefined') MEM_VIEW_PROJECT = other ? slug : '';
   const tag=document.getElementById('mem-proj');
@@ -14627,7 +14631,7 @@ function renderApps(){
 async function newAppPrompt(){
   closeAppRun();
   if(document.body.classList.contains('drawer-open')) toggleSide();
-  if(MODE !== 'project' && MODE !== 'jean'){
+  if(MODE !== 'project' && MODE !== MODE_VAL){
     await pickMode('project');
     if(MODE !== 'project') return; 
   }

@@ -96,7 +96,7 @@ async function newAppPrompt(){
   // L'outil app n'existe qu'en Projet et en Jean : Rapide n'a que le terminal,
   // Modèle de base aucun outil. Sans bascule, la demande partait dans un mode
   // où elle ne pouvait pas aboutir.
-  if(MODE !== 'project' && MODE !== 'jean'){
+  if(MODE !== 'project' && MODE !== MODE_VAL){
     await pickMode('project');
     if(MODE !== 'project') return; // mode agent refusé
   }

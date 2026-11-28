@@ -158,7 +158,7 @@ func TestAlignConvForMode(t *testing.T) {
 	conv.ID, conv.Mode, conv.Messages = "", "", nil
 	conv.mu.Unlock()
 	conv.NewSession() // l'autre appareil : conversation de projet
-	if err := conv.alignConvForMode("jean"); err != nil || conv.currentID() != aidrosConvID {
+	if err := conv.alignConvForMode(aidrosModeVal); err != nil || conv.currentID() != aidrosConvID {
 		t.Fatalf("mode Jean : conv=%q err=%v", conv.currentID(), err)
 	}
 	if err := conv.alignConvForMode("project"); err != nil || conv.currentID() == aidrosConvID {

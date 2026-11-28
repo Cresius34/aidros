@@ -92,7 +92,6 @@ func waitConvIdle(t *testing.T) {
 }
 
 // resetConvEmpty remet la conversation vive (globale au process) dans l'état d'une
-// conversation neuve. mode "jean" = la conversation unique de Jean.
 func resetConvEmpty(mode string) {
 	conv.mu.Lock()
 	defer conv.mu.Unlock()
@@ -102,8 +101,8 @@ func resetConvEmpty(mode string) {
 	conv.cancel = nil
 	conv.epoch++
 	conv.ID, conv.Mode = newSessionID(), ""
-	if mode == "jean" {
-		conv.ID, conv.Mode = aidrosConvID, "jean"
+	if mode == aidrosModeVal {
+		conv.ID, conv.Mode = aidrosConvID, aidrosModeVal
 	}
 }
 
@@ -153,7 +152,7 @@ func TestPrewarmPrefixMatchesGenerate(t *testing.T) {
 	// fusionné APRÈS le préambule par InjectSkills. Rapide ne l'utilise pas.
 	const presetPrompt = "Réponds en français, sans préambule."
 
-	for _, mode := range []string{"project", "fast", "jean"} {
+	for _, mode := range []string{"project", "fast", aidrosModeVal} {
 		t.Run(mode, func(t *testing.T) {
 			testHome(t)
 			if err := setAgentEnabled(true); err != nil {
@@ -225,14 +224,14 @@ func TestPrewarmPrefixDiffersByMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	sig := map[string]string{}
-	for _, mode := range []string{"project", "fast", "jean"} {
+	for _, mode := range []string{"project", "fast", aidrosModeVal} {
 		system, tools, ok := prewarmPrefix(prewarmCaps(mode))
 		if !ok {
 			t.Fatalf("mode %s : rien à chauffer", mode)
 		}
 		sig[mode] = prewarmSignature(chatEndpoint{URL: "u", Model: "m"}, system, tools)
 	}
-	if sig["project"] == sig["fast"] || sig["project"] == sig["jean"] || sig["fast"] == sig["jean"] {
+	if sig["project"] == sig["fast"] || sig["project"] == sig[aidrosModeVal] || sig["fast"] == sig[aidrosModeVal] {
 		t.Fatalf("des modes différents donnent le même préfixe : %v", sig)
 	}
 }
@@ -332,20 +331,20 @@ func TestPrewarmTarget(t *testing.T) {
 	}
 
 	// Jean : sa conversation, vide, est chauffée avec SON préfixe…
-	resetConvEmpty("jean")
-	if m, ok := prewarmTarget(); !ok || m != "jean" {
+	resetConvEmpty(aidrosModeVal)
+	if m, ok := prewarmTarget(); !ok || m != aidrosModeVal {
 		t.Fatalf("Jean vide : %q, %v", m, ok)
 	}
 	// …mais pas quand Jean est le dernier mode et qu'une conversation ordinaire est
 	// ouverte (le premier message ouvrira la conversation de Jean, d'historique inconnu)…
-	rememberChatMode("jean")
+	rememberChatMode(aidrosModeVal)
 	resetConvEmpty("")
 	if m, ok := prewarmTarget(); ok {
 		t.Fatalf("conversation ordinaire pré-chauffée avec le mode Jean (%q)", m)
 	}
 	// …ni l'inverse : la conversation de Jean ouverte, un autre mode demandé.
 	rememberChatMode("fast")
-	resetConvEmpty("jean")
+	resetConvEmpty(aidrosModeVal)
 	conv.mu.Lock()
 	conv.Mode = ""
 	conv.mu.Unlock()

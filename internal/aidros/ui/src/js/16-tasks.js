@@ -330,7 +330,7 @@ function fillProjectSelect(selected){
   // Le pseudo-projet du mode, sous son nom d'aujourd'hui comme sous celui
   // d'hier : une tâche d'avant le porte encore dans sa sauvegarde.
   const firstProject = TASK_PROJECTS.find(p=>p.slug!=='_aidros' && p.slug!=='_jean');
-  const fallback = (MODE==='jean' && '_aidros') ||
+  const fallback = (MODE===MODE_VAL && '_aidros') ||
     (typeof ACTIVE_PROJECT !== 'undefined' && ACTIVE_PROJECT) ||
     (firstProject && firstProject.slug) || '';
   sel.value = selected || fallback;

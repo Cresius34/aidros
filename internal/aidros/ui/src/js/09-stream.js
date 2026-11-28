@@ -251,7 +251,7 @@ function jeanActFor(name){
 // txt : phrase libre (description d'un appel d'outil) affichée à la place du libellé de k.
 function setJeanAct(k, txt){
   const id=k+' '+(txt||'');
-  if(MODE!=='jean' || REPLAYING || id===JACT) return;
+  if(MODE!==MODE_VAL || REPLAYING || id===JACT) return;
   JACT=id;
   const a=GENEL && GENEL.querySelector('.jact'); if(!a) return;
   a.textContent=txt || (k ? t(k) : '');
@@ -1080,9 +1080,11 @@ let MODE='project', AGENT_ON=false;
 // Fuseau du navigateur, envoyé avec chaque message : le serveur (souvent en UTC)
 // date ainsi tâches et notes à l'heure de l'utilisateur.
 const USER_TZ=(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(_){ return ''; } })();
-try{ MODE=localStorage.getItem('ajean-mode') || 'project'; }catch(e){}
-if(!['project','jean'].includes(MODE)) MODE='project';
-const MODE_KEYS={project:'chat.mode_project',jean:'chat.mode_jean'};
+const MODE_VAL='aidros', MODE_VAL_AVANT='jean';
+const modeDuJour=(m)=> m===MODE_VAL_AVANT ? MODE_VAL : m;
+try{ MODE=modeDuJour(localStorage.getItem('ajean-mode') || 'project'); }catch(e){}
+if(!['project',MODE_VAL].includes(MODE)) MODE='project';
+const MODE_KEYS={project:'chat.mode_project',[MODE_VAL]:'chat.mode_jean'};
 function saveMode(){ try{ localStorage.setItem('ajean-mode',MODE); }catch(e){} }
 function applyFastBtn(){
   const l=document.getElementById('mode-btn-label'); if(!l) return;
@@ -1093,7 +1095,7 @@ function applyFastBtn(){
   if(ic && src) ic.innerHTML=src.outerHTML;
   // Jean ignore les projets : la bulle projet se replie.
   document.body.classList.toggle('fast-mode',MODE!=='project');
-  document.body.classList.toggle('aidros-mode',MODE==='jean');
+  document.body.classList.toggle('aidros-mode',MODE===MODE_VAL);
   // L'historique suit le mode : la conversation de Jean, sinon le projet.
   histHeadLabel();
   if(typeof loadHistory==='function' && APPLIED_MODE!==MODE){ APPLIED_MODE=MODE; loadHistory(); }
@@ -1103,9 +1105,9 @@ function histHeadLabel(){
   const hl=document.getElementById('hist-proj-name'); if(!hl) return;
   const ic=document.getElementById('hist-proj-ic');
   if(ic && !ic._folder) ic._folder=ic.innerHTML;
-  const jean=MODE==='jean';
-  document.body.classList.toggle('hist-aidros', jean);
-  if(jean){
+  const duMode=MODE===MODE_VAL;
+  document.body.classList.toggle('hist-aidros', duMode);
+  if(duMode){
     // Jean : son icône (reprise du menu des modes).
     hl.textContent=t(MODE_KEYS[MODE]);
     const src=document.querySelector('#mode-menu button[data-mode="'+MODE+'"] svg.mm-ic');
@@ -1140,6 +1142,7 @@ function swapModeLabel(){
 }
 async function pickMode(m){
   closeModeMenu();
+  m=modeDuJour(m);
   if(m===MODE || !MODE_KEYS[m]) return;
   if(!AGENT_ON && !await enableAgent()) return; // coupé à la main (ajean agent off) : on le rallume
   const prev=MODE;
@@ -1147,8 +1150,8 @@ async function pickMode(m){
   swapModeLabel();
   // Jean = toujours SA conversation unique. En la quittant, on repart d'un fil
   // neuf même vide : sinon le message suivant tomberait dans le fil de Jean.
-  if(m==='jean'){ openJean(); return; }
-  if(prev==='jean'){ resetChat(); return; }
+  if(m===MODE_VAL){ openJean(); return; }
+  if(prev===MODE_VAL){ resetChat(); return; }
   // Une conversation garde le mode où elle a commencé (le serveur l'impose) :
   // changer de mode démarre donc une nouvelle conversation, sauf si le fil est vide.
   if(document.querySelector('#chat .msg')) resetChat();
@@ -1156,6 +1159,7 @@ async function pickMode(m){
 // Mode imposé par la conversation affichée (reprise depuis l'historique, autre
 // appareil, rechargement) : le sélecteur s'aligne, sans nouvelle conversation.
 function setModeFromConv(m){
+  m=modeDuJour(m);
   if(!MODE_KEYS[m] || m===MODE) return;
   MODE=m; saveMode(); swapModeLabel();
 }
