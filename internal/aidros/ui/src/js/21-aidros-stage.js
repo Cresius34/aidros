@@ -95,12 +95,12 @@
   }
 
   function applyTexts(){
-    ta.placeholder=t('jean.stage_placeholder');
+    ta.placeholder=t('aidros.stage_placeholder');
     sendBtn.title=t('chat.send_button_title');
-    filesBtn.title=filesBtn.ariaLabel=t('jean.files_title');
-    capStop.textContent=t('jean.stage_stop');
+    filesBtn.title=filesBtn.ariaLabel=t('aidros.files_title');
+    capStop.textContent=t('aidros.stage_stop');
     const hist=document.body.classList.contains('aidros-history');
-    histBtn.title=hist ? t('jean.stage_back') : t('jean.stage_history');
+    histBtn.title=hist ? t('aidros.stage_back') : t('aidros.stage_history');
     histBtn.innerHTML = hist
       ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="11" r="1" fill="currentColor"/><circle cx="14.5" cy="11" r="1" fill="currentColor"/></svg>'
       : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
@@ -189,7 +189,7 @@
     stage.classList.toggle('sleeping', asleep);
     JeanAvatar&&JeanAvatar.sleeping&&JeanAvatar.sleeping(asleep);
     if(Date.now()<JEAN_SLEEP_HOLD) setTimeout(schedule, 1000);
-    const txt=loading ? t(modelLoading ? 'jean.stage_loading' : 'chat.loading_conversation') : working ? ((act && act.textContent) || (sent ? t('jean.act_read') : '')) : asleep ? t('jean.sleep_caption') : (hint ? t('jean.stage_hint') : '');
+    const txt=loading ? t(modelLoading ? 'aidros.stage_loading' : 'chat.loading_conversation') : working ? ((act && act.textContent) || (sent ? t('aidros.act_read') : '')) : asleep ? t('aidros.sleep_caption') : (hint ? t('aidros.stage_hint') : '');
     stage.classList.toggle('loading', loading);
     stage.classList.toggle('idle-hint', hint);
     JeanAvatar&&JeanAvatar.loading(loading);
@@ -297,7 +297,7 @@
       for(let i=0;i<3;i++){ const sk=$('div','jst-srch-sk', frag); $('i','',sk); $('i','',sk); $('i','',sk); }
     } else {
       const items=parseSearch(tu.result);
-      if(!items.length){ const n=$('div','jst-srch-none', frag); n.textContent=t('jean.stage_no_results'); }
+      if(!items.length){ const n=$('div','jst-srch-none', frag); n.textContent=t('aidros.stage_no_results'); }
       items.slice(0,6).forEach((it,i)=>{
         const row=$('div','jst-srch-item'+(fresh?' in':''), frag); row.style.setProperty('--i', i);
         const src=$('div','jst-srch-src', row);

@@ -48,7 +48,7 @@ async function jfPost(url, body){
   if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
   return j;
 }
-const jfFail = (e)=>toast(t('jean.files_error')+((e&&e.message)||''));
+const jfFail = (e)=>toast(t('aidros.files_error')+((e&&e.message)||''));
 
 function openJeanFiles(){
   if(typeof closeMenu==='function') closeMenu(true, true);
@@ -71,7 +71,7 @@ async function jfList(dir){
     JF.entries=[]; jfCrumbs(); jfRender(e.message); return;
   }
   JF.entries=d.entries||[];
-  JF.count = d.meaning ? t('jean.files_count').replace('{n}', d.indexed).replace('{t}', d.total) : t('jean.files_count_off');
+  JF.count = d.meaning ? t('aidros.files_count').replace('{n}', d.indexed).replace('{t}', d.total) : t('aidros.files_count_off');
   const names=new Set(JF.entries.map(e=>e.name));
   for(const n of [...JF.sel]) if(!names.has(n)) JF.sel.delete(n);
   jfCrumbs();
@@ -82,7 +82,7 @@ async function jfList(dir){
 function jfCrumbs(){
   const nav=jfEl('jf-crumbs'); nav.textContent='';
   const parts=JF.dir ? JF.dir.split('/') : [];
-  [[t('jean.files_root'), ''], ...parts.map((p,i)=>[p, parts.slice(0,i+1).join('/')])].forEach(([label, to], i, all)=>{
+  [[t('aidros.files_root'), ''], ...parts.map((p,i)=>[p, parts.slice(0,i+1).join('/')])].forEach(([label, to], i, all)=>{
     if(i){ const s=document.createElement('i'); s.textContent='›'; nav.appendChild(s); }
     const b=document.createElement('button'); b.type='button'; b.textContent=label;
     if(i===all.length-1) b.setAttribute('aria-current','page');
@@ -135,7 +135,7 @@ function jfRender(err){
   list.classList.toggle('grid', JF.grid);
   jfEl('jean-files-modal').classList.toggle('jf-gridview', JF.grid);
   const vb=jfEl('jf-view'); vb.innerHTML=JF.grid ? JF_IC.list : JF_IC.grid;
-  vb.title=vb.ariaLabel=JF.grid ? t('jean.files_view_list') : t('jean.files_view_grid');
+  vb.title=vb.ariaLabel=JF.grid ? t('aidros.files_view_list') : t('aidros.files_view_grid');
   document.querySelectorAll('#jf-cols button').forEach(b=>{ b.classList.toggle('on', b.dataset.sort===JF.sort); b.classList.toggle('desc', JF.desc); });
   jfEl('jf-count').textContent=JF.busy ? JF.busy : (JF.count||'');
   list.textContent='';
@@ -143,7 +143,7 @@ function jfRender(err){
   const entries=err ? [] : jfShown();
   if(!entries.length){
     const em=document.createElement('div'); em.className='jf-empty';
-    em.textContent = err || (jfEl('jf-filter').value.trim() ? t('jean.files_no_match') : t('jean.files_empty')+(jfFine.matches ? ' '+t('jean.files_empty_drop') : ''));
+    em.textContent = err || (jfEl('jf-filter').value.trim() ? t('aidros.files_no_match') : t('aidros.files_empty')+(jfFine.matches ? ' '+t('aidros.files_empty_drop') : ''));
     list.appendChild(em);
   }
   const io=jfThumbObserver();
@@ -155,7 +155,7 @@ function jfRender(err){
     if(e.dir){ row.dataset.dir='1'; row.dataset.drop='1'; }
     if(JF.sel.has(e.name)) row.classList.add('sel');
     const more=row.querySelector('.jf-more');
-    more.innerHTML=JF_IC.more; more.title=more.ariaLabel=t('jean.files_actions');
+    more.innerHTML=JF_IC.more; more.title=more.ariaLabel=t('aidros.files_actions');
     more.addEventListener('pointerdown', ev=>ev.stopPropagation()); // pas un début de glisser
     more.onclick=(ev)=>{ ev.stopPropagation(); jfMenu(more, e); };
     const icon=row.querySelector('.jf-ficon');
@@ -168,7 +168,7 @@ function jfRender(err){
     } else icon.innerHTML = e.dir ? JF_IC.dir : fileIconSvg(e.name);
     if(e.dir) icon.classList.add('dir');
     row.querySelector('b').textContent=e.name;
-    row.querySelector('.jf-name span').textContent = e.dir ? t('jean.files_folder') : jfHuman(e.size)+' · '+new Date(e.mod).toLocaleDateString();
+    row.querySelector('.jf-name span').textContent = e.dir ? t('aidros.files_folder') : jfHuman(e.size)+' · '+new Date(e.mod).toLocaleDateString();
     row.querySelector('.jf-size').textContent = e.dir ? '' : jfHuman(e.size);
     row.querySelector('.jf-date').textContent = jfDate(e.mod);
     const main=row.querySelector('.jf-main');
@@ -191,7 +191,7 @@ function jfRender(err){
     list.appendChild(row);
   }
   if(entries.length>1 && !jfFine.matches && jfHintLeft()){
-    const h=document.createElement('div'); h.className='jf-hint'; h.textContent=t('jean.files_hint_move'); list.appendChild(h);
+    const h=document.createElement('div'); h.className='jf-hint'; h.textContent=t('aidros.files_hint_move'); list.appendChild(h);
   }
   jfSelBar();
 }
@@ -235,7 +235,7 @@ const jfSelected = ()=>(JF.entries||[]).filter(e=>JF.sel.has(e.name));
 function jfSelBar(){
   const sel=jfSelected(), n=sel.length, bar=jfEl('jf-sel');
   bar.classList.toggle('show', n>0 && !JF.search);
-  jfEl('jf-seln').textContent = n===1 ? t('jean.files_sel_one') : t('jean.files_sel_many').replace('{n}', n);
+  jfEl('jf-seln').textContent = n===1 ? t('aidros.files_sel_one') : t('aidros.files_sel_many').replace('{n}', n);
   bar.querySelector('[data-bulk="rename"]').hidden = n!==1;
   bar.querySelector('[data-bulk="dl"]').hidden = !sel.some(e=>!e.dir);
   bar.querySelector('[data-bulk="ask"]').hidden = !sel.some(e=>!e.dir);
@@ -260,20 +260,20 @@ async function jfBulk(act){
 function jfMenuItems(e){
   const many=JF.sel.size>1 && JF.sel.has(e.name);
   if(many) return [
-    {icon:JF_IC.dl, label:t('jean.files_download'), run:()=>jfBulk('dl')},
-    {icon:JF_IC.ask, label:t('jean.files_ask'), run:()=>jfBulk('ask')},
+    {icon:JF_IC.dl, label:t('aidros.files_download'), run:()=>jfBulk('dl')},
+    {icon:JF_IC.ask, label:t('aidros.files_ask'), run:()=>jfBulk('ask')},
     '-',
-    {icon:JF_IC.del, label:t('jean.files_delete_n').replace('{n}', JF.sel.size), danger:true, run:()=>jfBulk('delete')},
+    {icon:JF_IC.del, label:t('aidros.files_delete_n').replace('{n}', JF.sel.size), danger:true, run:()=>jfBulk('delete')},
   ];
   const rel=jfRel(e.name);
   return [
-    {icon:JF_IC.open, label:e.dir ? t('jean.files_open') : t('jean.files_preview'), run:()=>jfOpenEntry(e, [...document.querySelectorAll('#jf-list .jf-row')].find(r=>r.dataset.name===e.name))},
-    !e.dir && {icon:JF_IC.dl, label:t('jean.files_download'), run:()=>downloadWorkspaceFile(jfWS(rel), e.name, null)},
-    !e.dir && {icon:JF_IC.ask, label:t('jean.files_ask'), run:()=>jfAsk([e])},
-    !jfFine.matches && {icon:JF_IC.sel, label:t('jean.files_select'), run:()=>jfSelect(e.name, {toggle:true})},
+    {icon:JF_IC.open, label:e.dir ? t('aidros.files_open') : t('aidros.files_preview'), run:()=>jfOpenEntry(e, [...document.querySelectorAll('#jf-list .jf-row')].find(r=>r.dataset.name===e.name))},
+    !e.dir && {icon:JF_IC.dl, label:t('aidros.files_download'), run:()=>downloadWorkspaceFile(jfWS(rel), e.name, null)},
+    !e.dir && {icon:JF_IC.ask, label:t('aidros.files_ask'), run:()=>jfAsk([e])},
+    !jfFine.matches && {icon:JF_IC.sel, label:t('aidros.files_select'), run:()=>jfSelect(e.name, {toggle:true})},
     '-',
-    {icon:JF_IC.ren, label:t('jean.files_rename'), run:async()=>{ if(await jfRename(rel, e.name, e.dir)!==null) jfList(JF.dir); }},
-    {icon:JF_IC.del, label:t('jean.files_delete'), danger:true, run:async()=>{ if(await jfRemove([e])) jfList(JF.dir); }},
+    {icon:JF_IC.ren, label:t('aidros.files_rename'), run:async()=>{ if(await jfRename(rel, e.name, e.dir)!==null) jfList(JF.dir); }},
+    {icon:JF_IC.del, label:t('aidros.files_delete'), danger:true, run:async()=>{ if(await jfRemove([e])) jfList(JF.dir); }},
   ];
 }
 function jfMenu(anchor, e){ popMenu(anchor, jfMenuItems(e), {align:'right', minW:200}); }
@@ -289,10 +289,10 @@ function jfMenuAt(x, y, e){
 async function jfRemove(entries){
   if(!entries.length) return false;
   const dirs=entries.some(e=>e.dir);
-  const title = entries.length===1 ? t('jean.files_del_one').replace('{name}', entries[0].name) : t('jean.files_del_many').replace('{n}', entries.length);
-  const ok=await askConfirm(dirs ? t('jean.files_del_dir_msg') : t('jean.files_del_msg'), {title, okText:t('jean.files_delete'), danger:true});
+  const title = entries.length===1 ? t('aidros.files_del_one').replace('{name}', entries[0].name) : t('aidros.files_del_many').replace('{n}', entries.length);
+  const ok=await askConfirm(dirs ? t('aidros.files_del_dir_msg') : t('aidros.files_del_msg'), {title, okText:t('aidros.files_delete'), danger:true});
   if(!ok) return false;
-  try{ await jfPost('/api/aidros/files/delete', {paths:entries.map(e=>jfRel(e.name))}); toast(t('jean.files_deleted')); return true; }
+  try{ await jfPost('/api/aidros/files/delete', {paths:entries.map(e=>jfRel(e.name))}); toast(t('aidros.files_deleted')); return true; }
   catch(e){ jfFail(e); return true; } // une partie a pu partir : on rafraîchit quand même
 }
 // rename : l'ancien nom prêt à changer ; l'extension reste si on n'en tape pas.
@@ -300,13 +300,13 @@ async function jfRemove(entries){
 async function jfRename(rel, name, dir){
   const dot = dir ? -1 : name.lastIndexOf('.');
   const base = dot>0 ? name.slice(0, dot) : name;
-  const typed=await askPrompt('', {title:t('jean.files_rename'), default:base, okText:t('jean.files_rename')});
+  const typed=await askPrompt('', {title:t('aidros.files_rename'), default:base, okText:t('aidros.files_rename')});
   if(typed===null || !typed.trim() || typed===base || typed===name) return null;
-  try{ const r=await jfPost('/api/aidros/files/rename', {path:rel, name:typed}); toast(t('jean.files_renamed')); return r.name; }
+  try{ const r=await jfPost('/api/aidros/files/rename', {path:rel, name:typed}); toast(t('aidros.files_renamed')); return r.name; }
   catch(e){ jfFail(e); return null; }
 }
 async function jfMkdir(){
-  const name=await askPrompt('', {title:t('jean.files_mkdir'), placeholder:t('jean.files_mkdir_ph'), okText:t('jean.files_create')});
+  const name=await askPrompt('', {title:t('aidros.files_mkdir'), placeholder:t('aidros.files_mkdir_ph'), okText:t('aidros.files_create')});
   if(!name || !name.trim()) return;
   try{ await jfPost('/api/aidros/files/mkdir', {dir:JF.dir, name}); }catch(e){ jfFail(e); }
   jfList(JF.dir);
@@ -327,7 +327,7 @@ function jfAsk(entries){
   renderAttach();
   closeJeanFiles();
   setTimeout(()=>{ const i=jfEl('input'); if(i) i.focus(); }, 380);
-  toast(t('jean.files_attached'));
+  toast(t('aidros.files_attached'));
 }
 
 // ---- envoi ------------------------------------------------------------------------
@@ -342,7 +342,7 @@ async function jfUpload(files){
   if(!files.length) return;
   const dir=JF.dir, total=files.reduce((s,f)=>s+f.size, 0);
   let sent=0, failed=0;
-  const show=()=>{ JF.busy=t('jean.files_uploading').replace('{p}', Math.round(sent*100/Math.max(1,total))); const c=jfEl('jf-count'); if(c) c.textContent=JF.busy; };
+  const show=()=>{ JF.busy=t('aidros.files_uploading').replace('{p}', Math.round(sent*100/Math.max(1,total))); const c=jfEl('jf-count'); if(c) c.textContent=JF.busy; };
   show();
   for(const f of files){
     try{
@@ -360,7 +360,7 @@ async function jfUpload(files){
     }catch(e){ failed++; toast(t('attach.quote_open')+f.name+t('attach.quote_close')+' : '+((e&&e.message)||t('attach.failed'))); }
   }
   JF.busy=false;
-  if(!failed) toast(files.length===1 ? t('jean.files_added_one') : t('jean.files_added_many').replace('{n}', files.length));
+  if(!failed) toast(files.length===1 ? t('aidros.files_added_one') : t('aidros.files_added_many').replace('{n}', files.length));
   if(JF.dir===dir) jfList(dir); else jfRender();
 }
 
@@ -383,18 +383,18 @@ function jfRenderSearch(list){
   const s=JF.search;
   const head=document.createElement('div'); head.className='jf-shead';
   head.innerHTML='<span></span><button type="button" class="jf-ic" aria-label="×"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
-  head.firstChild.textContent = t('jean.files_search_title')+(s.by==='name' ? ' '+t('jean.files_search_by_name') : '');
+  head.firstChild.textContent = t('aidros.files_search_title')+(s.by==='name' ? ' '+t('aidros.files_search_by_name') : '');
   head.lastChild.onclick=()=>{ jfEl('jf-filter').value=''; jfSearch(''); };
   list.appendChild(head);
-  if(!s.hits){ const w=document.createElement('div'); w.className='jf-empty'; w.textContent=t('jean.files_searching'); list.appendChild(w); return; }
-  if(!s.hits.length){ const w=document.createElement('div'); w.className='jf-empty'; w.textContent=s.err || t('jean.files_search_none'); list.appendChild(w); return; }
+  if(!s.hits){ const w=document.createElement('div'); w.className='jf-empty'; w.textContent=t('aidros.files_searching'); list.appendChild(w); return; }
+  if(!s.hits.length){ const w=document.createElement('div'); w.className='jf-empty'; w.textContent=s.err || t('aidros.files_search_none'); list.appendChild(w); return; }
   for(const h of s.hits){
     const row=document.createElement('button'); row.type='button'; row.className='jf-hit';
     row.innerHTML='<span class="jf-ficon"></span><span class="jf-name"><b></b><span class="jf-hit-dir"></span><span class="jf-hit-p"></span></span>';
     const name=h.path.split('/').pop(), dir=jfUpDir(h.path);
     row.querySelector('.jf-ficon').innerHTML=fileIconSvg(name);
     row.querySelector('b').textContent=name;
-    row.querySelector('.jf-hit-dir').textContent=dir ? dir+'/' : t('jean.files_root');
+    row.querySelector('.jf-hit-dir').textContent=dir ? dir+'/' : t('aidros.files_root');
     row.querySelector('.jf-hit-p').textContent=h.passage||'';
     row.onclick=()=>jfReveal(h.path);
     list.appendChild(row);
@@ -430,10 +430,10 @@ async function jfView(e){
   const kind = /\.pdf$/i.test(e.name) ? 'pdf' : JF_TEXT.test(e.name) && e.size<=(1<<20) ? 'text'
     : JF_VIDEO.test(e.name) && e.size<=(300<<20) ? 'video' : JF_AUDIO.test(e.name) && e.size<=(200<<20) ? 'audio' : '';
   if(!kind){ jfNoPreview(body, e); return; }
-  const wait=document.createElement('div'); wait.className='jf-empty'; wait.textContent=t('jean.files_loading'); body.appendChild(wait);
+  const wait=document.createElement('div'); wait.className='jf-empty'; wait.textContent=t('aidros.files_loading'); body.appendChild(wait);
   let blob;
   try{ blob=await getWorkspaceBlob(path); }
-  catch(err){ if(JF.open===open){ wait.textContent=t('jean.files_error')+err.message; } return; }
+  catch(err){ if(JF.open===open){ wait.textContent=t('aidros.files_error')+err.message; } return; }
   if(JF.open!==open) return; // fermé ou autre fichier ouvert entre-temps
   body.textContent='';
   if(kind==='text'){
@@ -466,7 +466,7 @@ async function jfView(e){
 function jfNoPreview(body, e){
   body.innerHTML='<div class="jf-nopv"><span class="jf-ficon big"></span><div></div></div>';
   body.querySelector('.jf-ficon').innerHTML=fileIconSvg(e.name);
-  body.querySelector('.jf-nopv div').textContent=t('jean.files_no_preview');
+  body.querySelector('.jf-nopv div').textContent=t('aidros.files_no_preview');
 }
 function jfRevokeView(){ if(JF.viewURL){ const u=JF.viewURL; JF.viewURL=null; setTimeout(()=>{ try{ URL.revokeObjectURL(u); }catch(_){} }, 1000); } }
 function jfCloseViewer(){
@@ -519,7 +519,7 @@ function jfEndDrag(drop){
     // La sélection entière voyage quand la ligne prise en fait partie.
     const paths = JF.sel.has(item.name) && JF.sel.size>1 ? jfSelected().map(e=>jfRel(e.name)) : [item.rel];
     jfPost('/api/aidros/files/move', {paths, to:target.to})
-      .then(()=>{ try{ localStorage.setItem('jf-moved', '1'); }catch(_){} toast(t('jean.files_moved')); }, jfFail)
+      .then(()=>{ try{ localStorage.setItem('jf-moved', '1'); }catch(_){} toast(t('aidros.files_moved')); }, jfFail)
       .finally(()=>{ jfClearSel(); jfList(JF.dir); });
   }
 }
@@ -534,7 +534,7 @@ function jfDraggable(row, rel, name){
       try{ row.setPointerCapture(pid); }catch(_){}
       const g=JF_DRAG.ghost=document.createElement('div');
       g.className='jf-ghost';
-      g.textContent = JF.sel.has(name) && JF.sel.size>1 ? t('jean.files_sel_many').replace('{n}', JF.sel.size) : name;
+      g.textContent = JF.sel.has(name) && JF.sel.size>1 ? t('aidros.files_sel_many').replace('{n}', JF.sel.size) : name;
       document.body.appendChild(g);
       g.style.transform='translate('+(JF_DRAG.x+12)+'px,'+(JF_DRAG.y-24)+'px)';
       row.classList.add('lifted');

@@ -280,7 +280,7 @@ async function populateModelPicker(){
       opts += '<option value="'+escHtml(m.value)+'"'+on+'>'+escHtml(m.name)+'  ('+fmtSize(m.size)+tag+')</option>';
     }
     html += groups.length > 1
-      ? '<optgroup label="'+escHtml(g.home ? t('models.picker.ajean_folder') : g.dir)+'">'+opts+'</optgroup>'
+      ? '<optgroup label="'+escHtml(g.home ? t('models.picker.aidros_folder') : g.dir)+'">'+opts+'</optgroup>'
       : opts;
   }
   // MODEL pointe vers un fichier qu'on ne trouve dans aucun dossier déclaré :
@@ -320,7 +320,7 @@ async function populateModelDirs(){
     info.className = 'muted';
     const n = x.count >= 0 ? (x.count + ' ' + (x.count>1?t('models.dirs.models_plural'):t('models.dirs.models_singular'))) : t('models.dirs.unreadable');
     const free = x.free >= 0 ? ', ' + fmtSize(x.free) + ' ' + t('models.dirs.free') : '';
-    info.textContent = '(' + n + free + (x.home ? ', '+t('models.dirs.ajean_folder') : '') + ')';
+    info.textContent = '(' + n + free + (x.home ? ', '+t('models.dirs.aidros_folder') : '') + ')';
     row.append(p, info);
     if(!x.home){
       const del = document.createElement('button');

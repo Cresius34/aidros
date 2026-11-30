@@ -251,8 +251,8 @@ var JeanAvatar = (()=>{
     act(k){
       if(!k) return;
       wake();
-      const map={'jean.act_think':'think','jean.act_read':'think','jean.act_search':'search','jean.act_remember':'search','jean.act_forget':'search',
-        'jean.act_web':'web','jean.act_browse':'web','jean.act_look':'web','jean.act_machine':'work','jean.act_task':'work','jean.act_work':'work'};
+      const map={'aidros.act_think':'think','aidros.act_read':'think','aidros.act_search':'search','aidros.act_remember':'search','aidros.act_forget':'search',
+        'aidros.act_web':'web','aidros.act_browse':'web','aidros.act_look':'web','aidros.act_machine':'work','aidros.act_task':'work','aidros.act_work':'work'};
       setState(map[k]||'think');
     },
     speak,

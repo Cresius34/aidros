@@ -131,8 +131,9 @@ poste d'avant) ; le dossier de mémoire du mode, les scripts de l'application et
 les journaux du moteur s'écrivent sous le nom neuf et **lisent l'ancien** s'il
 existe ; le fichier de la base s'écrit `bddtchat.db`.
 
-Le mode de l'assistant s'appelle toujours **Jean** dans l'interface (mesuré : la
-clé d'interface `chat.mode_jean` vaut « Jean » en français comme en anglais). Son
-renomage est une **décision qui reste à prendre**, pas un reste de campagne : c'est
-le nom sous lequel l'humain l'appelle, et son identifiant de session s'échange avec
-le navigateur.
+Le mode de l'assistant s'appelle **Aidros** dans l'interface, depuis le renommage de
+ses clés d'i18n (mesuré : la clé `chat.mode_aidros` vaut « Aidros » en français comme
+en anglais, et les 154 clés de la famille portent le nom neuf dans les deux langues).
+Ce qui **reste** sous le nom d'hier, et n'est pas un reste de campagne : les contrats
+laissés exprès (`ajean-svc-*`, `AJEAN_*`) et le nom sous lequel l'humain l'appelle à
+l'oral — l'écran n'est pas la bouche.

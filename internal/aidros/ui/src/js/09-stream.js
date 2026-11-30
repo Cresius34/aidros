@@ -238,15 +238,15 @@ function jeanActFor(name){
   // avant porte l'ancien, et un modèle qui l'a lu dans l'historique le rejoue. Sans
   // l'ancien, l'appel perd son habillage et tombe au libellé générique — dégradation
   // muette, aucune erreur.
-  if(/^(aidros|jean)_(search|read)$|^recall(_search)?$|^mem_(search|read)$/.test(name)) return 'jean.act_search';
-  if(/^(aidros|jean)_(remember|note|save|lesson|patch|rule)$|^mem_(add|edit)$/.test(name)) return 'jean.act_remember';
-  if(/^(aidros|jean)_forget$|^mem_delete$/.test(name)) return 'jean.act_forget';
-  if(/^web_/.test(name)) return 'jean.act_web';
-  if(/^task_/.test(name)) return 'jean.act_task';
-  if(/^browser_/.test(name)) return 'jean.act_browse';
-  if(name==='see_image') return 'jean.act_look';
-  if(/^(bash|write|edit)$/.test(name)) return 'jean.act_machine';
-  return 'jean.act_work';
+  if(/^(aidros|jean)_(search|read)$|^recall(_search)?$|^mem_(search|read)$/.test(name)) return 'aidros.act_search';
+  if(/^(aidros|jean)_(remember|note|save|lesson|patch|rule)$|^mem_(add|edit)$/.test(name)) return 'aidros.act_remember';
+  if(/^(aidros|jean)_forget$|^mem_delete$/.test(name)) return 'aidros.act_forget';
+  if(/^web_/.test(name)) return 'aidros.act_web';
+  if(/^task_/.test(name)) return 'aidros.act_task';
+  if(/^browser_/.test(name)) return 'aidros.act_browse';
+  if(name==='see_image') return 'aidros.act_look';
+  if(/^(bash|write|edit)$/.test(name)) return 'aidros.act_machine';
+  return 'aidros.act_work';
 }
 // txt : phrase libre (description d'un appel d'outil) affichée à la place du libellé de k.
 function setJeanAct(k, txt){
@@ -262,7 +262,7 @@ function setJeanAct(k, txt){
 function showAidrosTask(j){
   if(j.done){ if(!ELAPSED) removeGenEl(); return; }
   const g=ensureGenEl(), a=g.querySelector('.jact'), x=g.querySelector('.gtxt');
-  const txt=j.tool ? t(jeanActFor(j.tool)) : t('jean.act_task_run').replace('{name}', j.name||'');
+  const txt=j.tool ? t(jeanActFor(j.tool)) : t('aidros.act_task_run').replace('{name}', j.name||'');
   if(a && a.textContent!==txt){ a.textContent=txt; a.classList.remove('jact-in'); void a.offsetWidth; a.classList.add('jact-in'); }
   if(x && !ELAPSED) x.textContent='';
   scrollMaybe();
@@ -329,7 +329,7 @@ function elapsedStart(){
   if(REPLAYING) return;
   elapsedStop();
   ELAPSED={start:Date.now(), timer:setInterval(paintGenStatus,500), decodeMs:0, lastTs:0, tokBase:0};
-  genStatusOn(true); paintGenStatus(); JACT=''; setJeanAct('jean.act_read'); // prefill : il lit, il ne réfléchit pas encore (act_think vient avec le raisonnement)
+  genStatusOn(true); paintGenStatus(); JACT=''; setJeanAct('aidros.act_read'); // prefill : il lit, il ne réfléchit pas encore (act_think vient avec le raisonnement)
 }
 // Arrêt SANS conserver la ligne (erreur/reset) : le tour n'a pas de fin propre.
 function elapsedStop(){ JACT=''; if(ELAPSED){ clearInterval(ELAPSED.timer); ELAPSED=null; } genStatusOn(false); removeGenEl(); }
@@ -647,7 +647,7 @@ function handleDelta(d){
   if(poste){ removeTyping(); renderBody(addMsg('assistant',''), poste); return; }
   if(d.compacting!==undefined){ setCompacting(d.compacting); return; }
   if(d.compacted){ setCompacting(false); addCompactMark(); return; }
-  if(d.ctx_cleared){ addCompactMark(t('jean.ctx_cleared_mark')); return; }
+  if(d.ctx_cleared){ addCompactMark(t('aidros.ctx_cleared_mark')); return; }
   // Pas de toast au REPLAY : le journal est rejoué à chaque chargement de page,
   // donc une notification persistée se re-déclenchait à chaque rafraîchissement
   // (« rien à compacter » qui revient sans raison). C'est un événement ponctuel,
@@ -695,7 +695,7 @@ function handleDelta(d){
     if(T.reasonEl){ const i=T.turnCollapsibles.indexOf(T.reasonEl); if(i>=0) T.turnCollapsibles.splice(i,1); T.reasonEl.remove(); T.reasonEl=null; T.fullReason=''; }
     return; }
   if(d.reasoning_content){
-    killTyping('reasoning'); setJeanAct('jean.act_think');
+    killTyping('reasoning'); setJeanAct('aidros.act_think');
     // Raisonnement qui reprend APRÈS du texte de réponse (modèle qui repense en
     // cours de réponse, reprise après coupure, saut de ligne émis avant la
     // réflexion) : il allait dans l'ANCIENNE bulle, déjà repliée au-dessus de la
@@ -1084,7 +1084,7 @@ const MODE_VAL='aidros', MODE_VAL_AVANT='jean';
 const modeDuJour=(m)=> m===MODE_VAL_AVANT ? MODE_VAL : m;
 try{ MODE=modeDuJour(localStorage.getItem('ajean-mode') || 'project'); }catch(e){}
 if(!['project',MODE_VAL].includes(MODE)) MODE='project';
-const MODE_KEYS={project:'chat.mode_project',[MODE_VAL]:'chat.mode_jean'};
+const MODE_KEYS={project:'chat.mode_project',[MODE_VAL]:'chat.mode_aidros'};
 function saveMode(){ try{ localStorage.setItem('ajean-mode',MODE); }catch(e){} }
 function applyFastBtn(){
   const l=document.getElementById('mode-btn-label'); if(!l) return;

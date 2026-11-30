@@ -37,12 +37,12 @@
     }, true);
     texts();
   }
-  function texts(){ if(btn) btn.title=btn.ariaLabel=t(on ? 'jean.voice_off' : 'jean.voice_on'); }
+  function texts(){ if(btn) btn.title=btn.ariaLabel=t(on ? 'aidros.voice_off' : 'aidros.voice_on'); }
   function setState(s){
     state=s;
     document.body.classList.toggle('aidros-voice', on);
     if(btn){ btn.classList.toggle('on', on); btn.dataset.st=on ? s : ''; }
-    const msg={listen:'jean.voice_listen', rec:'jean.voice_rec', stt:'jean.voice_stt', speak:'jean.voice_speak'}[s];
+    const msg={listen:'aidros.voice_listen', rec:'aidros.voice_rec', stt:'aidros.voice_stt', speak:'aidros.voice_speak'}[s];
     if(pill){ pill.textContent=on && msg ? t(msg) : ''; pill.classList.toggle('in', !!(on && msg)); }
   }
 
@@ -50,12 +50,12 @@
   async function start(){
     if(on) return;
     // Dans le geste (iOS) : contexte audio et lecteur débloqués avant tout await.
-    try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(_){ toast(t('jean.voice_unsupported')); return; }
+    try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(_){ toast(t('aidros.voice_unsupported')); return; }
     ctx.resume().catch(()=>{});
     player.src=SILENT; player.play().catch(()=>{});
     try{
       stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}});
-    }catch(e){ try{ ctx.close(); }catch(_){} ctx=null; toast(t('jean.voice_mic_denied')); return; }
+    }catch(e){ try{ ctx.close(); }catch(_){} ctx=null; toast(t('aidros.voice_mic_denied')); return; }
     srcNode=ctx.createMediaStreamSource(stream);
     proc=ctx.createScriptProcessor(2048, 1, 1);
     proc.onaudioprocess=onAudio;
@@ -115,7 +115,7 @@
       const r=await jfetch('/api/voice/stt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({wav})});
       const j=await r.json(); if(!r.ok) throw new Error(j.error||'');
       text=(j.text||'').trim();
-    }catch(e){ toast(t('jean.voice_stt_error')); }
+    }catch(e){ toast(t('aidros.voice_stt_error')); }
     if(!on) return;
     if(!text || !/[\p{L}\d]/u.test(text)){ setState(turn ? 'wait' : 'listen'); return; }
     say(text);

@@ -748,7 +748,7 @@ function openJean(){
 }
 async function clearJeanContext(){
   const r=await jfetch('/api/chat/aidros/clear',{method:'POST'}).then(x=>x.json()).catch(()=>null);
-  if(!r || !r.ok) toast((r && r.error) || t('jean.clear_ctx_fail'));
+  if(!r || !r.ok) toast((r && r.error) || t('aidros.clear_ctx_fail'));
 }
 // Nouvelle conversation POUR TOUS LES APPAREILS : le serveur vide le fil et
 // diffuse un {reset} ; le flux d'abonnement nettoie alors l'affichage.
@@ -961,7 +961,7 @@ function histAppend(box, list, animate){
 async function loadHistory(){
   const box = document.getElementById('history-list'); if(!box) return;
   // Mode Jean : une seule conversation, pas d'historique (on change de mode pour le voir).
-  if(MODE===MODE_VAL){ HIST_ST={off:0,total:0,active:'',section:'',loading:false,sig:'aucun-historique'}; box.innerHTML='<span class="muted" style="font-size:12px">'+t('jean.no_history')+'</span>'; return; }
+  if(MODE===MODE_VAL){ HIST_ST={off:0,total:0,active:'',section:'',loading:false,sig:'aucun-historique'}; box.innerHTML='<span class="muted" style="font-size:12px">'+t('aidros.no_history')+'</span>'; return; }
   let r;
   try{ r = await jget(histUrl(0)); }
   catch(_){ if(!box.children.length) box.innerHTML = '<span class="muted" style="font-size:12px">'+t('chat.session.load_error')+'</span>'; return; }
