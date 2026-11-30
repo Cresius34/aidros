@@ -275,7 +275,7 @@ func TestReserveDeHauteurLeveeParSonChargeur(t *testing.T) {
 	// 5. libereBloc mesure et écrit pour la prochaine fois : c'est ce qui rend la
 	// réserve utile d'une session à l'autre. Retiré, le saut revient.
 	corpsLibere := corpsDeFonctionJS(t, fichierReserve, "libereBloc")
-	if !strings.Contains(corpsLibere, "ajean-h-") {
+	if !strings.Contains(corpsLibere, "aidros-h-") {
 		t.Error("libereBloc n'écrit plus la hauteur mesurée : la réserve ne servirait plus à rien la fois d'après")
 	}
 	if !strings.Contains(corpsLibere, "minHeight=''") {

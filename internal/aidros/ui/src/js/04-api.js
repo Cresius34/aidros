@@ -1,6 +1,6 @@
 // Clé de pilotage : envoyée en Authorization: Bearer sur chaque appel /api/*.
 // Sur un 401 on la (re)demande et on rejoue la requête. Stockée en localStorage.
-let TOKEN = localStorage.getItem('ajean.key') || '';
+let TOKEN = localStorage.getItem('aidros-api-key') || '';
 function authHeaders(h){ h = Object.assign({}, h||{}); if(TOKEN) h['Authorization']='Bearer '+TOKEN; return h; }
 // Base d'URL : "" en local (page à "/"), "/u/<id>" servie via le relais ajean.link.
 // Garde les chemins absolus (/api/…) corrects derrière le tunnel.
@@ -49,7 +49,7 @@ function askKeyOnce(){
     _keyAsk = askPrompt(t('api.key_required_msg'), {title:t('api.auth_title'), placeholder:t('api.key_placeholder')})
       .then(k => {
         _keyAsk = null;
-        if(k){ TOKEN = k.trim(); localStorage.setItem('ajean.key', TOKEN); }
+        if(k){ TOKEN = k.trim(); localStorage.setItem('aidros-api-key', TOKEN); }
         return k;
       }, e => { _keyAsk = null; throw e; });
   }

@@ -26,7 +26,7 @@ var LANG_NAMES = {
 
 function currentLang() {
 	try {
-		var l = localStorage.getItem('ajean-lang');
+		var l = localStorage.getItem('aidros-lang');
 		if (l && LANG_NAMES[l] && I18N[l]) return l;
 	} catch (e) {}
 	return 'en';
@@ -78,7 +78,7 @@ function applyI18n(root) {
 // pour forcer un rafraîchissement immédiat de tout ce contenu dynamique.
 function setLang(lang) {
 	if (!I18N[lang]) return;
-	try { localStorage.setItem('ajean-lang', lang); } catch (e) {}
+	try { localStorage.setItem('aidros-lang', lang); } catch (e) {}
 	applyI18n();
 	if (typeof savePrefs === 'function') savePrefs();
 	if (typeof loadAll === 'function') loadAll();

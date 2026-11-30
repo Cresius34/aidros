@@ -1082,10 +1082,10 @@ let MODE='project', AGENT_ON=false;
 const USER_TZ=(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(_){ return ''; } })();
 const MODE_VAL='aidros', MODE_VAL_AVANT='jean';
 const modeDuJour=(m)=> m===MODE_VAL_AVANT ? MODE_VAL : m;
-try{ MODE=modeDuJour(localStorage.getItem('ajean-mode') || 'project'); }catch(e){}
+try{ MODE=modeDuJour(localStorage.getItem('aidros-chat-mode') || 'project'); }catch(e){}
 if(!['project',MODE_VAL].includes(MODE)) MODE='project';
 const MODE_KEYS={project:'chat.mode_project',[MODE_VAL]:'chat.mode_aidros'};
-function saveMode(){ try{ localStorage.setItem('ajean-mode',MODE); }catch(e){} }
+function saveMode(){ try{ localStorage.setItem('aidros-chat-mode',MODE); }catch(e){} }
 function applyFastBtn(){
   const l=document.getElementById('mode-btn-label'); if(!l) return;
   const k=MODE_KEYS[MODE];

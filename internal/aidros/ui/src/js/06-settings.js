@@ -9,7 +9,7 @@ const HRESERVE=['cfg','vram','ram-details','presets','internet-status','mcp-list
 function reserveHeights(){
   HRESERVE.forEach(id=>{
     try{
-      const h=parseInt(localStorage.getItem('ajean-h-'+id)||'0',10);
+      const h=parseInt(localStorage.getItem('aidros-h-'+id)||'0',10);
       const el=document.getElementById(id);
       if(el && h>0) el.style.minHeight=h+'px';
     }catch(e){}
@@ -18,7 +18,7 @@ function reserveHeights(){
 function libereBloc(id){
   const el=document.getElementById(id); if(!el) return;
   el.style.minHeight='';
-  try{ localStorage.setItem('ajean-h-'+id, String(el.offsetHeight||0)); }catch(e){}
+  try{ localStorage.setItem('aidros-h-'+id, String(el.offsetHeight||0)); }catch(e){}
 }
 function releaseHeights(){
   HRESERVE.forEach(libereBloc);
@@ -334,17 +334,17 @@ async function loadMemEnc(){
   const flagLost = !h.encrypted && (h.vault_copies|0) > 0;
   if(((h.encrypted && h.locked) || flagLost) && !memUnlockDone){
     memUnlockDone=true;
-    // La clé de chiffrement = ta clé d'API (localStorage 'ajean.key'), qui ne vit
+    // La clé de chiffrement = ta clé d'API (localStorage 'aidros-api-key'), qui ne vit
     // que côté client. Le serveur ne la détient jamais (juste son empreinte). Même
     // logique en local et sur ajean.link.
-    const apiKey=localStorage.getItem('ajean.key')||'';
+    const apiKey=localStorage.getItem('aidros-api-key')||'';
     if(apiKey){ const r=await jpost('/api/mem/unlock',{secret:apiKey}); if(r.ok){ loadMem(); return; } }
     // Migration d'un ancien coffre (créé avec un mot de passe distinct) : on l'ouvre
     // avec l'ancien secret retenu, puis on ajoute la clé d'API pour la suite.
-    const legacy=localStorage.getItem('ajean.enckey')||'';
+    const legacy=localStorage.getItem('aidros-enc-key')||'';
     if(legacy && legacy!==apiKey){
       const r=await jpost('/api/mem/unlock',{secret:legacy});
-      if(r.ok){ if(apiKey) await jpost('/api/mem/addkey',{secret:apiKey}); localStorage.removeItem('ajean.enckey'); loadMem(); return; }
+      if(r.ok){ if(apiKey) await jpost('/api/mem/addkey',{secret:apiKey}); localStorage.removeItem('aidros-enc-key'); loadMem(); return; }
     }
     // Boucle : une clé fausse redemande tout de suite (plus besoin de rafraîchir).
     while(true){
@@ -367,7 +367,7 @@ async function toggleMemEncrypt(){
     // La clé d'API (clé de pilotage) EST la clé de chiffrement. Elle ne vit que
     // sur cet appareil ; le serveur n'en a que l'empreinte → il ne peut pas ouvrir
     // le coffre seul. Une seule clé pour l'accès ET le chiffrement.
-    const apiKey=localStorage.getItem('ajean.key')||'';
+    const apiKey=localStorage.getItem('aidros-api-key')||'';
     if(!apiKey){ await askAlert(t('settings.memory.api_key_required_msg'),{title:t('settings.memory.api_key_required_title')}); tog.checked=false; return; }
     const ok=await askConfirm(t('settings.memory.encrypt_confirm_msg'),{title:t('settings.memory.encrypt_confirm_title'),okText:t('settings.continue_ok')});
     if(!ok){ tog.checked=false; return; }
@@ -381,7 +381,7 @@ async function toggleMemEncrypt(){
     if(!ok){ tog.checked=true; return; }
     let r; try{ r=await jpost('/api/mem/decrypt',{}); }catch(e){ await askAlert(t('common.failed_prefix')+e); tog.checked=true; return; }
     if(!r.ok){ await askAlert(t('common.failed_prefix')+(r.error||t('common.unknown'))); tog.checked=true; loadMemEnc(); return; }
-    localStorage.removeItem('ajean.enckey');
+    localStorage.removeItem('aidros-enc-key');
     toast(t('settings.encryption_off')); loadMem();
   }
 }
@@ -701,7 +701,7 @@ async function loadOpen(){
 }
 function applyLinkBrowser(v){
   const val=LINK_BROWSERS.indexOf(v)>=0 ? v : 'auto';
-  try{ localStorage.setItem('ajean-link-browser', val); }catch(e){}
+  try{ localStorage.setItem('aidros-link-browser', val); }catch(e){}
   const sel=document.getElementById('link-browser');
   if(sel && document.activeElement!==sel) sel.value=val;
   return val;

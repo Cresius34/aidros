@@ -111,7 +111,7 @@ func sourcesJavaScript(t *testing.T) map[string]string {
 var formesDeLectureDuMode = []struct{ site, reg, defaut string }{
 	{
 		"le stockage local",
-		`MODE\s*=\s*modeDuJour\(\s*localStorage\.getItem\('ajean-mode'\)`,
+		`MODE\s*=\s*modeDuJour\(\s*localStorage\.getItem\('aidros-chat-mode'\)`,
 		"le mode sauvegardé de l'humain repart à Projet au premier rechargement, sans une erreur",
 	},
 	{
@@ -338,8 +338,8 @@ func TestJavaScriptDuModeTientLaTolerance(t *testing.T) {
 	}
 	src := tout.String()
 
-	if n := strings.Count(src, `'ajean-mode'`); n < 2 {
-		t.Fatalf("la clé du stockage local 'ajean-mode' : %d occurrence(s), attendu au moins 2 (elle se lit et s'écrit) — renommée par erreur ?", n)
+	if n := strings.Count(src, `'aidros-chat-mode'`); n < 2 {
+		t.Fatalf("la clé du stockage local 'aidros-chat-mode' : %d occurrence(s), attendu au moins 2 (elle se lit et s'écrit) — renommée par erreur ?", n)
 	}
 
 	if !regexp.MustCompile(`MODE_KEYS\s*=\s*\{[^}]*MODE_VAL`).MatchString(src) {

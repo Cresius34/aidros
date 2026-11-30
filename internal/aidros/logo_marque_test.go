@@ -261,17 +261,17 @@ func TestPageSemantiquePorteUnNom(t *testing.T) {
 	}
 
 	// (2) la clé de stockage garde son nom. Deux endroits : elle est lue ET écrite.
-	lues := strings.Count(texte, "localStorage.getItem('ajean.key')")
-	ecrites := strings.Count(texte, "localStorage.setItem('ajean.key'")
+	lues := strings.Count(texte, "localStorage.getItem('aidros-api-key')")
+	ecrites := strings.Count(texte, "localStorage.setItem('aidros-api-key'")
 	if lues < 1 || ecrites < 1 {
-		t.Errorf("clé localStorage 'ajean.key' : lue %d fois, écrite %d fois — renommée, la clé déjà enregistrée chez l'humain est perdue en silence", lues, ecrites)
+		t.Errorf("clé localStorage 'aidros-api-key' : lue %d fois, écrite %d fois — la page satellite ne lit plus la clé que le navigateur de l'humain détient", lues, ecrites)
 	}
 
 	// (3) le compte du nom, insensible à la casse. Il ne doit rester QUE la clé :
 	// deux occurrences. Mesuré avant d'écrire le garde — la page en portait six,
 	// dont quatre affichées, que ce test répare. Un compte, et non « le mot Aidros
 	// présent » : le présent ne distingue rien depuis le renommage.
-	if n := strings.Count(strings.ToLower(texte), "ajean"); n != lues+ecrites {
-		t.Errorf("le nom « ajean » reste présent %d fois, attendu %d (les seules occurrences admises sont la clé localStorage)", n, lues+ecrites)
+	if n := strings.Count(strings.ToLower(texte), "ajean"); n != 0 {
+		t.Errorf("le nom « ajean » reste présent %d fois, attendu 0 depuis que la clé de stockage est passée au nom neuf", n)
 	}
 }

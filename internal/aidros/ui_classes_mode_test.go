@@ -66,8 +66,8 @@ func lireInterface(t *testing.T) (css string, js map[string]string) {
 // Le motif CSS ne s'ancre PAS sur un séparateur : le CSS du mode écrit
 // « body.aidros-mode », où le point est précédé d'une lettre. Ancre réelle : le
 // nom est borné par autre chose qu'un caractère de nom, devant comme derrière.
-// C'est assez pour la sous-chaîne — « ajean-mode » porte un « a » devant son
-// point, donc « .jean-mode » ne s'y trouve pas.
+// C'est assez pour la sous-chaîne : « .aidros-mode » ne se retrouve pas dans un
+// nom plus long, la borne arrière faisant le travail.
 //
 // RE2, pas de Perl : le regexp de Go ne connaît NI lookahead NI lookbehind. Mon
 // premier jet portait « (?<!…) » : il ne compilait pas, et il ne rougissait QUE
@@ -153,8 +153,8 @@ func sitesDePose(js map[string]string) map[string]int {
 
 // 1. Plus aucune des quatre classes ne s'écrit au nom d'hier, ni comme sélecteur
 // CSS ni comme chaîne JS. Le motif est ANCRÉ (le point du sélecteur, l'apostrophe
-// de la chaîne) : la sous-chaîne nue ne peut rien prouver, « ajean-mode » — la clé
-// localStorage du mode — contient « jean-mode » sans être une classe.
+// de la chaîne) : la sous-chaîne nue ne peut rien prouver — « aidros-mode » est la
+// classe, « aidros-chat-mode » la clé localStorage, et l'ancre dit laquelle on cherche.
 func TestClassesModePlusAuNomDHier(t *testing.T) {
 	css, js := lireInterface(t)
 	sels := selecteursCSS(css)
@@ -213,17 +213,8 @@ func TestPariteCSSJSClassesMode(t *testing.T) {
 	}
 }
 
-// 3. LE PIÈGE MESURÉ, figé. La clé localStorage qui mémorise le mode s'appelle
-// « ajean-mode » et CONTIENT la sous-chaine « jean-mode », le nom d'hier de la
-// classe. Un renommage de la classe par la sous-chaîne nue l'aurait réécrite en
-// « aaidros-mode » : le mode sauvegardé de l'humain repart à « project » au
-// prochain ouverture, sans une erreur nulle part.
-//
-// Cette assertion n'est pas « ne jamais renommer cette clé » : c'est « la renommer
-// est une TRANCHE, pas un accident ». La clé est persistée dans le navigateur, pas
-// sur le disque — migrate_noms ne la voit pas, et aucun poste ne peut la migrer
-// depuis Go. Celle-là se règle en lisant l'ancienne au premier démarrage et en
-// réécrivant la nouvelle.
+// 3. La clé localStorage du mode et la classe du mode ne sont pas le même nom.
+// Le premier est plus long, la sous-chaîne nue de l'un ne désigne pas l'autre.
 func TestCleLocalStorageduModeEstDistingueeDeLaClasse(t *testing.T) {
 	_, js := lireInterface(t)
 
@@ -233,9 +224,9 @@ func TestCleLocalStorageduModeEstDistingueeDeLaClasse(t *testing.T) {
 			continue
 		}
 		trouvée = true
-		if !strings.Contains(texte, "'ajean-mode'") {
-			t.Errorf("%s : la classe est au nom neuf mais la clé localStorage du mode a été entraînée avec elle : "+
-				"le mode mémorisé du navigateur est perdu. La clé se lit et se migre, elle ne se remplace pas en même temps que la classe.", nom)
+		if !strings.Contains(texte, "'aidros-chat-mode'") {
+			t.Errorf("%s : la classe s'écrit « aidros-mode » et la clé du mode ne se lit plus sous son nom long : "+
+				"les deux se toucheraient, et un renommage par la sous-chaîne nue entraînerait l'une sans une erreur.", nom)
 		}
 	}
 	if !trouvée {

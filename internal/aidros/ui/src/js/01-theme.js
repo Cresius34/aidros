@@ -9,7 +9,7 @@ function applyTheme(id){
   // désormais la variante, déduite du suffixe.
   const dark = id==='dark' || (typeof id==='string' && id.endsWith('-dark'));
   document.documentElement.setAttribute('data-theme', dark?'dark':'light');
-  try{ localStorage.setItem('ajean-theme', dark?'dark':'light'); }catch(e){}
+  try{ localStorage.setItem('aidros-theme', dark?'dark':'light'); }catch(e){}
   const sw=document.getElementById('theme-dark'); if(sw) sw.checked=dark;
 }
 function toggleThemeDark(){
@@ -17,7 +17,7 @@ function toggleThemeDark(){
   savePrefs();
 }
 function initTheme(){
-  let id='light'; try{ id=localStorage.getItem('ajean-theme')||'light'; }catch(e){}
+  let id='light'; try{ id=localStorage.getItem('aidros-theme')||'light'; }catch(e){}
   applyTheme(id);
 }
 // ===== Affichage ============================================================
@@ -35,7 +35,7 @@ const VIEW_OPTS=[
 function viewOn(id){ return document.documentElement.getAttribute('data-'+id)==='1'; }
 function applyView(id, on){
   document.documentElement.setAttribute('data-'+id, on?'1':'0');
-  try{ localStorage.setItem('ajean-'+id, on?'1':'0'); }catch(e){}
+  try{ localStorage.setItem('aidros-'+id, on?'1':'0'); }catch(e){}
   const box=document.getElementById('view-'+id); if(box) box.checked=!!on;
   // Le libellé sous le champ reflète le mode Entrée/Maj+Entrée (issue #48).
   if(id==='enter-newline' && typeof refreshSendHint==='function') refreshSendHint();
@@ -49,7 +49,7 @@ function applyView(id, on){
 function toggleView(id){ applyView(id, document.getElementById('view-'+id).checked); savePrefs(); }
 function initView(){
   VIEW_OPTS.forEach(o=>{
-    let v=null; try{ v=localStorage.getItem('ajean-'+o.id); }catch(e){}
+    let v=null; try{ v=localStorage.getItem('aidros-'+o.id); }catch(e){}
     applyView(o.id, v==='1');
   });
 }

@@ -5,7 +5,7 @@
 // flash), puis loadPrefs() aligne sur la valeur du serveur (source de vérité).
 function savePrefs(){
   let theme='light';
-  try{ theme=localStorage.getItem('ajean-theme')||'light'; }catch(e){}
+  try{ theme=localStorage.getItem('aidros-theme')||'light'; }catch(e){}
   const p={theme, lang: currentLang()};
   VIEW_OPTS.forEach(o=>{ p[o.id.replace('-','_')] = viewOn(o.id)?'1':'0'; });
   jpost('/api/prefs', p).catch(()=>{});
@@ -21,7 +21,7 @@ async function loadPrefs(){
         if(p.prefs.theme!=='light' && p.prefs.theme!=='dark') savePrefs();
       }
       if(p.prefs.lang && I18N[p.prefs.lang]){
-        try{ localStorage.setItem('ajean-lang', p.prefs.lang); }catch(e){}
+        try{ localStorage.setItem('aidros-lang', p.prefs.lang); }catch(e){}
         applyI18n();
         const sel=document.getElementById('lang-select');
         if(sel) sel.value=p.prefs.lang;

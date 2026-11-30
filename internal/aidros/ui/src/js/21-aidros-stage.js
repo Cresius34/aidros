@@ -377,10 +377,10 @@
     document.body.classList.toggle('aidros-history', on);
     // Choix retenu sur cet appareil : qui préfère le fil classique le retrouve
     // à chaque ouverture du mode Jean, rechargement compris.
-    try{ localStorage.setItem('ajean-jean-view', on ? 'chat' : 'stage'); }catch(_){}
+    try{ localStorage.setItem('aidros-stage-view', on ? 'chat' : 'stage'); }catch(_){}
     applyTexts();
   }
-  const prefersChat=()=>{ try{ return localStorage.getItem('ajean-jean-view')==='chat'; }catch(_){ return false; } };
+  const prefersChat=()=>{ try{ return localStorage.getItem('aidros-stage-view')==='chat'; }catch(_){ return false; } };
 
   // Clavier virtuel (iPhone) : il réduit la zone visible sans changer la hauteur de
   // la page. La scène se cale alors exactement sur la zone visible au-dessus du
