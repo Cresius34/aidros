@@ -68,7 +68,7 @@ var valeursDuModeSontDesLitteraux = []*regexp.Regexp{
 var exceptionsDuResidu = []struct {
 	motif, pourquoi string
 }{
-	{`aidrosConvID = "jean"`, "l'identifiant de conversation : c'est LA CLÉ bbolt de l'archive. Renommer sans déplacer la clé rend la conversation du mode NEUVE chez l'humain, l'ancienne orpheline dans la base. Étape séparée, avec un déplacement de clé."},
+	{`jeanConvIDAvant`, "la paire de l'identifiant de conversation : le nom d'hier y est la DONNÉE D'ENTRÉE de convIDDuJour, la moitié lecture de la tolérance. C'est aussi la CLÉ bbolt de l'archive, déplacée au lancement par migreCleConversationMarque. Sans cette ligne, plus rien à traduire."},
 	{`jeanModeValAvant`, "la paire de la valeur elle-même : le nom d'hier est la DONNÉE D'ENTRÉE de la tolérance. Sans cette ligne, modeDuJour n'a plus rien à traduire."},
 	{`MODE_VAL_AVANT='jean'`, "idem côté JavaScript : la constante qui porte le nom d'hier pour que le stockage local d'avant soit traduit."},
 	{`"jean": "aidros"`, "tools_grouped.go : « jean » y est un NOM D'OUTIL, dans un autre espace de noms que les modes, et sa migration vers « aidros » est déjà écrite. Ce n'est pas un mode."},

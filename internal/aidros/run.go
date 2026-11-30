@@ -72,6 +72,20 @@ func Main() {
 		}
 	}
 
+	// La CLÉ bbolt de la conversation du mode, que migrate_noms ne sait pas
+	// déplacer (il ne connaît que les fichiers). Placée ici, après les renommages
+	// et avant LoadConversation (web_server.go:91) : le fil vivant et l'archive sont
+	// lus sous le nom neuf dès la première lecture, et persist() réécrit le fil
+	// vivant avec son id normalisé.
+	if n, err := migreCleConversationMarque(); n > 0 || err != nil {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "[marque] déplacement de la clé de conversation : %v (l'application démarre malgré tout)\n", err)
+		}
+		if n > 0 {
+			fmt.Printf("[marque] %d clé(s) de la base ont quitté le nom d'avant\n", n)
+		}
+	}
+
 	args := os.Args[1:]
 	noArgs := len(args) == 0
 	cmd := "help"

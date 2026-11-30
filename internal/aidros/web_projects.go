@@ -79,7 +79,7 @@ func handleProjectMoveSession(w http.ResponseWriter, r *http.Request) {
 		Slug string `json:"slug"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	if err := moveArchiveToProject(strings.TrimSpace(body.ID), strings.TrimSpace(body.Slug)); err != nil {
+	if err := moveArchiveToProject(convIDDuJour(strings.TrimSpace(body.ID)), strings.TrimSpace(body.Slug)); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}

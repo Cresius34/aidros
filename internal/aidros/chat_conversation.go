@@ -210,6 +210,7 @@ func LoadConversation() {
 		conv.Project = activeProjectSlug()
 	}
 	conv.Mode = modeDuJour(conv.Mode)
+	conv.ID = convIDDuJour(conv.ID)
 	// Une génération n'a pas pu survivre à l'arrêt du process : on repart propre.
 	conv.Generating = false
 	conv.cancel = nil
@@ -556,7 +557,7 @@ func (c *Conversation) StartTurn(text string, files []attachInfo, caps Caps, tem
 	recall := ""
 	if caps.Aidros {
 		c.mu.Lock()
-		isAidros := c.ID == aidrosConvID
+		isAidros := convIDAdmis(c.ID)
 		since := aidrosContextSince(c.Log, len(c.Messages) == 0 || aidrosIdleExpired(c.Log, time.Now()))
 		c.mu.Unlock()
 		if isAidros {
@@ -596,7 +597,7 @@ func (c *Conversation) StartTurn(text string, files []attachInfo, caps Caps, tem
 	// bouton « Vider le contexte »). Le fil affiché et le journal ne bougent pas.
 	aidrosIdleCleared := false
 	var aidrosOld []Message
-	if caps.Aidros && c.ID == aidrosConvID && len(c.Messages) > 0 && aidrosIdleExpired(c.Log, time.Now()) {
+	if caps.Aidros && convIDAdmis(c.ID) && len(c.Messages) > 0 && aidrosIdleExpired(c.Log, time.Now()) {
 		aidrosOld = c.Messages
 		c.Messages = nil
 		c.CtxUsed = 0

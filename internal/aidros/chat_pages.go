@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -32,7 +33,7 @@ const (
 )
 
 // paged : conversations dont le journal est découpé en pages (celles sans fin).
-func paged(convID string) bool { return convID == aidrosConvID }
+func paged(convID string) bool { return convIDAdmis(convID) }
 
 // pageKey : le premier seq (sur 10 chiffres, pour que l'ordre des clés soit
 // chronologique) et le nombre d'échanges, lisible sans ouvrir la page.
@@ -83,15 +84,33 @@ func (c *Conversation) pageOutLocked() {
 // pageKeys : clés des pages d'une conversation, de la plus ancienne à la plus récente.
 func pageKeys(convID string) []string {
 	var keys []string
-	prefix := []byte(convID + "/")
-	_ = view(bkChatPages, func(b *bolt.Bucket) error {
-		cur := b.Cursor()
-		for k, _ := cur.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, _ = cur.Next() {
-			keys = append(keys, string(k))
-		}
-		return nil
-	})
+	for _, nom := range tousLesNomsDeConv(convID) {
+		prefix := []byte(nom + "/")
+		_ = view(bkChatPages, func(b *bolt.Bucket) error {
+			cur := b.Cursor()
+			for k, _ := cur.Seek(prefix); k != nil && bytes.HasPrefix(k, prefix); k, _ = cur.Next() {
+				keys = append(keys, string(k))
+			}
+			return nil
+		})
+	}
+	if len(keys) > 1 {
+		sort.Slice(keys, func(i, j int) bool { return pageSeq(keys[i]) < pageSeq(keys[j]) })
+	}
 	return keys
+}
+
+func pageSeq(key string) int64 {
+	debut := strings.IndexByte(key, '/')
+	if debut < 0 {
+		return 0
+	}
+	fin := strings.IndexByte(key[debut+1:], '/')
+	if fin < 0 {
+		return 0
+	}
+	n, _ := strconv.ParseInt(key[debut+1:debut+1+fin], 10, 64)
+	return n
 }
 
 // deletePages supprime toutes les pages d'une conversation (suppression de celle-ci).
@@ -164,7 +183,7 @@ func handleChatOlder(w http.ResponseWriter, r *http.Request) {
 	if turns <= 0 || turns > olderMaxTurns {
 		turns = 20
 	}
-	evs, more, err := conv.olderEvents(strings.TrimSpace(q.Get("conv")), before, turns)
+	evs, more, err := conv.olderEvents(convIDDuJour(strings.TrimSpace(q.Get("conv"))), before, turns)
 	if err != nil {
 		sendJSON(w, 409, map[string]any{"ok": false, "error": err.Error()})
 		return

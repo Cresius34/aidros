@@ -71,7 +71,7 @@ func exportOptsFromQuery(q map[string][]string) exportOpts {
 		}
 	}
 	if v, ok := get("id"); ok {
-		o.SessionID = v
+		o.SessionID = convIDDuJour(v)
 	}
 	// Sans les bulles d'outils, leur sortie n'a nulle part où aller.
 	if !o.Tools {

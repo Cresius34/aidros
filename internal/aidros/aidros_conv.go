@@ -20,7 +20,8 @@ import (
 )
 
 const (
-	aidrosConvID = "jean"
+	aidrosConvID    = "aidros"
+	jeanConvIDAvant = "jean"
 	// aidrosTaskSlug : « projet » des tâches du mode (pseudo-projet, jamais une
 	// vraie mémoire de projet). Il s'appelait « _jean » avant la campagne du 26/11,
 	// et c'est LA MÊME valeur que jeanDirNomAvant (aidros_memory.go), le dossier de
@@ -98,11 +99,27 @@ func modeDuJour(m string) string {
 	return m
 }
 
+func convIDDuJour(id string) string {
+	if id == jeanConvIDAvant {
+		return aidrosConvID
+	}
+	return id
+}
+
+func convIDAdmis(id string) bool { return convIDDuJour(id) == aidrosConvID }
+
+func tousLesNomsDeConv(id string) []string {
+	if convIDAdmis(id) {
+		return []string{aidrosConvID, jeanConvIDAvant}
+	}
+	return []string{id}
+}
+
 // ---- ouvrir / vider la conversation ------------------------------------------
 
 // OpenAidros fait de la conversation Jean la conversation active (créée au besoin).
 func (c *Conversation) OpenAidros() error {
-	if c.currentID() == aidrosConvID {
+	if convIDAdmis(c.currentID()) {
 		return nil
 	}
 	// Une tâche de Jean tourne déjà : on l'affiche dans le fil qu'on ouvre.
@@ -111,7 +128,7 @@ func (c *Conversation) OpenAidros() error {
 	// exemple après une lecture ratée au démarrage) : il fait foi. L'archive de
 	// Jean n'est presque jamais réécrite et peut dater de plusieurs jours ; la
 	// rouvrir écrasait le fil vivant (#175).
-	if live := liveConvOnDisk(); live != nil && live.ID == aidrosConvID {
+	if live := liveConvOnDisk(); live != nil && convIDAdmis(live.ID) {
 		c.restoreLive(live)
 		return nil
 	}
@@ -143,7 +160,7 @@ func handleChatAidros(w http.ResponseWriter, r *http.Request) {
 // ce qui a été dit reste dans le journal et à l'écran.
 func (c *Conversation) ClearAidrosContext() error {
 	c.mu.Lock()
-	if c.ID != aidrosConvID {
+	if !convIDAdmis(c.ID) {
 		c.mu.Unlock()
 		return fmt.Errorf("la conversation Jean n'est pas ouverte")
 	}
@@ -185,7 +202,7 @@ func (c *Conversation) AidrosPost(text string) {
 	deadline := time.Now().Add(30 * time.Minute)
 	for {
 		c.mu.Lock()
-		active := c.ID == aidrosConvID
+		active := convIDAdmis(c.ID)
 		if active && c.Generating && c.runningTaskID == "" && time.Now().Before(deadline) {
 			c.mu.Unlock()
 			time.Sleep(2 * time.Second)
@@ -268,7 +285,7 @@ var (
 // L'UI en fait la ligne d'activité animée (« Travaille sur… », « Cherche… »).
 func (c *Conversation) jeanTaskDelta(d map[string]any) {
 	c.mu.Lock()
-	active, epoch := c.ID == aidrosConvID, c.epoch
+	active, epoch := convIDAdmis(c.ID), c.epoch
 	c.mu.Unlock()
 	if active {
 		c.appendDelta(epoch, map[string]any{aidrosTaskDelta: d})
@@ -357,7 +374,7 @@ var errOtherConvBusy = fmt.Errorf("une réponse est en cours dans une autre conv
 //
 // Jamais pendant une génération (on ne coupe pas une réponse en cours ailleurs).
 func (c *Conversation) alignConvForMode(want string) error {
-	onAidros := c.currentID() == aidrosConvID
+	onAidros := convIDAdmis(c.currentID())
 	if (want == aidrosModeVal) == onAidros {
 		return nil
 	}

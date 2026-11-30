@@ -180,7 +180,7 @@ func runAidrosReflect() {
 	// RunAutonomous appellent jeanReflectAbort en tenant c.mu ; prendre ici
 	// c.mu en tenant jeanReflect.mu pouvait bloquer les deux pour toujours.
 	c.mu.Lock()
-	busy, isAidros := c.Generating, c.ID == aidrosConvID
+	busy, isAidros := c.Generating, convIDAdmis(c.ID)
 	msgs := append([]Message(nil), c.Messages...)
 	ctxUsed := c.CtxUsed
 	c.mu.Unlock()

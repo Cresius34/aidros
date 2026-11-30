@@ -191,7 +191,7 @@ func prewarmTarget() (mode string, ok bool) {
 	if !prewarmModeValid(mode) {
 		return "", false
 	}
-	if (mode == aidrosModeVal) != (id == aidrosConvID) {
+	if (mode == aidrosModeVal) != convIDAdmis(id) {
 		return "", false
 	}
 	return mode, true

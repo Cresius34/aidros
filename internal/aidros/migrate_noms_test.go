@@ -34,6 +34,7 @@ func TestPairesDeNomsMarque(t *testing.T) {
 		// sert — il ne faut pas les laisser diverger.
 		{aidrosTaskSlug, jeanTaskSlugAvant, "le pseudo-projet des tâches du mode"},
 		{aidrosModeVal, jeanModeValAvant, "la valeur du mode, dans les archives et le navigateur"},
+		{aidrosConvID, jeanConvIDAvant, "l'identifiant de conversation du mode, LA CLÉ bbolt de son archive"},
 	}
 	for _, p := range paires {
 		if p.nouveau == "" || p.avant == "" {

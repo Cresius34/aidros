@@ -281,7 +281,7 @@ func handleChatHistory(w http.ResponseWriter, r *http.Request) {
 // la conversation vive — pour la lire pendant qu'une génération tourne ailleurs.
 // Le client rejoue ce `log` avec le même pipeline que le fil normal (rendu natif).
 func handleChatPeek(w http.ResponseWriter, r *http.Request) {
-	id := strings.TrimSpace(r.URL.Query().Get("id"))
+	id := convIDDuJour(strings.TrimSpace(r.URL.Query().Get("id")))
 	if id == "" {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "id manquant"})
 		return
@@ -303,7 +303,8 @@ func handleChatHistoryRestore(w http.ResponseWriter, r *http.Request) {
 		ID string `json:"id"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	if strings.TrimSpace(body.ID) == "" {
+	body.ID = convIDDuJour(strings.TrimSpace(body.ID))
+	if body.ID == "" {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "id manquant"})
 		return
 	}
@@ -332,7 +333,8 @@ func handleChatHistoryDelete(w http.ResponseWriter, r *http.Request) {
 		ID string `json:"id"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	if strings.TrimSpace(body.ID) == "" {
+	body.ID = convIDDuJour(strings.TrimSpace(body.ID))
+	if body.ID == "" {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "id manquant"})
 		return
 	}
@@ -351,7 +353,8 @@ func handleChatHistoryRename(w http.ResponseWriter, r *http.Request) {
 		Title string `json:"title"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	if strings.TrimSpace(body.ID) == "" {
+	body.ID = convIDDuJour(strings.TrimSpace(body.ID))
+	if body.ID == "" {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "id manquant"})
 		return
 	}
@@ -374,7 +377,8 @@ func handleChatHistoryFav(w http.ResponseWriter, r *http.Request) {
 		Fav bool   `json:"fav"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	if strings.TrimSpace(body.ID) == "" {
+	body.ID = convIDDuJour(strings.TrimSpace(body.ID))
+	if body.ID == "" {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "id manquant"})
 		return
 	}
@@ -432,7 +436,7 @@ func handleToolResult(w http.ResponseWriter, r *http.Request) {
 	}
 	// Référence vers un message tool d'une conversation ARCHIVÉE (lecture seule,
 	// ou journal allégé par slimArchives) : le client passe l'id de la session.
-	if sid := strings.TrimSpace(r.URL.Query().Get("sid")); sid != "" && sid != conv.currentID() {
+	if sid := convIDDuJour(strings.TrimSpace(r.URL.Query().Get("sid"))); sid != "" && sid != conv.currentID() {
 		if a, ok := loadArchive(sid); ok {
 			for _, m := range a.Messages {
 				if s, isStr := m.Content.(string); isStr && m.Role == "tool" && m.ToolCallID == id {

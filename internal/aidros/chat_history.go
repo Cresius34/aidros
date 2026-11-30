@@ -106,19 +106,28 @@ func saveArchive(a *convArchive) error {
 }
 
 func loadArchive(id string) (*convArchive, bool) {
-	var a convArchive
-	if !getStoreJSON(bkChatHist, id, &a) || a.ID == "" {
-		return nil, false
+	for _, n := range tousLesNomsDeConv(id) {
+		var a convArchive
+		if !getStoreJSON(bkChatHist, n, &a) || a.ID == "" {
+			continue
+		}
+		a.Mode = modeDuJour(a.Mode)
+		return &a, true
 	}
-	a.Mode = modeDuJour(a.Mode)
-	return &a, true
+	return nil, false
 }
 
 func deleteArchive(id string) error {
-	unindexArchive(id)       // l'index plein-texte part d'abord (chat_search.go)
-	deleteToolResultsFor(id) // ses résultats « voir plus » partent avec elle
-	_ = putBytes(bkChatMeta, id, nil)
-	return putBytes(bkChatHist, id, nil)
+	var premiereErr error
+	for _, n := range tousLesNomsDeConv(id) {
+		unindexArchive(n)       // l'index plein-texte part d'abord (chat_search.go)
+		deleteToolResultsFor(n) // ses résultats « voir plus » partent avec elle
+		_ = putBytes(bkChatMeta, n, nil)
+		if err := putBytes(bkChatHist, n, nil); err != nil && premiereErr == nil {
+			premiereErr = err
+		}
+	}
+	return premiereErr
 }
 
 // renameArchive donne un nom personnalisé à une conversation archivée. Un nom
@@ -183,7 +192,7 @@ func listAllArchives() []convArchiveMeta {
 	seen := map[string]bool{}
 	for id := range metaKeys {
 		var m convArchiveMeta
-		if getStoreJSON(bkChatMeta, id, &m) && m.ID != "" && m.ID != aidrosConvID {
+		if getStoreJSON(bkChatMeta, id, &m) && m.ID != "" && !convIDAdmis(m.ID) {
 			m.Mode = modeDuJour(m.Mode)
 			out = append(out, m)
 			seen[m.ID] = true
@@ -196,7 +205,7 @@ func listAllArchives() []convArchiveMeta {
 	// chaque ouverture de la liste coûtait ~130 ms et 250 Mo d'allocations, pour
 	// n'en garder que les clés.
 	for _, id := range allKeys(bkChatHist) {
-		if seen[id] || id == aidrosConvID {
+		if seen[id] || convIDAdmis(id) {
 			continue
 		}
 		if a, ok := loadArchive(id); ok && a.ID != "" {
@@ -295,7 +304,7 @@ func (c *Conversation) snapshotForSession() *convArchive {
 	if proj == "" {
 		proj = activeProjectSlug()
 	}
-	if c.ID == aidrosConvID {
+	if convIDAdmis(c.ID) {
 		proj = aidrosTaskSlug // hors projets
 	}
 	// SavedAt = horodatage de la DERNIÈRE ACTIVITÉ RÉELLE, pas du snapshot. Le
@@ -355,7 +364,7 @@ func (c *Conversation) upsertSessionMeta() {
 	if m.Project == "" {
 		m.Project = activeProjectSlug()
 	}
-	if c.ID == aidrosConvID {
+	if convIDAdmis(c.ID) {
 		m.Project = aidrosTaskSlug
 	}
 	m.SavedAt = time.Now().UnixMilli()
@@ -399,7 +408,7 @@ func (c *Conversation) SwitchProject(slug string) error {
 	// Jean est hors projets : changer de projet (pour parcourir l'historique d'un
 	// autre) ne doit pas le quitter. Seul le projet actif change ; la prochaine
 	// conversation de projet s'y ouvrira.
-	if c.currentID() == aidrosConvID {
+	if convIDAdmis(c.currentID()) {
 		return setActiveProject(slug)
 	}
 	if c.currentID() != "" {
@@ -440,7 +449,7 @@ func (c *Conversation) OpenSession(id string) error {
 	if quickMode(a.Mode) {
 		c.Project = activeProjectSlug() // rapide / base : pas de projet à elle
 	}
-	if a.ID == aidrosConvID {
+	if convIDAdmis(a.ID) {
 		// Jean est hors projets : on garde le projet actif, sinon la conversation
 		// suivante (Reset préserve c.Project) hériterait du pseudo-projet de Jean.
 		c.Project = activeProjectSlug()
