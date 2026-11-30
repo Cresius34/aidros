@@ -26,20 +26,18 @@ import (
 // qui reste à « 1.1 ». C'est le défaut de 0.8.0, que version_test.go existe
 // pour empêcher, revenu par l'autre bout.
 //
-// LE CHIFFRE DU MILIEU MONTE, et c'est l'arbitrage de l'humain du 24/11 :
-// « vu que l'on est sur une modification profonde de embedding, on passera en
-// 1.2.0 ». La règle des trois nombres tient — Majeur.fonction.correction —, le
-// cran du milieu nomme la fonction touchée en profondeur, pas un correctif de
-// plus. Autrement dit : la route des embeddings n'a pas été réparée, elle a
-// changé de contrat (l'anneau, et le drapeau de complétude).
+// LE CHIFFRE DU MILIEU MONTE, sur arbitrage de l'humain (24/11 pour 1.2.0,
+// 30/11 pour 1.3.0). La règle des trois nombres tient — Majeur.fonction.correction —,
+// le cran du milieu nomme la fonction touchée en profondeur, pas un correctif de
+// plus.
 //
-// Jamais QUATRE chiffres : "1.2.0" + ".4" rendrait « 1.2.0.4 », que
+// Jamais QUATRE chiffres : "1.3.0" + ".4" rendrait « 1.3.0.4 », que
 // semver.IsValid refuse (mesuré avec tools/sonde-semver, la sonde versionnée) ;
 // sys_update.go:185 rend alors l'erreur « tag de release inattendu » et il ne
 // se propose plus jamais rien, silencieusement. Le nom du patch ne figure
 // toujours pas dans le millésime (ordre de l'humain du 21/11) : il vit dans
 // l'étiquette git.
-const Version = "1.2.0"
+const Version = "1.3.0"
 
 // Main est le vrai main() du binaire (cmd/aidros ne fait que l'appeler).
 func Main() {

@@ -127,8 +127,8 @@ func TestPublicationNeSeProposePasEnBoucle(t *testing.T) {
 		t.Errorf("Compare(v1.1.3, v1.1) = %d, attendu +1 : c'est le défaut du 23/11 figé dans le garde — la base nue se fait dépasser par sa propre release pour toujours", c)
 	}
 
-	// 3 bis. LE CAS DU JOUR, nommé pour ce qu'il est. Sur un millésime dont le
-	//    correctif vaut 0, la base nue à deux chiffres RATTRAPE sa release :
+	// 3 bis. LE CAS D'UN MILLÉSIME À CORRECTIF NUL, nommé pour ce qu'il est. Sur
+	//    un tel millésime, la base nue à deux chiffres RATTRAPE sa release :
 	//    Compare(v1.2.0, v1.2) = 0. Ce n'est pas le défaut du 23/11, c'est
 	//    l'inverse — Compare = 0 veut dire « rien n'est proposé », le binaire
 	//    installé est bien la release. Écrit ici pour que le 0 ne soit plus jamais
