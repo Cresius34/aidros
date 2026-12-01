@@ -1,154 +1,163 @@
-# Aidros `1.2.0` — la mémoire garde ce qu'elle a déjà encodé
+# Aidros `1.3.0` — le nom du produit entre partout, celui d'hier reste lu
 
-Un cran de **fonction** après `1.1.3` : le chiffre du milieu monte sur l'arbitrage de
-l'humain, « vu que l'on est sur une modification profonde de embedding ». La route des
-embeddings n'a pas été réparée, **elle a changé de contrat**.
+Un cran de **fonction** après `1.2.0`, sur l'ordre de l'humain : « **1.3.0** ». La campagne
+qui l'justifie n'a pas ajouté une feature, elle a changé **le nom que la machine emploie
+pour elle-même**, du chemin du module Go jusqu'aux clés du navigateur : **34 commits**,
+**215 fichiers touchés**, +10 181 / −4 216.
 
 ## Les gains, chiffrés
 
 | | avant | après |
 |---|---|---|
-| fragments rescapés d'une coupure | **0** (tout-ou-rien) | **jusqu'à 1444 sur 1445** |
-| cache disque, tel que `/api/embeddings` le rend | « **aucun cache disque** », en permanence | le fichier, relu et annoncé |
-| travail jeté à un arrêt d'encodeur | **~12 min** (1316/1445 repris depuis le fragment 0) | **~11 s** (borné à 24 fragments) |
-| coût de la sauvegarde pendant la route | — | **~0,3 %** (~30 ms d'écriture pour 0,47 s d'encodage) |
-| encodeur tué après 20 min sans usage | **oui** — et il a tué une instance **morte** | **non** (garde d'inactivité levée) |
+| chemin du module Go | `github.com/Cresius34/ajean` | `github.com/cresius34/aidros` |
+| dossiers du paquet | `internal/ajean` | `internal/aidros` |
+| fichiers du mode, renommés | `jean_*.go`, `20-jean-avatar.js`… | `aidros_*.go`, `20-aidros-avatar.js`… — **41 fichiers renommés**, dont 4 JS |
+| clés d'i18n de la marque | `jean.*`, `chat.mode_jean` | **154 clés** montées, **0** restée sous `jean.` |
+| clés du navigateur | `ajean-*` | **14 clés, 10 sous le nom neuf, 0 sous le nom d'avant** |
+| variable d'environnement | `AJEAN_HOME` | `AIDROS_HOME`, et **l'ancienne est lue** |
+| fichier de l'interface | `internal/aidros/ui/index.html` | régénéré, **1 094 293 octets**, `go generate` muet, `git status` muet |
+| identité Windows du binaire | `1.2.0` | **`1.3.0` ×2** dans la ressource, `1.2.0` ×0 |
+| moteur, encodeur, llama.cpp | 0.1.67 / EG2 / b12257 | **inchangés**, relus identiques sur `aidros/main` et `HEAD` |
 
-## 1. Le cache disque était inatteignable par construction
+## 1. Le nom neuf sert, le nom d'hier est lu — et c'est le nom d'hier qui est la donnée
 
-L'écriture sur le disque ne vivait qu'**après** le juge de fraîcheur `indexFresh`, dans
-la **seule sortie sans `return`** de la route d'indexation. Un dossier de mémoire bouge —
-le ménage de 05 h édite les pages — donc ce `return` rendait le fichier **jamais écrit**,
-et `/api/embeddings` répondait « aucun cache disque » **en permanence**, job fini compris.
+Une campagne de nom a un piège qui ne se voit pas dans le diff : **la donnée de l'humain
+porte l'ancien nom**. Trois ans de messages, un mode, des clés de stockage, des journaux.
+Cette version ne déplace pas cette donnée pour la jeter, elle **la lit sous les deux noms**
+et écrit sous le neuf.
 
-L'index est désormais posé **pendant** la route (tous les 24 fragments) et à **chacune**
-de ses sorties : délai, annulation, erreur d'encodage, panne d'encodeur, et **avant** le
-verdict du juge.
+**La tolérance est mesurée, pas déclarée** : **221 fichiers** de `internal/aidros` citent
+encore `ajean`, **1 114 occurrences**. Ce ne sont pas des oublis, ce sont **les deux bouts
+du contrat** — là où un nom d'avant entre, il est admis. Un renommage qui aurait rendu ces
+1 114 occurrences muettes aurait rendu l'application **amnésique sur son propre passé**.
 
-**Un anneau partiel est sûr, et c'est la clé qui le prouve** : `memoryChunk.Key` est
-`memoryDigest(embeddingProtocol · fichier · titre · TEXTE · mediaHash)` — un vecteur rangé
-sous la clé `K` a été calculé sur le texte qui hache en `K`. Il peut être **incomplet**,
-il ne peut pas être **faux**.
+**La clé bbolt du mode a son filet, et il a mordu.** Poser la paire de valeurs dans les
+trois portes de lecture (l'archive, la méta d'index, la clé `last_chat_mode`) ne se prouvait
+pas : mon premier test posait `conv.Mode = aidrosModeVal`, or `prewarmTarget` **ne lit la clé
+que si `Mode` est vide** (`llm_prewarm.go:187`) — la clé n'était jamais lue, et la casse
+ressortait **VERTE**. Réparé par l'état réel : `conv.Mode = ""`, la conversation du mode
+ouverte, seule la base parle. **Trois gardes muettes sur dix au premier banc** ; au second,
+**11 gardes sur 11 rougissent**, chacune avec son motif relu, rétablissement vérifié au
+SHA-256.
 
-**Le drapeau `Complet` ferme le mensonge que cette route introduisait** : un anneau
-partiel a des empreintes de pages complètes, donc `indexFresh` — qui ne compare **que**
-des empreintes — l'aurait déclaré **frais** avec des vecteurs manquants, et la recherche
-aurait rendu **moins** de résultats sans le dire. Un anneau complet est **re-publié en
-RAM** (le gain est là) ; un anneau partiel est **fondu par clé** dans l'index existant,
-jamais publié comme frais.
+**Les clés du navigateur se migrent, et le nom neuf n'écrase pas l'ancien.** Les 14 clés
+`localStorage` sont écrites sous le nom du produit ; celles d'hier sont lues puis reprises.
+Le nom neuf **peut être l'ancien d'à côté** : deux collisions trouvées par mon compte, pas
+par ma lecture — ici **`point` = i18n, `tiret` = navigateur**. Un espace de noms se lit avant
+d'y écrire.
 
-## 2. La garde d'inactivité levée, dans les deux voies
+## 2. Ce qui a été renommé, et ce qui a été gardé exprès
 
-Contexte mesuré : l'indexation du 23/11 s'était arrêtée à **1316/1445** sur une erreur
-réseau et **ne repartait pas**. L'encodeur avait été tué **pour inactivité** par le
-veilleur du 14/11 — une instance **morte** ; le job a reçu une erreur réseau au lieu
-d'une relance.
+**Renommé** : le chemin du module, `internal/ajean` → `internal/aidros`, **348 identifiants**
+sur 112 fichiers, **103 identifiants du mode**, les quatre classes de style, les routes du mode
+(les deux bouts), le contrat du poseur (wrapper, manifeste, réglages), les six marqueurs d'état
+du moteur, `AJEAN_WORKSPACE` → `AIDROS_WORKSPACE`, le pseudo-projet des tâches (`_jean` →
+`_aidros`, l'ancien reste admis), le pont des apps (`window.aidros`, `window.ajean` rendu
+identique), le jeton `${AJEAN_HOME}` gravé dans les JSON du moteur, les fichiers temporaires.
 
-⚠ `0` n'est pas « jamais » tout seul : `time.Since(…) > 0` est **vrai** aussitôt. Les
-**deux** comparateurs testent d'abord l'**armement** — sinon la garde levée tuerait plus
-vite que la garde armée. La garde RAM (700 Mo libres) et la tolérance de démarrage
-(45 min, le temps d'installer `torch`) restent.
+**Gardé, nommément** : `AJEAN_HOME` **reste lu** (une machine d'hier doit démarrer) ; le nom
+d'hier reste **le nom de l'amont** quand on parle de lui — l'amont s'appelle Ajean, et le
+renommer chez nous ferait mentir la phrase qui explique d'où on vient.
+
+**Le poseur du moteur admet les deux noms de ses six marqueurs.** Sans ça, un moteur posé par
+une machine d'hier **ne se reconnaît plus** : le poseur ne lirait plus ce qu'il a écrit.
 
 ## Preuves
 
-La morsure est **jouée dans les deux sens** : l'appel du tronçon critique **retiré** fait
-**rougir** le garde, **remis** le fait **verdir**. Le garde est borné au **tronçon entre
-le juge et son abandon** — chercher la sauvegarde dans tout le corps s'en satisferait
-n'importe où, **y compris après**, ce qui est le défaut. Cinq filets neufs sur l'anneau
-et la garde, dont deux qui rejouent la garde **armée** à une valeur écrite : deux de mes
-filets jouaient une garde **levée** sans le savoir et verdiraient en ne prouvant rien.
+**Le binaire se reproduit à l'identique.** Rebâti depuis `HEAD` propre (`96c1317`), cible
+portable `cmd/ajean-memory-test` : **18 018 304 octets**, SHA-256 `9F7857856B73…`, **0 octet
+différent** sur les 18 018 304 contre l'exécutable posé. `FileVersion` et `ProductVersion`
+**1.3.0**, `ProductName` `Aidros`, relus dans le fichier. Les quatre `.syso` régénérés au
+**chemin complet** de `goversioninfo` — il n'est **pas au `PATH`**, et `go generate ./...`
+**saute ce maillon sans se plaindre**.
 
-`go vet` 0 · `gofmt` propre · **suite complète verte en 150,962 s** · quatre gardes de
-version rejoués **non calculés** (`-count=1`).
+**Le filet m'a repris, et il avait raison.** J'avais monté la ressource Windows **sans monter
+la constante `Version`**. Six assertions, trois plus trois : `TestVersionInfoWindowsSuitLaVersion`
+→ « FixedFileInfo.FileVersion = 1.3.0, attendu 1.2.0 ». **Le filet a parlé avant moi.** Le
+garde du 24/11 (`TestPublicationNeSeProposePasEnBoucle`) **n'a pas bougé** : ses cas sont
+**en dur**, la leçon du 24/11 tient sur un montage suivant.
 
-Binaire de la campagne, cible portable `cmd/ajean-memory-test` : **17 981 952 octets**,
-SHA-256 `7F632678…`, relu dans ses octets — UTF-16 (la ressource Windows) : « 1.2.0 » ×2,
-« 1.1.4 » ×0, « 1.1.3 » ×0, « 1.1.0 » ×0. ASCII (les constantes Go) : non discriminant,
-dit comme tel.
-Les quatre `.syso` régénérés au **chemin complet** de `goversioninfo` — il n'est **pas au
-`PATH`**, et `go generate ./...` **saute ce maillon sans se plaindre**.
+**Fins de ligne préservées** — le piège du 24/11 (retoucher `versioninfo.json` et réécrire le
+fichier entier en CRLF) n'a pas mordu : mixte 10 CRLF / 27 LF relu à l'identique, CRLF pur
+38/38, tailles **872 o** et **952 o** au bit près.
 
-## Ce qui n'est pas là
+⚠ **Le « trailing whitespace » de `git diff --check` sur les `versioninfo.json` n'est pas de
+cette tranche** : ce sont les **CR des lignes CRLF**, sur le même ensemble de lignes qu'à
+`HEAD`, écart **0 octet**. `git log --check` sur les commits d'avant du même fichier grogne
+pareil — **10 fois** sur `1.2.0`, **6 fois** sur `1.1.4`, **2 fois** sur `1.1.3`. Écrit dans
+le message de commit pour que le prochain qui le voit ne le re-cherche pas.
+
+**Filets de la chaîne, joués sur l'arbre de cette campagne** : `gofmt -l` muet · `go vet ./...`
+muet · `go build ./...` muet · **suite complète ok en 148,267 s, 0 FAIL** · le générateur
+d'UI rejoué depuis `internal/aidros` (1 094 293 o, `git status` muet = déjà à jour) · le
+garde-fou du préambule **PASS** (budget 12 500 caractères, posé le 21/11).
+
+**26 fichiers de test ajoutés, dont 23 fichiers `_test.go`** — la campagne ne se contente pas
+de renommer, elle **écrit les gardes qui l'empêchent de régresser** : paires de noms, classes
+de style, routes du mode, outils, poseur, temporaires, marqueurs du moteur, slug de la marque.
+
+## Ce qui n'est pas là, dit franchement
 
 - **`aidros update` n'apporte rien sur ce poste** : `parallel_profile.go:282-284`
-  court-circuite la route sans contacter GitHub. La release vaut pour une machine qui
-  installe depuis GitHub.
-- **Le job ne se relance pas tout seul.** Il garde son travail — mesuré : 10,1 Mo
-  conservés, reprise en 363 s sans réécrire un vecteur — mais la reprise *automatique*,
-  elle, n'est pas codée.
-- **Les 30 `setInterval` de l'interface ne sont pas touchés** — c'est la cause mesurée de
-  la RAM de Firefox (dont un `sync()` réseau tous les 500 ms). Ce cran ferme
-  l'indexation, pas l'interface.
-- **La garde RAM est hors d'atteinte ici** : seuil 700 Mo libres, mesuré **44 920 Mo**.
-- La génération d'**images** n'est toujours pas codée (ComfyUI : **zéro occurrence** dans
-  le dépôt). Pas de **coffre à secrets**, pas de **sauvegarde** (base bbolt à verrou
-  exclusif, clé d'API en clair dans un profil). Les correctifs de l'amont ne tomberont
-  plus tout seuls : depuis la scission, leur `main` est **sans ancêtre commun**.
-
-Deux affirmations des notes de `1.1.3` deviennent fausses : « l'identité Windows du
-binaire publié est la base nue `1.1.0` » (les quatre endroits sont montés, `1.2.0` relue
-dans l'exécutable) et « **rien ne lit la release publiée** » (`TestPublicationNeSeProposePasEnBoucle`
-le fait, en jouant le cas historique `Compare(v1.1.3, v1.1) = +1`).
+  court-circuite la route sans contacter GitHub. La release vaut pour une machine qui installe
+  depuis GitHub.
+- **Un exécutoire neuf n'est pas passif sur les données partagées.** `aidros-1.3.0.exe version`
+  **joue la migration au lancement** : « 1 clé(s) de la base ont quitté le nom d'avant ». Sondé
+  en lecture seule (bbolt) : la clé du fil vif a été **déplacée sous le nom neuf pendant que
+  l'instance de service écrivait sous l'ancien**. Le fil est **intact** (relu à l'API :
+  `seq 2 112 824`, 34 tours, `ctx_used 192 383`, génération en cours), 6 archives, aucun
+  message perdu. ➜ **Ne pas appeler un exécutoire neuf sur les données d'une instance en
+  service pour lire un numéro de version.** C'est la leçon de cette livraison, et elle engage
+  la pose.
+- **La secours n'est pas un miroir** : l'instantané du 25/11 date, et **personne ne le relit**
+  hors test.
+- **La génération d'images** n'est toujours pas codée. **Le coffre à secrets** non plus (clé
+  d'API en clair dans un profil). La **sauvegarde** est écrite (`backup_bundle.go`, 220 lignes,
+  magic `AJBK1`, chiffrée côté agent) mais **n'est routée par rien** : appelée seulement par
+  ses tests.
+- **Les contrats laissés exprès** : `ajean-svc-*` et `AJEAN_*` vivent encore, ce sont des noms
+  de service et d'environnement d'hier, lus au lancement.
 
 ## État sur le poste de fabrication
 
-**La bascule est faite.** `aidros.exe` à la racine, 17 981 952 octets, `7F632678…`,
-`ProductVersion`/`FileVersion` **1.2.0** relus dans le fichier, en écoute sur 18090 et
-18190 depuis 22:01. Le point de retour de l'ancien (`aidros-1.1.3.exe`, `D657A229…`) reste
-à la racine.
+**La bascule est faite, et jouée sur le poste.** `aidros-1.3.0.exe` est **en service** à la
+racine d'installation : pid **35360**, en écoute sur **18090** et **18190**, `/api/status`
+rend `"version":"1.3.0"`, preset `FLASH NEXT SWIFT 1.5 IQ3_S ABLITERATED · HIP 0.1.67`,
+`state: active`, `health: true`, **aucun avertissement**. Le binaire posé pèse
+**18 018 304 octets**, `FileVer` **1.3.0**, écrit le 1er décembre 00:47 — **posé par
+l'humain**, qui a aussi fait la bascule. **Le point de retour est l'ancien lui-même**, resté
+en place : `aidros.exe`, 17 981 952 o, `DB0C06F58F53…`, `FileVer` **1.2.0**, plus aucun
+processus dessus.
 
-**L'épreuve de vie du correctif, mesurée sur le poste qui tourne** — c'est le seul endroit
-où elle pouvait être jouée, les filets ne prouvaient que le code :
+**Le moteur n'a pas bougé pendant la bascule** : port **18080** tenu par
+`data\moe\strata-0.1.67-hip\python\python.exe`. La campagne de nom **ne touche aucun moteur**,
+c'est vérifié sur le poste qui tourne, pas seulement dans le code.
 
-| ce que la campagne promet | lu sur le poste en service |
-|---|---|
-| le cache disque est **atteignable** | `cache : RAM + disque (.memcache/embeddings.json, 10 111 695 octets)` — là où il répondait « RAM ; aucun cache disque » **en permanence** |
-| l'anneau se pose **pendant** la route | le fichier **grossit pendant** le job : 6 396 822 → 6 411 094 octets, `mtime` qui suit `job.Done` |
-| la complétude **voyage avec le fichier** | `"anneau":"index complet"` relu dans la clé JSON du fichier |
-| un arrêt en chemin **ne jette plus** le travail | le job s'est arrêté sur « fichiers modifiés pendant l'indexation » avec `Done 1579/1579` et **10,1 Mo conservés** ; relancé, il repart de zéro **sans réécrire les vecteurs** — le fichier ne bouge plus d'un octet, les clés se retrouvent |
+**L'étiquette `v1.3.0` n'est pas posée** — relue locale et `ls-remote`. La leçon du 29/10 veut
+l'étiquette sur une **livraison posable** : elle se posera sur le commit de livraison, quand la
+pose sera décidée.
 
-**Le coût de la reprise, mesuré à deux reprises au lieu d'être supposé.** Le premier tour
-s'est arrêté à 22:06:29, le second à 22:12:32 : **363 s pour 1579 fragments**, soit
-**261 fragments/min** — contre **59 pages/min** au premier encodage, la mesure du 23/11 qui
-faisait payer ~25 minutes. **La reprise est ~4,4 fois plus vite, et elle ne recode rien.**
-C'est le gain promis, lu sur le poste qui tourne, pas dans un filet.
-
-⚠ **Ce que le juge fait encore, et c'est voulu** : sur un dossier de mémoire qui bouge
-**pendant** l'encodage — et il bouge, c'est justement le ménage de 05 h qui édite les pages —
-`indexFresh` refuse de **publier** l'index **depuis la route d'indexation** et rend « fichiers
-modifiés pendant l'indexation ; relancer ». L'anneau, lui, est sauvé — et **le service est
-quand même rendu** : mesuré sur ce poste, un anneau marqué `"index complet"` est **re-publié à
-la lecture**, la recherche répond `mode=hybrid` avec **5 résultats sémantiques en 159 ms**, et
-l'API rend `pages=122`, `chunks=1578`. Le juge ferme donc la **route**, pas la **recherche**.
-
-⚠ **Ma faute de mesure, en passant, parce qu'elle a failli me faire écrire le contraire** :
-`/api/embeddings/search` rend `result` comme un **objet** (`hits`, `mode`, `note`), pas comme un
-tableau. `@($r.result).Count` comptait **l'objet** — j'en tirais « sémantique = 1 résultat » et
-un `score` à 0 lu sur `$null` (le champ est `omitempty`). Le chiffre était vrai, sa lecture
-fausse. ➜ Relire la **forme** de la réponse avant de la compter.
-
-**Ce que ça coûte donc vraiment** : un message d'erreur et un tour de reprise (363 s au lieu de
-25 min), pas une recherche privée de sémantique. **Le défaut n'est pas la campagne, c'est le
-couple** « le ménage édite la mémoire » × « l'indexation juge la mémoire par son empreinte » :
-nommer le couple vaut mieux que bricoler l'un des deux. **La première indexation complète reste
-due sur un poste qui écrit sa mémoire pendant qu'il l'encode** ; elle ne se repaie plus au
-redémarrage, et se repaie quand **l'empreinte du moteur** change — des vecteurs d'un autre
-moteur ne sont pas les miens.
+**`BUILD.json` porte la fiche de cette livraison** (version, commit, cible, taille, SHA,
+épinglages, ce que les filets ont trouvé, ce que la séance a coûté). Le `BUILD.json` **du
+moteur** est une autre pièce, et c'est lui que le préflight lit.
 
 ## Ce que cette version épingle
 
-Moteur MoE **Strata 0.1.59** (panneau de contrôle 0.1.54) · encodeur d'embeddings
-**EmbeddingGemma-2** — **768 dimensions natives**, et le sélecteur de l'interface en
-réduit l'empreinte à 512, 256 ou 128 (`mem_embedding_backend.go:235-241`, défaut 768 dans
-`mem_embedding_settings.go:19`) : **512 sur ce poste**, réglage et non caractéristique de la
-version · llama.cpp à la version épinglée par le poseur. La version de moteur est **par
-machine**, et **avertit au lieu de refuser**. Cette campagne ne touche **aucun moteur** : les
-épinglages sont reportés tels quels.
+**Rien n'a bougé, relu dans le code des deux bouts** : `strataVersion` **0.1.67**,
+`strataControlVersion` **0.1.67**, `strataSourceVersion` **0.2.21** — **identiques sur
+`aidros/main` et sur `HEAD`**. llama.cpp **b12257** (`internal/aidros/LLAMA_CPP_VERSION`).
+Encodeur d'embeddings **EmbeddingGemma-2**, 768 dimensions natives, **512 sur ce poste**
+(réglage, pas caractéristique de la version). La version de moteur est **par machine**, et
+**avertit au lieu de refuser**. Cette campagne **ne touche aucun moteur** : les épinglages sont
+reportés tels quels.
 
 ## Ascendance
 
-- Base amont : `nathaninline/ajean` **0.20.1** (MIT).
+- Descend de [**nathaninline/ajean**](https://github.com/nathaninline/ajean) (MIT), créé et
+  maintenu par **nathaninline**. Les deux lignes se sont séparées en **`v0.18.17`** : Aidros
+  ne suit plus la base amont, il la lit et y puise quand un changement vaut la peine d'être
+  repris chez lui.
 - Moteur MoE : [**Niko1221/Strata**](https://github.com/Niko1221/Strata).
 - Embeddings : [**google/embeddinggemma-2**](https://huggingface.co/google/embeddinggemma-2).
-- Notes du cran précédent (`1.1.3`) :
+- Notes du cran précédent (`1.2.0`) : ci-dessous, dans ce fichier. Notes de `1.1.3` :
   [docs/notes-de-version-1.1.3.md](docs/notes-de-version-1.1.3.md).

@@ -1,7 +1,15 @@
 # Binaires compilés
+/aidros
+/aidros.exe
 /ajean
 /ajean.exe
 /dist/
+/build/
+
+# Points de retour d'une campagne de renommage : des copies de travail,
+# jamais des sources. Aucun fichier suivi n'a ce suffixe (mesuré sur les
+# 593 fichiers suivis).
+*.avant-*
 
 # Artefacts de build Go
 *.exe
@@ -18,10 +26,10 @@ Thumbs.db
 # Données d'installation : à garder HORS du dépôt.
 #
 # Règle : on ne pousse que ce qui ne peut pas être ré-installé par
-# le moteur lui-même (sur demande de l'utilisateur dans Ajean) ni
+# le moteur lui-même (sur demande de l'utilisateur dans Aidros) ni
 # par l'utilisateur (les scripts d'installation du dépôt le font).
 #
-#   data/  : base de conversations (ajean.db), mémoire, jetons
+#   data/  : base de conversations (bddtchat.db), mémoire, jetons
 #            d'appareil (devices.json), presets de poste, captures,
 #            workspace, scripts de l'agent, moteur MoE installé
 #            (data\moe) et ses packs de poids (data\moe\data).
@@ -29,12 +37,12 @@ Thumbs.db
 #
 # Les deux se reconstruisent :
 #   - moteur MoE + poids de génération : installés par le moteur sur
-#     demande dans Ajean (data\moe\installer-r6.ps1, manifest
+#     demande dans Aidros (data\moe\installer-r6.ps1, manifest
 #     internal/aidros/moe_windows_manifest.json, téléchargements
 #     vérifiés par SHA-256) ;
 #   - runtime d'embeddings : tools\embedding-test (Construire-Portable,
 #     Installer-Modele, Copier-Presets) ;
-#   - ajean.db, devices.json, presets : créés au premier lancement.
+#   - bddtchat.db, devices.json, presets : créés au premier lancement.
 #
 # Le paquet de livraison applique la même règle :
 # data\scripts\Preparer-Paquet-Sans-Data.ps1

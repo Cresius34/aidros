@@ -7,7 +7,9 @@
 > **Aidros suit sa propre ligne.** À la suite d'un changement de direction du
 > projet originel, Aidros continue en produit à part entière, avec ses propres
 > versions. Il descend de [**nathaninline/ajean**](https://github.com/nathaninline/ajean),
-> créé et maintenu par **nathaninline**, dont il conserve et suit la base.
+> créé et maintenu par **nathaninline**. Les deux lignes se sont séparées en
+> `v0.18.17` : Aidros ne suit plus la base amont, il la lit et y puise quand un
+> changement vaut la peine d'être repris chez lui.
 >
 > Ce qu'Aidros y ajoute, et ce qu'est ce dépôt : un moteur **Mixture-of-Experts**
 > ([**Strata**](https://github.com/Niko1221/Strata)) installé et piloté sur cartes

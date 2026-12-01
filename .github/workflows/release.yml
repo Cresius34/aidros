@@ -98,7 +98,7 @@ jobs:
       - name: build Linux + Windows
         run: |
           mkdir -p dist
-          # Noms d'asset : ajean-<os>[-arm][.exe]. Volontairement lisibles, et
+          # Noms d'asset : aidros-<os>[-arm][.exe]. Volontairement lisibles, et
           # volontairement DIFFÉRENTS du schéma ajean-<GOOS>-<GOARCH> des 0.7 :
           # leur mise à jour automatique ne trouve alors aucun asset et échoue
           # sans rien remplacer, au lieu d'installer un binaire 0.8 sur une

@@ -7,7 +7,9 @@
 > **Aidros runs its own line.** Following a change of direction in the original
 > project, Aidros carries on as its own product, with its own releases. It
 > descends from [**nathaninline/ajean**](https://github.com/nathaninline/ajean),
-> created and maintained by **nathaninline**, whose base it keeps and follows.
+> created and maintained by **nathaninline**. The two lines separated at
+> `v0.18.17`: Aidros no longer tracks the upstream base, it reads it and borrows
+> from it when a change is worth having here.
 >
 > What Aidros adds, and what this repository is for: a **Mixture-of-Experts
 > engine** ([**Strata**](https://github.com/Niko1221/Strata)) installed and

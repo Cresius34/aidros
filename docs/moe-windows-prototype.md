@@ -161,7 +161,7 @@ ses ressources et les tests. Aucun push ni nouvelle PR n’est effectué.
 Vérification développement : `CI=1 go test ./...`, `go vet ./...`,
 `python -m unittest discover -s tools/moe-test`. Pour contrôler le contrat avec
 le setup figé : définir `AJEAN_STRATA_SOURCE` vers son checkout avant ce dernier
-test. L’interface se régénère avec `go generate ./internal/ajean` ; la compilation
+test. L’interface se régénère avec `go generate ./internal/aidros` ; la compilation
 Windows utilise `cmd/ajean-memory-test`, sans changer les ressources de
 `cmd/aidros`. Les manifests et le code Python/PowerShell sont embarqués dans le
 binaire, ils ne doivent pas être oubliés dans une contribution.
