@@ -78,19 +78,41 @@ func TestEngineDetecteListeLesMoteursDuDossier(t *testing.T) {
 	}
 }
 
-// TestSameBinPathCI : le drapeau current se pose en comparant deux chemins. Windows
-// n'est pas sensible a la casse et normalise les separateurs ; une comparaison nue
-// rendrait current faux sur le moteur en service, selon la facon dont le chemin a ete
-// ecrit. Fonction pure : la meme mesure sur Linux, macOS et Windows.
+// TestSameBinPathCI : le drapeau current se pose en comparant deux chemins. La casse
+// ne doit jamais l'éteindre, sur aucun système : c'est ce que la fonction promet, et la
+// mesure est la même partout. La tolérance aux séparateurs mélangés est propre a
+// Windows, ou « \ » et « / » désignent la meme entrée ; l'écrire avec des antislashes
+// pour tous les systemes faisait rougir ce filet sous Linux, ou Clean ne les convertit
+// pas. Les chemins viennent donc de filepath, et la partie Windows est sous garde.
 func TestSameBinPathCI(t *testing.T) {
-	if !sameBinPathCI(`C:\Moteurs\ENGINE\b12257\llama-server.exe`, `c:/moteurs/engine/b12257/llama-server.EXE`) {
-		t.Errorf("le meme binaire, ecrit avec une autre casse et d'autres separateurs, n'est pas reconnu")
+	bin := filepath.Base(engineBinaryRels()[0])
+	moteur := filepath.Join(string(filepath.Separator), "Moteurs", "b12257", bin)
+
+	if !sameBinPathCI(moteur, strings.ToUpper(moteur)) {
+		t.Errorf("le meme binaire écrit en majuscules passe pour un autre moteur : %q", moteur)
 	}
-	if sameBinPathCI(`C:\Moteurs\b12257\llama-server.exe`, `C:\Moteurs\b12258\llama-server.exe`) {
-		t.Errorf("deux millésimes differents passes pour le meme moteur")
+	if !sameBinPathCI(moteur, strings.ToLower(moteur)) {
+		t.Errorf("le meme binaire écrit en minuscules passe pour un autre moteur : %q", moteur)
 	}
-	if sameBinPathCI("", `C:\Moteurs\b12257\llama-server.exe`) || sameBinPathCI(`C:\Moteurs\b12257\llama-server.exe`, "") {
-		t.Errorf("un chemin absent doit rester compare a rien : le drapeau current ne doit pas s'allumer")
+	if !sameBinPathCI(moteur, moteur) {
+		t.Errorf("un chemin compare a lui-meme doit etre le meme moteur : %q", moteur)
+	}
+
+	if autre := filepath.Join(string(filepath.Separator), "Moteurs", "b12258", bin); sameBinPathCI(moteur, autre) {
+		t.Errorf("deux millésimes différents passent pour le même moteur : %q et %q", moteur, autre)
+	}
+	if vide := filepath.Join(string(filepath.Separator), "Moteurs", bin); sameBinPathCI(moteur, vide) {
+		t.Errorf("deux chemins différents passent pour le même moteur : %q et %q", moteur, vide)
+	}
+
+	if sameBinPathCI("", moteur) || sameBinPathCI(moteur, "") {
+		t.Errorf("un chemin absent doit rester comparé a rien : le drapeau current ne doit pas s'allumer")
+	}
+
+	if filepath.Separator == '\\' {
+		if !sameBinPathCI(`C:\Moteurs\ENGINE\b12257\`+bin, `c:/moteurs/engine/b12257/`+bin) {
+			t.Errorf("le meme moteur Windows, écrit avec l'autre séparateur et une autre casse, n'est pas reconnu")
+		}
 	}
 }
 
