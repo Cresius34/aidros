@@ -207,6 +207,7 @@ func newWebMux() *http.ServeMux {
 	api("/api/models/download/status", handleModelDownloadStatus)
 	api("/api/models/download/cancel", handleModelDownloadCancel)
 	api("/api/models/download/pause", handleModelDownloadPause)
+	api("/api/backends", handleBackends)
 	api("/api/backends/devices", handleBackendDevices)     // GPU vus par CE moteur (noms/ordre propres au backend)
 	api("/api/moe", handleMoe)                             // moteur MoE : machine, catalogue figé, recommandation, modèles installés
 	api("/api/moe/install", handleMoeInstall)              // job : paquet fixe + installeur du moteur + preset

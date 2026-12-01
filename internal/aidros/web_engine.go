@@ -229,12 +229,15 @@ func engineCmdlineIsStale(cmdline, engineDir string) bool {
 // installée, variante imposée, restes d'anciennes versions, job éventuel.
 func handleEngine(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{
-		"version":   enginePin(),
-		"installed": false,
-		"forced":    engineForcedVariant(),
-		"legacy":    engineLegacyDirs(),
-		"job":       lcJobSnapshot(0, false),
-		"bin":       engineBin(),
+		"version":      enginePin(),
+		"installed":    false,
+		"forced":       engineForcedVariant(),
+		"legacy":       engineLegacyDirs(),
+		"job":          lcJobSnapshot(0, false),
+		"bin":          engineBin(),
+		"backends_dir": backendsDir(),
+		"prebuilt":     enginePrebuiltChoices(),
+		"compiled":     engineCompiledChoice(),
 	}
 	if e := engineInstalled(); e != nil {
 		out["installed"] = true
@@ -246,38 +249,97 @@ func handleEngine(w http.ResponseWriter, r *http.Request) {
 		out["dev_bin"] = p
 	}
 	out["variants"] = engineVariantChoices()
+	out["variants_detail"] = engineVariantsDetailed()
 	sendJSON(w, 200, out)
+}
+
+// handleBackends (GET) rend les llama-server présents sur ce poste, pour le
+// sélecteur « backend détecté » de l'éditeur de presets et pour la page mémoire
+// sémantique. La liste est nue (tableau, pas objet) : c'est ce que les deux
+// appelants parcourent. Un poste sans dossier backends rend un tableau vide, pas
+// une erreur : l'éditeur doit ouvrir le champ libre.
+func handleBackends(w http.ResponseWriter, r *http.Request) {
+	list := engineDetectedList()
+	if list == nil {
+		list = []engineDetected{}
+	}
+	sendJSON(w, 200, list)
+}
+
+// enginePrebuiltChoices : le moteur précompilé que Aidros installe lui-même, sous
+// backends/engine/<millésime>. Le dossier est rendu avec le binaire : l'éditeur
+// de presets appelle « Précompilé » tout binaire de cette famille, pas seulement
+// celui du millésime épinglé (un poste peut en garder deux après une montée).
+func enginePrebuiltChoices() map[string]any {
+	return map[string]any{
+		"bin": engineBin(),
+		"dir": engineRoot(),
+		"tag": enginePin(),
+	}
+}
+
+// engineCompiledChoice : le moteur construit sur ce poste, dans le dépôt
+// backends/llama.cpp. Le binaire se cherche aux dispositions que les générateurs
+// CMake produisent ; bin est vide quand il n'y a rien à proposer.
+func engineCompiledChoice() map[string]any {
+	return map[string]any{
+		"bin": llamaServerBin(defaultRepoDir()),
+		"dir": defaultRepoDir(),
+	}
+}
+
+// engineVariantsDetailed : les variantes de cette machine avec leur libellé.
+// L'éditeur de presets veut nommer ce qu'il propose (« Vulkan (Windows x64) ») ;
+// sans le libellé, sa liste est un jargon et le champ reste vide.
+func engineVariantsDetailed() []map[string]any {
+	out := []map[string]any{}
+	for _, v := range engineVariantsCached() {
+		out = append(out, map[string]any{"id": v.ID, "label": v.Label})
+	}
+	return out
 }
 
 // engineVariantChoices : les variantes qui existent pour cette machine, dans
 // l'ordre où AJEAN les essaie (sans doublon). L'interface ne propose d'en
-// imposer une que s'il y en a plusieurs. La détection du matériel lance
-// nvidia-smi : on la garde dix minutes, /api/engine est sondé souvent.
+// imposer une que s'il y en a plusieurs.
+func engineVariantChoices() []string {
+	out := []string{}
+	for _, v := range engineVariantsCached() {
+		out = append(out, v.ID)
+	}
+	return out
+}
+
 var (
-	engineChoicesMu sync.Mutex
-	engineChoices   []string
-	engineChoicesAt time.Time
+	engineVariantsMu    sync.Mutex
+	engineVariants      []engineVariant
+	engineVariantsAt    time.Time
+	engineVariantsKnown bool
 )
 
-func engineVariantChoices() []string {
-	engineChoicesMu.Lock()
-	defer engineChoicesMu.Unlock()
-	if engineChoices != nil && time.Since(engineChoicesAt) < 10*time.Minute {
-		return engineChoices
+// engineVariantsCached : les variantes de cette machine, une seule fois par dix
+// minutes. La détection du matériel lance nvidia-smi : on la garde, /api/engine
+// est sondé souvent, et ses deux consommateurs veulent les mêmes variantes au
+// sein d'une même réponse.
+func engineVariantsCached() []engineVariant {
+	engineVariantsMu.Lock()
+	defer engineVariantsMu.Unlock()
+	if engineVariantsKnown && time.Since(engineVariantsAt) < 10*time.Minute {
+		return engineVariants
 	}
-	out := []string{}
+	out := []engineVariant{}
 	if m, err := engineAssets(); err == nil {
 		if cands, err := engineCandidates(m.Assets, engineMachine(), ""); err == nil {
 			seen := map[string]bool{}
 			for _, c := range cands {
 				if !seen[c.ID] {
 					seen[c.ID] = true
-					out = append(out, c.ID)
+					out = append(out, c)
 				}
 			}
 		}
 	}
-	engineChoices, engineChoicesAt = out, time.Now()
+	engineVariants, engineVariantsAt, engineVariantsKnown = out, time.Now(), true
 	return out
 }
 
