@@ -8679,7 +8679,8 @@ function beWarnInstall(){
   if(side && !side.classList.contains('open') && typeof toggleSide === 'function') toggleSide();
   const det = document.getElementById('lc-details');
   if(det){ det.open = true; det.scrollIntoView({block:'center'}); }
-  if(typeof lcPick === 'function') lcPick(mode);
+  if(mode === 'opt') return;
+  if(typeof engRepair === 'function') engRepair();
 }
 async function populateBackend(){
   let lc = {}; try{ lc = await jget('/api/engine'); }catch(_){}

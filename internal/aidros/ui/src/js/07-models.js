@@ -478,8 +478,10 @@ function hideBackendWarn(){
   const warn = document.getElementById('be-warn'); if(warn) warn.style.display = 'none';
 }
 // Bouton « Installer le moteur » de l'encart : ferme l'éditeur, ouvre la section
-// Moteur du panneau et lance l'installation guidée (lcPick demande confirmation puis
-// suit la progression). L'utilisateur reviendra choisir le moteur une fois installé.
+// Moteur du panneau, et y lance l'installation du moteur livré (engRepair demande
+// confirmation, lcStartPolling suit la progression). En mode « compilé », seul le
+// panneau s'ouvre : le téléchargement du précompilé ne remplit pas cette case.
+// L'utilisateur revient choisir le moteur une fois installé.
 function beWarnInstall(){
   const warn = document.getElementById('be-warn');
   const mode = (warn && warn.dataset.mode) || 'fast';
@@ -489,7 +491,8 @@ function beWarnInstall(){
   if(side && !side.classList.contains('open') && typeof toggleSide === 'function') toggleSide();
   const det = document.getElementById('lc-details');
   if(det){ det.open = true; det.scrollIntoView({block:'center'}); }
-  if(typeof lcPick === 'function') lcPick(mode);
+  if(mode === 'opt') return;
+  if(typeof engRepair === 'function') engRepair();
 }
 async function populateBackend(){
   // Chemins des deux moteurs gérés + liste des backends détectés (dossier ajean).
