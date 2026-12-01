@@ -2,8 +2,10 @@
 
 Un cran de **fonction** après `1.2.0`, sur l'ordre de l'humain : « **1.3.0** ». La campagne
 qui l'justifie n'a pas ajouté une feature, elle a changé **le nom que la machine emploie
-pour elle-même**, du chemin du module Go jusqu'aux clés du navigateur : **34 commits**,
-**215 fichiers touchés**, +10 181 / −4 216.
+pour elle-même**, du chemin du module Go jusqu'aux clés du navigateur : **41 commits**,
+**232 fichiers touchés**, +10 932 / −4 602. Comptes **relus sur `aidros/main` au moment de
+publier** : la première mouture de ces notes disait 34 commits, 215 fichiers, +10 181 / −4 216,
+prises sept commits plus bas. Un chiffre de changelog se re-mesure, il ne se recopie pas.
 
 ## Les gains, chiffrés
 
@@ -96,6 +98,27 @@ garde-fou du préambule **PASS** (budget 12 500 caractères, posé le 21/11).
 de renommer, elle **écrit les gardes qui l'empêchent de régresser** : paires de noms, classes
 de style, routes du mode, outils, poseur, temporaires, marqueurs du moteur, slug de la marque.
 
+## Ce qui est monté après la construction du binaire
+
+Quatre commits sont arrivés **après** le binaire posé, et la release les publie :
+
+- **la configuration du moteur dans un preset** : `/api/backends` avait disparu de la table de
+  routage, et `/api/engine` ne rendait pas les clés que l'éditeur lit. L'éditeur de preset
+  restait **vide**, sans un mot. `817d885` : la route revient, `/api/engine` s'élargit (la
+  version du moteur, ses chemins, ses choix), **deux avertissements** quand un chemin est mort
+  ou quand la voie est binaire **sans llama-server à côté** — le « je ne vois rien » devient
+  nommable. Son filet, `engine_detected_test.go` (288 lignes), **lit le JS de l'interface par
+  son nom** et vérifie que chaque clé que le JS envoie est bien lue côté Go : 22 assertions.
+- **les deux README et les deux captures d'écran** passent au nom du produit (`2662ad8`).
+- **un de mes filets était écrit pour Windows** : la CI ubuntu l'a refusé, il teste les deux
+  sens maintenant (`cc2774b`).
+
+⚠ **Le binaire reproduit ci-dessus n'est PAS l'asset publié.** La release du CI bâtit
+`./cmd/aidros` (l'entrée officielle) ; le binaire de ce poste est bâti sur `cmd/ajean-memory-test`
+(la cible portable). **Même millésime, même taille, SHA différents** — mesuré le 23/11 sur
+`1.2.0`. Et le `96c1317` cité plus haut est le commit de **cette** construction : les actifs de
+cette release sont bâtis sur le commit étiqueté, sept commits plus haut.
+
 ## Ce qui n'est pas là, dit franchement
 
 - **`aidros update` n'apporte rien sur ce poste** : `parallel_profile.go:282-284`
@@ -133,9 +156,12 @@ processus dessus.
 `data\moe\strata-0.1.67-hip\python\python.exe`. La campagne de nom **ne touche aucun moteur**,
 c'est vérifié sur le poste qui tourne, pas seulement dans le code.
 
-**L'étiquette `v1.3.0` n'est pas posée** — relue locale et `ls-remote`. La leçon du 29/10 veut
-l'étiquette sur une **livraison posable** : elle se posera sur le commit de livraison, quand la
-pose sera décidée.
+**L'étiquette `v1.3.0` est posée sur le commit de ces notes**, et c'est ce commit que le CI
+publie. La leçon du 29/10 veut l'étiquette sur une **livraison posable** : elle a été posée ici,
+après relecture de `git ls-remote --tags` (libre des deux côtés) et après que les filets ont
+parlé. ⚠ **Le SHA publié se date, il ne se poursuit pas** : Go incruste
+`git.build.vcs.revision` dans le binaire, donc **déplacer l'étiquette après coup change les
+actifs de la release** (mesuré le 24/11 : 141 octets d'écart entre deux builds du même code).
 
 **`BUILD.json` porte la fiche de cette livraison** (version, commit, cible, taille, SHA,
 épinglages, ce que les filets ont trouvé, ce que la séance a coûté). Le `BUILD.json` **du
