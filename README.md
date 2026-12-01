@@ -127,7 +127,7 @@ Pick a mode from the button on the left of the input bar.
 | Mode | For | What the AI has |
 |---|---|---|
 | **Project** | real work that spans several conversations | memory, trackers, web, browser, MCP, tasks |
-| **Jean** | a personal assistant that knows you | its own memory, reminders, a single ongoing conversation |
+| **Aidros** | a personal assistant that knows you | its own memory, reminders, a single ongoing conversation |
 
 A conversation keeps the mode it started in. Tools rely on **agent mode**, which
 is on by default; `aidros agent off` turns it off (the model then answers without
@@ -147,11 +147,16 @@ A project is a folder, a body of memory, a workspace and a set of trackers.
 Switching project switches all of it at once. The AI works in a disposable
 workspace and never touches your files by accident.
 
-### Jean, personal assistant
+### The Aidros mode, personal assistant
 
-Jean is a mode, not a separate program: the same interface, the same engine, and
-a memory that is about you rather than about a task. It keeps reminders, and it
-can be given rules that survive every conversation.
+The personal-assistant mode carries the product's own name. It is a mode, not a
+separate program: the same interface, the same engine, and a memory that is about
+you rather than about a task. It keeps reminders, and it can be given rules that
+survive every conversation.
+
+Its former name was the name of the product before the split. A conversation that
+started under that name is still read, and keeps working: the old spelling is
+tolerated wherever it is found in stored data, never rewritten away.
 
 ### History
 

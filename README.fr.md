@@ -129,7 +129,7 @@ Choisissez le mode sur le bouton à gauche de la barre de saisie.
 | Mode | Pour | Ce que l'IA a à portée de main |
 |---|---|---|
 | **Projet** | du travail qui s'étale sur plusieurs conversations | mémoire, traceurs, web, navigateur, MCP, tâches |
-| **Jean** | un assistant personnel qui vous connaît | sa propre mémoire, des rappels, une seule conversation en cours |
+| **Aidros** | un assistant personnel qui vous connaît | sa propre mémoire, des rappels, une seule conversation en cours |
 
 Une conversation garde le mode dans lequel elle a commencé. Les outils dépendent
 du **mode agent**, activé par défaut ; `aidros agent off` le coupe (le modèle
@@ -150,11 +150,17 @@ Un projet, c'est un dossier, une mémoire, un espace de travail et un jeu de
 traceurs. Changer de projet bascule tout cela d'un coup. L'IA travaille dans un
 espace de travail jetable et ne touche pas vos fichiers par accident.
 
-### Jean, assistant personnel
+### Le mode Aidros, assistant personnel
 
-Jean est un mode, pas un logiciel à part : la même interface, le même moteur, et
-une mémoire qui parle de vous plutôt que d'une tâche. Il garde des rappels, et on
-peut lui donner des règles qui survivent à chaque conversation.
+Le mode « assistant personnel » porte le nom du produit. C'est un mode, pas un
+logiciel à part : la même interface, le même moteur, et une mémoire qui parle de
+vous plutôt que d'une tâche. Il garde des rappels, et on peut lui donner des règles
+qui survivent à chaque conversation.
+
+Son nom d'hier était celui du produit avant la séparation. Une conversation
+commencée sous ce nom est toujours relue et continue de fonctionner : l'ancienne
+orthographe est tolérée là où elle est trouvée dans les données enregistrées, elle
+n'est jamais effacée.
 
 ### L'historique
 
