@@ -58,11 +58,12 @@ func strataDeviceTool(bin string) string {
 var strataArchNames = map[string]string{
 	"gfx900": "Radeon Instinct MI25", "gfx906": "Radeon Instinct MI50", "gfx908": "Radeon Instinct MI60",
 	"gfx90a": "Radeon Instinct MI100", "gfx940": "Instinct MI300", "gfx941": "Instinct MI300",
-	"gfx942": "Instinct MI300", "gfx1030": "Radeon RX 7000", "gfx1031": "Radeon RX 7000",
-	"gfx1032": "Radeon RX 7000", "gfx1034": "Radeon RX 7000", "gfx1035": "Radeon RX 7000",
+	"gfx942": "Instinct MI300", "gfx1030": "Radeon RX 6800 / 6900", "gfx1031": "Radeon RX 6700 XT",
+	"gfx1032": "Radeon RX 6000", "gfx1033": "Radeon Graphics (RDNA2)", "gfx1034": "Radeon RX 6000",
+	"gfx1035": "Radeon Graphics (RDNA2)", "gfx1036": "Radeon Graphics (RDNA2)",
 	"gfx1100": "Radeon RX 7900", "gfx1101": "Radeon RX 7800", "gfx1102": "Radeon RX 7600",
-	"gfx1103": "Radeon RX 7000", "gfx1150": "Radeon RX 9000", "gfx1151": "Radeon RX 9000",
-	"gfx1152": "Radeon RX 9000", "gfx1200": "Radeon RX 9000", "gfx1201": "Radeon RX 9000",
+	"gfx1103": "Radeon Graphics (RDNA3)", "gfx1150": "Radeon 890M", "gfx1151": "Radeon 8060S",
+	"gfx1152": "Radeon 860M", "gfx1200": "Radeon RX 9060", "gfx1201": "Radeon RX 9000",
 }
 
 var (
