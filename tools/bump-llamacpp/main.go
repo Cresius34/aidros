@@ -57,7 +57,7 @@ func wanted(name string) bool {
 		return false
 	}
 	for _, frag := range []string{
-		"-bin-win-cuda-", "-bin-win-vulkan-x64", "-bin-win-cpu-",
+		"-bin-win-cuda-", "-bin-win-vulkan-x64", "-bin-win-cpu-", "-bin-win-rocm-",
 		"-bin-macos-",
 		"-bin-ubuntu-cuda-", "-bin-ubuntu-rocm-", "-bin-ubuntu-vulkan-",
 		"-bin-ubuntu-x64.", "-bin-ubuntu-arm64.",

@@ -6,6 +6,7 @@ package aidros
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -96,6 +97,7 @@ func detectEngineHW() engineHW {
 	}
 	switch hw.OS {
 	case "windows":
+		hw.ROCm = rocmWindowsInstalle()
 		// Vulkan est fourni par les pilotes AMD, Intel et NVIDIA : on le tente
 		// toujours, la sonde écarte la variante si aucune carte ne répond.
 		hw.Vulkan = true
@@ -104,4 +106,33 @@ func detectEngineHW() engineHW {
 		hw.Vulkan = hw.Nvidia || hasTool("vulkaninfo") || hasVulkanLib()
 	}
 	return hw
+}
+
+func rocmWindowsInstalle() bool {
+	return rocmWindowsVu(hasTool("hipcc"), rocmWindowsRacines())
+}
+
+func rocmWindowsVu(toolTrouve bool, racines []string) bool {
+	return toolTrouve || len(racines) > 0
+}
+
+func rocmWindowsRacines() []string {
+	var out []string
+	for _, base := range []string{`C:\Program Files\AMD\ROCm`, `C:\Program Files\ROCm`} {
+		if !isDir(base) {
+			continue
+		}
+		entries, err := os.ReadDir(base)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() {
+				if p := filepath.Join(base, e.Name(), "bin"); isDir(p) {
+					out = append(out, p)
+				}
+			}
+		}
+	}
+	return out
 }

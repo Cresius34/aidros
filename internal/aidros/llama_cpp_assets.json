@@ -107,6 +107,11 @@
       "sha256": "63922b8b4f380a16e6d7e21a22f3e70a8a3a923a353f6a325cc5aa25d7c29cdd"
     },
     {
+      "name": "llama-b12257-bin-win-rocm-10.0-x64.zip",
+      "size": 267644782,
+      "sha256": "1a79eaf8fa7ab071414a4f02809cca14a8915bfaa9d519186d7def38dd9d6d69"
+    },
+    {
       "name": "llama-b12257-bin-win-vulkan-x64.zip",
       "size": 38002784,
       "sha256": "7c9f49b514a7f8bf97327076766d2ce316a346af744a43a969b89c0977fd5b51"

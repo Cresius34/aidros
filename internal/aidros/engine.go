@@ -225,7 +225,7 @@ var reCudaAssetVer = regexp.MustCompile(`cuda-([0-9]+\.[0-9]+)`)
 // engineCandidates renvoie les variantes à essayer, de la plus rapide à la plus
 // sûre. Fonction pure : tout ce qui dépend de la machine est dans hw.
 //
-//	Windows x64 : CUDA (carte NVIDIA) → Vulkan → CPU
+//	Windows x64 : CUDA (carte NVIDIA) → ROCm (si installé) → Vulkan → CPU
 //	Windows arm : CPU
 //	macOS       : Metal
 //	Linux       : ROCm (si installé) → CUDA (carte NVIDIA) → Vulkan → CPU
@@ -310,6 +310,9 @@ func engineCandidates(assets []engineAsset, hw engineHW, forced string) ([]engin
 		}
 		if hw.Nvidia {
 			addCuda("win", "x64", ".zip", "Windows x64")
+		}
+		if hw.ROCm {
+			add("rocm", "ROCm (Windows x64)", find("bin-win-rocm-", "-x64.zip"))
 		}
 		if hw.Vulkan {
 			add("vulkan", "Vulkan (Windows x64)", find("bin-win-vulkan-x64"))

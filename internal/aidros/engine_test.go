@@ -48,7 +48,9 @@ func TestEngineManifestCouvreChaqueMachine(t *testing.T) {
 	}{
 		{"windows nvidia", engineHW{OS: "windows", Arch: "amd64", Nvidia: true, DriverCuda: 99, Vulkan: true}, "cuda,"},
 		{"windows amd/intel", engineHW{OS: "windows", Arch: "amd64", Vulkan: true}, "vulkan,cpu"},
+		{"windows rocm", engineHW{OS: "windows", Arch: "amd64", ROCm: true, Vulkan: true}, "rocm,vulkan,cpu"},
 		{"windows arm", engineHW{OS: "windows", Arch: "arm64", Vulkan: true}, "cpu"},
+		{"windows arm rocm", engineHW{OS: "windows", Arch: "arm64", ROCm: true, Vulkan: true}, "cpu"},
 		{"mac arm", engineHW{OS: "darwin", Arch: "arm64"}, "metal"},
 		{"mac intel", engineHW{OS: "darwin", Arch: "amd64"}, "metal"},
 		{"linux nvidia", engineHW{OS: "linux", Arch: "amd64", Nvidia: true, DriverCuda: 99, Vulkan: true}, "cuda,"},
