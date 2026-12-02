@@ -1,189 +1,240 @@
-# Aidros `1.3.0` — le nom du produit entre partout, celui d'hier reste lu
+# Aidros `1.3.1` — le bouton d'installation du moteur refonctionne
 
-Un cran de **fonction** après `1.2.0`, sur l'ordre de l'humain : « **1.3.0** ». La campagne
-qui l'justifie n'a pas ajouté une feature, elle a changé **le nom que la machine emploie
-pour elle-même**, du chemin du module Go jusqu'aux clés du navigateur : **41 commits**,
-**232 fichiers touchés**, +10 932 / −4 602. Comptes **relus sur `aidros/main` au moment de
-publier** : la première mouture de ces notes disait 34 commits, 215 fichiers, +10 181 / −4 216,
-prises sept commits plus bas. Un chiffre de changelog se re-mesure, il ne se recopie pas.
+## Vue d'ensemble
 
-## Les gains, chiffrés
+Cran de **correction** après `1.3.0` : **4 correctifs**, aucun changement de moteur, de modèle ni de
+prompt. **5 commits, 16 fichiers, +271 / −21**, comptes relus sur `v1.3.0..HEAD` au moment de publier.
+
+Deux symptômes signalés disparaissent : **le bouton « Installer le moteur » de l'encart ne faisait
+rien** (signalé « Précompilé n'affiche plus rien » sur Linux), et **les puces AMD étaient nommées
+sous la génération d'après** — une RX 6900 XT (`gfx1030`, RDNA2) s'affichait « Radeon RX 7000 ».
+Le troisième symptôme est interne : **le CI `macos` rougissait** sur une course, il est vert.
 
 | | avant | après |
 |---|---|---|
-| chemin du module Go | `github.com/Cresius34/ajean` | `github.com/cresius34/aidros` |
-| dossiers du paquet | `internal/ajean` | `internal/aidros` |
-| fichiers du mode, renommés | `jean_*.go`, `20-jean-avatar.js`… | `aidros_*.go`, `20-aidros-avatar.js`… — **41 fichiers renommés**, dont 4 JS |
-| clés d'i18n de la marque | `jean.*`, `chat.mode_jean` | **154 clés** montées, **0** restée sous `jean.` |
-| clés du navigateur | `ajean-*` | **14 clés, 10 sous le nom neuf, 0 sous le nom d'avant** |
-| variable d'environnement | `AJEAN_HOME` | `AIDROS_HOME`, et **l'ancienne est lue** |
-| fichier de l'interface | `internal/aidros/ui/index.html` | régénéré, **1 094 293 octets**, `go generate` muet, `git status` muet |
-| identité Windows du binaire | `1.2.0` | **`1.3.0` ×2** dans la ressource, `1.2.0` ×0 |
-| moteur, encodeur, llama.cpp | 0.1.67 / EG2 / b12257 | **inchangés**, relus identiques sur `aidros/main` et `HEAD` |
+| bouton « Installer le moteur » | **ne faisait rien** | lance l'installation, suit la progression |
+| `gfx1030` (RX 6800 → 6900 XT) | « Radeon RX 7000 » | « **Radeon RX 6800 / 6900** » |
+| CI `macos` | **rouge**, `directory not empty` | **vert** (run #36, `success`) |
+| taille du binaire de ce poste | 18 018 304 o | 18 031 104 o (**+12 800 o**, +0,07 %) |
+| identité Windows du binaire | `1.3.0` ×2 | `1.3.1` ×2, `1.3.0` ×0 |
+| moteur, modèle, encodeur épingle | — | **inchangés**, relus aux deux bouts |
 
-## 1. Le nom neuf sert, le nom d'hier est lu — et c'est le nom d'hier qui est la donnée
+## Nouveautés
 
-Une campagne de nom a un piège qui ne se voit pas dans le diff : **la donnée de l'humain
-porte l'ancien nom**. Trois ans de messages, un mode, des clés de stockage, des journaux.
-Cette version ne déplace pas cette donnée pour la jeter, elle **la lit sous les deux noms**
-et écrit sous le neuf.
+- **Un garde contre les appels orphelins de l'interface** (`ui_appels_orphelins_test.go`) : le dépôt
+  contenait des gardes `typeof X === 'function'` qui avalaient en silence la suppression de la
+  fonction appelée. Le test recense les gardes **suivis d'un appel** au même nom et échoue si l'un
+  n'est plus défini ; sur le dépôt il trouve **24 noms gardés et un seul orphelin** — celui-ci.
+  Il **se condamne lui-même** : s'il compte moins de dix appels à surveiller, il rend fatal, parce
+  qu'un motif qui ne mord plus rend un vert qui ne garde rien.
+- **Un garde sur les noms de puces** (`web_devices_noms_puces_test.go`) : chaque entrée de la table
+  est relue **contre l'architecture qu'elle nomme**, RDNA2 et RDNA3 tenues séparées. Une entrée qui
+  range une RDNA2 sous un nom de RDNA3 fait rougir le test.
+- **Un interrupteur de test pour le job d'installation du moteur** (`engineAutoInstallOff`, défaut
+  `false`) : il permet à un test d'annuler le job et d'attendre sa fin au lieu de le laisser écrire
+  après la fin du test.
 
-**La tolérance est mesurée, pas déclarée** : **221 fichiers** de `internal/aidros` citent
-encore `ajean`, **1 114 occurrences**. Ce ne sont pas des oublis, ce sont **les deux bouts
-du contrat** — là où un nom d'avant entre, il est admis. Un renommage qui aurait rendu ces
-1 114 occurrences muettes aurait rendu l'application **amnésique sur son propre passé**.
+## Corrections
 
-**La clé bbolt du mode a son filet, et il a mordu.** Poser la paire de valeurs dans les
-trois portes de lecture (l'archive, la méta d'index, la clé `last_chat_mode`) ne se prouvait
-pas : mon premier test posait `conv.Mode = aidrosModeVal`, or `prewarmTarget` **ne lit la clé
-que si `Mode` est vide** (`llm_prewarm.go:187`) — la clé n'était jamais lue, et la casse
-ressortait **VERTE**. Réparé par l'état réel : `conv.Mode = ""`, la conversation du mode
-ouverte, seule la base parle. **Trois gardes muettes sur dix au premier banc** ; au second,
-**11 gardes sur 11 rougissent**, chacune avec son motif relu, rétablissement vérifié au
-SHA-256.
+- **Le bouton « Installer le moteur » ne faisait rien.** Une régression de ma part, lue dans
+  l'historique : `4ecd150` (14/11, « fix(fusion 0.20.1) ») a supprimé la fonction `lcPick` — sa
+  définition et ses trois cartes `onclick` — **en laissant survivre l'appel**
+  `if(typeof lcPick === 'function') lcPick(mode);`. L'encart s'affichait, son bouton unique
+  n'appelait plus rien. Le bouton appelle maintenant `engRepair()`, **le nom que cette même fusion
+  avait donné à la fonction** ; la voie serveur est identique : `POST /api/engine/repair` →
+  `startLcJob("repair", lcRunEngine)` → `lcStartPolling`, avec confirmation demandée.
+- **La table des noms de puces AMD mentait sur la génération** (`web_devices.go`). **Douze entrées
+  touchées : dix renommées, deux ajoutées.**
 
-**Les clés du navigateur se migrent, et le nom neuf n'écrase pas l'ancien.** Les 14 clés
-`localStorage` sont écrites sous le nom du produit ; celles d'hier sont lues puis reprises.
-Le nom neuf **peut être l'ancien d'à côté** : deux collisions trouvées par mon compte, pas
-par ma lecture — ici **`point` = i18n, `tiret` = navigateur**. Un espace de noms se lit avant
-d'y écrire.
+  | puce | avant | après |
+  |---|---|---|
+  | `gfx1030` | Radeon RX 7000 | **Radeon RX 6800 / 6900** |
+  | `gfx1031` | Radeon RX 7000 | **Radeon RX 6700 XT** |
+  | `gfx1032` / `gfx1034` | Radeon RX 7000 | **Radeon RX 6000** |
+  | `gfx1035` | Radeon RX 7000 | **Radeon Graphics (RDNA2)** |
+  | `gfx1033` / `gfx1036` | *absentes de la table* | **Radeon Graphics (RDNA2)** |
+  | `gfx1103` | Radeon RX 7000 | **Radeon Graphics (RDNA3)** |
+  | `gfx1150` / `gfx1151` / `gfx1152` | Radeon RX 9000 | **Radeon 890M / 8060S / 860M** |
+  | `gfx1200` | Radeon RX 9000 | **Radeon RX 9060** |
 
-## 2. Ce qui a été renommé, et ce qui a été gardé exprès
+  `gfx1201` garde « Radeon RX 9000 » (R9700 : c'est le nom de la famille).
+- **Le CI `macos` rougissait d'une course, pas d'une assertion.**
+  `TestParallelProfileBlocksProductionControls` échouait sur `TempDir RemoveAll cleanup: directory
+  not empty` : aucune vérification ne tombait, c'est le ménage du dossier temporaire qui échouait
+  pendant qu'une goroutine y écrivait. Le job lancé en tâche de fond par `engineAutoInstall` vivait
+  **4 s après** la fin du test (entête relue `phase=téléchargement de llama-b12257-… (38 Mo)`), et
+  `withDB` recrée le dossier mère à chaque écriture (`store.go:99`), ce qui le ressuscitait sous la
+  suppression. Les tests annulent désormais le job et attendent sa fin.
+- **Le commentaire de développement sort du code de production** (`beWarnInstall`) : 5 lignes retirées.
 
-**Renommé** : le chemin du module, `internal/ajean` → `internal/aidros`, **348 identifiants**
-sur 112 fichiers, **103 identifiants du mode**, les quatre classes de style, les routes du mode
-(les deux bouts), le contrat du poseur (wrapper, manifeste, réglages), les six marqueurs d'état
-du moteur, `AJEAN_WORKSPACE` → `AIDROS_WORKSPACE`, le pseudo-projet des tâches (`_jean` →
-`_aidros`, l'ancien reste admis), le pont des apps (`window.aidros`, `window.ajean` rendu
-identique), le jeton `${AJEAN_HOME}` gravé dans les JSON du moteur, les fichiers temporaires.
+## Évolutions techniques
 
-**Gardé, nommément** : `AJEAN_HOME` **reste lu** (une machine d'hier doit démarrer) ; le nom
-d'hier reste **le nom de l'amont** quand on parle de lui — l'amont s'appelle Ajean, et le
-renommer chez nous ferait mentir la phrase qui explique d'où on vient.
+Rien d'architecture. Trois ajouts de **surveillance**, tous dans les tests :
 
-**Le poseur du moteur admet les deux noms de ses six marqueurs.** Sans ça, un moteur posé par
-une machine d'hier **ne se reconnaît plus** : le poseur ne lirait plus ce qu'il a écrit.
+- `ui_appels_orphelins_test.go` (78 lignes) — nom **neuf**, ses deux tests.
+- `web_devices_noms_puces_test.go` (69 lignes) — nom **neuf**, ses deux tests.
+- `job_moteur_course_test.go` (81 lignes) — nom **neuf**, ses deux tests ; le second refuse que
+  l'interrupteur devienne du code mort (si `engineAutoInstallOff` disparaît du code vivant, lui seul
+  rougit).
 
-## Preuves
+L'interface générée (`ui/index.html`) est **reproduite par `go generate`**, pas éditée à la main :
+**1 094 324 o**, et le diff du généré relu hun par hun ne contient que les lignes de la tranche.
 
-**Le binaire se reproduit à l'identique.** Rebâti depuis `HEAD` propre (`96c1317`), cible
-portable `cmd/ajean-memory-test` : **18 018 304 octets**, SHA-256 `9F7857856B73…`, **0 octet
-différent** sur les 18 018 304 contre l'exécutable posé. `FileVersion` et `ProductVersion`
-**1.3.0**, `ProductName` `Aidros`, relus dans le fichier. Les quatre `.syso` régénérés au
-**chemin complet** de `goversioninfo` — il n'est **pas au `PATH`**, et `go generate ./...`
-**saute ce maillon sans se plaindre**.
+## Compatibilité matérielle
 
-**Le filet m'a repris, et il avait raison.** J'avais monté la ressource Windows **sans monter
-la constante `Version`**. Six assertions, trois plus trois : `TestVersionInfoWindowsSuitLaVersion`
-→ « FixedFileInfo.FileVersion = 1.3.0, attendu 1.2.0 ». **Le filet a parlé avant moi.** Le
-garde du 24/11 (`TestPublicationNeSeProposePasEnBoucle`) **n'a pas bougé** : ses cas sont
-**en dur**, la leçon du 24/11 tient sur un montage suivant.
+**Aucune voie d'installation n'a changé.** Ce que cette version corrige est **l'affichage des noms**,
+et c'est à savoir, parce que le contraire aurait été conclu : **le poseur (`moe_portable_install.ps1`,
+lignes 53-54) envoie `hip-rdna2` à `gfx1030` et `gfx1031` depuis avant cette version.** C'est
+l'étiquette lue dans l'interface qui mentait, pas le profil retenu. Une RX 6900 XT installait donc
+déjà le bon paquet ; elle le voyait juste sous un mauvais nom.
 
-**Fins de ligne préservées** — le piège du 24/11 (retoucher `versioninfo.json` et réécrire le
-fichier entier en CRLF) n'a pas mordu : mixte 10 CRLF / 27 LF relu à l'identique, CRLF pur
-38/38, tailles **872 o** et **952 o** au bit près.
+**Le trou qui reste, nommé et non corrigé** : la ligne `default` du poseur (ligne 55) envoie
+`hip-rdna3` à **toute puce AMD absente de sa table `DEV_`** (lignes 42-44). Une puce AMD récente ou
+peu courante reçoit donc le profil RDNA3 **sans que l'absence de correspondance soit signalée**.
+C'est la table qui est incomplète, pas la logique.
 
-⚠ **Le « trailing whitespace » de `git diff --check` sur les `versioninfo.json` n'est pas de
-cette tranche** : ce sont les **CR des lignes CRLF**, sur le même ensemble de lignes qu'à
-`HEAD`, écart **0 octet**. `git log --check` sur les commits d'avant du même fichier grogne
-pareil — **10 fois** sur `1.2.0`, **6 fois** sur `1.1.4`, **2 fois** sur `1.1.3`. Écrit dans
-le message de commit pour que le prochain qui le voit ne le re-cherche pas.
+Les circuits graphiques intégrés et les APU gagnent des noms exacts (`gfx1150` Radeon 890M,
+`gfx1151` Radeon 8060S, `gfx1152` Radeon 860M, `gfx1103` Radeon Graphics RDNA3) : ils étaient tous
+rangés sous « Radeon RX 9000 », une famille de cartes dédiées.
 
-**Filets de la chaîne, joués sur l'arbre de cette campagne** : `gofmt -l` muet · `go vet ./...`
-muet · `go build ./...` muet · **suite complète ok en 148,267 s, 0 FAIL** · le générateur
-d'UI rejoué depuis `internal/aidros` (1 094 293 o, `git status` muet = déjà à jour) · le
-garde-fou du préambule **PASS** (budget 12 500 caractères, posé le 21/11).
+## Compatibilité logicielle
 
-**26 fichiers de test ajoutés, dont 23 fichiers `_test.go`** — la campagne ne se contente pas
-de renommer, elle **écrit les gardes qui l'empêchent de régresser** : paires de noms, classes
-de style, routes du mode, outils, poseur, temporaires, marqueurs du moteur, slug de la marque.
+**Rien n'a bougé, relu aux deux bouts** (`v1.3.0` et `HEAD`) : `strataVersion` **0.1.67**,
+`strataControlVersion` **0.1.67**, `strataSourceVersion` **0.2.21**, `moeVersion` **1.1**, llama.cpp
+**b12257**. Encodeur d'embeddings **EmbeddingGemma-2 (GGUF Q8_0, servi par llama.cpp)**. La version
+de moteur est **par machine**, et **avertit au lieu de refuser**.
 
-## Ce qui est monté après la construction du binaire
+`Version` passe de `1.3.0` à `1.3.1` (`run.go:40`) ; les six gardes du millésime sont passées au vert
+**avant** la construction du binaire.
 
-Quatre commits sont arrivés **après** le binaire posé, et la release les publie :
+## Installer le moteur après cette version
 
-- **la configuration du moteur dans un preset** : `/api/backends` avait disparu de la table de
-  routage, et `/api/engine` ne rendait pas les clés que l'éditeur lit. L'éditeur de preset
-  restait **vide**, sans un mot. `817d885` : la route revient, `/api/engine` s'élargit (la
-  version du moteur, ses chemins, ses choix), **deux avertissements** quand un chemin est mort
-  ou quand la voie est binaire **sans llama-server à côté** — le « je ne vois rien » devient
-  nommable. Son filet, `engine_detected_test.go` (288 lignes), **lit le JS de l'interface par
-  son nom** et vérifie que chaque clé que le JS envoie est bien lue côté Go : 22 assertions.
-- **les deux README et les deux captures d'écran** passent au nom du produit (`2662ad8`).
-- **un de mes filets était écrit pour Windows** : la CI ubuntu l'a refusé, il teste les deux
-  sens maintenant (`cc2774b`).
+1. **Bouton « Installer le moteur »**, ou section **Moteur → « installer maintenant »**, ou
+   `POST /api/engine/repair`. La voie est **choisie selon la carte** : CUDA si Nvidia, **Vulkan si
+   Vulkan**, ROCm sous Linux, CPU sinon (`engine.go:311-338`).
+2. **Puis écrire `MODEL=`** dans le preset. Le garde du modèle parle **avant** la vérification du
+   moteur (`backend_serve.go:252-254` contre `:286`) : « MODEL non défini — lance « aidros edit » ».
+   Un test (`TestServeStillNeedsModelForLocalPreset`) interdit d'inverser cet ordre.
 
-⚠ **Le binaire reproduit ci-dessus n'est PAS l'asset publié.** La release du CI bâtit
-`./cmd/aidros` (l'entrée officielle) ; le binaire de ce poste est bâti sur `cmd/ajean-memory-test`
-(la cible portable). **Même millésime, même taille, SHA différents** — mesuré le 23/11 sur
-`1.2.0`. Et le `96c1317` cité plus haut est le commit de **cette** construction : les actifs de
-cette release sont bâtis sur le commit étiqueté, sept commits plus haut.
+## Validation
+
+Ce qui a été **exécuté** sur la tête publiée, et ce qui ne l'a pas été :
+
+- `gofmt -l` sur les huit fichiers touchés : **muet**.
+- `go vet` : **muet sous Windows** et **muet en `GOOS=linux`**. `go build` sous linux : **muet**.
+- `node --check` sur le JavaScript touché (`07-models.js`) : **code 0**.
+- **Les filets de la tranche, joués en verbeux** : `TestChaqueFonctionGardéeParTypofEstDéfinie`,
+  `TestLeGardeDuBoutonInstallerLeMoteurParle`, `TestStrataArchNamesSontDesNomsSources`,
+  `TestParseStrataDevicesNommeLaPuceRDNA2`, `TestParseStrataDevices` (et ses variantes Multi/Vide),
+  `TestStrataDeviceTool`, `TestStrataDeviceToolIgnoresLlama`, `TestDevicesRouteOnMux`,
+  `TestAucunJobMoteurNeSurvitAuMux`, `TestInterrupteurMoteurAutoNestPasDuCodeMort`,
+  `TestParallelProfileBlocksProductionControls`, `TestServeStillNeedsModelForLocalPreset` :
+  **12 PASS**, `ok … 4,755 s`. La liste des `=== RUN ===` a été relue avant de conclure.
+- `TestStrataDeviceToolRealEngine` : **SKIP** (il demande le moteur MoE installé, qu'il ne trouve
+  pas dans ce contexte de test) — compté comme sauté, **pas comme réussi**.
+- **Contre-épreuves, dans les deux sens** : `lcPick` rétabli → les deux filets de la chaîne
+  rougissent ; `engRepair` retiré → **un seul** filet parle (le recensement ne doit pas le
+  connaître). Le test du poseur de commutateur rougit quand l'interrupteur est retiré du code
+  vivant. Rétablissement vérifié **au SHA-256** du fichier.
+- **L'arbre était propre** (`git status --porcelain` sur `internal` et `cmd` : rien) au moment du build.
+- **CI GitHub** : run **#36 = `success`** sur les quatre emplois (`test`, `macos`, `staticcheck`,
+  `cross-compile`). ⚠ **Il a porté sur `e4cbb1d`**, l'ancien SHA de la tranche macOS : la réécriture
+  des messages de commit a changé les SHA **sans changer les fichiers** (`git diff` entre l'avant et
+  l'après : **vide**), et la suite a été **rejouée localement sur la tête publiée**.
+- **Le binaire de cette version** : bâti depuis la tête propre, cible `cmd/ajean-memory-test`,
+  **18 031 104 o**, `FileVer` et `ProdVer` **1.3.1** (ressource Windows relue **dans le fichier**,
+  `1.3.0` ×0), SHA-256 `5EFFAC9040F971FD931FB4DD7B2FC36B56A6A63D2404C1CE103F17055DCD4372`.
+
+## Performances
+
+**Aucun chemin de calcul n'est touché par cette version**, et je ne publie aucun gain : pas de moteur,
+pas de modèle, pas de prompt, pas de réglage. Ce qui se mesure ici :
+
+- **Taille du binaire** : 18 031 104 o contre 18 018 304 o = **+12 800 o (+0,07 %)**.
+- **Le commutateur du job vaut `false` par défaut** : le produit suit exactement le même chemin
+  qu'avant ; le test l'éteint, pas l'utilisateur.
+- **La table des puces est lue à l'affichage** (`/api/devices`), pas dans le chargement d'un modèle.
+- **La suite complète du paquet, rejouée sur la tête publiée** : `ok … 158,790 s`,
+  **920 `=== RUN`, 767 PASS, 0 FAIL, 25 SKIP, 0 panic**. Les lignes `=== RUN ===` ont été relues :
+  les tests de cette tranche y figurent. Les 25 SKIP sont des tests qui demandent un binaire ou un
+  moteur absent de ce contexte (dont `TestStrataDeviceToolRealEngine`) ; ils sont comptés sautés.
+- **Durée de cette suite** : 158,8 s (146,3 s sur la tête d'avant la réécriture des messages).
+
+**Les chiffres de débit ci-dessous concernent le moteur Strata et ses leviers, pas cette version.**
+Ils sont déjà en service avec `1.3.0` : les attribuer à `1.3.1` serait un gain inventé. Configuration
+de la mesure, pour qu'elle se relise : **Radeon AI PRO R9700 (gfx1201), 32 624 Mio**, modèle
+**FLASH NEXT SWIFT 1.5 IQ3_S ABLITERATED** (pack `swift-iq3_s`), moteur **Strata 0.1.67 HIP**, réserve
+`MOE_VRAM_RESERVE=1024`, leviers `STRATA_HIP_WMMA=1` + `STRATA_ROUTE_TAIL_SKIP=7`, **passe froide
+prouvée par le `prompt_n` complet à chaque requête**, banc apparié bras contre bras, 30 novembre.
+
+| scénario (jetons lus) | préfill | décodage | mural |
+|---|---|---|---|
+| court (77) | 102,0 tok/s | **87,8** tok/s | **4,4 s** (5,1 s sans le levier) |
+| 4k (4 093) | 982,1 | **87,1** | **9,7 s** (10,3 s) |
+| 16k (16 387) | 1 336,5 | **86,4** | **17,4 s** (18,4 s) |
+| 32k (43 130) | 1 301,5 | **81,5** | 36,3 s (34,7 s) |
+| 64k (87 284) | 1 366,4 | **94,7** | 65,8 s (63,0 s) |
+| 98k (131 438) | 1 397,0 | 82,2 | 96,8 s (91,7 s) |
+| 75 % (205 161) | 1 414,7 | 74,4 | 147,5 s (142,1 s) |
+| 87 % (239 505) | 1 414,4 | **82,1** | 171,7 s (163,8 s) |
+
+**Ce que la mesure dit, avec ses limites** : le levier `TAIL_SKIP` monte le **décodage de +10 à
++16 %** sur la plupart des scénarios et **raccourcit les requêtes courtes de 5 à 14 %** ; il **coûte
+4 à 6 % sur mes tours à 75-87 % du contexte**, où le préfill domine. **Les scénarios longs n'ont
+qu'une passe chacun** : leurs +4,4 / +4,8 % sont une mesure unique, pas une médiane, et un navigateur
+tournait pendant le banc. À comparer, **0.1.67 avec levier contre 0.1.59 sans levier** au mural :
+**171,7 s contre 196,7 s à 87 % du contexte (−13 %)**, 96,8 s contre 109,3 s à 98k.
+
+**La VRAM, mesurée** : le moteur déclare **3 881 Mio libres après dimensionnement** à son démarrage
+(3 784 Mio sans le levier — le levier ne change pas le dimensionnement) ; l'occupation de la carte
+pendant le banc varie de 30 591 à 31 190 Mio sur 32 624. **Elle est occupée dès le départ par le
+dimensionnement du cache d'experts, pas par la charge des requêtes.**
 
 ## Ce qui n'est pas là, dit franchement
 
-- **`aidros update` n'apporte rien sur ce poste** : `parallel_profile.go:282-284`
-  court-circuite la route sans contacter GitHub. La release vaut pour une machine qui installe
-  depuis GitHub.
-- **Un exécutoire neuf n'est pas passif sur les données partagées.** `aidros-1.3.0.exe version`
-  **joue la migration au lancement** : « 1 clé(s) de la base ont quitté le nom d'avant ». Sondé
-  en lecture seule (bbolt) : la clé du fil vif a été **déplacée sous le nom neuf pendant que
-  l'instance de service écrivait sous l'ancien**. Le fil est **intact** (relu à l'API :
-  `seq 2 112 824`, 34 tours, `ctx_used 192 383`, génération en cours), 6 archives, aucun
-  message perdu. ➜ **Ne pas appeler un exécutoire neuf sur les données d'une instance en
-  service pour lire un numéro de version.** C'est la leçon de cette livraison, et elle engage
-  la pose.
-- **La secours n'est pas un miroir** : l'instantané du 25/11 date, et **personne ne le relit**
-  hors test.
-- **La génération d'images** n'est toujours pas codée. **Le coffre à secrets** non plus (clé
-  d'API en clair dans un profil). La **sauvegarde** est écrite (`backup_bundle.go`, 220 lignes,
-  magic `AJBK1`, chiffrée côté agent) mais **n'est routée par rien** : appelée seulement par
-  ses tests.
-- **Les contrats laissés exprès** : `ajean-svc-*` et `AJEAN_*` vivent encore, ce sont des noms
-  de service et d'environnement d'hier, lus au lancement.
+- **Le mode « compilé » n'installe rien** : `buildLlamacpp` (`backend_build.go:473`, ~1 300 lignes de
+  compilation) **n'a aucun appelant** dans `internal/`, `cmd/` ni `tools/`, et `aidros engine` n'offre
+  que `status | install | repair`. Dans ce mode, le bouton **ouvre seul le panneau Moteur** : je
+  n'affiche pas une installation que le serveur ne sait pas faire.
+- **`eng-modal` est absent du gabarit.** 13 identifiants recensés, 12 présents, une seule absente, et
+  `showModal` fait `if(!el) return;` : `openEngine()` ne peut pas ouvrir la fenêtre du moteur, et
+  `lcChipOpen` passe par elle. Le panneau Moteur vit dans le tiroir latéral, que le remède ouvre —
+  **le symptôme signalé est réparé, ce trou n'était pas celui signalé**, et je ne l'ai pas bricolé :
+  restaurer une fenêtre disparue demande de savoir ce qu'elle contenait.
+- **La cause profonde de la course n'est pas réparée** : c'est `store.go:99` qui recrée le dossier
+  mère à chaque écriture. Le changer déborde largement d'un test.
+- **La table `DEV_` du poseur reste incomplète** (voir Compatibilité matérielle) : le `default` envoie
+  `hip-rdna3` à toute puce AMD inconnue.
+- **`aidros update` reste court-circuité sur ce poste** (`parallel_profile.go:282-284`) : la release
+  vaut pour une machine qui installe depuis GitHub.
 
 ## État sur le poste de fabrication
 
-**La bascule est faite, et jouée sur le poste.** `aidros-1.3.0.exe` est **en service** à la
-racine d'installation : pid **35360**, en écoute sur **18090** et **18190**, `/api/status`
-rend `"version":"1.3.0"`, preset `FLASH NEXT SWIFT 1.5 IQ3_S ABLITERATED · HIP 0.1.67`,
-`state: active`, `health: true`, **aucun avertissement**. Le binaire posé pèse
-**18 018 304 octets**, `FileVer` **1.3.0**, écrit le 1er décembre 00:47 — **posé par
-l'humain**, qui a aussi fait la bascule. **Le point de retour est l'ancien lui-même**, resté
-en place : `aidros.exe`, 17 981 952 o, `DB0C06F58F53…`, `FileVer` **1.2.0**, plus aucun
-processus dessus.
+`aidros-1.3.0.exe` **en service** (pid 35360, ports 18090 et 18190, `/api/status` rend
+`"version":"1.3.0"`, preset `FLASH NEXT SWIFT 1.5 IQ3_S ABLITERATED · HIP 0.1.67`, **aucun
+avertissement**), moteur **0.1.67** sur 18080, encodeur d'embeddings vivant : **rien n'a été arrêté,
+déplacé ni redémarré** pendant cette livraison. Le binaire de `1.3.1` est bâti ; **il n'est pas posé** :
+l'instance qui tient `aidros.exe` est celle de l'humain, la bascule se joue à sa main, et le point de
+retour `aidros-1.3.0.exe` reste en place.
 
-**Le moteur n'a pas bougé pendant la bascule** : port **18080** tenu par
-`data\moe\strata-0.1.67-hip\python\python.exe`. La campagne de nom **ne touche aucun moteur**,
-c'est vérifié sur le poste qui tourne, pas seulement dans le code.
+⚠ **Un exécutoire neuf n'est pas passif sur les données partagées** : `version` joue la migration au
+lancement, et `bddtchat.db` (512 Mo) est du bbolt à verrou exclusif. Cette fois l'identité a été relue
+**dans le fichier**, sans appeler le binaire.
 
-**L'étiquette `v1.3.0` est posée sur le commit de ces notes**, et c'est ce commit que le CI
-publie. La leçon du 29/10 veut l'étiquette sur une **livraison posable** : elle a été posée ici,
-après relecture de `git ls-remote --tags` (libre des deux côtés) et après que les filets ont
-parlé. ⚠ **Le SHA publié se date, il ne se poursuit pas** : Go incruste
-`git.build.vcs.revision` dans le binaire, donc **déplacer l'étiquette après coup change les
-actifs de la release** (mesuré le 24/11 : 141 octets d'écart entre deux builds du même code).
+## Ce qui est monté après la construction du binaire
 
-**`BUILD.json` porte la fiche de cette livraison** (version, commit, cible, taille, SHA,
-épinglages, ce que les filets ont trouvé, ce que la séance a coûté). Le `BUILD.json` **du
-moteur** est une autre pièce, et c'est lui que le préflight lit.
+Le binaire décrit plus haut est bâti depuis `e398f00`. **La présente fiche et les présentes notes
+sont committées après lui** : l'étiquette `v1.3.1` portera donc un commit **postérieur** à `e398f00`,
+dont le seul contenu est cette documentation. C'est le même ordre qu'à `1.3.0`, et la clé `commit` de
+`BUILD.json` nomme le commit **construit**, pas le commit de la fiche.
 
-## Ce que cette version épingle
-
-**Rien n'a bougé, relu dans le code des deux bouts** : `strataVersion` **0.1.67**,
-`strataControlVersion` **0.1.67**, `strataSourceVersion` **0.2.21** — **identiques sur
-`aidros/main` et sur `HEAD`**. llama.cpp **b12257** (`internal/aidros/LLAMA_CPP_VERSION`).
-Encodeur d'embeddings **EmbeddingGemma-2**, 768 dimensions natives, **512 sur ce poste**
-(réglage, pas caractéristique de la version). La version de moteur est **par machine**, et
-**avertit au lieu de refuser**. Cette campagne **ne touche aucun moteur** : les épinglages sont
-reportés tels quels.
+**Conséquence, dite à l'avance** : le CI bâtit ses six actifs depuis le commit étiqueté. Ces actifs
+contiendront donc `BUILD.json` et `RELEASE_NOTES.md` de plus que le binaire de ce poste — deux fichiers
+de documentation, **aucun fichier de code** (relus dans la portée : `BUILD.json` et `RELEASE_NOTES.md`
+seulement). Le `sha256` cité plus haut est celui du binaire de **ce poste**, pas celui des actifs du CI :
+les deux ne coïncident pas, mesure du 23/11 sur `1.2.0`.
 
 ## Ascendance
 
-- Descend de [**nathaninline/ajean**](https://github.com/nathaninline/ajean) (MIT), créé et
-  maintenu par **nathaninline**. Les deux lignes se sont séparées en **`v0.18.17`** : Aidros
-  ne suit plus la base amont, il la lit et y puise quand un changement vaut la peine d'être
-  repris chez lui.
-- Moteur MoE : [**Niko1221/Strata**](https://github.com/Niko1221/Strata).
-- Embeddings : [**google/embeddinggemma-2**](https://huggingface.co/google/embeddinggemma-2).
-- Notes du cran précédent (`1.2.0`) : ci-dessous, dans ce fichier. Notes de `1.1.3` :
-  [docs/notes-de-version-1.1.3.md](docs/notes-de-version-1.1.3.md).
+Aidros est un dépôt **distinct** de `nathaninline/ajean` : la scission est actée, les historiques n'ont
+plus d'ancêtre commun. Les ports de l'amont s'étudient un par un, pour ce qu'ils apportent chez nous.
