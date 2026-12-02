@@ -17,7 +17,8 @@ param(
     [string]$GGUFDir='',
     [int]$Context=86016,
     [int]$ReserveMiB=4096,
-    [switch]$Vision
+    [switch]$Vision,
+    [switch]$EngineOnly
 )
 $ErrorActionPreference='Stop'
 if($Family -notmatch '^[a-z0-9]+$'){throw 'Famille invalide : '+$Family}
@@ -154,6 +155,13 @@ if(-not(Test-Path -LiteralPath $engineMarker) -or [IO.File]::ReadAllText($engine
     $build.source='prebuilt'
     [IO.File]::WriteAllText($buildPath,($build | ConvertTo-Json -Depth 6))
     [IO.File]::WriteAllText($engineMarker,$engine.sha256,[Text.Encoding]::ASCII)
+}
+if($EngineOnly){
+    $buildPath=Join-Path $enginePath 'BUILD.json'
+    if(-not(Test-Path -LiteralPath $buildPath)){throw 'BUILD.json absent apres le moteur, reprise impossible'}
+    $ver=(Get-Content -LiteralPath $buildPath -Raw | ConvertFrom-Json).version
+    Write-Host ('Moteur '+$ver+' en place ('+$engine.name+'), poids non touches. Preparation de modele non lancee.')
+    exit 0
 }
 $pythonHome=Join-Path $source 'python'
 $python=Join-Path $pythonHome 'python.exe'
