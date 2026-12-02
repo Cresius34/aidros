@@ -161,8 +161,10 @@ func lcJobSnapshot(from int, withLines bool) map[string]any {
 // l'interface s'il manque : première installation d'Aidros, ou mise à jour qui
 // change la version épinglée. L'utilisateur n'a rien à lancer ; il voit
 // seulement la progression. Sans effet si le moteur est déjà là.
+var engineAutoInstallOff = false
+
 func engineAutoInstall() {
-	if engineDevBin() != "" || engineInstalled() != nil {
+	if engineAutoInstallOff || engineDevBin() != "" || engineInstalled() != nil {
 		return
 	}
 	_ = startLcJob("engine", func() { lcRunEngine(false) })

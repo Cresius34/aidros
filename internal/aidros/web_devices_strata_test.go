@@ -182,9 +182,16 @@ func TestDevicesRouteOnMux(t *testing.T) {
 	// Une base de téléchargement qui refuse rend le résultat déterministe : un
 	// échec d'installation ne rend JAMAIS engineBin() non vide, donc l'invitation
 	// est rendue sur toutes les machines, GPU ou pas, réseau ou pas.
+	//
+	// Ça ne coupe PAS le job : mesuré le 02/12, il était encore vivant 4 s après
+	// newWebMux, en plein téléchargement d'une archive de 38 Mo (plusieurs
+	// variantes, trois essais chacune). engineAutoInstallOff l'arrête à la source.
 	base := engineDownloadBase
 	engineDownloadBase = httptest.NewServer(http.NotFoundHandler()).URL
 	t.Cleanup(func() { engineDownloadBase = base })
+	off := engineAutoInstallOff
+	engineAutoInstallOff = true
+	t.Cleanup(func() { engineAutoInstallOff = off })
 	bin := fakeStrataEngine(t, strataDeviceSample)
 
 	srv := httptest.NewServer(newWebMux())

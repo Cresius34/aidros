@@ -218,13 +218,26 @@ func TestParallelProfileBlocksProductionControls(t *testing.T) {
 	// le 404 ci-dessous pour ce qui n'existe plus nulle part.
 	//
 	// ⚠ Ce second filet ouvre le VRAI mux, donc réveille engineAutoInstall()
-	// sur un home neuf : le garde engineDownloadBase posé ce matin (voir
-	// web_devices_strata_test.go:185) est obligatoire ici aussi, sinon le test
-	// dépend de la machine qui le joue.
+	// sur un home neuf. Le garde engineDownloadBase posé le 22/11 (voir
+	// web_devices_strata_test.go:185) ne suffisait PAS : mesuré le 02/12, le job
+	// etait encore VIVANT 4 s apres newWebMux, en plein telechargement d'une
+	// archive de 38 Mo (il essaie plusieurs variantes, trois fois chacune). Ses
+	// ecritures — journal du job, verrou, base bbolt, et le MkdirAll du dossier
+	// mere que withDB refait a chaque écriture — tombaient pendant le menage du
+	// dossier temporaire. Mesuré le 02/12 sur le log du CI macOS du run #35
+	// (commit 6c981a4) : « TempDir RemoveAll cleanup: directory not empty » sur
+	// ce test, nommement. Les runs #16 et #27 ont rougi sur macOS la où linux
+	// passait, mais leur log ne m'a jamais ete accessible (403) : je ne leur
+	// attribue donc pas cette cause. engineAutoInstallOff coupe le job a la
+	// source ; le garde engineDownloadBase reste, d'autres voies du test s'en
+	// servent encore.
 	t.Setenv("AJEAN_HOME", t.TempDir())
 	base := engineDownloadBase
 	engineDownloadBase = httptest.NewServer(http.NotFoundHandler()).URL
 	t.Cleanup(func() { engineDownloadBase = base })
+	off := engineAutoInstallOff
+	engineAutoInstallOff = true
+	t.Cleanup(func() { engineAutoInstallOff = off })
 	mux := newWebMux()
 	for _, path := range []string{"/api/link/status", "/api/link/connect", "/api/link/start",
 		"/api/link/disconnect", "/api/link/paircode", "/api/oai/public",
