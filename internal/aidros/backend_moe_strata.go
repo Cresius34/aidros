@@ -26,29 +26,29 @@ import (
 // lands in engine/BUILD.json, and strataControlVersion is the control package shipped
 // beside it. The preflight check below compares BUILD.json against strataVersion only.
 //
-//lint:ignore U1000 mémoire du millésime du paquet, côté Go. Ce que l'installeur lit est le JSON déplié à côté (moe_windows_manifest.json porte "version": "0.2.8" et "commit": "36f6663c25e6…", mesuré) ; cette constante est le jumeau lisible par un humain, plus rien ne la lit.
-const strataSourceVersion = "0.2.21"
+//lint:ignore U1000 mémoire du millésime du paquet, côté Go. Ce que l'installeur lit est le JSON déplié à côté (moe_windows_manifest.json porte "version": "0.2.24" et le commit "70ac2f24…", mesuré) ; cette constante est le jumeau lisible par un humain, plus rien ne la lit.
+const strataSourceVersion = "0.2.24"
 
 // Moteur Qwen : 0.1.48 → 0.1.54 dans 0.2.8 (fenêtres HIP de 16 rangées), puis
 // 0.1.59 dans 0.2.13 (chunked GDN scan gfx12 pour les prompts de 30 000 tokens
 // et plus). Monter cette constante est la PAIRE de rendre au paquet moteur son
 // propre engine/BUILD.json : le préflight ci-dessous compare l'un à l'autre, et
 // strataSourceDir() nomme le dossier d'installation d'après cette valeur.
-const strataVersion = "0.1.67"
+const strataVersion = "0.1.72"
 
 //lint:ignore U1000 mémoire du millésime du paquet Control : l'installeur lit la sienne dans moe_windows_manifest.json (engine_version), et le préflight compare BUILD.json à strataVersion seule (L178-181). La constante documente, elle n'est plus lue.
-const strataControlVersion = "0.1.67"
+const strataControlVersion = "0.1.72"
 
-// strataSourceCommit désigne l'arbre source que l'installeur déplie (serve/, strata_control/,
-// setup.py). C'est le commit du paquet Control, qui est public. Le commit de BUILD.json du
-// moteur 0.1.54 est `8c1aea4bca1b` : il ne figure PAS dans le dépôt public (mesuré le 30/10 —
-// l'API répond « No commit found for SHA », le codeload renvoie 404). Ce n'est pas contradictoire :
-// les paquets moteur sont construits sur un arbre interne, et le préflight compare le
-// BUILD.json livré à strataVersion, jamais à ce commit. Laisser strataSourceCommit sur le
-// commit Control garde une source téléchargeable et vérifiable pour l'installation.
+// strataSourceCommit désigne l'arbre source que l'installeur déplie, par l'étiquette de
+// release. Depuis 0.2.22 le dépôt amont a déménagé setup.py et serve/ sous terminal/, et la
+// liste blanche de l'installeur (:118) ne déplie plus rien d'exploitable de cet arbre ; le
+// paquet Control l'apporte déjà à la racine. Le commit cité est celui que l'étiquette porte
+// (mesuré 2/12 : l'API le rend pour sha=v0.2.24). Le commit de BUILD.json du moteur reste un
+// arbre interne, absent du dépôt public : le préflight compare BUILD.json à strataVersion,
+// jamais à ce commit, qui ne sert qu'à retrouver l'arbre publié.
 //
 //lint:ignore U1000 même raison que strataSourceVersion : le commit réellement téléchargé est celui du manifeste JSON (moe_windows_manifest.json:3, :8, :11, mesuré), la constante Go est là pour qu'un humain sache sur quel arbre l'installeur déplie.
-const strataSourceCommit = "d46f5f268f8ed797e83a5c63a69bffbd7a581cf6"
+const strataSourceCommit = "70ac2f24647cbd6c645de9e8916ea30435aa9f86"
 
 // Le jeton qui remplace la racine des données dans les chemins d'un préréglage.
 //
