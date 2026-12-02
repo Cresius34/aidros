@@ -23,6 +23,16 @@ import (
 // sans qu'on ait à rafraîchir la page. Voir loadStatus côté UI.
 var procBoot = time.Now().UnixMilli()
 
+func assembleAvis(avis ...string) string {
+	var gardes []string
+	for _, a := range avis {
+		if a = strings.TrimSpace(a); a != "" {
+			gardes = append(gardes, a)
+		}
+	}
+	return strings.Join(gardes, " · ")
+}
+
 func handlePing(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "service": "aidros", "version": displayVersion()})
 }
@@ -94,14 +104,7 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	warn := appWarning()
-	if engineWarn != "" {
-		if warn != "" {
-			warn += " · " + engineWarn
-		} else {
-			warn = engineWarn
-		}
-	}
+	warn := assembleAvis(appWarning(), engineWarn, rocmWindowsAProposer())
 	sendJSON(w, 200, map[string]any{
 		"state":      state,
 		"active":     active,
