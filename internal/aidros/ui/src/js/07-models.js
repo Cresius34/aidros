@@ -477,11 +477,6 @@ function showBackendWarn(mode){
 function hideBackendWarn(){
   const warn = document.getElementById('be-warn'); if(warn) warn.style.display = 'none';
 }
-// Bouton « Installer le moteur » de l'encart : ferme l'éditeur, ouvre la section
-// Moteur du panneau, et y lance l'installation du moteur livré (engRepair demande
-// confirmation, lcStartPolling suit la progression). En mode « compilé », seul le
-// panneau s'ouvre : le téléchargement du précompilé ne remplit pas cette case.
-// L'utilisateur revient choisir le moteur une fois installé.
 function beWarnInstall(){
   const warn = document.getElementById('be-warn');
   const mode = (warn && warn.dataset.mode) || 'fast';
