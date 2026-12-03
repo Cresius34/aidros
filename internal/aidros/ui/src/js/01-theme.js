@@ -1,9 +1,9 @@
 // ===== Apparence =============================================================
-// Un seul thème, en deux variantes : claire (par défaut) et sombre. La variante
-// est portée par l'attribut data-theme de <html> ('' ou 'dark') ; tout le reste
-// est du CSS (voir la section « Palette »). Persistée dans localStorage pour
-// être appliquée sans clignotement au chargement, puis alignée sur le serveur
-// par loadPrefs() — voir 02-prefs.js.
+// Un seul thème, en deux variantes : sombre (par défaut) et claire. La variante
+// est portée par l'attribut data-theme de <html> ('dark' ou 'light') ; tout le
+// reste est du CSS (voir la section « Palette »). Persistée dans localStorage
+// pour être appliquée sans clignotement au chargement, puis alignée sur le
+// serveur par loadPrefs() — voir 02-prefs.js.
 function applyTheme(id){
   // Tolère les anciens identifiants (ajean, gpt-dark, soft…) : seule compte
   // désormais la variante, déduite du suffixe.
@@ -17,7 +17,7 @@ function toggleThemeDark(){
   savePrefs();
 }
 function initTheme(){
-  let id='light'; try{ id=localStorage.getItem('aidros-theme')||'light'; }catch(e){}
+  let id='dark'; try{ id=localStorage.getItem('aidros-theme')||'dark'; }catch(e){}
   applyTheme(id);
 }
 // ===== Affichage ============================================================
