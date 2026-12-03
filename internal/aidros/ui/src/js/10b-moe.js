@@ -47,6 +47,12 @@ async function loadMoe(){
     : '';
 }
 
+async function moeDisponible(){
+  await loadMoe();
+  if(!moeState) return false;
+  return !!((moeState.env||{}).supported || moeState.modern);
+}
+
 // presetId (optionnel) : ouverte depuis l'engrenage d'un modèle installé, la
 // fenêtre se place directement sur lui.
 async function openMoe(presetId){

@@ -3782,6 +3782,9 @@ fr: {
   "config.title": "Configuration",
   "presets.title": "Presets",
   "presets.add_button": "ajouter",
+  "presets.pick_engine_ask": "Pour quel moteur créer ce preset ? Les réglages proposés dépendront du moteur choisi.",
+  "presets.engine_strata": "Strata · moteur MoE",
+  "presets.engine_llama": "llama.cpp · moteur classique",
   "agent.title": "Agent",
   "agent.enable_toggle": "activer le mode agent",
   "agent.enable_help": "⚠ active l'<b>accès machine</b> (shell complet via <b>bash</b> sur le serveur) — l'IA peut inspecter, lancer des scripts, écrire/lire/éditer des fichiers (timeout 30s, max 300s). Mémoire et accès internet ci-dessous ne fonctionnent que si le mode agent est activé.",
@@ -5347,6 +5350,9 @@ en: {
   "config.title": "Configuration",
   "presets.title": "Presets",
   "presets.add_button": "add",
+  "presets.pick_engine_ask": "Which engine should this preset be created for? The settings offered depend on that choice.",
+  "presets.engine_strata": "Strata · MoE engine",
+  "presets.engine_llama": "llama.cpp · classic engine",
   "agent.title": "Agent",
   "agent.enable_toggle": "enable agent mode",
   "agent.enable_help": "⚠ enables <b>machine access</b> (full shell via <b>bash</b> on the server) — the AI can inspect, run scripts, write/read/edit files (30s timeout, 300s max). Memory and internet access below only work if agent mode is enabled.",
@@ -9334,7 +9340,19 @@ function toggleSampling(){
   b.style.display = show ? '' : 'none';
   if(c) c.classList.toggle('open', show);
 }
-const addPreset = async ()=>{ try{ if (await openMoe() !== false) return; }catch(_){} openItem('preset', ''); };
+const addPreset = async ()=>{
+  let moe = false;
+  try{ moe = await moeDisponible(); }catch(_){}
+  if(!moe){ try{ if (await openMoe() !== false) return; }catch(_){} openItem('preset', ''); return; }
+  const oui = await askConfirm(t('presets.pick_engine_ask'), {
+    title: t('models.preset.new_label'),
+    choices: [{value:'moe', label:t('presets.engine_strata')}, {value:'llama', label:t('presets.engine_llama')}],
+    choice: 'moe',
+  });
+  if(!oui) return;
+  if(askChoice()==='moe'){ try{ if (await openMoe() !== false) return; }catch(_){} }
+  openItem('preset', '');
+};
 const openPreset = (id)=>openItem('preset', id);
 const openMem    = (n)=>openItem('mem', n);
 function closeModal(){ hideModal('modal'); document.getElementById('modal').classList.remove('loading'); stopDlPoll(); }
@@ -11285,6 +11303,11 @@ async function loadMoe(){
   if(st) st.textContent = !env.supported ? (env.reason || '')
     : (s.installed||[]).length ? t('moe.state_installed').replace('{n}', s.installed.length)
     : '';
+}
+async function moeDisponible(){
+  await loadMoe();
+  if(!moeState) return false;
+  return !!((moeState.env||{}).supported || moeState.modern);
 }
 async function openMoe(presetId){
   await loadMoe();
