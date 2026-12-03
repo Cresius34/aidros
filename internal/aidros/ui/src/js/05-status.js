@@ -382,6 +382,8 @@ function tickCloudCountdown(){
   document.querySelectorAll('.cloud-cd').forEach(el=>{ el.textContent = cloudCountdownText(el.dataset.pre, el.dataset.off); });
 }
 setInterval(tickCloudCountdown, 1000);
+// Niveau d'une jauge (couleur, voir styles.css) : ambre dès 75 %, rouge dès 90 %.
+function barLvl(pct){ return pct >= 90 ? ' lvl-hi' : pct >= 75 ? ' lvl-mid' : ''; }
 function renderVram(gpus){
   // Bloc de statistique : intitulé + valeur sur une ligne, jauge, détail dessous.
   // Même gabarit que la RAM (voir .stat dans le CSS) — le HTML libre d'avant
@@ -407,7 +409,7 @@ function renderVram(gpus){
     const unified = g.unified ? ' · '+escHtml(t('status.unified_mem')) : '';
     return '<div class="stat"><div class="stat-h"><span class="stat-n">'+g.name+'</span>'+
       '<span class="stat-v">'+(g.used/1024).toFixed(1)+' / '+(g.total/1024).toFixed(1)+' GiB</span></div>'+
-      '<div class="bar"><div style="width:'+pct+'%"></div></div>'+
+      '<div class="bar'+barLvl(pct)+'"><div style="width:'+pct+'%"></div></div>'+
       '<div class="stat-s">GPU '+g.util+' %'+temp+unified+(g.cloud?' · '+cloudCardStatus(g):'')+(g.billing? ' · '+escHtml(cloudCreditText(g.billing)) : '')+'</div></div>';
   }).join('')); // pas de GPU : rien du tout, la carte RAM suffit
 }
@@ -420,7 +422,7 @@ function renderRam(m){
   swapContent(document.getElementById('ram'),
     '<div class="stat"><div class="stat-h"><span class="stat-n">'+t('status.ram_label')+'</span>'+
     '<span class="stat-v">'+(m.used/1024).toFixed(1)+' / '+(m.total/1024).toFixed(1)+' GiB</span></div>'+
-    '<div class="bar"><div style="width:'+pct+'%"></div></div>'+
+    '<div class="bar'+barLvl(pct)+'"><div style="width:'+pct+'%"></div></div>'+
     '<div class="stat-s">'+pct+' % '+t('status.used_pct_suffix')+'</div></div>');
 }
 // Endpoints séparés (repli). Sondés directement seulement si le serveur est trop

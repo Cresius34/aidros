@@ -3197,3 +3197,90 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 .eng-variant select{font:inherit;color:var(--text);background:transparent;border:1px solid var(--border);border-radius:6px;padding:2px 4px;max-width:120px}
 .eng-legacy{font-size:11px;line-height:1.45;color:var(--dim);border-top:1px solid var(--border);padding-top:6px}
 .eng-legacy-p{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+
+/* ==========================================================================
+   Menu latéral : sections rangées par thème, repérées par une couleur
+   (03g-side-sections.js pour le filtre et la mémoire d'état).
+   La charte reste monochrome : la couleur ne touche que le PICTOGRAMME de
+   chaque section, sa pastille d'état allumée et les jauges de l'appareil.
+   Textes, interrupteurs et cartes gardent le noir/blanc de la charte.
+   Une teinte par fonctionnalité, deux luminosités (clair / sombre) pour garder
+   le même contraste sur les deux fonds.
+   ========================================================================== */
+:root{
+  --c-device:#0d9488; --c-config:#2563eb; --c-presets:#7c3aed; --c-engine:#ea580c;
+  --c-tools:#16a34a;  --c-voice:#db2777;  --c-tasks:#d97706;  --c-api:#4f46e5;
+  --c-bridge:#0891b2; --c-look:#64748b;   --c-settings:#64748b;
+}
+[data-theme="dark"]{
+  --c-device:#2dd4bf; --c-config:#60a5fa; --c-presets:#a78bfa; --c-engine:#fb923c;
+  --c-tools:#4ade80;  --c-voice:#f472b6;  --c-tasks:#fbbf24;  --c-api:#818cf8;
+  --c-bridge:#22d3ee; --c-look:#94a3b8;   --c-settings:#94a3b8;
+}
+#side-main>details[data-sec="device"]{--sec:var(--c-device)}
+#side-main>details[data-sec="config"]{--sec:var(--c-config)}
+#side-main>details[data-sec="presets"]{--sec:var(--c-presets)}
+#side-main>details[data-sec="engine"]{--sec:var(--c-engine)}
+#side-main>details[data-sec="tools"]{--sec:var(--c-tools)}
+#side-main>details[data-sec="voice"]{--sec:var(--c-voice)}
+#side-main>details[data-sec="tasks"]{--sec:var(--c-tasks)}
+#side-main>details[data-sec="api"]{--sec:var(--c-api)}
+#side-main>details[data-sec="bridge"]{--sec:var(--c-bridge)}
+#side-main>details[data-sec="look"]{--sec:var(--c-look)}
+#side-main>details[data-sec="settings"]{--sec:var(--c-settings)}
+
+/* En-tête de section : pictogramme teinté à gauche, ligne entière cliquable
+   avec un léger fond au survol (le titre ne pâlit plus). */
+#side-main>details>summary{height:36px;gap:9px;margin:0 -6px;padding:0 6px;border-radius:10px;transition:background .15s ease}
+#side-main>details>summary:hover{color:var(--text);background:var(--t1)}
+#side-main>details>summary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--t3)}
+#side-main>details>summary>.sicon{order:-1;margin-left:0}
+.sicon{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;
+  color:var(--sec,var(--dim));background:color-mix(in srgb,var(--sec,var(--dim)) 13%,transparent);
+  transition:background .15s ease,transform .2s var(--ease)}
+.sicon svg{width:14px;height:14px;display:block}
+#side-main>details[open]>summary>.sicon{background:color-mix(in srgb,var(--sec,var(--dim)) 22%,transparent)}
+#side-main>details>summary:active>.sicon{transform:scale(.92)}
+/* Le « ? » d'aide posé dans un titre de section (Voix) : collé au titre. */
+#side-main>details>summary>.help{margin-left:2px}
+/* Pastille d'état allumée : couleur de la section (au lieu du noir plein). */
+#side-main>details .sbadge.on{background:var(--sec,var(--text));color:var(--bg)}
+/* Contenu d'une section ouverte : aligné sur le titre, sous le pictogramme. */
+#side-main>details[open]{padding-bottom:12px}
+/* Le premier groupe d'outils suit directement le titre : pas de double marge. */
+#side-main>details>summary+.gated-group>.subhead:first-child{margin-top:4px}
+
+/* Séparation entre les quatre groupes (modèle · assistant · connexions ·
+   interface) : un filet court et pâle, plus lisible qu'une étiquette de plus. */
+.sgroup-sep{height:1px;margin:8px 4px;background:var(--t2)}
+#side-main.filtering .sgroup-sep{display:none}
+
+/* Barre d'outils du menu : filtre + « tout replier ». Même champ que la
+   recherche de l'historique. */
+.side-tools{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.side-tools .side-filter{flex:1;min-width:0;margin:0}
+.side-filter:focus-within{box-shadow:0 0 0 2px var(--t3)}
+.side .side-tools #side-fold{width:34px;height:34px;margin:0;padding:0;border-radius:999px;background:var(--t1);color:var(--dim)}
+.side .side-tools #side-fold:hover{background:var(--t2);color:var(--text)}
+.side .side-tools #side-fold svg{width:15px;height:15px}
+#side-filter-empty{font-size:12px;padding:10px 4px;text-align:center}
+/* Masquage par le filtre : une classe, jamais l'attribut hidden (qui appartient
+   à l'application). */
+#side-main .flt-hide{display:none!important}
+#side-main.filtering>details>summary::after{opacity:.35}
+
+/* Jauges de l'appareil : la couleur de la section, ambre au-delà de 75 %,
+   rouge au-delà de 90 % (05-status.js pose lvl-mid / lvl-hi). */
+#side-main .bar{height:6px;background:var(--t2);border-radius:999px}
+#side-main .bar>div{background:var(--c-device);border-radius:999px;transition:width .4s var(--ease),background .3s ease}
+#side-main .bar.lvl-mid>div{background:var(--c-tasks)}
+#side-main .bar.lvl-hi>div{background:var(--err)}
+
+/* Pastille d'état du moteur (en-tête) : le point dit l'état en couleur, le
+   texte reste dans la teinte de la charte. */
+.statuspill.ok .dot{background:var(--c-tools)}
+.statuspill.loading .dot{background:var(--c-tasks)}
+
+@media (prefers-reduced-motion:reduce){
+  #side-main>details>summary,.sicon,#side-main .bar>div{transition:none}
+}
