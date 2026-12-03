@@ -9,6 +9,7 @@ package aidros
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -113,20 +114,50 @@ func TestROCmWindowsDivergencePrometPeu(t *testing.T) {
 // Un dossier qui n'est pas un millésime ne doit rien rendre, et l'ordre rendu
 // est numérique : « 10.0 » doit suivre « 7.1 », ce que le tri de chaînes refuse.
 // La casse « tri-des-versions-en-chaines » (sort.Strings) rougit ce filet.
+
+// racineRocm joint une racine au lieu d'écrire ses anti-slash en dur : filepath.Dir et
+// filepath.Base suivent le séparateur du système qui exécute, et une racine Windows
+// écrite en dur se lit « . » sous Linux et macOS — le anti-slash n'y est pas un
+// séparateur. Jointe, la même table de cas se joue sous les trois systèmes.
+func racineRocm(segments ...string) string { return filepath.Join(segments...) }
+
 func TestROCmWindowsVersionsLisentLesDossiers(t *testing.T) {
 	cas := []struct {
 		nom     string
 		racines []string
 		attend  string
 	}{
-		{"rang alphabetique", []string{`C:\Program Files\AMD\ROCm\7.1\bin`, `C:\Program Files\AMD\ROCm\6.4\bin`}, "6.4,7.1"},
-		{"le piege des dizaines", []string{`C:\AMD\ROCm\10.0\bin`, `C:\AMD\ROCm\7.1\bin`}, "7.1,10.0"},
-		{"dossier sans millésime", []string{`C:\Program Files\AMD\ROCm\SDK\bin`}, ""},
-		{"dossier a trois chiffres", []string{`C:\AMD\ROCm\7.2.1\bin`}, "7.2.1"},
-		{"doublons", []string{`C:\AMD\ROCm\6.4\bin`, `D:\ROCm\6.4\bin`}, "6.4"},
+		{"rang alphabetique", []string{
+			racineRocm("C:", "Program Files", "AMD", "ROCm", "7.1", "bin"),
+			racineRocm("C:", "Program Files", "AMD", "ROCm", "6.4", "bin")}, "6.4,7.1"},
+		{"le piege des dizaines", []string{
+			racineRocm("C:", "AMD", "ROCm", "10.0", "bin"),
+			racineRocm("C:", "AMD", "ROCm", "7.1", "bin")}, "7.1,10.0"},
+		{"dossier sans millésime", []string{
+			racineRocm("C:", "Program Files", "AMD", "ROCm", "SDK", "bin")}, ""},
+		{"dossier a trois chiffres", []string{
+			racineRocm("C:", "AMD", "ROCm", "7.2.1", "bin")}, "7.2.1"},
+		{"doublons", []string{
+			racineRocm("C:", "AMD", "ROCm", "6.4", "bin"),
+			racineRocm("D:", "ROCm", "6.4", "bin")}, "6.4"},
 		{"rien", nil, ""},
 		{"liste vide", []string{}, ""},
 	}
+
+	// Un anti-slash sur un système qui ne le connaît pas, ou une racine sans séparateur,
+	// ferait rendre « » à toute la table : le test se croirait vérifié sur des zéros.
+	sep := string(filepath.Separator)
+	for _, c := range cas {
+		for _, r := range c.racines {
+			if strings.Contains(r, `\`) && sep != `\` {
+				t.Fatalf("%s : racine %q porte un anti-slash sous un OS qui ne le connaît pas ; la table doit être jointe par racineRocm", c.nom, r)
+			}
+			if !strings.Contains(r, sep) {
+				t.Fatalf("%s : racine %q ne porte pas le séparateur %q ; Dir et Base n'en tireraient rien", c.nom, r, sep)
+			}
+		}
+	}
+
 	for _, c := range cas {
 		got := strings.Join(rocmWindowsVersions(c.racines), ",")
 		if got != c.attend {
