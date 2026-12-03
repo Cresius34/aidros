@@ -2,7 +2,7 @@
 
 **English** · [Français](README.fr.md)
 
-![Aidros' whole window: the tabs bar (Conversation, Semantic memory), the sidebar (device, configuration, presets, tasks, appearance, API, the Aidros↔Aidros bridge, engine, settings), engine gauges and the composer](docs/ui-en.png)
+![Aidros' whole window in the dark theme: the tabs bar (Conversation, Semantic memory), the "Filter settings…" field and the sidebar (device, configuration, presets, engine, AI tools, Aidros' voice, tasks, API, the Aidros↔Aidros bridge, appearance, settings), the GPU and RAM gauges and the composer](docs/ui-en.png)
 
 > **Aidros runs its own line.** Following a change of direction in the original
 > project, Aidros carries on as its own product, with its own releases. It

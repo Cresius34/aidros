@@ -2,7 +2,7 @@
 
 [**English**](README.md) · Français
 
-![La fenêtre entière d'Aidros : la barre d'onglets (Conversation, Mémoire sémantique), la barre latérale (appareil, configuration, presets, tâches, apparence, API, Pont Aidros↔Aidros, moteur, réglages), les jauges du moteur et le composeur](docs/ui-fr.png)
+![La fenêtre entière d'Aidros en thème sombre : la barre d'onglets (Conversation, Mémoire sémantique), le champ « Filtrer les réglages… » et la barre latérale (appareil, configuration, presets, moteur, outils de l'IA, voix d'Aidros, tâches, API, Pont Aidros↔Aidros, apparence, paramètres), les jauges GPU et mémoire vive et le composeur](docs/ui-fr.png)
 
 > **Aidros suit sa propre ligne.** À la suite d'un changement de direction du
 > projet originel, Aidros continue en produit à part entière, avec ses propres
