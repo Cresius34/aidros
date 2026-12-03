@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -79,11 +80,12 @@ func hasVulkanLib() bool {
 // Une structure (et non des appels directs) pour que engineCandidates reste une
 // fonction pure, testable pour chaque système sans la machine correspondante.
 type engineHW struct {
-	OS, Arch   string
-	Nvidia     bool
-	DriverCuda float64 // 0 = inconnue
-	ROCm       bool
-	Vulkan     bool
+	OS, Arch     string
+	Nvidia       bool
+	DriverCuda   float64 // 0 = inconnue
+	ROCm         bool
+	RocmVersions []string // versions ROCm vues sur ce poste, de la plus ancienne à la plus récente
+	Vulkan       bool
 }
 
 func detectEngineHW() engineHW {
@@ -97,7 +99,9 @@ func detectEngineHW() engineHW {
 	}
 	switch hw.OS {
 	case "windows":
-		hw.ROCm = rocmWindowsInstalle()
+		racines := rocmWindowsRacines()
+		hw.ROCm = rocmWindowsVu(hasTool("hipcc"), racines)
+		hw.RocmVersions = rocmWindowsVersions(racines)
 		// Vulkan est fourni par les pilotes AMD, Intel et NVIDIA : on le tente
 		// toujours, la sonde écarte la variante si aucune carte ne répond.
 		hw.Vulkan = true
@@ -110,6 +114,29 @@ func detectEngineHW() engineHW {
 
 func rocmWindowsInstalle() bool {
 	return rocmWindowsVu(hasTool("hipcc"), rocmWindowsRacines())
+}
+
+var reRocmDossierVer = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)*$`)
+
+func rocmWindowsVersions(racines []string) []string {
+	var vus []string
+	for _, r := range racines {
+		m := reRocmDossierVer.FindString(filepath.Base(filepath.Dir(r)))
+		if m == "" {
+			continue
+		}
+		neuf := true
+		for _, v := range vus {
+			if v == m {
+				neuf = false
+			}
+		}
+		if neuf {
+			vus = append(vus, m)
+		}
+	}
+	sort.Slice(vus, func(i, j int) bool { return rocmVersionEcarte(vus[i], vus[j]) })
+	return vus
 }
 
 func rocmWindowsVu(toolTrouve bool, racines []string) bool {
