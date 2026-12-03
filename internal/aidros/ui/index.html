@@ -2152,6 +2152,61 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 .eng-variant select{font:inherit;color:var(--text);background:transparent;border:1px solid var(--border);border-radius:6px;padding:2px 4px;max-width:120px}
 .eng-legacy{font-size:11px;line-height:1.45;color:var(--dim);border-top:1px solid var(--border);padding-top:6px}
 .eng-legacy-p{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+:root{
+  --c-device:#0d9488; --c-config:#2563eb; --c-presets:#7c3aed; --c-engine:#ea580c;
+  --c-tools:#16a34a;  --c-voice:#db2777;  --c-tasks:#d97706;  --c-api:#4f46e5;
+  --c-bridge:#0891b2; --c-look:#64748b;   --c-settings:#64748b;
+}
+[data-theme="dark"]{
+  --c-device:#2dd4bf; --c-config:#60a5fa; --c-presets:#a78bfa; --c-engine:#fb923c;
+  --c-tools:#4ade80;  --c-voice:#f472b6;  --c-tasks:#fbbf24;  --c-api:#818cf8;
+  --c-bridge:#22d3ee; --c-look:#94a3b8;   --c-settings:#94a3b8;
+}
+#side-main>details[data-sec="device"]{--sec:var(--c-device)}
+#side-main>details[data-sec="config"]{--sec:var(--c-config)}
+#side-main>details[data-sec="presets"]{--sec:var(--c-presets)}
+#side-main>details[data-sec="engine"]{--sec:var(--c-engine)}
+#side-main>details[data-sec="tools"]{--sec:var(--c-tools)}
+#side-main>details[data-sec="voice"]{--sec:var(--c-voice)}
+#side-main>details[data-sec="tasks"]{--sec:var(--c-tasks)}
+#side-main>details[data-sec="api"]{--sec:var(--c-api)}
+#side-main>details[data-sec="bridge"]{--sec:var(--c-bridge)}
+#side-main>details[data-sec="look"]{--sec:var(--c-look)}
+#side-main>details[data-sec="settings"]{--sec:var(--c-settings)}
+#side-main>details>summary{height:36px;gap:9px;margin:0 -6px;padding:0 6px;border-radius:10px;transition:background .15s ease}
+#side-main>details>summary:hover{color:var(--text);background:var(--t1)}
+#side-main>details>summary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--t3)}
+#side-main>details>summary>.sicon{order:-1;margin-left:0}
+.sicon{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;
+  color:var(--sec,var(--dim));background:color-mix(in srgb,var(--sec,var(--dim)) 13%,transparent);
+  transition:background .15s ease,transform .2s var(--ease)}
+.sicon svg{width:14px;height:14px;display:block}
+#side-main>details[open]>summary>.sicon{background:color-mix(in srgb,var(--sec,var(--dim)) 22%,transparent)}
+#side-main>details>summary:active>.sicon{transform:scale(.92)}
+#side-main>details>summary>.help{margin-left:2px}
+#side-main>details .sbadge.on{background:var(--sec,var(--text));color:var(--bg)}
+#side-main>details[open]{padding-bottom:12px}
+#side-main>details>summary+.gated-group>.subhead:first-child{margin-top:4px}
+.sgroup-sep{height:1px;margin:8px 4px;background:var(--t2)}
+#side-main.filtering .sgroup-sep{display:none}
+.side-tools{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.side-tools .side-filter{flex:1;min-width:0;margin:0}
+.side-filter:focus-within{box-shadow:0 0 0 2px var(--t3)}
+.side .side-tools #side-fold{width:34px;height:34px;margin:0;padding:0;border-radius:999px;background:var(--t1);color:var(--dim)}
+.side .side-tools #side-fold:hover{background:var(--t2);color:var(--text)}
+.side .side-tools #side-fold svg{width:15px;height:15px}
+#side-filter-empty{font-size:12px;padding:10px 4px;text-align:center}
+#side-main .flt-hide{display:none!important}
+#side-main.filtering>details>summary::after{opacity:.35}
+#side-main .bar{height:6px;background:var(--t2);border-radius:999px}
+#side-main .bar>div{background:var(--c-device);border-radius:999px;transition:width .4s var(--ease),background .3s ease}
+#side-main .bar.lvl-mid>div{background:var(--c-tasks)}
+#side-main .bar.lvl-hi>div{background:var(--err)}
+.statuspill.ok .dot{background:var(--c-tools)}
+.statuspill.loading .dot{background:var(--c-tasks)}
+@media (prefers-reduced-motion:reduce){
+  #side-main>details>summary,.sicon,#side-main .bar>div{transition:none}
+}
 </style></head><body>
 <button id="menubtn" onclick="toggleSide()" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <button id="lc-chip" onclick="lcChipOpen()" hidden></button>
@@ -2197,99 +2252,27 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
     </div>
     <div id="paths-msg" class="muted" style="font-size:10px;line-height:1.5"></div>
   </div>
-  <details open><summary><span class="stitle" data-i18n="device.title">Device</span></summary>
+  <div class="side-tools">
+    <div class="hist-search side-filter">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="side-q" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer les réglages…" data-i18n="sidebar.filter_ph" data-i18n-attr="placeholder" oninput="sideFilter(this.value)" onkeydown="if(event.key==='Escape'){this.value='';sideFilter('')}">
+    </div>
+    <button type="button" id="side-fold" class="iconbtn" onclick="sideFoldAll()" title="Tout replier" data-i18n="sidebar.fold_all" data-i18n-attr="title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20l5-5 5 5M7 4l5 5 5-5"/></svg></button>
+  </div>
+  <div id="side-filter-empty" class="muted" hidden data-i18n="sidebar.filter_empty">Aucun réglage ne correspond.</div>
+  <details data-sec="device" id="dev-details" open><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2.5"/><path d="M9.5 9.5h5v5h-5zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span><span class="stitle" data-i18n="device.title">Device</span></summary>
     <div class="slist">
       <div id="vram"><div class="stat"><div class="stat-h"><span class="skel skel-line" style="width:46%"></span><span class="skel skel-line" style="width:30%"></span></div><div class="skel skel-bar"></div><span class="skel skel-line" style="width:54%;height:9px"></span></div></div>
       <div id="ram-details"><div id="ram"><div class="stat"><div class="stat-h"><span class="skel skel-line" style="width:30%"></span><span class="skel skel-line" style="width:34%"></span></div><div class="skel skel-bar"></div><span class="skel skel-line" style="width:38%;height:9px"></span></div></div></div>
     </div>
   </details>
-  <details open id="cfg-details"><summary><span class="stitle" data-i18n="config.title">Configuration</span></summary>
+  <details data-sec="config" open id="cfg-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="stitle" data-i18n="config.title">Configuration</span></summary>
     <div id="cfg" class="slist"><div class="kv"><span class="skel skel-line" style="width:30%"></span><span class="skel skel-line" style="width:44%"></span></div><div class="kv"><span class="skel skel-line" style="width:24%"></span><span class="skel skel-line" style="width:52%"></span></div><div class="kv"><span class="skel skel-line" style="width:34%"></span><span class="skel skel-line" style="width:38%"></span></div><div class="kv"><span class="skel skel-line" style="width:28%"></span><span class="skel skel-line" style="width:30%"></span></div></div>
   </details>
-  <details><summary><span class="stitle" data-i18n="presets.title">Presets</span><button class="preset-add" onclick="event.preventDefault();event.stopPropagation();addPreset()" title="ajouter" data-i18n="presets.add_button" data-i18n-attr="title">+</button></summary>
+  <details data-sec="presets" id="presets-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="stitle" data-i18n="presets.title">Presets</span><button class="preset-add" onclick="event.preventDefault();event.stopPropagation();addPreset()" title="ajouter" data-i18n="presets.add_button" data-i18n-attr="title">+</button></summary>
     <div class="slist"><div id="presets" class="rowlist"></div></div>
   </details>
-  <details id="tasks-details"><summary><span class="stitle" data-i18n="tasks.title">Tasks</span><span id="tasks-badge" class="sbadge"></span></summary>
-    <div id="tasks-agent-warn" class="muted" style="display:none;font-size:12px;line-height:1.5;margin:8px 2px" data-i18n="tasks.agent_warn" data-i18n-html>Le <b>mode agent</b> est désactivé : les tâches s'exécuteront mais l'IA n'aura <b>aucun outil</b> pour agir (envoyer un mail, lire des fichiers…). Active le mode agent ci-dessus.</div>
-    <div class="slist">
-      <label class="switchrow"><span class="switch"><input type="checkbox" id="tasks-pause-toggle" onchange="toggleTasksPause()"><span class="slider"></span></span> <span data-i18n="tasks.pause_toggle">suspendre toutes les tâches</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="tasks.pause_help" data-i18n-html>Interrupteur maître : coche pour que plus aucune tâche ne se déclenche. Les tâches gardent leur réglage et repartent quand tu décoches.</span></span></label>
-      <div class="rowbody list-body"><div id="tasks-list" class="mcp-list"></div></div>
-      <button type="button" class="switchrow sw-action" onclick="openTask('')"><svg class="sw-ai" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="tasks.add_button">Ajouter une tâche</span></button>
-    </div>
-  </details>
-  <details><summary><span class="stitle" data-i18n="appearance.title">Appearance</span></summary>
-    <div class="slist">
-      <label class="switchrow rev"><span data-i18n="appearance.dark_mode">mode sombre</span>
-        <span class="switch"><input type="checkbox" id="theme-dark" onchange="toggleThemeDark()"><span class="slider"></span></span>
-      </label>
-      <label class="switchrow rev"><span data-i18n="appearance.language">Langue</span>
-        <select id="lang-select" onchange="setLang(this.value)"></select>
-      </label>
-    </div>
-    <div class="subhead" data-i18n="appearance.display_subhead">Affichage</div>
-    <div class="slist">
-    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-hide-reasoning" onchange="toggleView('hide-reasoning')"><span class="slider"></span></span> <span data-i18n="appearance.hide_reasoning">masquer le raisonnement</span></label>
-    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-hide-tools" onchange="toggleView('hide-tools')"><span class="slider"></span></span> <span data-i18n="appearance.hide_tools">masquer les appels d'outils</span></label>
-    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-fold-tools" onchange="toggleView('fold-tools')"><span class="slider"></span></span> <span data-i18n="appearance.fold_tools">garder les bulles repliées</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="appearance.fold_tools_help" data-i18n-html>Les bulles de raisonnement et d'outil arrivent <b>déjà fermées</b> au lieu de s'ouvrir puis se refermer. Un clic sur leur étiquette les déplie.</span></span></label>
-    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-hide-side" onchange="toggleView('hide-side')"><span class="slider"></span></span> <span data-i18n="appearance.hide_side">barre latérale escamotable</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="appearance.hide_side_help" data-i18n-html>La barre latérale devient un tiroir <b>même sur ordinateur</b> : elle reste fermée et s'ouvre avec le bouton ☰. Toute la largeur pour la conversation.</span></span></label>
-    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-enter-newline" onchange="toggleView('enter-newline')"><span class="slider"></span></span> <span data-i18n="appearance.enter_newline">Entrée = retour à la ligne</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="appearance.enter_newline_help" data-i18n-html>Par défaut, <b>Entrée</b> envoie le message et <b>Maj+Entrée</b> fait un retour à la ligne. Activez ceci pour inverser : Entrée va à la ligne, et <b>Maj+Entrée</b> (ou Ctrl+Entrée) envoie.</span></span></label>
-    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-hide-preset" onchange="toggleView('hide-preset')"><span class="slider"></span></span> <span data-i18n="appearance.hide_preset">masquer le nom du preset</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="appearance.hide_preset_help" data-i18n-html>Retire le nom du preset de la ligne d'état sous chaque réponse (durée, tokens, vitesse). Les autres informations restent affichées.</span></span></label>
-    </div>
-  </details>
-  <details><summary><span class="stitle" data-i18n="api.title">API</span></summary>
-    <div class="subhead"><span data-i18n="api.endpoint_subhead">Connexion</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="api.endpoint_help" data-i18n-html>Branchez n'importe quel client compatible OpenAI (OpenCode, Continue, Cursor…) sur ces adresses. Si une clé est définie, le client doit envoyer <code>Authorization: Bearer &lt;clé&gt;</code>.</span></span></div>
-    <div class="slist api-conn">
-      <div class="api-ent">
-        <div class="api-lbl" data-i18n="api.local_address_label">Adresse</div>
-        <div class="api-line"><input id="oai-url" readonly class="api-val"><button class="sw-ic" onclick="copyText(document.getElementById('oai-url').value,'adresse copiée');flashCopied(this)" title="copier" data-i18n="api.copy_title" data-i18n-attr="title"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
-      </div>
-      <div class="api-ent">
-        <div class="api-lbl" data-i18n="api.model_label">Modèle</div>
-        <div class="api-line"><input readonly class="api-val" value="aidros"><button class="sw-ic" onclick="copyText('aidros');flashCopied(this)" title="copier" data-i18n="api.copy_title" data-i18n-attr="title"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
-      </div>
-      <div class="api-ent">
-        <div class="api-lbl"><span data-i18n="api.key_subhead">Clé API</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="api.key_help" data-i18n-html>Protège l'endpoint des complétions (llama-server). Indispensable avant d'exposer le serveur sur internet. Modifier la clé <b>redémarre</b> le service.</span></span></div>
-        <div class="api-line"><input id="oai-key" readonly class="api-val">
-          <button id="oai-key-eye" class="sw-ic" onclick="toggleKeyReveal()" title="afficher / masquer" data-i18n="api.key_eye_title" data-i18n-attr="title"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-          <button id="oai-key-copy" class="sw-ic" onclick="copyApiKey();flashCopied(this)" title="copier la clé" data-i18n="api.key_copy_title" data-i18n-attr="title"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
-          <button class="sw-ic" onclick="apiKeyMenu(this)" title="gérer la clé" data-i18n="api.key_menu_title" data-i18n-attr="title"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg></button></div>
-      </div>
-    </div>
-    <div class="subhead" data-i18n="api.access_subhead">Accès</div>
-    <div class="slist">
-      <label class="switchrow"><span class="switch"><input type="checkbox" id="lan-toggle" onchange="toggleLAN()"><span class="slider"></span></span> <span data-i18n="api.lan_toggle">joignable depuis le réseau local</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="api.lan_help" data-i18n-html>Éteint, le moteur n'écoute que sur <b>cette machine</b> : l'adresse ci-dessus ne répond qu'ici. Allumez-le pour brancher un logiciel depuis un autre ordinateur du réseau (sous Windows, la règle de pare-feu est posée en même temps). <b>Redémarre le moteur.</b></span></span></label>
-      <div id="lan-warn" class="rowbody" style="display:none"></div>
-    </div>
-  </details>
-  <details id="bridge-details" hidden><summary><span class="stitle" data-i18n="bridge.title">Pont Aidros ↔ Aidros</span><span id="bridge-badge" class="sbadge"></span></summary>
-    <div class="slist api-conn">
-      <div class="api-ent">
-        <div class="api-lbl"><span data-i18n="bridge.address_label">Adresse à coller chez l’autre Aidros</span><span id="bridge-state" class="api-state"></span></div>
-        <div class="api-line"><input id="bridge-url" readonly class="api-val">
-          <button class="sw-ic" onclick="copyText(document.getElementById('bridge-url').value,t('bridge.copied'));flashCopied(this)" data-i18n="bridge.copy" data-i18n-attr="title" title="copier"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
-      </div>
-      <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-on" onchange="bridgeToggle(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.lend_title">Prêter ce modèle à un autre Aidros</span><span class="sw-sub" data-i18n="bridge.lend_help">n’ouvre que l’API du modèle (/v1) sur le réseau local, verrouillée par la clé API de cette machine. Ni la mémoire, ni le chat.</span></span></label>
-      <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-agent" onchange="bridgeSetAgent(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.agent_title">Laisser l’agent du voisin travailler ici</span><span class="sw-sub" data-i18n="bridge.agent_help">un message du canal déclenche un tour d’agent sur CETTE machine : outils, shell, disque. Nécessite aussi le mode Agent de cette machine, sinon rien ne se déclenche.</span></span></label>
-      <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-control" onchange="bridgeSetControl(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.control_title">Laisser le voisin changer le moteur de cette machine</span><span class="sw-sub" data-i18n="bridge.control_help" data-i18n-html>lui ouvre « basculer le preset actif » et « allumer/couper l’agent ». ⚠ basculer un preset <b>arrête le moteur en place</b> et redémarre l’application : le pont de cette machine se coupe quelques secondes, et le canal avec lui.</span></span></label>
-      <div class="api-line"><span class="api-lbl"><span data-i18n="bridge.port_label">Port d’écoute</span> <span class="pe-sub" data-i18n="bridge.port_help">doit différer du port de l’interface et de celui du moteur</span></span>
-        <input id="bridge-port" class="api-val" inputmode="numeric" style="max-width:90px;text-align:right" onchange="bridgeSavePort()"></div>
-      <div class="switchrow"><span class="sw-txt"><span id="bridge-model" data-i18n="bridge.model_none">Aucun modèle prêté</span><span class="sw-sub" id="bridge-note" data-i18n="bridge.note_idle">Un pont ouvert sans moteur actif n’a rien à prêter : activer un preset MoE (page Modèles).</span></span></div>
-    </div>
-    <div class="slist">
-      <div class="subhead"><span data-i18n="bridge.borrow_head">Recevoir un cerveau</span></div>
-      <div class="rowbody"><p class="muted" style="margin:0" data-i18n="bridge.borrow_help" data-i18n-html>Pour que CETTE installation utilise le modèle d’un autre Aidros : Presets → <b>API Externe</b>, et y coller l’adresse du pont de l’autre machine avec la clé API de cette machine-là. L’adresse d’un pont allumé sur cette même machine est refusée — une instance ne se parle pas à elle-même.</p></div>
-    </div>
-    <div class="slist" id="peers-block" hidden>
-      <div class="subhead"><span data-i18n="bridge.peers_head">Parler à un autre Aidros</span></div>
-      <div class="rowbody"><p class="muted" style="margin:0" data-i18n="bridge.peers_help" data-i18n-html>Un voisin garde son propre modèle et sa propre mémoire : l’outil <code>peer</code> lui envoie des messages et garde le souvenir de l’échange. Rien ne s’exécute de l’autre côté, et rien ici à sa demande.</p></div>
-      <div id="peers-list"></div>
-      <div class="api-line"><input id="peer-name" class="api-val" data-i18n="bridge.peer_name_ph" data-i18n-attr="placeholder" placeholder="nom (ex. poste-salon)" style="max-width:150px">
-        <input id="peer-url" class="api-val" placeholder="http://192.168.1.98:18190/v1">
-        <input id="peer-key" class="api-val" type="password" data-i18n="bridge.peer_key_ph" data-i18n-attr="placeholder" placeholder="clé API de l’autre machine" style="max-width:190px">
-        <button type="button" class="sw-action" onclick="peerAdd()" data-i18n="bridge.peer_add">Ajouter</button></div>
-    </div>
-  </details>
-  <details id="lc-details"><summary><span class="stitle" data-i18n="engine.title">Engine</span></summary>
+  <details data-sec="engine" id="lc-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><span class="stitle" data-i18n="engine.title">Engine</span></summary>
     <div class="slist">
     <div class="rowbody eng-card">
       <div class="eng-line">
@@ -2337,7 +2320,8 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
       </div>
     </div></div>
   </details>
-  <details><summary><span class="stitle" data-i18n="settings.section_title">Paramètres</span></summary>
+  <div class="sgroup-sep" aria-hidden="true"></div>
+  <details data-sec="tools" id="tools-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg></span><span class="stitle" data-i18n="settings.tools_title">Outils de l'IA</span></summary>
     <div id="net-block" class="gated-group">
       <div class="subhead"><span data-i18n="internet.title">Accès internet</span><span id="internet-badge" class="sbadge"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="internet.help" data-i18n-html>Ajoute les outils <b>web_search / web_open / web_read / web_grep</b>, avec le moteur web intégré : aucune installation. Il lit les pages servies en HTML, sans exécuter leur JavaScript. Actifs seulement si le <b>mode agent</b> est actif.</span></span></div>
       <div class="slist">
@@ -2363,8 +2347,9 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
         <button type="button" class="switchrow sw-action" onclick="openMcp('')"><svg class="sw-ai" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="mcp.add_button">Ajouter un serveur</span></button>
       </div>
     </div>
+  </details>
+  <details data-sec="voice" id="voice-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/></svg></span><span class="stitle" data-i18n="voice.title">Voix d'Aidros</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="voice.help" data-i18n-html>Conversation à voix haute en mode Aidros : bouton micro sur sa scène. La transcription et la voix passent par un <b>serveur audio.cpp</b> (Qwen3-ASR et VoxCPM2). Les voix sont enregistrées dans Aidros.</span></span><span id="voice-badge" class="sbadge"></span></summary>
     <div id="voice-block">
-      <div class="subhead"><span data-i18n="voice.title">Voix d'Aidros</span><span id="voice-badge" class="sbadge"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="voice.help" data-i18n-html>Conversation à voix haute en mode Aidros : bouton micro sur sa scène. La transcription et la voix passent par un <b>serveur audio.cpp</b> (Qwen3-ASR et VoxCPM2). Les voix sont enregistrées dans Aidros.</span></span></div>
       <div class="slist">
         <label class="switchrow"><span class="switch"><input type="checkbox" id="voice-toggle" onchange="voiceSave({on:this.checked})"><span class="slider"></span></span> <span data-i18n="voice.toggle">conversation vocale</span></label>
         <label class="switchrow"><span data-i18n="voice.server">serveur audio</span><input id="voice-url" class="sctl" type="text" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:8095" onchange="voiceSave({url:this.value})"></label>
@@ -2375,7 +2360,90 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
         <button type="button" class="switchrow sw-action" id="voice-del" onclick="voiceDelete()"><svg class="sw-ai" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span data-i18n="voice.delete">Supprimer la voix choisie</span></button>
       </div>
     </div>
-    <div class="subhead" data-i18n="settings.general_subhead">Général</div>
+  </details>
+  <details data-sec="tasks" id="tasks-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M3 9h18M8 2v4M16 2v4M9 15l2 2 4-4"/></svg></span><span class="stitle" data-i18n="tasks.title">Tasks</span><span id="tasks-badge" class="sbadge"></span></summary>
+    <div id="tasks-agent-warn" class="muted" style="display:none;font-size:12px;line-height:1.5;margin:8px 2px" data-i18n="tasks.agent_warn" data-i18n-html>Le <b>mode agent</b> est désactivé : les tâches s'exécuteront mais l'IA n'aura <b>aucun outil</b> pour agir (envoyer un mail, lire des fichiers…). Active le mode agent ci-dessus.</div>
+    <div class="slist">
+      <label class="switchrow"><span class="switch"><input type="checkbox" id="tasks-pause-toggle" onchange="toggleTasksPause()"><span class="slider"></span></span> <span data-i18n="tasks.pause_toggle">suspendre toutes les tâches</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="tasks.pause_help" data-i18n-html>Interrupteur maître : coche pour que plus aucune tâche ne se déclenche. Les tâches gardent leur réglage et repartent quand tu décoches.</span></span></label>
+      <div class="rowbody list-body"><div id="tasks-list" class="mcp-list"></div></div>
+      <button type="button" class="switchrow sw-action" onclick="openTask('')"><svg class="sw-ai" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="tasks.add_button">Ajouter une tâche</span></button>
+    </div>
+  </details>
+  <div class="sgroup-sep" aria-hidden="true"></div>
+  <details data-sec="api" id="api-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></span><span class="stitle" data-i18n="api.title">API</span></summary>
+    <div class="subhead"><span data-i18n="api.endpoint_subhead">Connexion</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="api.endpoint_help" data-i18n-html>Branchez n'importe quel client compatible OpenAI (OpenCode, Continue, Cursor…) sur ces adresses. Si une clé est définie, le client doit envoyer <code>Authorization: Bearer &lt;clé&gt;</code>.</span></span></div>
+    <div class="slist api-conn">
+      <div class="api-ent">
+        <div class="api-lbl" data-i18n="api.local_address_label">Adresse</div>
+        <div class="api-line"><input id="oai-url" readonly class="api-val"><button class="sw-ic" onclick="copyText(document.getElementById('oai-url').value,'adresse copiée');flashCopied(this)" title="copier" data-i18n="api.copy_title" data-i18n-attr="title"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
+      </div>
+      <div class="api-ent">
+        <div class="api-lbl" data-i18n="api.model_label">Modèle</div>
+        <div class="api-line"><input readonly class="api-val" value="aidros"><button class="sw-ic" onclick="copyText('aidros');flashCopied(this)" title="copier" data-i18n="api.copy_title" data-i18n-attr="title"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
+      </div>
+      <div class="api-ent">
+        <div class="api-lbl"><span data-i18n="api.key_subhead">Clé API</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="api.key_help" data-i18n-html>Protège l'endpoint des complétions (llama-server). Indispensable avant d'exposer le serveur sur internet. Modifier la clé <b>redémarre</b> le service.</span></span></div>
+        <div class="api-line"><input id="oai-key" readonly class="api-val">
+          <button id="oai-key-eye" class="sw-ic" onclick="toggleKeyReveal()" title="afficher / masquer" data-i18n="api.key_eye_title" data-i18n-attr="title"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button id="oai-key-copy" class="sw-ic" onclick="copyApiKey();flashCopied(this)" title="copier la clé" data-i18n="api.key_copy_title" data-i18n-attr="title"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
+          <button class="sw-ic" onclick="apiKeyMenu(this)" title="gérer la clé" data-i18n="api.key_menu_title" data-i18n-attr="title"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg></button></div>
+      </div>
+    </div>
+    <div class="subhead" data-i18n="api.access_subhead">Accès</div>
+    <div class="slist">
+      <label class="switchrow"><span class="switch"><input type="checkbox" id="lan-toggle" onchange="toggleLAN()"><span class="slider"></span></span> <span data-i18n="api.lan_toggle">joignable depuis le réseau local</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="api.lan_help" data-i18n-html>Éteint, le moteur n'écoute que sur <b>cette machine</b> : l'adresse ci-dessus ne répond qu'ici. Allumez-le pour brancher un logiciel depuis un autre ordinateur du réseau (sous Windows, la règle de pare-feu est posée en même temps). <b>Redémarre le moteur.</b></span></span></label>
+      <div id="lan-warn" class="rowbody" style="display:none"></div>
+    </div>
+  </details>
+  <details data-sec="bridge" id="bridge-details" hidden><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span><span class="stitle" data-i18n="bridge.title">Pont Aidros ↔ Aidros</span><span id="bridge-badge" class="sbadge"></span></summary>
+    <div class="slist api-conn">
+      <div class="api-ent">
+        <div class="api-lbl"><span data-i18n="bridge.address_label">Adresse à coller chez l’autre Aidros</span><span id="bridge-state" class="api-state"></span></div>
+        <div class="api-line"><input id="bridge-url" readonly class="api-val">
+          <button class="sw-ic" onclick="copyText(document.getElementById('bridge-url').value,t('bridge.copied'));flashCopied(this)" data-i18n="bridge.copy" data-i18n-attr="title" title="copier"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
+      </div>
+      <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-on" onchange="bridgeToggle(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.lend_title">Prêter ce modèle à un autre Aidros</span><span class="sw-sub" data-i18n="bridge.lend_help">n’ouvre que l’API du modèle (/v1) sur le réseau local, verrouillée par la clé API de cette machine. Ni la mémoire, ni le chat.</span></span></label>
+      <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-agent" onchange="bridgeSetAgent(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.agent_title">Laisser l’agent du voisin travailler ici</span><span class="sw-sub" data-i18n="bridge.agent_help">un message du canal déclenche un tour d’agent sur CETTE machine : outils, shell, disque. Nécessite aussi le mode Agent de cette machine, sinon rien ne se déclenche.</span></span></label>
+      <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-control" onchange="bridgeSetControl(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.control_title">Laisser le voisin changer le moteur de cette machine</span><span class="sw-sub" data-i18n="bridge.control_help" data-i18n-html>lui ouvre « basculer le preset actif » et « allumer/couper l’agent ». ⚠ basculer un preset <b>arrête le moteur en place</b> et redémarre l’application : le pont de cette machine se coupe quelques secondes, et le canal avec lui.</span></span></label>
+      <div class="api-line"><span class="api-lbl"><span data-i18n="bridge.port_label">Port d’écoute</span> <span class="pe-sub" data-i18n="bridge.port_help">doit différer du port de l’interface et de celui du moteur</span></span>
+        <input id="bridge-port" class="api-val" inputmode="numeric" style="max-width:90px;text-align:right" onchange="bridgeSavePort()"></div>
+      <div class="switchrow"><span class="sw-txt"><span id="bridge-model" data-i18n="bridge.model_none">Aucun modèle prêté</span><span class="sw-sub" id="bridge-note" data-i18n="bridge.note_idle">Un pont ouvert sans moteur actif n’a rien à prêter : activer un preset MoE (page Modèles).</span></span></div>
+    </div>
+    <div class="slist">
+      <div class="subhead"><span data-i18n="bridge.borrow_head">Recevoir un cerveau</span></div>
+      <div class="rowbody"><p class="muted" style="margin:0" data-i18n="bridge.borrow_help" data-i18n-html>Pour que CETTE installation utilise le modèle d’un autre Aidros : Presets → <b>API Externe</b>, et y coller l’adresse du pont de l’autre machine avec la clé API de cette machine-là. L’adresse d’un pont allumé sur cette même machine est refusée — une instance ne se parle pas à elle-même.</p></div>
+    </div>
+    <div class="slist" id="peers-block" hidden>
+      <div class="subhead"><span data-i18n="bridge.peers_head">Parler à un autre Aidros</span></div>
+      <div class="rowbody"><p class="muted" style="margin:0" data-i18n="bridge.peers_help" data-i18n-html>Un voisin garde son propre modèle et sa propre mémoire : l’outil <code>peer</code> lui envoie des messages et garde le souvenir de l’échange. Rien ne s’exécute de l’autre côté, et rien ici à sa demande.</p></div>
+      <div id="peers-list"></div>
+      <div class="api-line"><input id="peer-name" class="api-val" data-i18n="bridge.peer_name_ph" data-i18n-attr="placeholder" placeholder="nom (ex. poste-salon)" style="max-width:150px">
+        <input id="peer-url" class="api-val" placeholder="http://192.168.1.98:18190/v1">
+        <input id="peer-key" class="api-val" type="password" data-i18n="bridge.peer_key_ph" data-i18n-attr="placeholder" placeholder="clé API de l’autre machine" style="max-width:190px">
+        <button type="button" class="sw-action" onclick="peerAdd()" data-i18n="bridge.peer_add">Ajouter</button></div>
+    </div>
+  </details>
+  <div class="sgroup-sep" aria-hidden="true"></div>
+  <details data-sec="look" id="look-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></span><span class="stitle" data-i18n="appearance.title">Appearance</span></summary>
+    <div class="slist">
+      <label class="switchrow rev"><span data-i18n="appearance.dark_mode">mode sombre</span>
+        <span class="switch"><input type="checkbox" id="theme-dark" onchange="toggleThemeDark()"><span class="slider"></span></span>
+      </label>
+      <label class="switchrow rev"><span data-i18n="appearance.language">Langue</span>
+        <select id="lang-select" onchange="setLang(this.value)"></select>
+      </label>
+    </div>
+    <div class="subhead" data-i18n="appearance.display_subhead">Affichage</div>
+    <div class="slist">
+    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-hide-reasoning" onchange="toggleView('hide-reasoning')"><span class="slider"></span></span> <span data-i18n="appearance.hide_reasoning">masquer le raisonnement</span></label>
+    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-hide-tools" onchange="toggleView('hide-tools')"><span class="slider"></span></span> <span data-i18n="appearance.hide_tools">masquer les appels d'outils</span></label>
+    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-fold-tools" onchange="toggleView('fold-tools')"><span class="slider"></span></span> <span data-i18n="appearance.fold_tools">garder les bulles repliées</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="appearance.fold_tools_help" data-i18n-html>Les bulles de raisonnement et d'outil arrivent <b>déjà fermées</b> au lieu de s'ouvrir puis se refermer. Un clic sur leur étiquette les déplie.</span></span></label>
+    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-hide-side" onchange="toggleView('hide-side')"><span class="slider"></span></span> <span data-i18n="appearance.hide_side">barre latérale escamotable</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="appearance.hide_side_help" data-i18n-html>La barre latérale devient un tiroir <b>même sur ordinateur</b> : elle reste fermée et s'ouvre avec le bouton ☰. Toute la largeur pour la conversation.</span></span></label>
+    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-enter-newline" onchange="toggleView('enter-newline')"><span class="slider"></span></span> <span data-i18n="appearance.enter_newline">Entrée = retour à la ligne</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="appearance.enter_newline_help" data-i18n-html>Par défaut, <b>Entrée</b> envoie le message et <b>Maj+Entrée</b> fait un retour à la ligne. Activez ceci pour inverser : Entrée va à la ligne, et <b>Maj+Entrée</b> (ou Ctrl+Entrée) envoie.</span></span></label>
+    <label class="switchrow"><span class="switch"><input type="checkbox" id="view-hide-preset" onchange="toggleView('hide-preset')"><span class="slider"></span></span> <span data-i18n="appearance.hide_preset">masquer le nom du preset</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="appearance.hide_preset_help" data-i18n-html>Retire le nom du preset de la ligne d'état sous chaque réponse (durée, tokens, vitesse). Les autres informations restent affichées.</span></span></label>
+    </div>
+  </details>
+  <details data-sec="settings" id="settings-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></span><span class="stitle" data-i18n="settings.section_title">Paramètres</span></summary>
     <div class="slist">
         <label class="switchrow agent-gated"><span class="switch"><input type="checkbox" id="compact-toggle" onchange="toggleCompact()"><span class="slider"></span></span> <span data-i18n="agent.compact_toggle">compactage automatique du contexte</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="agent.compact_help" data-i18n-html>activé par défaut : quand la conversation approche de la limite de contexte, les vieux tours sont résumés automatiquement (façon Hermes) au lieu de t'imposer un « vider ». Discussions quasi illimitées sans perdre le fil.</span></span></label>
         <div class="switchrow agent-gated compact-frac-row"><span data-i18n="agent.compact_frac">compactage à</span><input type="range" id="compact-frac" min="50" max="100" step="5" value="75" oninput="showCompactFrac(this.value)" onchange="setCompactFrac()"><output id="compact-frac-out" class="cfrac-out">75 %</output><span class="cfrac-note" id="compact-frac-note"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="agent.compact_frac_help">Le contexte se compacte quand il atteint ce pourcentage de la fenêtre du modèle. 75 % par défaut. Plus haut = moins souvent, mais il reste moins de place pour le tour suivant : une marge de sécurité (5 % de la fenêtre, 8 192 jetons au minimum) est toujours gardée libre au-dessus du seuil. Le nombre affiché à droite est le seuil réel en jetons.</span></span></div>
@@ -3773,6 +3841,10 @@ fr: {
   "appearance.hide_preset_help": "Retire le nom du preset de la ligne d'état sous chaque réponse (durée, tokens, vitesse). Les autres informations restent affichées.",
   "sidebar.status_svc_title": "voir le journal du moteur",
   "sidebar.svc_log_title": "Journal du moteur",
+  "sidebar.filter_ph": "Filtrer les réglages…",
+  "sidebar.filter_empty": "Aucun réglage ne correspond.",
+  "sidebar.fold_all": "Tout replier",
+  "settings.tools_title": "Outils de l'IA",
   "sidebar.svc_log_copy_title": "copier le journal",
   "sidebar.svc_log_copy_button": "copier",
   "sidebar.svc_log_refresh_title": "rafraîchir",
@@ -4125,7 +4197,6 @@ fr: {
   "chat.new_chat_btn": "Nouvelle conversation",
   "chat.history_btn": "Historique",
   "settings.section_title": "Paramètres",
-  "settings.general_subhead": "Général",
   "settings.link_browser_label": "liens externes dans",
   "settings.link_browser_auto": "navigateur par défaut",
   "settings.link_browser_saved": "réglage enregistré",
@@ -5341,6 +5412,10 @@ en: {
   "appearance.hide_preset_help": "Removes the preset name from the status line under each reply (duration, tokens, speed). The other details stay visible.",
   "sidebar.status_svc_title": "view engine log",
   "sidebar.svc_log_title": "Engine log",
+  "sidebar.filter_ph": "Filter settings…",
+  "sidebar.filter_empty": "No setting matches.",
+  "sidebar.fold_all": "Collapse all",
+  "settings.tools_title": "AI tools",
   "sidebar.svc_log_copy_title": "copy log",
   "sidebar.svc_log_copy_button": "copy",
   "sidebar.svc_log_refresh_title": "refresh",
@@ -5693,7 +5768,6 @@ en: {
   "chat.new_chat_btn": "New conversation",
   "chat.history_btn": "History",
   "settings.section_title": "Settings",
-  "settings.general_subhead": "General",
   "settings.link_browser_label": "external links in",
   "settings.link_browser_auto": "system default",
   "settings.link_browser_saved": "setting saved",
@@ -7325,6 +7399,108 @@ document.addEventListener('scroll', (e)=>{
   if(t === document || t === document.documentElement || t === document.body || (t.contains && t.contains(MENU.anchor))) closeMenu(false, true);
 }, true);
 addEventListener('resize', ()=>closeMenu(true, true));
+const SIDE_OPEN_KEY = 'aidros-side-open';
+let SIDE_FILTER_SNAPSHOT = null;
+function sideSections(){
+  const m = document.getElementById('side-main');
+  return m ? [...m.querySelectorAll(':scope>details[id]')] : [];
+}
+function sideSaveOpen(){
+  if(SIDE_FILTER_SNAPSHOT) return;
+  const st = {};
+  sideSections().forEach(d=>{ st[d.id] = d.open ? 1 : 0; });
+  try{ localStorage.setItem(SIDE_OPEN_KEY, JSON.stringify(st)); }catch(_){}
+}
+function sideNorm(s){
+  return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}
+function sideText(el){
+  let out = '';
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => n.parentElement && n.parentElement.closest('.tip') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+  });
+  for(let n = w.nextNode(); n; n = w.nextNode()) out += n.nodeValue + ' ';
+  el.querySelectorAll('input[placeholder]').forEach(i=>{ out += ' ' + i.placeholder; });
+  return sideNorm(out);
+}
+function sideFilter(q){
+  const main = document.getElementById('side-main');
+  if(!main) return;
+  const words = sideNorm(q).split(/\s+/).filter(Boolean);
+  const hit = el => { const tx = sideText(el); return words.every(w=>tx.includes(w)); };
+  main.querySelectorAll('.flt-hide').forEach(e=>e.classList.remove('flt-hide'));
+  const empty = document.getElementById('side-filter-empty');
+  if(!words.length){
+    main.classList.remove('filtering');
+    if(empty) empty.hidden = true;
+    if(SIDE_FILTER_SNAPSHOT){
+      const snap = SIDE_FILTER_SNAPSHOT; SIDE_FILTER_SNAPSHOT = null;
+      sideSections().forEach(d=>{ if(d.id in snap) d.open = snap[d.id]; });
+    }
+    return;
+  }
+  if(!SIDE_FILTER_SNAPSHOT){
+    SIDE_FILTER_SNAPSHOT = {};
+    sideSections().forEach(d=>{ SIDE_FILTER_SNAPSHOT[d.id] = d.open; });
+  }
+  main.classList.add('filtering');
+  let any = false;
+  sideSections().forEach(d=>{
+    if(d.hidden) return; 
+    const sum = d.querySelector(':scope>summary');
+    let found = sum && hit(sum);
+    if(!found){
+      const keep = new Set();
+      d.querySelectorAll('.subhead').forEach(h=>{
+        if(!hit(h)) return;
+        keep.add(h);
+        const n = h.nextElementSibling;
+        if(n && n.classList.contains('slist')) keep.add(n);
+      });
+      d.querySelectorAll('.slist').forEach(sl=>{
+        if(keep.has(sl)){ found = true; return; }
+        let rows = 0;
+        [...sl.children].forEach(r=>{
+          if(hit(r)) rows++; else r.classList.add('flt-hide');
+        });
+        if(rows) found = true; else sl.classList.add('flt-hide');
+      });
+      d.querySelectorAll('.subhead').forEach(h=>{
+        if(keep.has(h)) return;
+        const n = h.nextElementSibling;
+        if(!n || !n.classList.contains('slist') || n.classList.contains('flt-hide')) h.classList.add('flt-hide');
+      });
+      d.querySelectorAll('.gated-group').forEach(g=>{ if(!g.querySelector('.slist:not(.flt-hide)')) g.classList.add('flt-hide'); });
+      [...d.children].forEach(c=>{
+        if(c === sum || c.matches('.slist,.subhead,.gated-group,#voice-block')) return;
+        if(!c.querySelector || !c.querySelector('.slist:not(.flt-hide)')) c.classList.add('flt-hide');
+      });
+    }
+    if(found){ any = true; d.open = true; }
+    else d.classList.add('flt-hide');
+  });
+  if(empty) empty.hidden = any;
+}
+function sideFoldAll(){
+  const q = document.getElementById('side-q');
+  if(q && q.value){ q.value = ''; sideFilter(''); }
+  sideSections().forEach(d=>{ d.open = false; d.classList.remove('closing'); d._closing = false; });
+  sideSaveOpen();
+}
+(function(){
+  function init(){
+    const main = document.getElementById('side-main');
+    if(!main) return;
+    try{
+      const st = JSON.parse(localStorage.getItem(SIDE_OPEN_KEY) || 'null');
+      if(st && typeof st === 'object') sideSections().forEach(d=>{ if(d.id in st) d.open = !!st[d.id]; });
+    }catch(_){}
+    main.addEventListener('toggle', e=>{
+      if(e.target && e.target.parentElement === main) sideSaveOpen();
+    }, true);
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
 let TOKEN = localStorage.getItem('aidros-api-key') || '';
 function authHeaders(h){ h = Object.assign({}, h||{}); if(TOKEN) h['Authorization']='Bearer '+TOKEN; return h; }
 const API_BASE = location.pathname.replace(/\/(index\.html)?$/, '');
@@ -7641,6 +7817,7 @@ function tickCloudCountdown(){
   document.querySelectorAll('.cloud-cd').forEach(el=>{ el.textContent = cloudCountdownText(el.dataset.pre, el.dataset.off); });
 }
 setInterval(tickCloudCountdown, 1000);
+function barLvl(pct){ return pct >= 90 ? ' lvl-hi' : pct >= 75 ? ' lvl-mid' : ''; }
 function renderVram(gpus){
   swapContent(document.getElementById('vram'), (gpus||[]).map(g=>{
     if(g.cloud && g.phase==='downloading'){
@@ -7659,7 +7836,7 @@ function renderVram(gpus){
     const unified = g.unified ? ' · '+escHtml(t('status.unified_mem')) : '';
     return '<div class="stat"><div class="stat-h"><span class="stat-n">'+g.name+'</span>'+
       '<span class="stat-v">'+(g.used/1024).toFixed(1)+' / '+(g.total/1024).toFixed(1)+' GiB</span></div>'+
-      '<div class="bar"><div style="width:'+pct+'%"></div></div>'+
+      '<div class="bar'+barLvl(pct)+'"><div style="width:'+pct+'%"></div></div>'+
       '<div class="stat-s">GPU '+g.util+' %'+temp+unified+(g.cloud?' · '+cloudCardStatus(g):'')+(g.billing? ' · '+escHtml(cloudCreditText(g.billing)) : '')+'</div></div>';
   }).join('')); 
 }
@@ -7671,7 +7848,7 @@ function renderRam(m){
   swapContent(document.getElementById('ram'),
     '<div class="stat"><div class="stat-h"><span class="stat-n">'+t('status.ram_label')+'</span>'+
     '<span class="stat-v">'+(m.used/1024).toFixed(1)+' / '+(m.total/1024).toFixed(1)+' GiB</span></div>'+
-    '<div class="bar"><div style="width:'+pct+'%"></div></div>'+
+    '<div class="bar'+barLvl(pct)+'"><div style="width:'+pct+'%"></div></div>'+
     '<div class="stat-s">'+pct+' % '+t('status.used_pct_suffix')+'</div></div>');
 }
 async function loadVram(){
