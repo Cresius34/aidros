@@ -172,9 +172,15 @@ func TestClesQuestionMoteurDansLesDeuxLangues(t *testing.T) {
 		}
 	}
 
+	// Le nombre attendu se LIT dans le fichier, il ne se décrète pas. Mesure :
+	// cinq langues ajoutées au dictionnaire, ce filet rendait « la clé apparaît 7
+	// fois, attendu 2 (une par langue) » alors que les sept valeurs étaient
+	// traduites (relues : « ¿Para qué motor… », « Für welche Engine… », « Voor
+	// welke engine… »). Un compte écrit à la main doit être réécrit à chaque
+	// langue ; blocsDeLangue les découpe déjà, il n'y a qu'à le compter.
 	for _, cle := range []string{cleQuestionMoteur, cleMoteurStrata, cleMoteurLlama} {
-		if n := strings.Count(i18n, `"`+cle+`"`); n != 2 {
-			t.Errorf("clé %q apparaît %d fois, attendu 2 (une par langue) — un doublon fausse la parité", cle, n)
+		if n := strings.Count(i18n, `"`+cle+`"`); n != len(blocs) {
+			t.Errorf("clé %q apparaît %d fois, attendu %d (une par bloc de langue) — un doublon fausse la parité", cle, n, len(blocs))
 		}
 	}
 }

@@ -24,7 +24,7 @@ var webPrefsAllowed = map[string]map[string]bool{
 	"hide_side":      {"0": true, "1": true},
 	"hide_stats":     {"0": true, "1": true},
 	"enter_newline":  {"0": true, "1": true},
-	"lang":           {"en": true, "fr": true},
+	"lang":           {"en": true, "fr": true, "es": true, "de": true, "it": true, "nl": true, "pt": true},
 	// Navigateur des liens externes. « auto » suit le gestionnaire de l'OS ; les
 	// autres valeurs nomment un navigateur de la famille Chromium (voir
 	// sys_browser.go). Ce réglage vit ici, et non dans le bucket `config` : un

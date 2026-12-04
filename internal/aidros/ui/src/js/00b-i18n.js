@@ -21,7 +21,7 @@
 // amorcés dans I18N (00a-i18n-data.js) restent volontairement inertes tant
 // qu'ils ne sont pas complets et ajoutés ici.
 var LANG_NAMES = {
-	en: 'English', fr: 'Français'
+	en: 'English', fr: 'Français', es: 'Español', de: 'Deutsch', it: 'Italiano', nl: 'Nederlands', pt: 'Português'
 };
 
 function currentLang() {

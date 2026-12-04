@@ -81,8 +81,14 @@ func matiereI18N(t *testing.T) string {
 }
 
 // clesI18N relit le dictionnaire et rend, par langue, les clés qui s'y trouvent.
-// Le parseur suit les accolades : le fichier porte deux blocs, fr: { ... } puis
-// en: { ... }, et des commentaires entre les lignes de clés.
+// Le parseur suit les accolades. La liste des langues n'y figure PAS : elle est
+// ouverte, comme chez tools/verify-i18n (reLangStart, « ^(\w+):\s*\{ »). Mesurée
+// la faute de la version fermée « ^(fr|en|it|es|ru|de) » : le jour où nl et pt
+// ont été ajoutés au dictionnaire, le filet a rendu « 2 langues dans LANG_NAMES
+// sans bloc dans le dictionnaire » — les blocs y étaient, le parseur ne les
+// regardait pas. Et « ru », que le dépôt n'a jamais eu, y traînait. Un filet qui
+// énumère ce qu'il accepte doit être réécrit à chaque ajout ; un filet qui
+// reconnaît la forme du fichier, jamais.
 func clesI18N(t *testing.T) map[string]map[string]bool {
 	t.Helper()
 	b, err := os.ReadFile(fichierI18N)
@@ -91,7 +97,7 @@ func clesI18N(t *testing.T) map[string]map[string]bool {
 	}
 	lignes := strings.Split(string(b), "\n")
 	uneCle := regexp.MustCompile(`^\s*"((?:[^"\\]|\\.)*)"\s*:`)
-	debutBloc := regexp.MustCompile(`^(fr|en|it|es|ru|de):\s*\{`)
+	debutBloc := regexp.MustCompile(`^(\w+):\s*\{`)
 	out := map[string]map[string]bool{}
 	for i, l := range lignes {
 		m := debutBloc.FindStringSubmatch(l)

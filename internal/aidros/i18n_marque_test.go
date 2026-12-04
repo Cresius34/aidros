@@ -205,10 +205,21 @@ func TestValeursMarqueDansLesDeuxLangues(t *testing.T) {
 	}
 	lignes := strings.Split(string(brut), "\n")
 	uneValeur := regexp.MustCompile(`^\s*"([a-z0-9_.]+)"\s*:\s*"(.*)"`)
-	debutBloc := regexp.MustCompile(`^(fr|en)\s*:\s*\{`)
+	// Liste OUVERTE, comme chez tools/verify-i18n. Mesure de la faute fermée
+	// « ^(fr|en)\s*:\s*\{ » : cinq blocs ajoutes au dictionnaire, leurs lignes ne
+	// ouvraient aucun bloc, donc la variable « langue » restait figee sur la
+	// derniere langue ouverte (en) et les 45 valeurs citant la marque de CHACUN
+	// des cinq blocs sont tombees dans le compte anglais — 45 en francais, 270 en
+	// anglais, et le test accusait « l'une des deux langues a ete traduite sans
+	// l'autre ». Le compte etait faux, la traduction juste.
+	debutBloc := regexp.MustCompile(`^(\w+)\s*:\s*\{`)
 
 	langue := ""
 	comptes := map[string]int{}
+	fautesMarque := map[string][]string{
+		langueSourceMarque:   {` de Aidros([^A-Za-z]|$)`, `que Aidros([^A-Za-z]|$)`},
+		langueTraduiteMarque: {`Aidros's`},
+	}
 	for _, l := range lignes {
 		if m := debutBloc.FindStringSubmatch(l); m != nil {
 			langue = m[1]
@@ -221,9 +232,19 @@ func TestValeursMarqueDansLesDeuxLangues(t *testing.T) {
 		if strings.Contains(m[2], "Aidros") {
 			comptes[langue]++
 		}
-		for _, faute := range []string{` de Aidros([^A-Za-z]|$)`, `que Aidros([^A-Za-z]|$)`, `Aidros's`} {
-			if n := len(regexp.MustCompile(faute).FindAllString(m[2], -1)); n > 0 {
-				t.Errorf("%s : %d fois %q dans la valeur de %s — l'élision ou le génitif n'ont pas été traités", langue, n, faute, m[1])
+		// Ces trois fautes sont des fautes de FRANÇAIS et d'ANGLAIS, pas des
+		// fautes de traduction. Mesure, cinq langues ajoutées : onze valeurs
+		// espagnoles et une portugaise sont ressorties « l'élision ou le génitif
+		// n'ont pas été traités » — pour « Memoria de Aidros » (espagnol, juste),
+		// « Memória do Aidros » (portugais, juste), « lo que Aidros… ». Ouvrir la
+		// liste des langues sans restreindre la règle faisait porter une règle
+		// grammaticale française à sept langues. Le test s'appelle « dans les
+		// deux langues » : il les garde.
+		if fautes := fautesMarque[langue]; fautes != nil {
+			for _, faute := range fautes {
+				if n := len(regexp.MustCompile(faute).FindAllString(m[2], -1)); n > 0 {
+					t.Errorf("%s : %d fois %q dans la valeur de %s — l'élision ou le génitif n'ont pas été traités", langue, n, faute, m[1])
+				}
 			}
 		}
 	}
