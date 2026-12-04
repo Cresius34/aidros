@@ -37,7 +37,7 @@ import (
 // se propose plus jamais rien, silencieusement. Le nom du patch ne figure
 // toujours pas dans le millésime (ordre de l'humain du 21/11) : il vit dans
 // l'étiquette git.
-const Version = "1.4.0"
+const Version = "1.4.1"
 
 // Main est le vrai main() du binaire (cmd/aidros ne fait que l'appeler).
 func Main() {
