@@ -77,7 +77,11 @@ function Get-Verified($item){
     Move-Item -LiteralPath $part -Destination $path
     return $path
 }
-$sourceZip=Get-Verified $manifest.source
+$sourceTout=$false
+if($manifest.control){$sourceItem=$manifest.control;$sourceTout=$true}else{$sourceItem=$manifest.source}
+$sourceRacine=[string]$sourceItem.root
+$sourceNoms=@('setup.py','requirements.txt','CMakeLists.txt','LICENSE','VERSION','serve','tools','include','src','cmake','third_party','strata_control','strata_cli')
+$sourceZip=Get-Verified $sourceItem
 $engineArchive=Get-Verified $engine
 $suffix=if($Backend -eq 'hip'){'hip'}else{'cuda'+$Toolkit}
 $source=Join-Path $MoeHome ('strata-'+$manifest.engine_version+'-'+$suffix)
@@ -103,30 +107,31 @@ function MarqueurLa([string]$dossier,[string]$neuf,[string]$avant){
 }
 $marker=ResoutMarqueur $source '.aidros-source-sha256' '.ajean-source-sha256'
 $staging=Join-Path $source '.aidros-installing'
-if(-not(Test-Path -LiteralPath $marker)){
-    if((Test-Path -LiteralPath $source) -and (Get-ChildItem -LiteralPath $source -Force | Select-Object -First 1) -and -not(MarqueurLa $source '.aidros-installing' '.ajean-installing')){throw 'Dossier source non gere conserve. Choisir un dossier TEST propre.'}
+$sourceIncomplet=(Test-Path -LiteralPath $source) -and -not(Test-Path -LiteralPath (Join-Path $source 'setup.py'))
+if(-not(Test-Path -LiteralPath $marker) -or $sourceIncomplet){
+    if((Test-Path -LiteralPath $source) -and (Get-ChildItem -LiteralPath $source -Force | Select-Object -First 1) -and -not(MarqueurLa $source '.aidros-installing' '.ajean-installing') -and -not $sourceIncomplet){throw 'Dossier source non gere conserve. Choisir un dossier TEST propre.'}
     New-Item -ItemType Directory -Path $source -Force | Out-Null
     [IO.File]::WriteAllText($staging,'Aidros MoE R6',[Text.Encoding]::ASCII)
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip=[IO.Compression.ZipFile]::OpenRead($sourceZip)
     try{
         foreach($entry in $zip.Entries){
-            if(-not $entry.FullName.StartsWith($manifest.source.root)){continue}
-            $rel=$entry.FullName.Substring($manifest.source.root.Length)
+            if(-not $entry.FullName.StartsWith($sourceRacine)){continue}
+            $rel=$entry.FullName.Substring($sourceRacine.Length)
             if($rel -eq '' -or $rel.EndsWith('/')){continue}
             if($rel -match '(^|/)\.\.(/|$)' -or [IO.Path]::IsPathRooted($rel)){throw 'Chemin archive invalide'}
             $top=($rel -split '/')[0]
-            if($top -notin @('setup.py','requirements.txt','CMakeLists.txt','LICENSE','VERSION','serve','tools','include','src','cmake','third_party','strata_control','strata_cli')){continue}
+            if($sourceTout){if($top -eq 'python'){continue}}elseif($top -notin $sourceNoms){continue}
             $dest=Join-Path $source $rel
             New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($dest)) -Force | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$dest,$true)
         }
     }finally{$zip.Dispose()}
-    [IO.File]::WriteAllText($marker,$manifest.source.sha256,[Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText($marker,$sourceItem.sha256,[Text.Encoding]::ASCII)
     Remove-Item -LiteralPath $staging -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $source '.ajean-installing') -Force -ErrorAction SilentlyContinue
 }
-if([IO.File]::ReadAllText($marker).Trim() -ne $manifest.source.sha256){throw 'Sources d une autre version conservees.'}
+if([IO.File]::ReadAllText($marker).Trim() -ne $sourceItem.sha256){throw 'Sources d une autre version conservees.'}
 # The engine itself: unpacked here, from the pinned .tar.gz, before setup runs.
 # setup.py then finds an installed ready-made engine (BUILD.json source=prebuilt)
 # for this card and never downloads or compiles one.
