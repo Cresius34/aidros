@@ -81,6 +81,12 @@ func TestPreflightSurLeVraiHome(t *testing.T) {
 //		filepath.EvalSymlinks(root) de parallelPathUnder (parallel_config.go:240),
 //		qui n'a aucune tolerance pour un home absent : la boucle « missing » en
 //		dessous ne traite que les CIBLES manquantes, jamais la racine.
+//		CETTE ERREUR EST CELLE DU SYSTEME, donc son TEXTE change : sous Windows,
+//		mesure du 4/12/2026, « GetFileAttributesEx C:\ProgramData\Aidros: Le
+//		fichier spécifié est introuvable ». Le test rougissait chez l'humain pour
+//		« message inattendu » alors que la demonstration tenait — le repli refusait
+//		bien, sans moteur. D'ou os.IsNotExist, qui lit le FAIT et non le texte :
+//		les deux systemes, les deux langues. Le depot fait deja ainsi ailleurs.
 //
 // Les deux disent la MEME chose — ici, il n'y a pas de moteur — donc la
 // demonstration tient sur les deux. Ce qui est ecarte NOMMEMENT, pour ne jamais
@@ -100,7 +106,7 @@ func TestPreflightSurLeRepli(t *testing.T) {
 	}
 	t.Logf("repli %s : refuse — %v", repli, err)
 	msg := err.Error()
-	trou := strings.Contains(msg, "MoE absent") || strings.Contains(msg, "no such file")
+	trou := strings.Contains(msg, "MoE absent") || os.IsNotExist(err)
 	if !trou {
 		t.Fatalf("message inattendu : %v", err)
 	}
