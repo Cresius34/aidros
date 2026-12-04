@@ -24,7 +24,7 @@
   "pip": {
     "name": "get-pip.py",
     "url": "https://bootstrap.pypa.io/get-pip.py",
-    "sha256": "fb24e693bab954209a063d90953621412ccad4a500905a726286e038f508ddf6"
+    "sha256": "356e0d0de21cdc348c3394084d90939b85e4246c4d14c76aee6ca4f46646ea98"
   },
   "engines": {
     "hip-rdna2": {

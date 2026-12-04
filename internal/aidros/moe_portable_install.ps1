@@ -72,7 +72,8 @@ function Get-Verified($item){
     $part=$path+'.part'
     Write-Host ('Telechargement : '+$item.name)
     Invoke-WebRequest -UseBasicParsing -Uri $item.url -OutFile $part -TimeoutSec 3600
-    if((Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash.ToLowerInvariant() -ne $item.sha256){throw ('SHA-256 incorrect : '+$item.name)}
+    $recu=(Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash.ToLowerInvariant()
+    if($recu -ne $item.sha256){throw ('SHA-256 incorrect : '+$item.name+' | attendu '+$item.sha256+' | recu '+$recu+' | piece gardee '+$part)}
     Move-Item -LiteralPath $part -Destination $path
     return $path
 }
@@ -186,7 +187,10 @@ if(-not(Test-Path -LiteralPath $pythonMarker)){
 if(-not(Test-Path -LiteralPath (Join-Path $pythonHome 'Lib\site-packages\pip'))){
     $pipScript=Get-Verified $manifest.pip
     & $python $pipScript --no-warn-script-location
-    if($LASTEXITCODE -ne 0){throw 'Initialisation pip echouee.'}
+    if($LASTEXITCODE -ne 0){
+        $shaRecu=(Get-FileHash -LiteralPath $pipScript -Algorithm SHA256).Hash.ToLowerInvariant()
+        throw ('Initialisation pip echouee : piece '+$pipScript+' | sha recu '+$shaRecu+' | sha epingle '+$manifest.pip.sha256+' | code '+$LASTEXITCODE)
+    }
 }
 # Le wrapper du setup : le NEUF, et l'ANCIEN si le neuf manque. Le Go ecrit toujours le
 # neuf avant d'appeler ce script, donc sur une installation d'AUJOURD'HUI c'est le neuf.
