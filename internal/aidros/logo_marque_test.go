@@ -17,9 +17,15 @@ package aidros
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
+
+// languesAfficheesPageSemantique : les langues que la page /semantic-memory doit
+// traduire et offrir. Le nom est propre à cette page : blocsDeLangue et valeurDeCle
+// sont dans le même paquet et servent déjà le dictionnaire de l'interface.
+var languesAfficheesPageSemantique = []string{"fr", "en", "es", "de", "it", "nl", "pt"}
 
 // grilleDepuisSvg reconstruit la grille de pixels d'un <span> de marque à partir
 // de ses <rect>. Un glyphe se lit, il ne se devine pas.
@@ -248,6 +254,22 @@ func TestPageSemantiquePorteUnNom(t *testing.T) {
 	}
 	texte := string(brut)
 
+	// (1) les quatre chaînes AFFICHÉES portent Aidros — le titre, l'étiquette de
+	// navigation, le libellé du champ, la phrase d'aide.
+	//
+	// Le compte se prend dans le BALISAGE, pas dans le fichier entier : depuis la
+	// passe des traductions, la page embarque aussi son dictionnaire de langues,
+	// dont le français recopie ces mêmes phrases en données. Compter le fichier
+	// entier compterait la phrase deux fois et accuserait la marque d'être en
+	// double là où c'est le dictionnaire qui parle. Le balisage, lui, est exactement
+	// ce que l'œil voit avant le premier coup de JavaScript.
+	balisage := texte
+	if i := strings.Index(texte, "<script>"); i >= 0 {
+		balisage = texte[:i]
+	} else {
+		t.Fatal("aucun <script> dans la page : le balisage ne se découpe plus, le compte porterait sur tout le fichier")
+	}
+
 	affichees := []string{
 		"<title>Aidros · Mémoire sémantique TEST</title>",
 		`<span class="tag">Aidros · ESSAI PARALLÈLE</span>`,
@@ -255,16 +277,130 @@ func TestPageSemantiquePorteUnNom(t *testing.T) {
 		"Démarre ton Aidros habituel, puis vérifie la connexion.",
 	}
 	for _, voulu := range affichees {
-		if n := strings.Count(texte, voulu); n != 1 {
-			t.Errorf("%q : trouvé %d fois, attendu 1 — ce texte s'AFFICHE (ui/semantic-memory.html)", voulu, n)
+		if n := strings.Count(balisage, voulu); n != 1 {
+			t.Errorf("%q : trouvé %d fois dans le balisage, attendu 1 — ce texte s'AFFICHE (ui/semantic-memory.html)", voulu, n)
 		}
 	}
 
-	// (2) la clé de stockage garde son nom. Deux endroits : elle est lue ET écrite.
+	// (1 bis) la marque dans CHAQUE langue : ces quatre phrases sont traduites, donc
+	// le français du balisage ne répond plus pour les six autres. Le dictionnaire est
+	// découpé par bloc de langue avec les deux aides déjà éprouvées (blocsDeLangue,
+	// valeurDeCle) : s'arrêter à la fin du fichier laisserait le français courir
+	// jusqu'au bout, et une langue sans marque passerait verte en lisant la valeur
+	// d'à côté.
+	script := texte[strings.Index(texte, "<script>"):]
+	blocs := blocsDeLangue(t, script)
+	for _, langue := range languesAfficheesPageSemantique {
+		if _, ok := blocs[langue]; !ok {
+			t.Errorf("le bloc de langue %q est introuvable dans le dictionnaire de la page mémoire", langue)
+			continue
+		}
+		for _, cle := range []string{"titre", "marque", "cle_label", "chat_hint"} {
+			valeur, trouve := valeurDeCle(blocs[langue], cle)
+			if !trouve {
+				t.Errorf("la clé %q manque en %s : cette langue afficherait la clé elle-même", cle, langue)
+				continue
+			}
+			if n := strings.Count(strings.ToLower(valeur), "aidros"); n != 1 {
+				t.Errorf("%s / %q : « Aidros » trouvé %d fois, attendu 1 — %q", langue, cle, n, valeur)
+			}
+		}
+	}
+
+	// (1 ter) le sélecteur de langue de la page offre exactement ces langues. Une
+	// langue du dictionnaire absente du sélecteur est morte ; une langue du sélecteur
+	// sans dictionnaire afficherait la clé brute à l'écran. La table LANGUES tient sur
+	// UNE ligne (« fr:'Français',en:'English',… ») : la lire ligne à ligne rendrait
+	// zéro langue, un zéro qui a l'air d'une mesure.
+	amorce := regexp.MustCompile(`(\w{2}):\s*'`)
+	decl := regexp.MustCompile(`(?m)^var LANGUES\s*=\s*\{([^}]*)\}`).FindStringSubmatch(script)
+	if decl == nil {
+		t.Fatal("la table LANGUES de la page mémoire est introuvable : le sélecteur ne se lit plus")
+	}
+	var offres []string
+	for _, m := range amorce.FindAllStringSubmatch(decl[1], -1) {
+		offres = append(offres, m[1])
+	}
+	if n := len(offres); n != len(languesAfficheesPageSemantique) {
+		t.Errorf("le sélecteur de la page mémoire offre %d langues, attendu %d : %v", n, len(languesAfficheesPageSemantique), offres)
+	}
+	for _, langue := range offres {
+		if _, ok := blocs[langue]; !ok {
+			t.Errorf("la langue %q est proposée mais sans dictionnaire : la page afficherait les clés", langue)
+		}
+	}
+
+	// (1 quater) les langues de la page portent TOUTES les mêmes clés. Le vérificateur
+	// du dépôt (tools/verify-i18n) ne lit que le dictionnaire de l'interface, pas
+	// cette page : ici la parité n'est gardée que par ce test. Sans lui, une clé
+	// oubliée dans une langue ressortait verte — le repli sur le français masque
+	// l'absence à l'écran, donc l'humain ne la voit jamais.
+	entree := regexp.MustCompile(`(?m)^\s*"((?:[^"\\]|\\.)*)":\s*"`)
+	compte := map[string]int{}
+	for langue, bloc := range blocs {
+		for _, m := range entree.FindAllStringSubmatch(bloc, -1) {
+			cle := langue + "\x00" + m[1]
+			if compte[cle] != 0 {
+				t.Errorf("la clé %q est écrite deux fois en %s : la seconde écrase la première", m[1], langue)
+			}
+			compte[langue]++
+			compte[cle]++
+		}
+	}
+	for _, langue := range languesAfficheesPageSemantique {
+		if _, ok := blocs[langue]; !ok {
+			continue
+		}
+		if compte[langue] != compte["fr"] {
+			t.Errorf("%s porte %d clés, le français en porte %d : une langue en retard affiche le français à l'écran sans que personne le voie", langue, compte[langue], compte["fr"])
+		}
+	}
+	// Ces deux gestes vivent dans le JavaScript, donc le fichier entier, pas le balisage.
 	lues := strings.Count(texte, "localStorage.getItem('aidros-api-key')")
 	ecrites := strings.Count(texte, "localStorage.setItem('aidros-api-key'")
 	if lues < 1 || ecrites < 1 {
 		t.Errorf("clé localStorage 'aidros-api-key' : lue %d fois, écrite %d fois — la page satellite ne lit plus la clé que le navigateur de l'humain détient", lues, ecrites)
+	}
+
+	// (2 bis) l'habillement de la page est celui de la conversation, pas le sien.
+	// La demande est la sienne (3/12) : la mémoire s'affiche dans une iframe de
+	// l'onglet Mémoire, deux palettes côte à côte font deux produits. Ce que le
+	// garde exige, lu dans styles.css, section « Palette » :
+	//	— les deux jeux de jetons, clair (par défaut) et sombre (data-theme="dark") ;
+	//	— la police embarquée de l'interface, et le corps qui l'appelle par var(--font) ;
+	//	— aucune couleur écrite en dur hors ces deux blocs : « rien d'autre ne code une
+	//	couleur en dur » est la règle du dépôt, et c'est elle qui rend le thème possible.
+	var jetonsSombre string
+	for _, m := range regexp.MustCompile(`(?m)^\[data-theme="dark"\]\{[^}]*\}`).FindAllString(texte, -1) {
+		jetonsSombre = m
+	}
+	if jetonsSombre == "" {
+		t.Error("le bloc de jetons sombres est introuvable dans la page mémoire : la page servirait une palette qui n'est pas celle de la conversation")
+	}
+	for _, j := range []string{"--bg:", "--panel:", "--border:", "--text:", "--dim:", "--accent:", "--accent-bg:"} {
+		if !strings.Contains(jetonsSombre, j) {
+			t.Errorf("le jeton %s manque dans le bloc sombre de la page mémoire", j)
+		}
+		if n := strings.Count(balisage, j); n < 2 {
+			t.Errorf("le jeton %s n'est utilisé que %d fois dans le balisage, attendu au moins 2 : la page retombe sur une couleur en dur", j, n)
+		}
+	}
+	if n := strings.Count(balisage, "@font-face{font-family:'InterVar'"); n != 1 {
+		t.Errorf("la police Inter de l'interface : trouvée %d fois dans la page mémoire, attendu 1", n)
+	}
+	if !strings.Contains(balisage, "font-family:var(--font)") {
+		t.Error("le corps de la page mémoire n'appelle pas var(--font) : il rendrait une police système, pas celle de la conversation")
+	}
+	couleurs := []string{}
+	for _, ligne := range strings.Split(balisage, "\n") {
+		ligne = strings.TrimSpace(ligne)
+		if strings.HasPrefix(ligne, ":root{") || strings.HasPrefix(ligne, "[data-theme=") || strings.HasPrefix(ligne, "@font-face") {
+			continue
+		}
+		couleurs = append(couleurs, regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b`).FindAllString(ligne, -1)...)
+	}
+	if n := len(couleurs); n != 0 {
+		t.Errorf("%d couleurs écrites en dur hors les blocs de jetons : %v — la règle du dépôt est « rien d'autre ne code une couleur en dur »", n, couleurs)
 	}
 
 	// (3) le compte du nom, insensible à la casse. Il ne doit rester QUE la clé :
