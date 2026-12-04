@@ -84,6 +84,15 @@ func Main() {
 		}
 	}
 
+	if n, err := migreSlugProjetMoe(); n > 0 || err != nil {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "[marque] migration du slug de projet : %v (l'application démarre malgré tout)\n", err)
+		}
+		if n > 0 {
+			fmt.Printf("[marque] %d élément(s) du projet ont quitté le slug d'avant\n", n)
+		}
+	}
+
 	args := os.Args[1:]
 	noArgs := len(args) == 0
 	cmd := "help"
