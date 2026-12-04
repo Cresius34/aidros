@@ -202,6 +202,9 @@ func TestMigrationSlugProjetMoeRefuseLaCollision(t *testing.T) {
 
 	// La cible a gardé SA page : écraser l'une des deux serait en perdre une.
 	garde, err := os.ReadFile(filepath.Join(cote, "une-page.md"))
+	if err != nil {
+		t.Fatalf("la page du dossier neuf est illisible : %v", err)
+	}
 	if string(garde) != "# la page d'aujourd'hui\n" {
 		t.Errorf("la page du dossier neuf a été écrasée : %s", garde)
 	}
