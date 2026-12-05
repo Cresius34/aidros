@@ -73,19 +73,21 @@ func clusterTransitionInterdite(de, vers string) bool {
 }
 
 type ClusterNode struct {
-	SchemaVersion      int    `json:"schema_version"`
-	ProtocoleMajeur    int    `json:"protocole_majeur"`
-	ProtocoleMineur    int    `json:"protocole_mineur"`
-	NodeID             string `json:"node_id"`
-	NomAffiche         string `json:"nom_affiche"`
-	Role               string `json:"role"`
-	EtatEnregistrement string `json:"etat_enregistrement"`
-	PremiereVue        string `json:"premiere_vue"`
-	DerniereVue        string `json:"derniere_vue"`
-	Hote               string `json:"hote,omitempty"`
-	PortInterface      int    `json:"port_interface,omitempty"`
-	Systeme            string `json:"systeme,omitempty"`
-	Avis               string `json:"avis,omitempty"`
+	SchemaVersion      int      `json:"schema_version"`
+	ProtocoleMajeur    int      `json:"protocole_majeur"`
+	ProtocoleMineur    int      `json:"protocole_mineur"`
+	NodeID             string   `json:"node_id"`
+	NomAffiche         string   `json:"nom_affiche"`
+	Role               string   `json:"role"`
+	EtatEnregistrement string   `json:"etat_enregistrement"`
+	PremiereVue        string   `json:"premiere_vue"`
+	DerniereVue        string   `json:"derniere_vue"`
+	Hote               string   `json:"hote,omitempty"`
+	PortInterface      int      `json:"port_interface,omitempty"`
+	Systeme            string   `json:"systeme,omitempty"`
+	Version            string   `json:"version,omitempty"`
+	Roles              []string `json:"roles,omitempty"`
+	Avis               string   `json:"avis,omitempty"`
 }
 
 type ClusterWorker struct {
