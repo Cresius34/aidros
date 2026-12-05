@@ -312,6 +312,53 @@ func TestMigrationSlugProjetMoeNommeLesDeuxDossiers(t *testing.T) {
 	}
 }
 
+// LA MIGRATION JOUEE SUR LES DONNEES REELLES, en copie : AJEAN_COPIE_BASE nomme un
+// dossier qui contient une COPIE de la base et le dossier memory/ qui va avec. Le
+// compte rendu sort sur les chiffres du poste, pas sur une fixture. Saute ailleurs
+// (le CI n'a ni la copie ni le dossier) : rien de cassé sous Linux et macOS.
+func TestMigrationSlugProjetMoeSurLaCopieReelle(t *testing.T) {
+	dossier := os.Getenv("AJEAN_COPIE_BASE")
+	if dossier == "" {
+		t.Skip("AJEAN_COPIE_BASE non pose : la donnee reelle n'est pas jouee ici")
+	}
+	if _, err := os.Stat(filepath.Join(dossier, "bddtchat.db")); err != nil {
+		t.Fatalf("copie de la base introuvable sous %s : %v", dossier, err)
+	}
+	t.Setenv("AJEAN_HOME", dossier)
+	activeProjMu.Lock()
+	activeProjCache = ""
+	activeProjMu.Unlock()
+	setProjectOverride("")
+
+	if _, err := os.Stat(projectMemoryDir(slugMoeAvant)); err == nil {
+		t.Logf("le dossier %s est sous la copie : il sera deplace", slugMoeAvant)
+	} else {
+		t.Logf("le dossier %s n'est pas sous la copie : seule la base est jouee", slugMoeAvant)
+	}
+	n, err := migreSlugProjetMoe()
+	t.Logf("DONNEES REELLES : %d elements deplaces, erreur = %v", n, err)
+	if err != nil {
+		t.Fatalf("migration sur la copie reelle : %v", err)
+	}
+	if got := activeProjectSlug(); got != slugMoeNeuf {
+		t.Errorf("projet actif = %q apres migration", got)
+	}
+	vus := trackerListIn(slugMoeNeuf)
+	t.Logf("trackers sous %s : %d", slugMoeNeuf, len(vus))
+	if len(vus) == 0 {
+		t.Errorf("aucun tracker sous le slug neuf : mes trackers seraient perdus")
+	}
+	porteurs := 0
+	for _, b := range []string{bkChatHist, bkChatMeta, bkTasks} {
+		for _, cle := range allKeys(b) {
+			if strings.Contains(string(getBytes(b, cle)), champProjetNeuf) {
+				porteurs++
+			}
+		}
+	}
+	t.Logf("valeurs des trois buckets passant au slug neuf : %d", porteurs)
+}
+
 // La migration est bien BRANCHÉE au lancement, à côté des deux qui existent déjà :
 // sans l'appel, le code ne tourne sur aucun poste.
 func TestMigrationSlugProjetMoeEstAppeleeAuLancement(t *testing.T) {
