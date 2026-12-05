@@ -191,6 +191,7 @@ func newWebMux() *http.ServeMux {
 	api("/api/vram", handleVram)
 	api("/api/ram", handleRam)
 	api("/api/telemetry", handleTelemetry) // VRAM+RAM en un seul appel (réduit le polling de l'UI)
+	api("/api/cluster/node", handleClusterNode)
 	api("/api/config", handleConfigEnv)
 	api("/api/engine/cmdline", handleEngineCmdline) // commande llama-server du dernier lancement (#108)
 	api("/api/model/layers", handleModelLayers)     // nombre de couches du modèle (#43)
