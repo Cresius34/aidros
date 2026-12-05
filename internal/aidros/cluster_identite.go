@@ -152,6 +152,13 @@ func handleClusterNode(w http.ResponseWriter, r *http.Request) {
 		"derniere_vue":        n.DerniereVue,
 		"capacites":           capacites,
 	}
+	if pemCert, empreinte, e := certificatDuNoeud(n.NodeID); e == nil {
+		carte["certificat"] = pemCert
+		carte["certificat_empreinte"] = empreinte
+		carte["certificat_expire_le"] = certificatExpireLe(pemCert)
+	} else {
+		carte["certificat_avis"] = e.Code + " : " + e.Message
+	}
 	sendJSON(w, http.StatusOK, clusterSansSecrets(carte))
 }
 
@@ -191,7 +198,8 @@ var identifiantsPublics = []string{
 	"node_id", "worker_id", "capabilite_id", "gpu_id", "reservation_id",
 	"modele_id", "job_id", "request_id", "execution_id", "event_id",
 	"artifact_id", "project_slug", "schema_version", "idempotency_key",
-	"empreinte_sha256", "empreinte_verifiee_le",
+	"empreinte_sha256", "empreinte_verifiee_le", "certificat_empreinte",
+	"certificat_expire_le",
 }
 
 func clusterSansSecrets(d map[string]any) map[string]any {
