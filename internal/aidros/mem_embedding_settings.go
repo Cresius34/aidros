@@ -2,6 +2,7 @@ package aidros
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -25,6 +26,7 @@ func normalizeEmbeddingConfig(c embeddingConfig) embeddingConfig {
 }
 
 func embeddingPresetConfig(c embeddingConfig, cfg map[string]string) embeddingConfig {
+	globalBin, globalModel := c.Bin, c.Model
 	switch cfg["MEMORY_SYSTEM"] {
 	case "classic":
 		c.Enabled = false
@@ -32,20 +34,37 @@ func embeddingPresetConfig(c embeddingConfig, cfg map[string]string) embeddingCo
 		c.Enabled = true
 	}
 	for key, dest := range map[string]*string{
-		"PROVIDER": &c.Provider, "BIN": &c.Bin, "MODEL": &c.Model, "DEVICE": &c.Device, "GPU_DEVICE": &c.GPUDevice, "MODALITIES": &c.Modalities,
+		"PROVIDER": &c.Provider, "DEVICE": &c.Device, "GPU_DEVICE": &c.GPUDevice, "MODALITIES": &c.Modalities,
 	} {
 		if v := cfg["MEMORY_EMBED_"+key]; v != "" {
 			*dest = v
 		}
 	}
+	provider := strings.TrimSpace(cfg["MEMORY_EMBED_PROVIDER"])
+	if provider == "" {
+		provider = c.Provider
+	}
 	for key, dest := range map[string]*string{"BIN": &c.Bin, "MODEL": &c.Model} {
-		if cfg["MEMORY_EMBED_"+key] != "" && !filepath.IsAbs(*dest) {
-			if key == "MODEL" && !strings.ContainsAny(*dest, `/\`) {
-				*dest = filepath.Join(modelsDir(), *dest)
+		v := strings.TrimSpace(cfg["MEMORY_EMBED_"+key])
+		if v == "" {
+			continue
+		}
+		if !filepath.IsAbs(v) {
+			if key == "MODEL" && !strings.ContainsAny(v, `/\`) {
+				v = filepath.Join(modelsDir(), v)
 			} else {
-				*dest = filepath.Join(AidrosHome(), *dest)
+				v = filepath.Join(AidrosHome(), v)
 			}
 		}
+		if !embeddingPresetPathReady(v, key == "MODEL" && provider == "transformers") {
+			if key == "BIN" {
+				c.Bin = globalBin
+			} else {
+				c.Model = globalModel
+			}
+			continue
+		}
+		*dest = v
 	}
 	if v, err := strconv.Atoi(cfg["MEMORY_EMBED_THREADS"]); err == nil {
 		c.Threads = v
@@ -54,6 +73,17 @@ func embeddingPresetConfig(c embeddingConfig, cfg map[string]string) embeddingCo
 		c.Dimensions = v
 	}
 	return normalizeEmbeddingConfig(c)
+}
+
+func embeddingPresetPathReady(path string, wantDirectory bool) bool {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	if wantDirectory {
+		return fi.IsDir()
+	}
+	return fi.Mode().IsRegular()
 }
 
 func validateEmbeddingPreset(cfg map[string]string) error {

@@ -71,6 +71,20 @@ func canonicalMemoryName(name string) bool {
 
 func memoryDigest(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
 
+func countMemoryPages(root string) int {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, e := range entries {
+		if canonicalMemoryName(e.Name()) && e.Type().IsRegular() {
+			n++
+		}
+	}
+	return n
+}
+
 // Read against a captured absolute project directory, never the mutable active
 // project during an asynchronous job. Rehash every search, including external
 // Drive edits with the same size/timestamp. Symlinks are not followed.

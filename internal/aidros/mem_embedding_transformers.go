@@ -31,9 +31,13 @@ func embeddingDefaultPaths(provider string) (string, string) {
 	if provider == "transformers" {
 		return filepath.Join(AidrosHome(), "embedding-python", "python.exe"), filepath.Join(modelsDir(), "embeddinggemma-2-full")
 	}
+	model := filepath.Join(modelsDir(), "embeddinggemma-2-Q8_0.gguf")
+	if bin := engineBin(); bin != "" {
+		return bin, model
+	}
 	suffix := ""
 	if filepath.Ext(os.Args[0]) == ".exe" {
 		suffix = ".exe"
 	}
-	return filepath.Join(filepath.Dir(AidrosHome()), "encoder", "llama-server"+suffix), filepath.Join(modelsDir(), "embeddinggemma-2-Q8_0.gguf")
+	return filepath.Join(filepath.Dir(AidrosHome()), "encoder", "llama-server"+suffix), model
 }

@@ -373,8 +373,13 @@ func cmdParallelApp() error {
 	srv := &http.Server{Handler: parallelHTTPHandler(gzipHandler(mux)), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	if c := readEmbeddingConfig(); c.Enabled {
-		root, _ := filepath.Abs(memoryDir())
-		queueEmbeddingIndex(root, c)
+		if embeddingDeployEncoder() {
+			c = readEmbeddingConfig()
+		}
+		if embeddingEncoderReady(c) {
+			root, _ := filepath.Abs(memoryDir())
+			queueEmbeddingIndex(root, c)
+		}
 	}
 	// Le moteur doit annoncer le port qu'il écoute vraiment : la config porte
 	// PORT, et tout ce qui parle au moteur en local passe par LLMPort().

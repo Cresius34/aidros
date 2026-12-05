@@ -47,7 +47,10 @@ func embeddingStatus() map[string]any {
 	if fi, err := os.Stat(cheminCacheMemoire(root)); err == nil && fi.Mode().IsRegular() {
 		cache = fmt.Sprintf("RAM + disque (%s/%s, %d octets)", dossierCacheMemoire, fichierCacheMemoire, fi.Size())
 	}
-	return map[string]any{"config": readEmbeddingConfig(), "running": running, "ready": ready, "pages": pages, "chunks": chunks,
+	cfg := readEmbeddingConfig()
+	return map[string]any{"config": cfg, "running": running, "ready": ready, "pages": pages, "chunks": chunks,
+		"memory_pages": countMemoryPages(root),
+		"encoder_ok":   embeddingEncoderReady(cfg), "encoder_avis": embeddingDeployAvis(),
 		"job": job, "note": note, "project": activeProjectSlug(), "memory_path": root, "home": AidrosHome(),
 		"parallel": parallelBuild(), "version": displayVersion(), "executable": executable, "memory_ui_revision": parallelMemoryRevision, "locked": memLocked(), "cache": cache,
 		"chat_url": ReadConfig()[extKeyURL], "defaults": readEmbeddingDefaults(), "preset_memory_system": ReadConfig()["MEMORY_SYSTEM"],

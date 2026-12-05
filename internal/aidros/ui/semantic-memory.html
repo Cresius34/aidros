@@ -161,6 +161,8 @@ fr: {
   "u_pages": "pages",
   "u_blocs": "blocs",
   "lbl_projet": "Projet",
+  "u_pages_hors_index": "hors index",
+  "et_encodeur_absent": "Encodeur absent",
   "lbl_lignes": "lignes",
   "msg_saved": "Réglages enregistrés. Indexation lancée si activée.",
   "msg_demo": "Trois notes fictives ajoutées dans le projet d'essai. Actualise l'index.",
@@ -235,6 +237,8 @@ en: {
   "u_pages": "pages",
   "u_blocs": "chunks",
   "lbl_projet": "Project",
+  "u_pages_hors_index": "not indexed",
+  "et_encodeur_absent": "Encoder missing",
   "lbl_lignes": "lines",
   "msg_saved": "Settings saved. Indexing started if enabled.",
   "msg_demo": "Three sample notes added to the trial project. Refresh the index.",
@@ -309,6 +313,8 @@ es: {
   "u_pages": "páginas",
   "u_blocs": "fragmentos",
   "lbl_projet": "Proyecto",
+  "u_pages_hors_index": "fuera del índice",
+  "et_encodeur_absent": "Codificador ausente",
   "lbl_lignes": "líneas",
   "msg_saved": "Ajustes guardados. Indexación iniciada si está activada.",
   "msg_demo": "Tres notas ficticias añadidas al proyecto de prueba. Actualiza el índice.",
@@ -383,6 +389,8 @@ de: {
   "u_pages": "Seiten",
   "u_blocs": "Blöcke",
   "lbl_projet": "Projekt",
+  "u_pages_hors_index": "nicht indexiert",
+  "et_encodeur_absent": "Encoder fehlt",
   "lbl_lignes": "Zeilen",
   "msg_saved": "Einstellungen gespeichert. Indexierung gestartet, falls aktiviert.",
   "msg_demo": "Drei Beispielnotizen zum Versuchsprojekt hinzugefügt. Aktualisiere den Index.",
@@ -457,6 +465,8 @@ it: {
   "u_pages": "pagine",
   "u_blocs": "blocchi",
   "lbl_projet": "Progetto",
+  "u_pages_hors_index": "fuori indice",
+  "et_encodeur_absent": "Codificatore assente",
   "lbl_lignes": "righe",
   "msg_saved": "Impostazioni salvate. Indicizzazione avviata se attivata.",
   "msg_demo": "Tre note fittizie aggiunte al progetto di prova. Aggiorna l'indice.",
@@ -531,6 +541,8 @@ nl: {
   "u_pages": "pagina's",
   "u_blocs": "blokken",
   "lbl_projet": "Project",
+  "u_pages_hors_index": "niet geïndexeerd",
+  "et_encodeur_absent": "Encoder ontbreekt",
   "lbl_lignes": "regels",
   "msg_saved": "Instellingen opgeslagen. Indexeren gestart indien ingeschakeld.",
   "msg_demo": "Drie voorbeeldnotities toegevoegd aan het proefproject. Vernieuw de index.",
@@ -605,6 +617,8 @@ pt: {
   "u_pages": "páginas",
   "u_blocs": "blocos",
   "lbl_projet": "Projeto",
+  "u_pages_hors_index": "fora do índice",
+  "et_encodeur_absent": "Codificador ausente",
   "lbl_lignes": "linhas",
   "msg_saved": "Definições guardadas. Indexação iniciada se estiver ativada.",
   "msg_demo": "Três notas fictícias adicionadas ao projeto de ensaio. Atualiza o índice.",
@@ -645,8 +659,9 @@ function message(s){$('message').textContent=s;$('message').style.display='block
 async function api(path,body){const headers={};const token=localStorage.getItem('aidros-api-key')||'';if(token)headers.Authorization='Bearer '+token;const opt={headers};if(body!==undefined){opt.method='POST';headers['Content-Type']='application/json';opt.body=JSON.stringify(body)}const r=await fetch(path,opt);let j;try{j=await r.json()}catch(e){throw Error(tr('err_read'))}if(!r.ok)throw Error(j.error||('HTTP '+r.status));return j}
 function saveWebKey(){localStorage.setItem('aidros-api-key',$('webkey').value.trim());$('webkey').value='';load()}
 async function load(){if(loading)return;loading=true;try{const s=await api('/api/embeddings');defaultPaths=s.default_paths||{};if(first){s.config=s.defaults;for(const id of ['provider','device','gpu_device','modalities','dimensions'])$(id).value=s.config[id];$('bin').value=s.config.bin;$('model').value=s.config.model;$('enabled').checked=s.config.enabled;$('port').value=s.config.port;$('threads').value=s.config.threads;$('chatURL').value=s.chat_url||$('chatURL').value;first=false}
-const j=s.job;const etat=s.locked?tr('et_verrouillee'):j.running?tr('et_indexation'):s.ready?tr('et_pret'):s.running?tr('et_chargement'):tr('et_arrete');
-$('status').textContent=etat+' · '+s.pages+' '+tr('u_pages')+' · '+s.chunks+' '+tr('u_blocs')+'\n'+tr('lbl_projet')+' : '+s.project+' · '+s.version+'\n'+(j.error||s.note||'');$('memoryPath').textContent=s.memory_path;$('progress').hidden=!j.running;if(j.Total){$('progress').max=j.Total;$('progress').value=j.Done}else $('progress').removeAttribute('value');$('indexBtn').disabled=j.running;
+const j=s.job;const etat=s.encoder_ok===false?tr('et_encodeur_absent'):s.locked?tr('et_verrouillee'):j.running?tr('et_indexation'):s.ready?tr('et_pret'):s.running?tr('et_chargement'):tr('et_arrete');
+const total=s.memory_pages||0;const pages=s.pages+' '+tr('u_pages')+(total&&total!==s.pages?' / '+total+' ('+(total-s.pages)+' '+tr('u_pages_hors_index')+')':'');
+$('status').textContent=etat+' · '+pages+' · '+s.chunks+' '+tr('u_blocs')+'\n'+tr('lbl_projet')+' : '+s.project+' · '+s.version+'\n'+(j.error||s.encoder_avis||s.note||'');$('memoryPath').textContent=s.memory_path;$('progress').hidden=!j.running;if(j.Total){$('progress').max=j.Total;$('progress').value=j.Done}else $('progress').removeAttribute('value');$('indexBtn').disabled=j.running;
 }catch(e){message(e.message)}finally{loading=false}}
 async function saveConfig(){try{await api('/api/embeddings',{enabled:$('enabled').checked,bin:$('bin').value.trim(),model:$('model').value.trim(),port:Number($('port').value),threads:Number($('threads').value),provider:$('provider').value,device:$('device').value,gpu_device:$('gpu_device').value,modalities:$('modalities').value,dimensions:Number($('dimensions').value)});message(tr('msg_saved'));await load()}catch(e){message(e.message)}}
 async function action(action){try{await api('/api/embeddings/action',{action});await load()}catch(e){message(e.message)}}
