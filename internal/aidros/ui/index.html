@@ -2424,6 +2424,24 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
     </div>
   </details>
   <div class="sgroup-sep" aria-hidden="true"></div>
+  <details data-sec="cluster" id="cluster-details" hidden><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M10.7 7.2 6.3 16.8M13.3 7.2l4.4 9.6M7.5 19h9"/></svg></span><span class="stitle" data-i18n="cluster.title">Nœuds du cluster</span><span id="cluster-badge" class="sbadge"></span></summary>
+    <div class="slist">
+      <div class="rowbody"><p class="muted" style="margin:0" data-i18n="cluster.help">Le Hub tient la liste des machines qui se déclarent chez lui. Le registre est éteint tant que tu ne l'allumes pas : cette machine fonctionne seule, comme avant.</p></div>
+      <div class="api-line"><span class="api-lbl"><span data-i18n="cluster.state_label">Registre</span> <span class="pe-sub" id="cluster-state"></span></span></div>
+      <div class="switchrow"><span class="sw-txt"><span data-i18n="cluster.pair_help">Un nouveau nœud entre par une fenêtre d'appairage : le jeton qu'elle donne est à coller chez lui.</span></span>
+        <button type="button" class="sw-action" id="cluster-enable" onclick="clusterEnable()" data-i18n="cluster.enable">Allumer le registre</button>
+        <button type="button" class="sw-action" id="cluster-pair" onclick="clusterPair()" data-i18n="cluster.pair">Ouvrir la fenêtre d'appairage</button></div>
+      <div class="api-line" id="cluster-jeton-line" hidden><span class="api-lbl"><span data-i18n="cluster.token_label">Jeton d'appairage</span> <span class="pe-sub" id="cluster-jeton-expire"></span></span>
+        <input id="cluster-jeton" readonly class="api-val" style="max-width:230px;font-family:monospace">
+        <button class="sw-ic" onclick="copyText(document.getElementById('cluster-jeton').value,t('cluster.copied'));flashCopied(this)" data-i18n="cluster.copy" data-i18n-attr="title" title="copier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+    </div>
+    <div class="slist">
+      <div class="subhead"><span data-i18n="cluster.nodes_head">Nœuds enregistrés</span> <span class="pe-sub" id="cluster-summary"></span></div>
+      <div class="rowbody"><p class="muted" style="margin:0" id="cluster-seuil"></p></div>
+      <div id="cluster-list"></div>
+    </div>
+  </details>
+  <div class="sgroup-sep" aria-hidden="true"></div>
   <details data-sec="look" id="look-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></span><span class="stitle" data-i18n="appearance.title">Appearance</span></summary>
     <div class="slist">
       <label class="switchrow rev"><span data-i18n="appearance.dark_mode">mode sombre</span>
@@ -5324,6 +5342,33 @@ fr: {
   "bridge.control_off": "Pilotage coupé — le voisin ne reçoit plus que le modèle nu",
   "bridge.control_error": "Pilotage : {0}",
   "bridge.port_msg": "Port du pont : {0}",
+  "cluster.title": "Nœuds du cluster",
+  "cluster.help": "Le Hub tient la liste des machines qui se déclarent chez lui. Le registre est éteint tant que tu ne l'allumes pas : cette machine fonctionne seule, comme avant.",
+  "cluster.state_label": "Registre",
+  "cluster.pair_help": "Un nouveau nœud entre par une fenêtre d'appairage : le jeton qu'elle donne est à coller chez lui.",
+  "cluster.enable": "Allumer le registre",
+  "cluster.pair": "Ouvrir la fenêtre d'appairage",
+  "cluster.token_label": "Jeton d'appairage",
+  "cluster.copy": "copier",
+  "cluster.copied": "copié",
+  "cluster.nodes_head": "Nœuds enregistrés",
+  "cluster.seuil_help": "Un nœud passe « sans vie » après {0}.",
+  "cluster.summary": "{0} au total · {1} vivants · {2} sans vie",
+  "cluster.state_on": "allumé",
+  "cluster.state_off": "éteint",
+  "cluster.enabled": "Registre allumé : il écoute les nœuds qui se déclarent",
+  "cluster.pair_opened": "Fenêtre d'appairage ouverte pour {0} minutes",
+  "cluster.no_nodes": "Aucun nœud déclaré pour l'instant",
+  "cluster.alive": "vivant",
+  "cluster.dead": "sans vie",
+  "cluster.row_roles": "rôles",
+  "cluster.row_state": "état",
+  "cluster.row_system": "système",
+  "cluster.row_version": "version",
+  "cluster.row_address": "adresse",
+  "cluster.row_last": "dernière activité",
+  "cluster.error": "Cluster : {0}",
+  "cluster.jeton_expire": "expire à {0}",
   "projects.default_name": "Générale",
 },
 en: {
@@ -6895,6 +6940,33 @@ en: {
   "bridge.control_off": "Control off — the neighbour now receives only the bare model",
   "bridge.control_error": "Control: {0}",
   "bridge.port_msg": "Bridge port: {0}",
+  "cluster.title": "Cluster nodes",
+  "cluster.help": "The Hub keeps the list of machines that declare themselves to it. The registry stays off until you turn it on: this machine runs alone, as before.",
+  "cluster.state_label": "Registry",
+  "cluster.pair_help": "A new node gets in through a pairing window: the token it gives is the one you paste on that machine.",
+  "cluster.enable": "Turn the registry on",
+  "cluster.pair": "Open the pairing window",
+  "cluster.token_label": "Pairing token",
+  "cluster.copy": "copy",
+  "cluster.copied": "copied",
+  "cluster.nodes_head": "Registered nodes",
+  "cluster.seuil_help": "A node is marked dead after {0}.",
+  "cluster.summary": "{0} in total · {1} alive · {2} dead",
+  "cluster.state_on": "on",
+  "cluster.state_off": "off",
+  "cluster.enabled": "Registry on: it listens for nodes that declare themselves",
+  "cluster.pair_opened": "Pairing window open for {0} minutes",
+  "cluster.no_nodes": "No node declared yet",
+  "cluster.alive": "alive",
+  "cluster.dead": "dead",
+  "cluster.row_roles": "roles",
+  "cluster.row_state": "state",
+  "cluster.row_system": "system",
+  "cluster.row_version": "version",
+  "cluster.row_address": "address",
+  "cluster.row_last": "last activity",
+  "cluster.error": "Cluster: {0}",
+  "cluster.jeton_expire": "expires at {0}",
   "projects.default_name": "General",
 },
 es: {
@@ -8466,6 +8538,33 @@ es: {
   "bridge.control_off": "Piloto cortado — el vecino solo recibe el modelo sin personalizar",
   "bridge.control_error": "Piloto: {0}",
   "bridge.port_msg": "Puerto del puente: {0}",
+  "cluster.title": "Nodos del clúster",
+  "cluster.help": "El Hub mantiene la lista de máquinas que se declaran ante él. El registro está apagado hasta que lo enciendas: esta máquina funciona sola, como antes.",
+  "cluster.state_label": "Registro",
+  "cluster.pair_help": "Un nodo nuevo entra por una ventana de emparejamiento: el token que da es el que pegas en esa máquina.",
+  "cluster.enable": "Encender el registro",
+  "cluster.pair": "Abrir la ventana de emparejamiento",
+  "cluster.token_label": "Token de emparejamiento",
+  "cluster.copy": "copiar",
+  "cluster.copied": "copiado",
+  "cluster.nodes_head": "Nodos registrados",
+  "cluster.seuil_help": "Un nodo pasa a «sin vida» tras {0}.",
+  "cluster.summary": "{0} en total · {1} vivos · {2} sin vida",
+  "cluster.state_on": "encendido",
+  "cluster.state_off": "apagado",
+  "cluster.enabled": "Registro encendido: escucha los nodos que se declaran",
+  "cluster.pair_opened": "Ventana de emparejamiento abierta durante {0} minutos",
+  "cluster.no_nodes": "Ningún nodo declarado todavía",
+  "cluster.alive": "vivo",
+  "cluster.dead": "sin vida",
+  "cluster.row_roles": "roles",
+  "cluster.row_state": "estado",
+  "cluster.row_system": "sistema",
+  "cluster.row_version": "versión",
+  "cluster.row_address": "dirección",
+  "cluster.row_last": "última actividad",
+  "cluster.error": "Clúster: {0}",
+  "cluster.jeton_expire": "vence a las {0}",
   "projects.default_name": "General",
 },
 de: {
@@ -10037,6 +10136,33 @@ de: {
   "bridge.control_off": "Pilotierung deaktiviert — der Nachbar erhält nur noch das reine Modell",
   "bridge.control_error": "Steuerung: {0}",
   "bridge.port_msg": "Hafen der Brücke: {0}",
+  "cluster.title": "Cluster-Knoten",
+  "cluster.help": "Das Hub führt die Liste der Maschinen, die sich bei ihm melden. Das Register bleibt aus, bis du es einschaltest: Dieser Rechner arbeitet allein wie zuvor.",
+  "cluster.state_label": "Register",
+  "cluster.pair_help": "Ein neuer Knoten kommt über ein Kopplungsfenster hinein: Das Token daraus fügt man auf jenem Rechner ein.",
+  "cluster.enable": "Register einschalten",
+  "cluster.pair": "Kopplungsfenster öffnen",
+  "cluster.token_label": "Kopplungs-Token",
+  "cluster.copy": "kopieren",
+  "cluster.copied": "kopiert",
+  "cluster.nodes_head": "Registrierte Knoten",
+  "cluster.seuil_help": "Ein Knoten gilt nach {0} als offline.",
+  "cluster.summary": "{0} gesamt · {1} aktiv · {2} offline",
+  "cluster.state_on": "an",
+  "cluster.state_off": "aus",
+  "cluster.enabled": "Register an: Es lauscht den Knoten, die sich melden",
+  "cluster.pair_opened": "Kopplungsfenster offen für {0} Minuten",
+  "cluster.no_nodes": "Noch kein Knoten gemeldet",
+  "cluster.alive": "aktiv",
+  "cluster.dead": "offline",
+  "cluster.row_roles": "Rollen",
+  "cluster.row_state": "Zustand",
+  "cluster.row_system": "System",
+  "cluster.row_version": "Version",
+  "cluster.row_address": "Adresse",
+  "cluster.row_last": "letzte Aktivität",
+  "cluster.error": "Cluster: {0}",
+  "cluster.jeton_expire": "läuft ab um {0}",
   "projects.default_name": "Allgemein",
 },
 it: {
@@ -11608,6 +11734,33 @@ it: {
   "bridge.control_off": "Pilota interrotto — il vicino riceve solo il modello nudo",
   "bridge.control_error": "Pilotaggio: {0}",
   "bridge.port_msg": "Porto del ponte: {0}",
+  "cluster.title": "Nodi del cluster",
+  "cluster.help": "L'Hub tiene l'elenco delle macchine che si dichiarano a esso. Il registro resta spento finché non lo accendi: questa macchina lavora da sola, come prima.",
+  "cluster.state_label": "Registro",
+  "cluster.pair_help": "Un nuovo nodo entra da una finestra di abbinamento: il token che dà è quello da incollare su quella macchina.",
+  "cluster.enable": "Accendi il registro",
+  "cluster.pair": "Apri la finestra di abbinamento",
+  "cluster.token_label": "Token di abbinamento",
+  "cluster.copy": "copiare",
+  "cluster.copied": "copiato",
+  "cluster.nodes_head": "Nodi registrati",
+  "cluster.seuil_help": "Un nodo passa «senza vita» dopo {0}.",
+  "cluster.summary": "{0} in totale · {1} vivi · {2} senza vita",
+  "cluster.state_on": "acceso",
+  "cluster.state_off": "spento",
+  "cluster.enabled": "Registro acceso: ascolta i nodi che si dichiarano",
+  "cluster.pair_opened": "Finestra di abbinamento aperta per {0} minuti",
+  "cluster.no_nodes": "Nessun nodo dichiarato per ora",
+  "cluster.alive": "vivo",
+  "cluster.dead": "senza vita",
+  "cluster.row_roles": "ruoli",
+  "cluster.row_state": "stato",
+  "cluster.row_system": "sistema",
+  "cluster.row_version": "versione",
+  "cluster.row_address": "indirizzo",
+  "cluster.row_last": "ultima attività",
+  "cluster.error": "Cluster: {0}",
+  "cluster.jeton_expire": "scade alle {0}",
   "projects.default_name": "Generale",
 },
 nl: {
@@ -13179,6 +13332,33 @@ nl: {
   "bridge.control_off": "Piloot uitgeschakeld — de buurman ontvangt alleen het naakte model",
   "bridge.control_error": "Besturing: {0}",
   "bridge.port_msg": "Haven van de brug: {0}",
+  "cluster.title": "Clusterknooppunten",
+  "cluster.help": "De Hub bijt de lijst van machines die zich bij hem aanmelden. Het register staat uit tot je het aanzet: deze machine werkt alleen, zoals eerder.",
+  "cluster.state_label": "Register",
+  "cluster.pair_help": "Een nieuw knooppunt komt binnen via een koppelingsvenster: het token dat het geeft plak je op die machine.",
+  "cluster.enable": "Register aanzetten",
+  "cluster.pair": "Koppelingsvenster openen",
+  "cluster.token_label": "Koppelingstoken",
+  "cluster.copy": "kopiëren",
+  "cluster.copied": "gekopieerd",
+  "cluster.nodes_head": "Geregistreerde knooppunten",
+  "cluster.seuil_help": "Een knooppunt wordt «leveloos» na {0}.",
+  "cluster.summary": "{0} in totaal · {1} levend · {2} leveloos",
+  "cluster.state_on": "aan",
+  "cluster.state_off": "uit",
+  "cluster.enabled": "Register aan: het luistert naar knooppunten die zich aanmelden",
+  "cluster.pair_opened": "Koppelingsvenster open voor {0} minuten",
+  "cluster.no_nodes": "Nog geen knooppunt aangemeld",
+  "cluster.alive": "levend",
+  "cluster.dead": "leveloos",
+  "cluster.row_roles": "rollen",
+  "cluster.row_state": "toestand",
+  "cluster.row_system": "systeem",
+  "cluster.row_version": "versie",
+  "cluster.row_address": "adres",
+  "cluster.row_last": "laatste activiteit",
+  "cluster.error": "Cluster: {0}",
+  "cluster.jeton_expire": "verloopt om {0}",
   "projects.default_name": "Algemeen",
 },
 pt: {
@@ -14750,6 +14930,33 @@ pt: {
   "bridge.control_off": "Piloto desativado — o vizinho só recebe o modelo puro",
   "bridge.control_error": "Controle: {0}",
   "bridge.port_msg": "Porto da ponte: {0}",
+  "cluster.title": "Nós do cluster",
+  "cluster.help": "O Hub mantém a lista das máquinas que se declaram a ele. O registro fica apagado até que o acendas: esta máquina funciona sozinha, como antes.",
+  "cluster.state_label": "Registro",
+  "cluster.pair_help": "Um novo nó entra por uma janela de pareamento: o token que ela dá é o que colas nessa máquina.",
+  "cluster.enable": "Acender o registro",
+  "cluster.pair": "Abrir a janela de pareamento",
+  "cluster.token_label": "Token de pareamento",
+  "cluster.copy": "copiar",
+  "cluster.copied": "copiado",
+  "cluster.nodes_head": "Nós registrados",
+  "cluster.seuil_help": "Um nó passa a «sem vida» após {0}.",
+  "cluster.summary": "{0} no total · {1} vivos · {2} sem vida",
+  "cluster.state_on": "ligado",
+  "cluster.state_off": "desligado",
+  "cluster.enabled": "Registro ligado: escuta os nós que se declaram",
+  "cluster.pair_opened": "Janela de pareamento aberta por {0} minutos",
+  "cluster.no_nodes": "Nenhum nó declarado ainda",
+  "cluster.alive": "vivo",
+  "cluster.dead": "sem vida",
+  "cluster.row_roles": "papéis",
+  "cluster.row_state": "estado",
+  "cluster.row_system": "sistema",
+  "cluster.row_version": "versão",
+  "cluster.row_address": "endereço",
+  "cluster.row_last": "atividade recente",
+  "cluster.error": "Cluster: {0}",
+  "cluster.jeton_expire": "expira às {0}",
   "projects.default_name": "Geral",
 },
 };
@@ -16328,7 +16535,7 @@ async function setLinkBrowser(v){
 async function loadAll(){
   const P={};
   const lance=(nom,f)=>{ if(!P[nom]) P[nom]=f(); return P[nom]; };
-  const T=[loadStatus,loadTelemetry,loadCfg,loadPresets,loadAgent,loadInternet,loadComputer,loadMCP,loadApiKey,loadNetwork,loadPrefs,loadOpen,loadEngine,loadMoe,loadExl3,loadBridge,loadTasks]
+  const T=[loadStatus,loadTelemetry,loadCfg,loadPresets,loadAgent,loadInternet,loadComputer,loadMCP,loadApiKey,loadNetwork,loadPrefs,loadOpen,loadEngine,loadMoe,loadExl3,loadBridge,loadCluster,loadTasks]
     .map(f=>lance(f.name,f));
   const HPROPRIETAIRE={cfg:'loadCfg',presets:'loadPresets','internet-status':'loadInternet','mcp-list':'loadMCP',vram:'loadTelemetry','ram-details':'loadTelemetry'};
   for(const id of HRESERVE){
@@ -20320,6 +20527,129 @@ async function bridgeSavePort(){
     toast(tp('bridge.port_msg', e.message));
     if(inp && bridgeEtat) inp.value = bridgeEtat.port || '';
   }
+}
+let clusterDonnees = null;
+let clusterJeton = '';
+async function loadCluster(){
+  const card = document.getElementById('cluster-details');
+  if(!card) return;
+  try{
+    const r = await jfetch('/api/cluster/registry');
+    if(r.status === 403 || r.status === 404){ return; }
+    if(r.status === 503){
+      clusterDonnees = null;
+      card.hidden = false;
+      renderClusterEteint();
+      return;
+    }
+    const d = await r.json();
+    clusterDonnees = d;
+    card.hidden = false;
+    renderCluster(d);
+  }catch(e){ }
+}
+function clusterSetEtat(on){
+  const el = document.getElementById('cluster-state');
+  const badge = document.getElementById('cluster-badge');
+  const bouton = document.getElementById('cluster-enable');
+  const pair = document.getElementById('cluster-pair');
+  if(el) el.textContent = t(on ? 'cluster.state_on' : 'cluster.state_off');
+  if(badge) badge.textContent = '';
+  if(bouton) bouton.hidden = !!on;
+  if(pair) pair.hidden = !on;
+}
+function renderClusterEteint(){
+  clusterSetEtat(false);
+  clusterSetJeton(null);
+  const seuil = document.getElementById('cluster-seuil');
+  if(seuil) seuil.textContent = '';
+  const resume = document.getElementById('cluster-summary');
+  if(resume) resume.textContent = '';
+  const liste = document.getElementById('cluster-list');
+  if(liste) liste.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.no_nodes')) + '</p></div>';
+}
+function renderCluster(d){
+  clusterSetEtat(true);
+  const seuil = document.getElementById('cluster-seuil');
+  if(seuil && d.seuil_sans_vie_lu) seuil.textContent = tp('cluster.seuil_help', d.seuil_sans_vie_lu);
+  const resume = document.getElementById('cluster-summary');
+  if(resume) resume.textContent = tp('cluster.summary', d.total, d.vivants, d.sans_vie);
+  const badge = document.getElementById('cluster-badge');
+  if(badge) badge.textContent = String(d.vivants || 0);
+  const lignes = d.registre || [];
+  const liste = document.getElementById('cluster-list');
+  if(liste){
+    if(!lignes.length){
+      liste.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.no_nodes')) + '</p></div>';
+    }else{
+      liste.innerHTML = lignes.map(function(n){
+        const vivant = n.vie === 'vivant';
+        const nom = n.nom_affiche || n.node_id || '';
+        const adresse = n.hote ? (n.hote + (n.port_interface ? ':' + n.port_interface : '')) : '';
+        const roles = (n.roles && n.roles.length) ? n.roles.join(', ') : (n.role || '');
+        const quand = n.derniere_vue ? new Date(n.derniere_vue).toLocaleString() : '';
+        return '<div class="switchrow"><span class="sw-txt"><span>' + escHtml(nom) +
+          ' <span class="statuspill ' + (vivant ? 'ok' : 'err') + '">' + escHtml(t(vivant ? 'cluster.alive' : 'cluster.dead')) + '</span></span>' +
+          '<span class="sw-sub">' + escHtml(tp('cluster.row_address') + ' ' + adresse) + ' · ' +
+          escHtml(tp('cluster.row_system') + ' ' + (n.systeme || '?') + ' · ' + tp('cluster.row_version') + ' ' + (n.version || '?')) + '</span>' +
+          '<span class="sw-sub">' + escHtml(tp('cluster.row_roles') + ' ' + roles + ' · ' + tp('cluster.row_state') + ' ' + (n.etat || '?')) + '</span>' +
+          '<span class="sw-sub">' + escHtml(tp('cluster.row_last') + ' ' + quand) + '</span></span></div>';
+      }).join('');
+    }
+  }
+  const f = d.fenetre_appairage;
+  if(f && !clusterJeton){
+    clusterSetJeton(f.ouverte ? f : null);
+  }
+}
+function clusterSetJeton(f){
+  const ligne = document.getElementById('cluster-jeton-line');
+  if(!ligne) return;
+  const champ = document.getElementById('cluster-jeton');
+  const expire = document.getElementById('cluster-jeton-expire');
+  const pair = document.getElementById('cluster-pair');
+  if(clusterJeton){
+    ligne.hidden = false;
+    if(champ) champ.value = clusterJeton;
+    if(expire) expire.textContent = '';
+    if(pair) pair.hidden = true;
+    return;
+  }
+  if(f && f.ouverte){
+    ligne.hidden = false;
+    if(champ) champ.value = '';
+    if(expire) expire.textContent = tp('cluster.jeton_expire', new Date(f.expire_le).toLocaleTimeString());
+    if(pair) pair.hidden = true;
+    return;
+  }
+  ligne.hidden = true;
+  if(champ) champ.value = '';
+  if(pair) pair.hidden = false;
+}
+async function clusterEnable(){
+  try{
+    const r = await jfetch('/api/cluster/registry?activer=1', {method:'POST'});
+    const d = await r.json().catch(()=>null);
+    if(r.status !== 200){
+      if(d && d.message) toast(tp('cluster.error', d.message));
+      return;
+    }
+    toast(t('cluster.enabled'));
+    await loadCluster();
+  }catch(e){ }
+}
+async function clusterPair(){
+  try{
+    const r = await jfetch('/api/cluster/registry?fenetre=1', {method:'POST'});
+    const d = await r.json().catch(()=>null);
+    if(r.status !== 200){
+      if(d && d.message) toast(tp('cluster.error', d.message));
+      return;
+    }
+    clusterJeton = d.jeton || '';
+    toast(tp('cluster.pair_opened', d.duree_minutes));
+    clusterSetJeton({});
+  }catch(e){ }
 }
 const ATTACH_MAX = 1024*1024*1024;
 const ATTACH_CHUNK = 8*1024*1024;

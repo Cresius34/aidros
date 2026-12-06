@@ -332,6 +332,29 @@
     </div>
   </details>
   <div class="sgroup-sep" aria-hidden="true"></div>
+  <!-- La supervision des nœuds, première vue du Hub. Elle ne s'invente rien :
+       chaque colonne vient d'une clé que /api/cluster/registry rend vraiment
+       (cluster_registre.go, carteRegistre). Le registre est ÉTEINT par défaut,
+       donc cette carte reste cachée tant que la route n'a pas répondu ; un
+       nœud qui n'a pas de cluster fonctionne seul, exactement comme avant. -->
+  <details data-sec="cluster" id="cluster-details" hidden><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M10.7 7.2 6.3 16.8M13.3 7.2l4.4 9.6M7.5 19h9"/></svg></span><span class="stitle" data-i18n="cluster.title">Nœuds du cluster</span><span id="cluster-badge" class="sbadge"></span></summary>
+    <div class="slist">
+      <div class="rowbody"><p class="muted" style="margin:0" data-i18n="cluster.help">Le Hub tient la liste des machines qui se déclarent chez lui. Le registre est éteint tant que tu ne l'allumes pas : cette machine fonctionne seule, comme avant.</p></div>
+      <div class="api-line"><span class="api-lbl"><span data-i18n="cluster.state_label">Registre</span> <span class="pe-sub" id="cluster-state"></span></span></div>
+      <div class="switchrow"><span class="sw-txt"><span data-i18n="cluster.pair_help">Un nouveau nœud entre par une fenêtre d'appairage : le jeton qu'elle donne est à coller chez lui.</span></span>
+        <button type="button" class="sw-action" id="cluster-enable" onclick="clusterEnable()" data-i18n="cluster.enable">Allumer le registre</button>
+        <button type="button" class="sw-action" id="cluster-pair" onclick="clusterPair()" data-i18n="cluster.pair">Ouvrir la fenêtre d'appairage</button></div>
+      <div class="api-line" id="cluster-jeton-line" hidden><span class="api-lbl"><span data-i18n="cluster.token_label">Jeton d'appairage</span> <span class="pe-sub" id="cluster-jeton-expire"></span></span>
+        <input id="cluster-jeton" readonly class="api-val" style="max-width:230px;font-family:monospace">
+        <button class="sw-ic" onclick="copyText(document.getElementById('cluster-jeton').value,t('cluster.copied'));flashCopied(this)" data-i18n="cluster.copy" data-i18n-attr="title" title="copier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+    </div>
+    <div class="slist">
+      <div class="subhead"><span data-i18n="cluster.nodes_head">Nœuds enregistrés</span> <span class="pe-sub" id="cluster-summary"></span></div>
+      <div class="rowbody"><p class="muted" style="margin:0" id="cluster-seuil"></p></div>
+      <div id="cluster-list"></div>
+    </div>
+  </details>
+  <div class="sgroup-sep" aria-hidden="true"></div>
   <details data-sec="look" id="look-details"><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></span><span class="stitle" data-i18n="appearance.title">Appearance</span></summary>
     <div class="slist">
       <label class="switchrow rev"><span data-i18n="appearance.dark_mode">mode sombre</span>

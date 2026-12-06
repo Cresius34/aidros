@@ -1,0 +1,130 @@
+let clusterDonnees = null;
+let clusterJeton = '';
+
+async function loadCluster(){
+  const card = document.getElementById('cluster-details');
+  if(!card) return;
+  try{
+    const r = await jfetch('/api/cluster/registry');
+    if(r.status === 403 || r.status === 404){ return; }
+    if(r.status === 503){
+      clusterDonnees = null;
+      card.hidden = false;
+      renderClusterEteint();
+      return;
+    }
+    const d = await r.json();
+    clusterDonnees = d;
+    card.hidden = false;
+    renderCluster(d);
+  }catch(e){ }
+}
+
+function clusterSetEtat(on){
+  const el = document.getElementById('cluster-state');
+  const badge = document.getElementById('cluster-badge');
+  const bouton = document.getElementById('cluster-enable');
+  const pair = document.getElementById('cluster-pair');
+  if(el) el.textContent = t(on ? 'cluster.state_on' : 'cluster.state_off');
+  if(badge) badge.textContent = '';
+  if(bouton) bouton.hidden = !!on;
+  if(pair) pair.hidden = !on;
+}
+
+function renderClusterEteint(){
+  clusterSetEtat(false);
+  clusterSetJeton(null);
+  const seuil = document.getElementById('cluster-seuil');
+  if(seuil) seuil.textContent = '';
+  const resume = document.getElementById('cluster-summary');
+  if(resume) resume.textContent = '';
+  const liste = document.getElementById('cluster-list');
+  if(liste) liste.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.no_nodes')) + '</p></div>';
+}
+
+function renderCluster(d){
+  clusterSetEtat(true);
+  const seuil = document.getElementById('cluster-seuil');
+  if(seuil && d.seuil_sans_vie_lu) seuil.textContent = tp('cluster.seuil_help', d.seuil_sans_vie_lu);
+  const resume = document.getElementById('cluster-summary');
+  if(resume) resume.textContent = tp('cluster.summary', d.total, d.vivants, d.sans_vie);
+  const badge = document.getElementById('cluster-badge');
+  if(badge) badge.textContent = String(d.vivants || 0);
+  const lignes = d.registre || [];
+  const liste = document.getElementById('cluster-list');
+  if(liste){
+    if(!lignes.length){
+      liste.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.no_nodes')) + '</p></div>';
+    }else{
+      liste.innerHTML = lignes.map(function(n){
+        const vivant = n.vie === 'vivant';
+        const nom = n.nom_affiche || n.node_id || '';
+        const adresse = n.hote ? (n.hote + (n.port_interface ? ':' + n.port_interface : '')) : '';
+        const roles = (n.roles && n.roles.length) ? n.roles.join(', ') : (n.role || '');
+        const quand = n.derniere_vue ? new Date(n.derniere_vue).toLocaleString() : '';
+        return '<div class="switchrow"><span class="sw-txt"><span>' + escHtml(nom) +
+          ' <span class="statuspill ' + (vivant ? 'ok' : 'err') + '">' + escHtml(t(vivant ? 'cluster.alive' : 'cluster.dead')) + '</span></span>' +
+          '<span class="sw-sub">' + escHtml(tp('cluster.row_address') + ' ' + adresse) + ' · ' +
+          escHtml(tp('cluster.row_system') + ' ' + (n.systeme || '?') + ' · ' + tp('cluster.row_version') + ' ' + (n.version || '?')) + '</span>' +
+          '<span class="sw-sub">' + escHtml(tp('cluster.row_roles') + ' ' + roles + ' · ' + tp('cluster.row_state') + ' ' + (n.etat || '?')) + '</span>' +
+          '<span class="sw-sub">' + escHtml(tp('cluster.row_last') + ' ' + quand) + '</span></span></div>';
+      }).join('');
+    }
+  }
+  const f = d.fenetre_appairage;
+  if(f && !clusterJeton){
+    clusterSetJeton(f.ouverte ? f : null);
+  }
+}
+
+function clusterSetJeton(f){
+  const ligne = document.getElementById('cluster-jeton-line');
+  if(!ligne) return;
+  const champ = document.getElementById('cluster-jeton');
+  const expire = document.getElementById('cluster-jeton-expire');
+  const pair = document.getElementById('cluster-pair');
+  if(clusterJeton){
+    ligne.hidden = false;
+    if(champ) champ.value = clusterJeton;
+    if(expire) expire.textContent = '';
+    if(pair) pair.hidden = true;
+    return;
+  }
+  if(f && f.ouverte){
+    ligne.hidden = false;
+    if(champ) champ.value = '';
+    if(expire) expire.textContent = tp('cluster.jeton_expire', new Date(f.expire_le).toLocaleTimeString());
+    if(pair) pair.hidden = true;
+    return;
+  }
+  ligne.hidden = true;
+  if(champ) champ.value = '';
+  if(pair) pair.hidden = false;
+}
+
+async function clusterEnable(){
+  try{
+    const r = await jfetch('/api/cluster/registry?activer=1', {method:'POST'});
+    const d = await r.json().catch(()=>null);
+    if(r.status !== 200){
+      if(d && d.message) toast(tp('cluster.error', d.message));
+      return;
+    }
+    toast(t('cluster.enabled'));
+    await loadCluster();
+  }catch(e){ }
+}
+
+async function clusterPair(){
+  try{
+    const r = await jfetch('/api/cluster/registry?fenetre=1', {method:'POST'});
+    const d = await r.json().catch(()=>null);
+    if(r.status !== 200){
+      if(d && d.message) toast(tp('cluster.error', d.message));
+      return;
+    }
+    clusterJeton = d.jeton || '';
+    toast(tp('cluster.pair_opened', d.duree_minutes));
+    clusterSetJeton({});
+  }catch(e){ }
+}
