@@ -2,6 +2,7 @@ package aidros
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"sort"
 	"strconv"
@@ -238,12 +239,64 @@ func carteRegistre() map[string]any {
 	})
 }
 
+func relitNoeudDuRegistre(nodeID string) (ClusterNode, bool) {
+	if nodeID == "" {
+		return ClusterNode{}, false
+	}
+	var n ClusterNode
+	if !getJSON(bkNoeuds, cleNoeud+":"+nodeID, &n) || n.NodeID == "" {
+		return ClusterNode{}, false
+	}
+	return n, true
+}
+
+func ouvreFenetreAppairageDuHub() (jetonAppairage, *ClusterErreur) {
+	j, err := creeJetonAppairage()
+	if err != nil {
+		return j, &ClusterErreur{Code: "fenetre_non_ouverte", Message: "la fenêtre d'enregistrement n'a pas pu être écrite", Recu: err.Error(), Attendu: "aucune erreur du magasin", Champ: "appairage", Remediable: true}
+	}
+	return j, nil
+}
+
+func etatDeLaFenetreAppairage() map[string]any {
+	var j jetonAppairage
+	if !getJSON(bkCluster, cleAppairage, &j) || j.Jeton == "" {
+		return map[string]any{"ouverte": false, "consomme": false}
+	}
+	return map[string]any{
+		"ouverte":   !j.Consomme,
+		"consomme":  j.Consomme,
+		"expire_le": j.ExpireLe,
+		"noeud_lie": j.NoeudLie,
+	}
+}
+
+func sInscritChezLeHub(n ClusterNode, jeton string, admis bool) (ClusterNode, *ClusterErreur) {
+	if admis {
+		return enregistreNoeudDuRegistre(n)
+	}
+	if _, connu := relitNoeudDuRegistre(n.NodeID); !connu {
+		if e := valideJetonAppairage(jeton, n.NodeID); e != nil {
+			return ClusterNode{}, e
+		}
+	}
+	return enregistreNoeudDuRegistre(n)
+}
+
+func statutSelonErreurCluster(e *ClusterErreur) int {
+	if e.Code == "appairage_absent" || e.Code == "appairage_deja_consomme" {
+		return http.StatusForbidden
+	}
+	return http.StatusUnprocessableEntity
+}
+
 func registreEteint() bool { return !getBool(bkCluster, cleRegistreActif) }
 
 func activeRegistre(on bool) error { return putBool(bkCluster, cleRegistreActif, on) }
 
 func handleClusterRegistre(w http.ResponseWriter, r *http.Request) {
-	if registreEteint() {
+	etaitEteint := registreEteint()
+	if etaitEteint {
 		if !(r.Method == http.MethodPost && strings.TrimSpace(r.URL.Query().Get("activer")) != "") {
 			sendJSON(w, http.StatusServiceUnavailable, clusterSansSecrets(map[string]any{
 				"code":       "registre_eteint",
@@ -260,17 +313,40 @@ func handleClusterRegistre(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
-		sendJSON(w, http.StatusOK, carteRegistre())
+		carte := carteRegistre()
+		carte["fenetre_appairage"] = etatDeLaFenetreAppairage()
+		sendJSON(w, http.StatusOK, carte)
 
 	case http.MethodPost:
+		if strings.TrimSpace(r.URL.Query().Get("fenetre")) != "" {
+			j, e := ouvreFenetreAppairageDuHub()
+			if e != nil {
+				sendJSON(w, http.StatusInternalServerError, *e)
+				return
+			}
+			sendJSON(w, http.StatusOK, map[string]any{
+				"fenetre_ouverte": true,
+				"jeton":           j.Jeton,
+				"expire_le":       j.ExpireLe,
+				"duree_minutes":   int(dureeAppairage.Minutes()),
+			})
+			return
+		}
+
 		var n ClusterNode
 		if err := json.NewDecoder(r.Body).Decode(&n); err != nil {
 			sendJSON(w, http.StatusBadRequest, ClusterErreur{Code: "noeud_illisible", Message: "le corps de la demande n'est pas une entrée de registre", Recu: err.Error(), Attendu: "un objet JSON", Champ: "(corps)", Remediable: true})
 			return
 		}
-		inscrit, e := enregistreNoeudDuRegistre(n)
+		if strings.TrimSpace(n.Hote) == "" {
+			if hote, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+				n.Hote = hote
+			}
+		}
+		jeton := strings.TrimSpace(r.Header.Get(enteteJetonAppairage))
+		inscrit, e := sInscritChezLeHub(n, jeton, etaitEteint)
 		if e != nil {
-			sendJSON(w, http.StatusUnprocessableEntity, *e)
+			sendJSON(w, statutSelonErreurCluster(e), *e)
 			return
 		}
 		sendJSON(w, http.StatusOK, clusterSansSecrets(map[string]any{"noeud": inscrit, "battement_secondes": dureeHeartbeatSecondes}))

@@ -50,6 +50,14 @@ func systemeDuNoeud() string {
 	return runtime.GOOS + "/" + runtime.GOARCH
 }
 
+func portInterfaceDeclare() int {
+	n, err := strconv.Atoi(strings.TrimSpace(parallelUIPort()))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
+}
+
 func urlDuHubEtablie() (string, *ClusterErreur) {
 	var a adresseDuHub
 	if !getJSON(bkCluster, cleAgentHub, &a) || strings.TrimSpace(a.URL) == "" {
@@ -297,6 +305,7 @@ func enregistreAupresDuHub(jeton string) (map[string]any, *ClusterErreur) {
 		Systeme:            systemeDuNoeud(),
 		Version:            Version,
 		Roles:              rolesDeTravailDuNoeud(),
+		PortInterface:      portInterfaceDeclare(),
 	}
 	rendu, e := appelleLeHub(context.Background(), http.MethodPost, cheminRegistreDuHub, corps, jeton, n.NodeID)
 	if e != nil {
