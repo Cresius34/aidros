@@ -380,6 +380,7 @@ func etatDeLAgent() map[string]any {
 	} else {
 		etat["battement_avis"] = e.Code + " : " + e.Message
 	}
+	etat["veille"] = carteVeilleDuBattement()
 	if n, err := noeudDuJour(); err == nil {
 		etat["node_id"] = n.NodeID
 		etat["nom_affiche"] = n.NomAffiche
