@@ -31,11 +31,20 @@ function clusterSetEtat(on){
   if(pair) pair.hidden = !on;
 }
 
+function masqueBulleSeuil(seuil){
+  if(!seuil) return;
+  const aide = seuil.closest('.help');
+  if(!aide) return;
+  if(seuil.textContent.trim()) aide.classList.remove('aide-cachee');
+  else aide.classList.add('aide-cachee');
+}
+
 function renderClusterEteint(){
   clusterSetEtat(false);
   clusterSetJeton(null);
   const seuil = document.getElementById('cluster-seuil');
   if(seuil) seuil.textContent = '';
+  masqueBulleSeuil(seuil);
   const resume = document.getElementById('cluster-summary');
   if(resume) resume.textContent = '';
   const liste = document.getElementById('cluster-list');
@@ -46,6 +55,7 @@ function renderCluster(d){
   clusterSetEtat(true);
   const seuil = document.getElementById('cluster-seuil');
   if(seuil && d.seuil_sans_vie_lu) seuil.textContent = tp('cluster.seuil_help', d.seuil_sans_vie_lu);
+  masqueBulleSeuil(seuil);
   const resume = document.getElementById('cluster-summary');
   if(resume) resume.textContent = tp('cluster.summary', d.total, d.vivants, d.sans_vie);
   const badge = document.getElementById('cluster-badge');

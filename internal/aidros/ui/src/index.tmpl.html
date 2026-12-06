@@ -346,8 +346,7 @@
       <div class="switchrow"><span class="sw-txt"><span id="bridge-model" data-i18n="bridge.model_none">Aucun modèle prêté</span><span class="sw-sub" id="bridge-note" data-i18n="bridge.note_idle">Un pont ouvert sans moteur actif n’a rien à prêter : activer un preset MoE (page Modèles).</span></span></div>
     </div>
     <div class="slist">
-      <div class="subhead"><span data-i18n="bridge.borrow_head">Recevoir un cerveau</span></div>
-      <div class="rowbody"><p class="muted" style="margin:0" data-i18n="bridge.borrow_help" data-i18n-html>Pour que CETTE installation utilise le modèle d’un autre Aidros : Presets → <b>API Externe</b>, et y coller l’adresse du pont de l’autre machine avec la clé API de cette machine-là. L’adresse d’un pont allumé sur cette même machine est refusée — une instance ne se parle pas à elle-même.</p></div>
+      <div class="subhead"><span data-i18n="bridge.borrow_head">Recevoir un cerveau</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.borrow_help" data-i18n-html>Pour que CETTE installation utilise le modèle d’un autre Aidros : Presets → <b>API Externe</b>, et y coller l’adresse du pont de l’autre machine avec la clé API de cette machine-là. L’adresse d’un pont allumé sur cette même machine est refusée — une instance ne se parle pas à elle-même.</span></span></div>
     </div>
     <!-- Le canal, dans l’autre sens : ce n’est plus prêter ni emprunter un
          cerveau, c’est parler à une autre IA. Chaque voisin garde SON modèle, SA
@@ -355,8 +354,7 @@
          découvert. Cette partie n’apparaît que si /api/peers répond (build
          portable de Cresius). -->
     <div class="slist" id="peers-block" hidden>
-      <div class="subhead"><span data-i18n="bridge.peers_head">Parler à un autre Aidros</span></div>
-      <div class="rowbody"><p class="muted" style="margin:0" data-i18n="bridge.peers_help" data-i18n-html>Un voisin garde son propre modèle et sa propre mémoire : l’outil <code>peer</code> lui envoie des messages et garde le souvenir de l’échange. Rien ne s’exécute de l’autre côté, et rien ici à sa demande.</p></div>
+      <div class="subhead"><span data-i18n="bridge.peers_head">Parler à un autre Aidros</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.peers_help" data-i18n-html>Un voisin garde son propre modèle et sa propre mémoire : l’outil <code>peer</code> lui envoie des messages et garde le souvenir de l’échange. Rien ne s’exécute de l’autre côté, et rien ici à sa demande.</span></span></div>
       <div id="peers-list"></div>
       <div class="api-line"><input id="peer-name" class="api-val" data-i18n="bridge.peer_name_ph" data-i18n-attr="placeholder" placeholder="nom (ex. poste-salon)" style="max-width:150px">
         <input id="peer-url" class="api-val" placeholder="http://192.168.1.98:18190/v1">
@@ -370,9 +368,8 @@
        (cluster_registre.go, carteRegistre). Le registre est ÉTEINT par défaut,
        donc cette carte reste cachée tant que la route n'a pas répondu ; un
        nœud qui n'a pas de cluster fonctionne seul, exactement comme avant. -->
-  <details data-sec="cluster" id="cluster-details" hidden><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M10.7 7.2 6.3 16.8M13.3 7.2l4.4 9.6M7.5 19h9"/></svg></span><span class="stitle" data-i18n="cluster.title">Nœuds du cluster</span><span id="cluster-badge" class="sbadge"></span></summary>
+  <details data-sec="cluster" id="cluster-details" hidden><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M10.7 7.2 6.3 16.8M13.3 7.2l4.4 9.6M7.5 19h9"/></svg></span><span class="stitle" data-i18n="cluster.title">Nœuds du cluster</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="cluster.help">Le Hub tient la liste des machines qui se déclarent chez lui. Le registre est éteint tant que tu ne l'allumes pas : cette machine fonctionne seule, comme avant.</span></span><span id="cluster-badge" class="sbadge"></span></summary>
     <div class="slist">
-      <div class="rowbody"><p class="muted" style="margin:0" data-i18n="cluster.help">Le Hub tient la liste des machines qui se déclarent chez lui. Le registre est éteint tant que tu ne l'allumes pas : cette machine fonctionne seule, comme avant.</p></div>
       <div class="api-line"><span class="api-lbl"><span data-i18n="cluster.state_label">Registre</span> <span class="pe-sub" id="cluster-state"></span></span></div>
       <div class="switchrow"><span class="sw-txt"><span data-i18n="cluster.pair_help">Un nouveau nœud entre par une fenêtre d'appairage : le jeton qu'elle donne est à coller chez lui.</span></span>
         <button type="button" class="sw-action" id="cluster-enable" onclick="clusterEnable()" data-i18n="cluster.enable">Allumer le registre</button>
@@ -382,8 +379,7 @@
         <button class="sw-ic" onclick="copyText(document.getElementById('cluster-jeton').value,t('cluster.copied'));flashCopied(this)" data-i18n="cluster.copy" data-i18n-attr="title" title="copier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
     </div>
     <div class="slist">
-      <div class="subhead"><span data-i18n="cluster.nodes_head">Nœuds enregistrés</span> <span class="pe-sub" id="cluster-summary"></span></div>
-      <div class="rowbody"><p class="muted" style="margin:0" id="cluster-seuil"></p></div>
+      <div class="subhead"><span data-i18n="cluster.nodes_head">Nœuds enregistrés</span> <span class="pe-sub" id="cluster-summary"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" id="cluster-seuil"></span></span></div>
       <div id="cluster-list"></div>
     </div>
   </details>

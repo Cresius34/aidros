@@ -419,6 +419,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @media (hover:hover){.help:hover>.tip{display:block}}
 .help:focus-visible>.tip,.help.open>.tip{display:block}
 .help.shut>.tip{display:none}
+.help.aide-cachee{display:none}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid var(--border);font-size:13px;min-height:38px;align-items:center}
 .kv span:first-child{color:var(--text);flex-shrink:0}
 /* Copie de la commande du moteur (#108) : icône discrète accolée au libellé. */
