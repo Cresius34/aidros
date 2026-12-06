@@ -223,8 +223,8 @@ func TestReserveDeHauteurLeveeParSonChargeur(t *testing.T) {
 		t.Fatal("la liste des chargeurs de loadAll est introuvable : le tableau passé à allSettled a changé de forme")
 	}
 	noms := regexp.MustCompile(`\b(load[A-Za-z0-9_$]+)`).FindAllString(liste[1], -1)
-	if len(noms) != 18 {
-		t.Errorf("%d chargeurs dans la liste, attendu 18 : %v", len(noms), noms)
+	if len(noms) != 19 {
+		t.Errorf("%d chargeurs dans la liste, attendu 19 : %v", len(noms), noms)
 	}
 	// LE GARDE QUI MANQUAIT, mesure le 23/11 au soir : ce filet comptait les noms
 	// et ne verifiait la DEFINITION que des PROPRIETAIRES de HPROPRIETAIRE, plus bas.

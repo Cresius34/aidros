@@ -3209,13 +3209,13 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
    ========================================================================== */
 :root{
   --c-device:#0d9488; --c-config:#2563eb; --c-presets:#7c3aed; --c-engine:#ea580c;
-  --c-tools:#16a34a;  --c-voice:#db2777;  --c-tasks:#d97706;  --c-api:#4f46e5;
+  --c-tools:#16a34a;  --c-memory:#c026d3;  --c-voice:#db2777;  --c-tasks:#d97706;  --c-api:#4f46e5;
   --c-bridge:#0891b2; --c-look:#64748b;   --c-settings:#64748b;
   --c-cluster:#0369a1;
 }
 [data-theme="dark"]{
   --c-device:#2dd4bf; --c-config:#60a5fa; --c-presets:#a78bfa; --c-engine:#fb923c;
-  --c-tools:#4ade80;  --c-voice:#f472b6;  --c-tasks:#fbbf24;  --c-api:#818cf8;
+  --c-tools:#4ade80;  --c-memory:#e879f9;  --c-voice:#f472b6;  --c-tasks:#fbbf24;  --c-api:#818cf8;
   --c-bridge:#22d3ee; --c-look:#94a3b8;   --c-settings:#94a3b8;
   --c-cluster:#38bdf8;
 }
@@ -3224,6 +3224,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 #side-main>details[data-sec="presets"]{--sec:var(--c-presets)}
 #side-main>details[data-sec="engine"]{--sec:var(--c-engine)}
 #side-main>details[data-sec="tools"]{--sec:var(--c-tools)}
+#side-main>details[data-sec="memory"]{--sec:var(--c-memory)}
 #side-main>details[data-sec="voice"]{--sec:var(--c-voice)}
 #side-main>details[data-sec="tasks"]{--sec:var(--c-tasks)}
 #side-main>details[data-sec="api"]{--sec:var(--c-api)}
