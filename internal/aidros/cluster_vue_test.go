@@ -2,6 +2,7 @@ package aidros
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -282,6 +283,43 @@ func TestLesBoutonsDuGabaritSontDefinis(t *testing.T) {
 	}
 	sort.Strings(cluster)
 	t.Logf("%d boutons du gabarit définis dans le JS : %v", len(cluster), cluster)
+}
+
+// TestChaqueSectionASaCouleurDansLesDeuxThemes : une section du menu latéral
+// teinté porte sa couleur à TROIS endroits du CSS (thème clair, thème sombre, la
+// règle qui la rattache à --sec). Oublier un endroit ne casse rien : l'icône
+// retombe sur var(--dim), la section sort grise dans un menu coloré.
+//
+// Le filet est posé ici parce que la section du cluster l'a démontré : elle
+// s'affichait grise, et le dépôt ne gardait cette table nulle part (mesuré :
+// git grep --sec hors ui/ ne rendait que ce fichier).
+func TestChaqueSectionASaCouleurDansLesDeuxThemes(t *testing.T) {
+	css, _ := lireInterface(t)
+	gabarit := sourceGabaritDeLInterface(t)
+
+	sections := map[string]bool{}
+	for _, m := range regexp.MustCompile(`data-sec="([a-z-]+)"`).FindAllStringSubmatch(gabarit, -1) {
+		sections[m[1]] = true
+	}
+	if len(sections) < 12 {
+		t.Fatalf("%d sections au gabarit : la lecture ne suit plus le menu latéral", len(sections))
+	}
+
+	var sans []string
+	for section := range sections {
+		if n := strings.Count(css, "--c-"+section+":#"); n != 2 {
+			sans = append(sans, fmt.Sprintf("%s (couleur déclarée %d fois, attendu 2 : thème clair et thème sombre)", section, n))
+			continue
+		}
+		if !strings.Contains(css, `[data-sec="`+section+`"]{--sec:var(--c-`+section+`)}`) {
+			sans = append(sans, section+" (aucune règle ne rattache sa couleur à --sec : l'icône sort grise)")
+		}
+	}
+	if len(sans) > 0 {
+		sort.Strings(sans)
+		t.Errorf("%d sections du menu sans couleur complète : %v", len(sans), sans)
+	}
+	t.Logf("%d sections du menu, chacune teinté dans les deux thèmes", len(sections))
 }
 
 // --- trois lectures nommées, pour que chaque filet dise ce qu'il a vraiment lu ---

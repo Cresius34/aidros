@@ -3211,11 +3211,13 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
   --c-device:#0d9488; --c-config:#2563eb; --c-presets:#7c3aed; --c-engine:#ea580c;
   --c-tools:#16a34a;  --c-voice:#db2777;  --c-tasks:#d97706;  --c-api:#4f46e5;
   --c-bridge:#0891b2; --c-look:#64748b;   --c-settings:#64748b;
+  --c-cluster:#0369a1;
 }
 [data-theme="dark"]{
   --c-device:#2dd4bf; --c-config:#60a5fa; --c-presets:#a78bfa; --c-engine:#fb923c;
   --c-tools:#4ade80;  --c-voice:#f472b6;  --c-tasks:#fbbf24;  --c-api:#818cf8;
   --c-bridge:#22d3ee; --c-look:#94a3b8;   --c-settings:#94a3b8;
+  --c-cluster:#38bdf8;
 }
 #side-main>details[data-sec="device"]{--sec:var(--c-device)}
 #side-main>details[data-sec="config"]{--sec:var(--c-config)}
@@ -3226,6 +3228,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 #side-main>details[data-sec="tasks"]{--sec:var(--c-tasks)}
 #side-main>details[data-sec="api"]{--sec:var(--c-api)}
 #side-main>details[data-sec="bridge"]{--sec:var(--c-bridge)}
+#side-main>details[data-sec="cluster"]{--sec:var(--c-cluster)}
 #side-main>details[data-sec="look"]{--sec:var(--c-look)}
 #side-main>details[data-sec="settings"]{--sec:var(--c-settings)}
 
