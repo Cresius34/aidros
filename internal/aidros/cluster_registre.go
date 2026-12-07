@@ -2,6 +2,7 @@ package aidros
 
 import (
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"sort"
@@ -295,9 +296,26 @@ func registreEteint() bool { return !getBool(bkCluster, cleRegistreActif) }
 func activeRegistre(on bool) error { return putBool(bkCluster, cleRegistreActif, on) }
 
 func handleClusterRegistre(w http.ResponseWriter, r *http.Request) {
+	allume := strings.TrimSpace(r.URL.Query().Get("activer"))
+	eteint := strings.TrimSpace(r.URL.Query().Get("arreter"))
+
+	if r.Method == http.MethodPost && allume != "" && eteint != "" {
+		sendJSON(w, http.StatusUnprocessableEntity, ClusterErreur{Code: "registre_reglages_contradictoires", Message: "une seule demande ne peut pas allumer et éteindre le registre à la fois", Recu: "activer et arreter", Attendu: "un seul des deux", Champ: "(requête)", Remediable: true})
+		return
+	}
+
+	if r.Method == http.MethodPost && eteint != "" {
+		if err := activeRegistre(false); err != nil {
+			sendJSON(w, http.StatusInternalServerError, ClusterErreur{Code: "registre_refuse_de_seteindre", Message: "le registre n'a pas pu s'éteindre", Recu: err.Error(), Attendu: "aucune erreur du magasin", Champ: "(registre)", Remediable: true})
+			return
+		}
+		sendJSON(w, http.StatusOK, clusterSansSecrets(map[string]any{"registre_actif": false}))
+		return
+	}
+
 	etaitEteint := registreEteint()
 	if etaitEteint {
-		if !(r.Method == http.MethodPost && strings.TrimSpace(r.URL.Query().Get("activer")) != "") {
+		if !(r.Method == http.MethodPost && allume != "") {
 			sendJSON(w, http.StatusServiceUnavailable, clusterSansSecrets(map[string]any{
 				"code":       "registre_eteint",
 				"message":    "le registre du Hub est éteint : ce nœud fonctionne seul, comme avant le cluster. Un POST avec ?activer=1 l'allume",
@@ -333,8 +351,21 @@ func handleClusterRegistre(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		var brut []byte
+		if r.Body != nil {
+			brut, _ = io.ReadAll(r.Body)
+		}
+		if strings.TrimSpace(string(brut)) == "" {
+			if strings.TrimSpace(r.URL.Query().Get("activer")) != "" {
+				sendJSON(w, http.StatusOK, clusterSansSecrets(map[string]any{"registre_actif": true}))
+				return
+			}
+			sendJSON(w, http.StatusBadRequest, ClusterErreur{Code: "noeud_illisible", Message: "le corps de la demande n'est pas une entrée de registre", Recu: "(corps vide)", Attendu: "un objet JSON", Champ: "(corps)", Remediable: true})
+			return
+		}
+
 		var n ClusterNode
-		if err := json.NewDecoder(r.Body).Decode(&n); err != nil {
+		if err := json.Unmarshal(brut, &n); err != nil {
 			sendJSON(w, http.StatusBadRequest, ClusterErreur{Code: "noeud_illisible", Message: "le corps de la demande n'est pas une entrée de registre", Recu: err.Error(), Attendu: "un objet JSON", Champ: "(corps)", Remediable: true})
 			return
 		}

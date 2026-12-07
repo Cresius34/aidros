@@ -2206,6 +2206,12 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 #side-main .bar.lvl-hi>div{background:var(--err)}
 .statuspill.ok .dot{background:var(--c-tools)}
 .statuspill.loading .dot{background:var(--c-tasks)}
+.sous-tete-mode{font-size:12.5px;font-weight:600;color:var(--text)}
+.etat-voyant{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--dim)}
+.etat-voyant::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+.etat-voyant.on{color:var(--text)}
+.etat-voyant.on::before{background:var(--c-tools)}
+.etat-voyant.off::before{background:var(--err)}
 @media (prefers-reduced-motion:reduce){
   #side-main>details>summary,.sicon,#side-main .bar>div{transition:none}
 }
@@ -2449,7 +2455,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
       <div class="switchrow"><span class="sw-txt"><span id="bridge-model" data-i18n="bridge.model_none">Aucun modèle prêté</span><span class="sw-sub" id="bridge-note" data-i18n="bridge.note_idle">Un pont ouvert sans moteur actif n’a rien à prêter : activer un preset MoE (page Modèles).</span></span></div>
     </div>
     <div class="slist">
-      <div class="subhead"><span data-i18n="bridge.borrow_head">Recevoir un cerveau</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.borrow_help" data-i18n-html>Pour que CETTE installation utilise le modèle d’un autre Aidros : Presets → <b>API Externe</b>, et y coller l’adresse du pont de l’autre machine avec la clé API de cette machine-là. L’adresse d’un pont allumé sur cette même machine est refusée — une instance ne se parle pas à elle-même.</span></span></div>
+      <div class="subhead sous-tete-mode"><span data-i18n="bridge.modes_head">Modes réseaux Aidros</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.modes_help">Deux modes de fonctionnement pour les communications Aidros sont disponibles ci-dessous.</span></span></div>
     </div>
     <div class="slist" id="peers-block" hidden>
       <div class="subhead"><span data-i18n="bridge.peers_head">Parler à un autre Aidros</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.peers_help" data-i18n-html>Un voisin garde son propre modèle et sa propre mémoire : l’outil <code>peer</code> lui envoie des messages et garde le souvenir de l’échange. Rien ne s’exécute de l’autre côté, et rien ici à sa demande.</span></span></div>
@@ -2462,10 +2468,9 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
     <div class="gated-group" id="cluster-block" hidden>
       <div class="subhead" id="cluster-subhead"><span data-i18n="cluster.title">Nœuds du cluster</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="cluster.help">Le Hub tient la liste des machines qui se déclarent chez lui. Le registre est éteint tant que tu ne l'allumes pas : cette machine fonctionne seule, comme avant.</span></span><span id="cluster-badge" class="sbadge"></span></div>
       <div class="slist">
-        <div class="api-line"><span class="api-lbl"><span data-i18n="cluster.state_label">Registre</span> <span class="pe-sub" id="cluster-state"></span></span></div>
-        <div class="switchrow"><span class="sw-txt"><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="cluster.pair_help">Un nouveau nœud entre par une fenêtre d'appairage : le jeton qu'elle donne est à coller chez lui.</span></span></span></div>
-        <button type="button" class="switchrow sw-action" id="cluster-enable" onclick="clusterEnable()" data-i18n="cluster.enable">Allumer le registre</button>
-        <button type="button" class="switchrow sw-action" id="cluster-pair" onclick="clusterPair()" data-i18n="cluster.pair">Ouvrir la fenêtre d'appairage</button>
+        <div class="api-line"><span class="api-lbl"><span data-i18n="cluster.etat_label">État du registre</span> <span class="etat-voyant" id="cluster-voyant"></span></span></div>
+        <label class="switchrow"><span class="switch"><input type="checkbox" id="cluster-on" onchange="clusterBascule(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="cluster.enable">Activer le registre</span></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="cluster.enable_help">Éteint, cette machine fonctionne seule, comme avant le cluster : elle ne déclare personne et n'en écoute aucun. Allumé, elle tient le registre des nœuds qui se déclarent chez elle.</span></span></label>
+        <button type="button" class="switchrow sw-action" id="cluster-pair" onclick="clusterPair()"><span data-i18n="cluster.pair">Ouvrir la fenêtre d'appairage</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="cluster.pair_help">Un nouveau nœud entre par une fenêtre d'appairage : le jeton qu'elle donne est à coller chez lui.</span></span></button>
         <div class="api-line" id="cluster-jeton-line" hidden><span class="api-lbl"><span data-i18n="cluster.token_label">Jeton d'appairage</span> <span class="pe-sub" id="cluster-jeton-expire"></span></span>
           <input id="cluster-jeton" readonly class="api-val" style="max-width:230px;font-family:monospace">
           <button class="sw-ic" onclick="copyText(document.getElementById('cluster-jeton').value,t('cluster.copied'));flashCopied(this)" data-i18n="cluster.copy" data-i18n-attr="title" title="copier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
@@ -5321,8 +5326,8 @@ fr: {
   "bridge.model_none": "Aucun modèle prêté",
   "bridge.note_idle": "Un pont ouvert sans moteur actif n’a rien à prêter : activer un preset MoE (page Modèles).",
   "bridge.note_no_preset": "Un pont ouvert sans preset actif n’a rien à prêter : activer un preset (page Modèles), MoE local, API externe ou cloud.",
-  "bridge.borrow_head": "Recevoir un cerveau",
-  "bridge.borrow_help": "Pour que CETTE installation utilise le modèle d’un autre Aidros : Presets → <b>API Externe</b>, et y coller l’adresse du pont de l’autre machine avec la clé API de cette machine-là. L’adresse d’un pont allumé sur cette même machine est refusée — une instance ne se parle pas à elle-même.",
+  "bridge.modes_head": "Modes réseaux Aidros",
+  "bridge.modes_help": "Deux modes de fonctionnement pour les communications Aidros sont disponibles ci-dessous.",
   "bridge.peers_head": "Parler à un autre Aidros",
   "bridge.peers_help": "Un voisin garde son propre modèle et sa propre mémoire : l’outil <code>peer</code> lui envoie des messages et garde le souvenir de l’échange. Rien ne s’exécute de l’autre côté, et rien ici à sa demande.",
   "bridge.peer_name_ph": "nom (ex. poste-salon)",
@@ -5381,9 +5386,10 @@ fr: {
   "bridge.port_msg": "Port du pont : {0}",
   "cluster.title": "Nœuds du cluster",
   "cluster.help": "Le Hub tient la liste des machines qui se déclarent chez lui. Le registre est éteint tant que tu ne l'allumes pas : cette machine fonctionne seule, comme avant.",
-  "cluster.state_label": "Registre",
+  "cluster.etat_label": "État du registre",
   "cluster.pair_help": "Un nouveau nœud entre par une fenêtre d'appairage : le jeton qu'elle donne est à coller chez lui.",
-  "cluster.enable": "Allumer le registre",
+  "cluster.enable": "Activer le registre",
+  "cluster.enable_help": "Éteint, cette machine fonctionne seule, comme avant le cluster : elle ne déclare personne et n’en écoute aucun. Allumé, elle tient le registre des nœuds qui se déclarent chez elle.",
   "cluster.pair": "Ouvrir la fenêtre d'appairage",
   "cluster.token_label": "Jeton d'appairage",
   "cluster.copy": "copier",
@@ -5394,6 +5400,7 @@ fr: {
   "cluster.state_on": "allumé",
   "cluster.state_off": "éteint",
   "cluster.enabled": "Registre allumé : il écoute les nœuds qui se déclarent",
+  "cluster.disabled": "Registre éteint : cette machine fonctionne seule, comme avant le cluster",
   "cluster.pair_opened": "Fenêtre d'appairage ouverte pour {0} minutes",
   "cluster.no_nodes": "Aucun nœud déclaré pour l'instant",
   "cluster.alive": "vivant",
@@ -6966,8 +6973,8 @@ en: {
   "bridge.model_none": "No model lent",
   "bridge.note_idle": "An open bridge with no active engine has nothing to lend: activate a MoE preset (Models page).",
   "bridge.note_no_preset": "An open bridge with no active preset has nothing to lend: activate a preset (Models page), local MoE, external API or cloud.",
-  "bridge.borrow_head": "Receive a brain",
-  "bridge.borrow_help": "For THIS installation to use another Aidros' model: Presets → <b>External API</b>, and paste there the bridge address of the other machine with that machine's API key. The address of a bridge running on this same machine is refused — an instance does not talk to itself.",
+  "bridge.modes_head": "Aidros network modes",
+  "bridge.modes_help": "Two modes of operation for Aidros communications are available below.",
   "bridge.peers_head": "Talk to another Aidros",
   "bridge.peers_help": "A neighbour keeps its own model and its own memory: the <code>peer</code> tool sends it messages and keeps the memory of the exchange. Nothing runs over there, and nothing here at its request.",
   "bridge.peer_name_ph": "name (e.g. living-room-pc)",
@@ -7026,9 +7033,10 @@ en: {
   "bridge.port_msg": "Bridge port: {0}",
   "cluster.title": "Cluster nodes",
   "cluster.help": "The Hub keeps the list of machines that declare themselves to it. The registry stays off until you turn it on: this machine runs alone, as before.",
-  "cluster.state_label": "Registry",
+  "cluster.etat_label": "Registry status",
   "cluster.pair_help": "A new node gets in through a pairing window: the token it gives is the one you paste on that machine.",
-  "cluster.enable": "Turn the registry on",
+  "cluster.enable": "Enable the registry",
+  "cluster.enable_help": "Off, this machine runs alone, as before the cluster: it declares no one and listens to none. On, it keeps the registry of nodes that declare themselves to it.",
   "cluster.pair": "Open the pairing window",
   "cluster.token_label": "Pairing token",
   "cluster.copy": "copy",
@@ -7039,6 +7047,7 @@ en: {
   "cluster.state_on": "on",
   "cluster.state_off": "off",
   "cluster.enabled": "Registry on: it listens for nodes that declare themselves",
+  "cluster.disabled": "Registry off: this machine runs alone, as before the cluster",
   "cluster.pair_opened": "Pairing window open for {0} minutes",
   "cluster.no_nodes": "No node declared yet",
   "cluster.alive": "alive",
@@ -8611,8 +8620,8 @@ es: {
   "bridge.model_none": "Ningún modelo prestado",
   "bridge.note_idle": "Un puente abierto sin motor activo no tiene nada que prestar: active un preset MoE (página Modelos).",
   "bridge.note_no_preset": "Un puente abierto sin preset activo no tiene nada que prestar: activa un preset (página Modelos), MoE local, API externa o nube.",
-  "bridge.borrow_head": "Recibir un cerebro",
-  "bridge.borrow_help": "Para que ESTA instalación use el modelo de otro Aidros: Presets → <b>API Externa</b>, y pegar allí la dirección del puente de la otra máquina con la clave API de esa máquina. La dirección de un puente encendido en esta misma máquina es rechazada — una instancia no se habla a sí misma.",
+  "bridge.modes_head": "Modos de red Aidros",
+  "bridge.modes_help": "Hay dos modos de funcionamiento para las comunicaciones de Aidros disponibles más abajo.",
   "bridge.peers_head": "Hablar con otro Aidros",
   "bridge.peers_help": "Un vecino mantiene su propio modelo y su propia memoria: la herramienta <code>peer</code> le envía mensajes y conserva el recuerdo del intercambio. Nada se ejecuta en el otro lado, ni nada aquí a su solicitud.",
   "bridge.peer_name_ph": "nombre (ej. puesto-salon)",
@@ -8671,9 +8680,10 @@ es: {
   "bridge.port_msg": "Puerto del puente: {0}",
   "cluster.title": "Nodos del clúster",
   "cluster.help": "El Hub mantiene la lista de máquinas que se declaran ante él. El registro está apagado hasta que lo enciendas: esta máquina funciona sola, como antes.",
-  "cluster.state_label": "Registro",
+  "cluster.etat_label": "Estado del registro",
   "cluster.pair_help": "Un nodo nuevo entra por una ventana de emparejamiento: el token que da es el que pegas en esa máquina.",
-  "cluster.enable": "Encender el registro",
+  "cluster.enable": "Activar el registro",
+  "cluster.enable_help": "Apagado, esta máquina funciona sola, como antes del clúster: no declara a nadie y no escucha a ninguno. Encendido, mantiene el registro de los nodos que se declaran ante él.",
   "cluster.pair": "Abrir la ventana de emparejamiento",
   "cluster.token_label": "Token de emparejamiento",
   "cluster.copy": "copiar",
@@ -8684,6 +8694,7 @@ es: {
   "cluster.state_on": "encendido",
   "cluster.state_off": "apagado",
   "cluster.enabled": "Registro encendido: escucha los nodos que se declaran",
+  "cluster.disabled": "Registro apagado: esta máquina funciona sola, como antes del clúster",
   "cluster.pair_opened": "Ventana de emparejamiento abierta durante {0} minutos",
   "cluster.no_nodes": "Ningún nodo declarado todavía",
   "cluster.alive": "vivo",
@@ -10256,8 +10267,8 @@ de: {
   "bridge.model_none": "Kein Modell ausgeliehen",
   "bridge.note_idle": "Eine offene Brücke ohne aktiven Motor hat nichts zu verleihen: Aktivieren Sie ein MoE-Preset (Seite Modelle).",
   "bridge.note_no_preset": "Ein offener Bridge ohne aktives Preset hat nichts zu verleihen: Aktiviere ein Preset (Seite Modelle), lokales MoE, externe API oder Cloud.",
-  "bridge.borrow_head": "Ein Gehirn empfangen",
-  "bridge.borrow_help": "Damit DIESE Installation das Modell eines anderen Aidros nutzt: Presets → <b>Externe API</b>, und dort die Adresse des Bridges der anderen Maschine mit dem API-Schlüssel dieser Maschine einfügen. Die Adresse eines auf derselben Maschine laufenden Bridges wird abgelehnt — eine Instanz spricht nicht mit sich selbst.",
+  "bridge.modes_head": "Aidros-Netzwerkmodi",
+  "bridge.modes_help": "Für die Aidros-Kommunikation stehen unten zwei Funktionsmodi zur Verfügung.",
   "bridge.peers_head": "Mit einem anderen Aidros sprechen",
   "bridge.peers_help": "Ein Nachbar behält sein eigenes Modell und sein eigenes Gedächtnis: Das Tool <code>peer</code> sendet ihm Nachrichten und bewahrt die Erinnerung an den Austausch. Auf der anderen Seite wird nichts ausgeführt, und hier nichts auf seine Anfrage.",
   "bridge.peer_name_ph": "Name (z. B. Wohnbereich-Station)",
@@ -10316,9 +10327,10 @@ de: {
   "bridge.port_msg": "Hafen der Brücke: {0}",
   "cluster.title": "Cluster-Knoten",
   "cluster.help": "Das Hub führt die Liste der Maschinen, die sich bei ihm melden. Das Register bleibt aus, bis du es einschaltest: Dieser Rechner arbeitet allein wie zuvor.",
-  "cluster.state_label": "Register",
+  "cluster.etat_label": "Registerstatus",
   "cluster.pair_help": "Ein neuer Knoten kommt über ein Kopplungsfenster hinein: Das Token daraus fügt man auf jenem Rechner ein.",
-  "cluster.enable": "Register einschalten",
+  "cluster.enable": "Register aktivieren",
+  "cluster.enable_help": "Aus arbeitet dieser Rechner allein wie vor dem Cluster: Er meldet niemanden und lauscht keinem. An führt er das Register der Knoten, die sich bei ihm melden.",
   "cluster.pair": "Kopplungsfenster öffnen",
   "cluster.token_label": "Kopplungs-Token",
   "cluster.copy": "kopieren",
@@ -10329,6 +10341,7 @@ de: {
   "cluster.state_on": "an",
   "cluster.state_off": "aus",
   "cluster.enabled": "Register an: Es lauscht den Knoten, die sich melden",
+  "cluster.disabled": "Register aus: Dieser Rechner arbeitet allein wie vor dem Cluster",
   "cluster.pair_opened": "Kopplungsfenster offen für {0} Minuten",
   "cluster.no_nodes": "Noch kein Knoten gemeldet",
   "cluster.alive": "aktiv",
@@ -11901,8 +11914,8 @@ it: {
   "bridge.model_none": "Nessun modello in prestito",
   "bridge.note_idle": "Un ponte aperto senza motore attivo non ha nulla da prestare: attiva un preset MoE (pagina Modelli).",
   "bridge.note_no_preset": "Un bridge aperto senza preset attivo non ha nulla da prestare: attiva un preset (pagina Modelli), MoE locale, API esterna o cloud.",
-  "bridge.borrow_head": "Ricevere un cervello",
-  "bridge.borrow_help": "Affinché QUESTA installazione utilizzi il modello di un altro Aidros: Presets → <b>API Esterna</b>, e incollare lì l'indirizzo del bridge dell'altra macchina con la chiave API di quella macchina. L'indirizzo di un bridge acceso su questa stessa macchina è rifiutato — un'istanza non parla a sé stessa.",
+  "bridge.modes_head": "Modalità di rete Aidros",
+  "bridge.modes_help": "Sono disponibili due modalità di funzionamento per le comunicazioni Aidros, qui sotto.",
   "bridge.peers_head": "Parlare con un altro Aidros",
   "bridge.peers_help": "Un vicino mantiene il proprio modello e la propria memoria: lo strumento <code>peer</code> gli invia messaggi e conserva il ricordo dello scambio. Nulla viene eseguito dall'altra parte, né nulla qui su sua richiesta.",
   "bridge.peer_name_ph": "nome (es. posto-soggiorno)",
@@ -11961,9 +11974,10 @@ it: {
   "bridge.port_msg": "Porto del ponte: {0}",
   "cluster.title": "Nodi del cluster",
   "cluster.help": "L'Hub tiene l'elenco delle macchine che si dichiarano a esso. Il registro resta spento finché non lo accendi: questa macchina lavora da sola, come prima.",
-  "cluster.state_label": "Registro",
+  "cluster.etat_label": "Stato del registro",
   "cluster.pair_help": "Un nuovo nodo entra da una finestra di abbinamento: il token che dà è quello da incollare su quella macchina.",
-  "cluster.enable": "Accendi il registro",
+  "cluster.enable": "Attiva il registro",
+  "cluster.enable_help": "Spento, questa macchina lavora da sola, come prima del cluster: non dichiara nessuno e non ne ascolta nessuno. Acceso, tiene l'elenco dei nodi che si dichiarano a essa.",
   "cluster.pair": "Apri la finestra di abbinamento",
   "cluster.token_label": "Token di abbinamento",
   "cluster.copy": "copiare",
@@ -11974,6 +11988,7 @@ it: {
   "cluster.state_on": "acceso",
   "cluster.state_off": "spento",
   "cluster.enabled": "Registro acceso: ascolta i nodi che si dichiarano",
+  "cluster.disabled": "Registro spento: questa macchina lavora da sola, come prima del cluster",
   "cluster.pair_opened": "Finestra di abbinamento aperta per {0} minuti",
   "cluster.no_nodes": "Nessun nodo dichiarato per ora",
   "cluster.alive": "vivo",
@@ -13546,8 +13561,8 @@ nl: {
   "bridge.model_none": "Geen model geleend",
   "bridge.note_idle": "Een open brug zonder actieve engine heeft niets te lenen: activeer een MoE-preset (pagina Modellen).",
   "bridge.note_no_preset": "Een open bridge zonder actief preset heeft niets te lenen: activeer een preset (pagina Modellen), lokale MoE, externe API of cloud.",
-  "bridge.borrow_head": "Een brein ontvangen",
-  "bridge.borrow_help": "Opdat DEZE installatie het model van een andere Aidros gebruikt: Presets → <b>Externe API</b>, en daar het adres van de bridge van de andere machine plakken met de API-sleutel van die machine. Het adres van een bridge die op dezezelfde machine draait, wordt geweigerd — een instantie spreekt niet tegen zichzelf.",
+  "bridge.modes_head": "Aidros-netwerkmodi",
+  "bridge.modes_help": "Hieronder zijn twee werkingsmodi voor Aidros-communicatie beschikbaar.",
   "bridge.peers_head": "Spreken met een andere Aidros",
   "bridge.peers_help": "Een buur behoudt zijn eigen model en zijn eigen geheugen: het hulpmiddel <code>peer</code> stuurt hem berichten en bewaart de herinnering aan de uitwisseling. Er wordt niets uitgevoerd aan de andere kant, en hier niets op zijn verzoek.",
   "bridge.peer_name_ph": "naam (bijv. woonkamer-station)",
@@ -13606,9 +13621,10 @@ nl: {
   "bridge.port_msg": "Haven van de brug: {0}",
   "cluster.title": "Clusterknooppunten",
   "cluster.help": "De Hub bijt de lijst van machines die zich bij hem aanmelden. Het register staat uit tot je het aanzet: deze machine werkt alleen, zoals eerder.",
-  "cluster.state_label": "Register",
+  "cluster.etat_label": "Status van het register",
   "cluster.pair_help": "Een nieuw knooppunt komt binnen via een koppelingsvenster: het token dat het geeft plak je op die machine.",
-  "cluster.enable": "Register aanzetten",
+  "cluster.enable": "Register inschakelen",
+  "cluster.enable_help": "Uit: deze machine werkt alleen, zoals voor de cluster: ze declareert niemand en luistert naar niemand. Aan: ze houdt het register bij van knooppunten die zich bij haar aanmelden.",
   "cluster.pair": "Koppelingsvenster openen",
   "cluster.token_label": "Koppelingstoken",
   "cluster.copy": "kopiëren",
@@ -13619,6 +13635,7 @@ nl: {
   "cluster.state_on": "aan",
   "cluster.state_off": "uit",
   "cluster.enabled": "Register aan: het luistert naar knooppunten die zich aanmelden",
+  "cluster.disabled": "Register uit: deze machine werkt alleen, zoals voor de cluster",
   "cluster.pair_opened": "Koppelingsvenster open voor {0} minuten",
   "cluster.no_nodes": "Nog geen knooppunt aangemeld",
   "cluster.alive": "levend",
@@ -15191,8 +15208,8 @@ pt: {
   "bridge.model_none": "Nenhum modelo emprestado",
   "bridge.note_idle": "Uma ponte aberta sem motor ativo não tem nada a emprestar: ative um preset MoE (página Modelos).",
   "bridge.note_no_preset": "Uma ponte aberta sem preset ativo não tem nada a emprestar: ative um preset (página Modelos), MoE local, API externa ou nuvem.",
-  "bridge.borrow_head": "Receber um cérebro",
-  "bridge.borrow_help": "Para que ESTA instalação use o modelo de outro Aidros: Presets → <b>API Externa</b>, e colar lá o endereço da ponte da outra máquina com a chave API dessa máquina. O endereço de uma ponte ligada nesta mesma máquina é recusado — uma instância não fala consigo mesma.",
+  "bridge.modes_head": "Modos de rede Aidros",
+  "bridge.modes_help": "Dois modos de funcionamento para as comunicações Aidros estão disponíveis abaixo.",
   "bridge.peers_head": "Falar com outro Aidros",
   "bridge.peers_help": "Um vizinho mantém seu próprio modelo e sua própria memória: a ferramenta <code>peer</code> envia-lhe mensagens e guarda a lembrança da troca. Nada é executado do outro lado, nem nada aqui a seu pedido.",
   "bridge.peer_name_ph": "nome (ex. sala-estação)",
@@ -15251,9 +15268,10 @@ pt: {
   "bridge.port_msg": "Porto da ponte: {0}",
   "cluster.title": "Nós do cluster",
   "cluster.help": "O Hub mantém a lista das máquinas que se declaram a ele. O registro fica apagado até que o acendas: esta máquina funciona sozinha, como antes.",
-  "cluster.state_label": "Registro",
+  "cluster.etat_label": "Estado do registro",
   "cluster.pair_help": "Um novo nó entra por uma janela de pareamento: o token que ela dá é o que colas nessa máquina.",
-  "cluster.enable": "Acender o registro",
+  "cluster.enable": "Ativar o registro",
+  "cluster.enable_help": "Desligado, esta máquina funciona sozinha, como antes do cluster: não declara ninguém e não escuta nenhum. Ligado, mantém o registro dos nós que se declaram a ele.",
   "cluster.pair": "Abrir a janela de pareamento",
   "cluster.token_label": "Token de pareamento",
   "cluster.copy": "copiar",
@@ -15264,6 +15282,7 @@ pt: {
   "cluster.state_on": "ligado",
   "cluster.state_off": "desligado",
   "cluster.enabled": "Registro ligado: escuta os nós que se declaram",
+  "cluster.disabled": "Registro desligado: esta máquina funciona sozinha, como antes do cluster",
   "cluster.pair_opened": "Janela de pareamento aberta por {0} minutos",
   "cluster.no_nodes": "Nenhum nó declarado ainda",
   "cluster.alive": "vivo",
@@ -21110,13 +21129,17 @@ async function loadCluster(){
   }catch(e){ }
 }
 function clusterSetEtat(on){
-  const el = document.getElementById('cluster-state');
+  const voyant = document.getElementById('cluster-voyant');
   const badge = document.getElementById('cluster-badge');
-  const bouton = document.getElementById('cluster-enable');
+  const caseRegistre = document.getElementById('cluster-on');
   const pair = document.getElementById('cluster-pair');
-  if(el) el.textContent = t(on ? 'cluster.state_on' : 'cluster.state_off');
+  if(voyant){
+    voyant.textContent = t(on ? 'cluster.state_on' : 'cluster.state_off');
+    voyant.classList.toggle('on', !!on);
+    voyant.classList.toggle('off', !on);
+  }
   if(badge) badge.textContent = '';
-  if(bouton) bouton.hidden = !!on;
+  if(caseRegistre) caseRegistre.checked = !!on;
   if(pair) pair.hidden = !on;
 }
 function masqueBulleSeuil(seuil){
@@ -21196,17 +21219,18 @@ function clusterSetJeton(f){
   if(champ) champ.value = '';
   if(pair) pair.hidden = false;
 }
-async function clusterEnable(){
+async function clusterBascule(allumer){
   try{
-    const r = await jfetch('/api/cluster/registry?activer=1', {method:'POST'});
+    const r = await jfetch('/api/cluster/registry?' + (allumer ? 'activer=1' : 'arreter=1'), {method:'POST'});
     const d = await r.json().catch(()=>null);
     if(r.status !== 200){
+      clusterSetEtat(!allumer);
       if(d && d.message) toast(tp('cluster.error', d.message));
       return;
     }
-    toast(t('cluster.enabled'));
+    toast(t(allumer ? 'cluster.enabled' : 'cluster.disabled'));
     await loadCluster();
-  }catch(e){ }
+  }catch(e){ clusterSetEtat(!allumer); }
 }
 async function clusterPair(){
   try{

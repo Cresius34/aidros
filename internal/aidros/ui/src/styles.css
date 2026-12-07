@@ -3283,6 +3283,13 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 .statuspill.ok .dot{background:var(--c-tools)}
 .statuspill.loading .dot{background:var(--c-tasks)}
 
+.sous-tete-mode{font-size:12.5px;font-weight:600;color:var(--text)}
+.etat-voyant{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--dim)}
+.etat-voyant::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+.etat-voyant.on{color:var(--text)}
+.etat-voyant.on::before{background:var(--c-tools)}
+.etat-voyant.off::before{background:var(--err)}
+
 @media (prefers-reduced-motion:reduce){
   #side-main>details>summary,.sicon,#side-main .bar>div{transition:none}
 }

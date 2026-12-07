@@ -29,13 +29,17 @@ async function loadCluster(){
 }
 
 function clusterSetEtat(on){
-  const el = document.getElementById('cluster-state');
+  const voyant = document.getElementById('cluster-voyant');
   const badge = document.getElementById('cluster-badge');
-  const bouton = document.getElementById('cluster-enable');
+  const caseRegistre = document.getElementById('cluster-on');
   const pair = document.getElementById('cluster-pair');
-  if(el) el.textContent = t(on ? 'cluster.state_on' : 'cluster.state_off');
+  if(voyant){
+    voyant.textContent = t(on ? 'cluster.state_on' : 'cluster.state_off');
+    voyant.classList.toggle('on', !!on);
+    voyant.classList.toggle('off', !on);
+  }
   if(badge) badge.textContent = '';
-  if(bouton) bouton.hidden = !!on;
+  if(caseRegistre) caseRegistre.checked = !!on;
   if(pair) pair.hidden = !on;
 }
 
@@ -120,17 +124,18 @@ function clusterSetJeton(f){
   if(pair) pair.hidden = false;
 }
 
-async function clusterEnable(){
+async function clusterBascule(allumer){
   try{
-    const r = await jfetch('/api/cluster/registry?activer=1', {method:'POST'});
+    const r = await jfetch('/api/cluster/registry?' + (allumer ? 'activer=1' : 'arreter=1'), {method:'POST'});
     const d = await r.json().catch(()=>null);
     if(r.status !== 200){
+      clusterSetEtat(!allumer);
       if(d && d.message) toast(tp('cluster.error', d.message));
       return;
     }
-    toast(t('cluster.enabled'));
+    toast(t(allumer ? 'cluster.enabled' : 'cluster.disabled'));
     await loadCluster();
-  }catch(e){ }
+  }catch(e){ clusterSetEtat(!allumer); }
 }
 
 async function clusterPair(){

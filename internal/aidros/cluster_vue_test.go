@@ -279,13 +279,13 @@ func TestLesBoutonsDuGabaritSontDefinis(t *testing.T) {
 	vue := sourceJs(t, "13c-cluster.js")
 
 	var cluster []string
-	for _, m := range regexp.MustCompile(`onclick="([A-Za-z_$][A-Za-z0-9_$]*)\(`).FindAllStringSubmatch(gabarit, -1) {
+	for _, m := range regexp.MustCompile(`on(?:click|change)="([A-Za-z_$][A-Za-z0-9_$]*)\(`).FindAllStringSubmatch(gabarit, -1) {
 		if strings.HasPrefix(m[1], "cluster") {
 			cluster = append(cluster, m[1])
 		}
 	}
 	if len(cluster) < 2 {
-		t.Fatalf("%d bouton cluster au gabarit, attendu 2 au moins (allumer le registre, ouvrir la fenêtre d'appairage)", len(cluster))
+		t.Fatalf("%d bouton cluster au gabarit, attendu 2 au moins (activer le registre, ouvrir la fenêtre d'appairage)", len(cluster))
 	}
 	for _, nom := range cluster {
 		if !strings.Contains(vue, "function "+nom+"(") {

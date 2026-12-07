@@ -33,7 +33,7 @@ func TestBullesAidePontEtNoeud(t *testing.T) {
 		carte string
 		titre string
 	}{
-		{"bridge.borrow_help", `id="bridge-details"`, "Recevoir un cerveau"},
+		{"bridge.modes_help", `id="bridge-details"`, "Modes réseaux Aidros"},
 		{"bridge.peers_help", `id="bridge-details"`, "Parler à un autre Aidros"},
 		{"cluster.help", `id="bridge-details"`, "Nœuds du cluster"},
 		// Le 7/12 au matin, la même demande reprise sur les cinq explications qui
@@ -44,6 +44,7 @@ func TestBullesAidePontEtNoeud(t *testing.T) {
 		{"bridge.control_help", `id="bridge-details"`, "Le voisin change le moteur"},
 		{"bridge.port_help", `id="bridge-details"`, "Port d'écoute"},
 		{"cluster.pair_help", `id="bridge-details"`, "Fenêtre d'appairage"},
+		{"cluster.enable_help", `id="bridge-details"`, "Activer le registre"},
 	}
 
 	for _, c := range cibles {

@@ -67,11 +67,14 @@ func TestBoutonsActionDuGabaritSontStylés(t *testing.T) {
 		}
 	}
 
-	ligneAide := regexp.MustCompile(`(?m)^.*data-i18n="cluster\.pair_help".*$`).FindString(gabarit)
-	if ligneAide == "" {
-		t.Fatal("la ligne d'aide du registre a disparu du gabarit : plus rien n'explique à quoi sert la fenêtre d'appairage")
+	boutonAppairage := regexp.MustCompile(`(?m)^.*data-i18n="cluster\.pair_help".*$`).FindString(gabarit)
+	if boutonAppairage == "" {
+		t.Fatal("rien n'explique plus à quoi sert la fenêtre d'appairage : son explication a quitté le gabarit")
 	}
-	if !strings.Contains(ligneAide, "</div>") {
-		t.Error("la ligne d'aide du registre n'est pas refermée sur sa propre ligne : ses deux boutons resteraient ENFANTS du .switchrow, et la règle .slist>.switchrow.sw-action exige un seul et même élément portant les deux classes")
+	if !strings.Contains(boutonAppairage, `id="cluster-pair"`) || !strings.Contains(boutonAppairage, `class="switchrow sw-action"`) {
+		t.Error("l'explication de la fenêtre d'appairage ne siège plus DANS le bouton portant les deux classes switchrow sw-action : la règle .slist>.switchrow.sw-action ne le stylerait plus, il sortirait en gris sans allure de bouton")
+	}
+	if strings.Contains(boutonAppairage, `<div class="switchrow"`) {
+		t.Error("une ligne .switchrow nue entoure encore les boutons du registre : ils en deviendraient ENFANTS et la règle .slist>.switchrow.sw-action, qui exige un seul et même élément, ne les atteindrait plus")
 	}
 }
