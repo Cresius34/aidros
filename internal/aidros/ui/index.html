@@ -2207,9 +2207,9 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 .statuspill.ok .dot{background:var(--c-tools)}
 .statuspill.loading .dot{background:var(--c-tasks)}
 .sous-tete-mode{font-size:12.5px;font-weight:600;color:var(--text)}
-.etat-voyant{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--dim)}
+.etat-label{font-size:12.5px;font-weight:600;color:var(--text)}
+.etat-voyant{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--text)}
 .etat-voyant::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
-.etat-voyant.on{color:var(--text)}
 .etat-voyant.on::before{background:var(--c-tools)}
 .etat-voyant.off::before{background:var(--err)}
 @media (prefers-reduced-motion:reduce){
@@ -2468,7 +2468,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
     <div class="gated-group" id="cluster-block" hidden>
       <div class="subhead" id="cluster-subhead"><span data-i18n="cluster.title">Nœuds du cluster</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="cluster.help">Le Hub tient la liste des machines qui se déclarent chez lui. Le registre est éteint tant que tu ne l'allumes pas : cette machine fonctionne seule, comme avant.</span></span><span id="cluster-badge" class="sbadge"></span></div>
       <div class="slist">
-        <div class="api-line"><span class="api-lbl"><span data-i18n="cluster.etat_label">État du registre</span> <span class="etat-voyant" id="cluster-voyant"></span></span></div>
+        <div class="api-line"><span class="api-lbl"><span class="etat-label" data-i18n="cluster.etat_label">État du registre</span> <span class="etat-voyant" id="cluster-voyant"></span></span></div>
         <label class="switchrow"><span class="switch"><input type="checkbox" id="cluster-on" onchange="clusterBascule(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="cluster.enable">Activer le registre</span></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="cluster.enable_help">Éteint, cette machine fonctionne seule, comme avant le cluster : elle ne déclare personne et n'en écoute aucun. Allumé, elle tient le registre des nœuds qui se déclarent chez elle.</span></span></label>
         <button type="button" class="switchrow sw-action" id="cluster-pair" onclick="clusterPair()"><span data-i18n="cluster.pair">Ouvrir la fenêtre d'appairage</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="cluster.pair_help">Un nouveau nœud entre par une fenêtre d'appairage : le jeton qu'elle donne est à coller chez lui.</span></span></button>
         <div class="api-line" id="cluster-jeton-line" hidden><span class="api-lbl"><span data-i18n="cluster.token_label">Jeton d'appairage</span> <span class="pe-sub" id="cluster-jeton-expire"></span></span>
