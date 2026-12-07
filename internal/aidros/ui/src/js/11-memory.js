@@ -80,7 +80,7 @@ function renderSemantic(d){
   semRemplir('semantic-provider',cfg.provider||'llama_cpp');
   semRemplir('semantic-device',cfg.device||'cpu');
   semRemplir('semantic-gpu-device',cfg.gpu_device||'');
-  semAfficheGpu(cfg.device||'cpu');
+  semAffichePlacement(semPlacementDuJour(cfg));
   semRemplir('semantic-dimensions',String(cfg.dimensions||768));
   semRemplir('semantic-threads',String(cfg.threads||8));
   semRemplir('semantic-port',String(cfg.port||18081));
@@ -89,10 +89,17 @@ function renderSemantic(d){
   semVeilleQuand();
 }
 
-function semAfficheGpu(valeur){
-  const ligne=semEl('semantic-gpu-ligne');
-  if(!ligne) return;
-  ligne.hidden=(valeur!=='gpu');
+function semPlacementDuJour(cfg){
+  const selecteur=semEl('semantic-device');
+  if(selecteur && selecteur.value) return selecteur.value;
+  return (cfg&&cfg.device)||'cpu';
+}
+
+function semAffichePlacement(valeur){
+  const gpu=semEl('semantic-gpu-ligne');
+  if(gpu) gpu.hidden=(valeur!=='gpu');
+  const coeurs=semEl('semantic-coeurs-ligne');
+  if(coeurs) coeurs.hidden=(valeur!=='cpu');
 }
 
 function semChoixPlacement(){
@@ -101,7 +108,7 @@ function semChoixPlacement(){
   if(!device || !gpu) return;
   if(device.value==='gpu' && !gpu.value.trim()) gpu.value='ROCm0';
   if(device.value!=='gpu') gpu.value='';
-  semAfficheGpu(device.value);
+  semAffichePlacement(device.value);
 }
 
 function semChoixEncodeur(){

@@ -722,6 +722,20 @@ details>summary+.subhead{margin-top:4px}
    pages mémoire) : même rembourrage et même filet de séparation qu'une ligne,
    pour qu'il ne flotte pas au milieu de la carte. */
 .slist>.rowbody{padding:9px 10px}
+/* Les lignes d'un voisin et d'un nœud du cluster : elles vivent dans un conteneur
+   intermédiaire (#peers-list, #cluster-list), donc HORS de la portée de l'enfant
+   direct ci-dessus et de .slist>.switchrow plus bas. Sans ce rembourrage, leur
+   contenu colle au bord de la carte et rend ~10 px plus à gauche que les autres
+   groupes de la même carte. Mesuré en pixels sur une capture : 44 contre 24. */
+#peers-list>.rowbody,#cluster-list>.rowbody{padding:9px 10px}
+#peers-list>.switchrow,#cluster-list>.switchrow{padding:6px 10px}
+#peers-list>.switchrow:not(:last-child),#cluster-list>.switchrow:not(:last-child){border-bottom:1px solid var(--border)}
+/* Meme cause pour les entrees « champ + bouton » de ces deux groupes : posees en
+   enfant direct de la carte, elles ne portent aucun rembourrage, alors qu'une ligne
+   de reglage du meme groupe en porte 10. Mesure sur la meme capture : dans le groupe
+   cluster, « Etat du registre » est a 24 et « Activer le registre » a 40. Le modele a
+   suivre est .slist>.switchrow, pas .api-ent (qui, lui, est a 12). */
+#peers-block>.slist>.api-line,#cluster-block>.slist>.api-line{padding:0 10px}
 /* Le panneau « Moteurs » d'un voisin : la liste de SES presets, dépliée sous sa
    ligne. Imbriquée dans #peers-list, donc hors de la portée de .slist>.rowbody
    ci-dessus (sélecteur enfant direct) — sans ce rembourrage ici, ses lignes
@@ -2351,6 +2365,10 @@ button:hover{border-color:transparent;background:var(--t3);color:var(--text)}
 .slist,.pe-adv,.card,.task-report,#lc-log,.mcp-tools-list,.app-update{border:none;background:var(--t1);border-radius:12px}
 :is(.slist>.rowbody:not(:first-child),.slist>.pages-bar:not(:first-child),.slist>.switchrow:not(:last-child),.slist>.switchrow.septop,
   .stat:not(:last-child),#ram-details,.slist>.lc-modes:not(:first-child),.lc-mode:not(:last-child),.rowlist>.preset:not(:last-child),.kv,.pe-adv[open]>summary){border-color:var(--t2)}
+/* Les filets des listes du réseau, posés hors de la liste :is() au-dessus : un
+   sélecteur d'IDENTITE y monterait la spécificité de toute la liste (règle d':is(),
+   qui prend la plus forte de ses entrées) et durcirait les filets des autres cartes. */
+#peers-list>.switchrow:not(:last-child),#cluster-list>.switchrow:not(:last-child){border-color:var(--t2)}
 .rowlist>.preset.active,.rowlist>.preset.pending{background:var(--t2)}
 .rowlist>.preset:hover{background:var(--t1)}
 /* Petits boutons d'action : + des presets, « + ajouter… », icônes, « ? » */
