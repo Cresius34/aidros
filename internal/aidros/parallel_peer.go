@@ -550,7 +550,7 @@ func runPeerTool(args map[string]any) string {
 	peers := loadPeers()
 	if act == "list" {
 		if len(peers) == 0 {
-			return "[ok] aucun voisin déclaré. Un canal se déclare à la main : aidros peer add <nom> <http://hote:18190/v1> <clé>, ou la carte « Pont Aidros ↔ Aidros »."
+			return "[ok] aucun voisin déclaré. Un canal se déclare à la main : aidros peer add <nom> <http://hote:18190/v1> <clé>, ou la carte « Réseau des Aidros »."
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "voisins déclarés (%d) — chacun a son propre cerveau, le canal ne fait que transporter le texte :\n", len(peers))

@@ -1516,7 +1516,7 @@ fr: {
   "models.dl.downloaded": "téléchargé",
   "models.dl.remaining": "reste",
   "models.dl.file_n_prefix": "fichier ",
-  // ---- La carte Pont Aidros ↔ Aidros -------------------------------------
+  // ---- La carte Réseau des Aidros -------------------------------------
   // Écrite EN FRANÇAIS EN DUR jusqu'ici : la carte entière restait française
   // quand la langue passait à l'anglais (mesuré par OCR sur la capture
   // anglaise du 23/11, trois trous vus à l'œil : le titre, son badge, et le
@@ -1524,8 +1524,9 @@ fr: {
   // data-i18n, et aucun de ces éléments ne l'était.
   // Les valeurs marquées ⚠ html portent du balisage : l'élément doit porter
   // data-i18n-html, sinon le <b>/<code> s'affiche en texte.
-  "bridge.title": "Pont Aidros ↔ Aidros",
-  "bridge.address_label": "Adresse à coller chez l’autre Aidros",
+  "reseau.title": "Réseau des Aidros",
+  "reseau.address_label": "Adresse locale de cet Aidros",
+  "reseau.address_help": "À coller dans un autre Aidros avec la clé API ci-dessous",
   "bridge.key_help": "Le pont n'admet <b>que la clé API de cette machine</b>. Elle ne quitte jamais ce poste — c'est le voisin qui doit la coller chez lui.",
   "bridge.copy": "copier",
   "bridge.copied": "adresse copiée",
@@ -3184,8 +3185,9 @@ en: {
   // none of these were.
   // Keys marked ⚠ html carry markup: the element must have data-i18n-html, or
   // the <b>/<code> shows up as text.
-  "bridge.title": "Aidros↔Aidros bridge",
-  "bridge.address_label": "Address to paste into the other Aidros",
+  "reseau.title": "Aidros network",
+  "reseau.address_label": "Local address of this Aidros",
+  "reseau.address_help": "Paste it into another Aidros, with the API key below",
   "bridge.key_help": "The bridge admits <b>only this machine's API key</b>. It never leaves this machine — it is the neighbour who must paste it on their side.",
   "bridge.copy": "copy",
   "bridge.copied": "address copied",
@@ -4836,8 +4838,9 @@ es: {
   "models.dl.downloaded": "Descargado",
   "models.dl.remaining": "Restante",
   "models.dl.file_n_prefix": "archivo",
-  "bridge.title": "Puente Aidros ↔ Aidros",
-  "bridge.address_label": "Dirección para pegar en el otro Aidros",
+  "reseau.title": "Red de Aidros",
+  "reseau.address_label": "Dirección local de este Aidros",
+  "reseau.address_help": "Pégala en otro Aidros con la clave API de abajo",
   "bridge.key_help": "El puente solo admite <b>la clave API de esta máquina</b>. Nunca sale de este equipo — es el vecino quien debe pegarla en el suyo.",
   "bridge.copy": "copiar",
   "bridge.copied": "dirección copiada",
@@ -6481,8 +6484,9 @@ de: {
   "models.dl.downloaded": "Heruntergeladen",
   "models.dl.remaining": "Verbleibend",
   "models.dl.file_n_prefix": "Datei",
-  "bridge.title": "Aidros-Brücke ↔ Aidros",
-  "bridge.address_label": "Adresse zum Einfügen beim anderen Aidros",
+  "reseau.title": "Aidros-Netzwerk",
+  "reseau.address_label": "Lokale Adresse dieses Aidros",
+  "reseau.address_help": "In einem anderen Aidros einfügen, zusammen mit dem API-Schlüssel unten",
   "bridge.key_help": "Die Brücke lässt <b>nur den API-Schlüssel dieses Rechners</b> zu. Er verlässt diesen Rechner nie — das Gegenüber muss ihn bei sich einfügen.",
   "bridge.copy": "kopieren",
   "bridge.copied": "Adresse kopiert",
@@ -8126,8 +8130,9 @@ it: {
   "models.dl.downloaded": "Descaricato",
   "models.dl.remaining": "Rimanente",
   "models.dl.file_n_prefix": "file",
-  "bridge.title": "Ponte Aidros ↔ Aidros",
-  "bridge.address_label": "Indirizzo da incollare nell'altro Aidros",
+  "reseau.title": "Rete di Aidros",
+  "reseau.address_label": "Indirizzo locale di questo Aidros",
+  "reseau.address_help": "Incollalo in un altro Aidros con la chiave API qui sotto",
   "bridge.key_help": "Il ponte ammette <b>solo la chiave API di questa macchina</b>. Non lascia mai questo computer — è il vicino a doverla incollare da sé.",
   "bridge.copy": "copia",
   "bridge.copied": "indirizzo copiato",
@@ -9771,8 +9776,9 @@ nl: {
   "models.dl.downloaded": "Gedownload",
   "models.dl.remaining": "Resterend",
   "models.dl.file_n_prefix": "bestand",
-  "bridge.title": "Aidros-brug ↔ Aidros",
-  "bridge.address_label": "Adres om te plakken bij de andere Aidros",
+  "reseau.title": "Aidros-netwerk",
+  "reseau.address_label": "Lokaal adres van deze Aidros",
+  "reseau.address_help": "Plakken in een andere Aidros, met de API-sleutel hieronder",
   "bridge.key_help": "De brug laat <b>alleen de API-sleutel van deze machine</b> toe. Hij verlaat deze pc nooit — de buur moet hem bij zichzelf plakken.",
   "bridge.copy": "kopiëren",
   "bridge.copied": "adres gekopieerd",
@@ -11416,8 +11422,9 @@ pt: {
   "models.dl.downloaded": "Baixado",
   "models.dl.remaining": "Restante",
   "models.dl.file_n_prefix": "arquivo",
-  "bridge.title": "Ponte Aidros ↔ Aidros",
-  "bridge.address_label": "Endereço para colar no outro Aidros",
+  "reseau.title": "Rede de Aidros",
+  "reseau.address_label": "Endereço local deste Aidros",
+  "reseau.address_help": "Cole-o no outro Aidros com a chave API abaixo",
   "bridge.key_help": "A ponte aceita <b>apenas a chave API desta máquina</b>. Ela nunca sai deste computador — é o vizinho que precisa colá-la no seu.",
   "bridge.copy": "copiar",
   "bridge.copied": "endereço copiado",

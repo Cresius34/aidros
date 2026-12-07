@@ -242,7 +242,7 @@ func TestLaVieDuNoeudSeComprendDesDeuxCotes(t *testing.T) {
 // le mode autonome. La carte ne doit pas s'afficher sur une installation sans Hub.
 func TestLaCarteSeMontreSeuleEtResteCacheeSansCluster(t *testing.T) {
 	gabarit := sourceGabaritDeLInterface(t)
-	entree := regexp.MustCompile(`(?s)<details data-sec="cluster"[^>]*>`).FindString(gabarit)
+	entree := regexp.MustCompile(`(?s)<div class="gated-group" id="cluster-block"[^>]*>`).FindString(gabarit)
 	if entree == "" {
 		t.Fatal("la carte du cluster est absente du gabarit : l'INTERFACE du cahier (l.546) n'est plus jouée")
 	}
@@ -251,8 +251,19 @@ func TestLaCarteSeMontreSeuleEtResteCacheeSansCluster(t *testing.T) {
 	}
 
 	vue := sourceJs(t, "13c-cluster.js")
-	if !strings.Contains(vue, "cluster-details") {
-		t.Error("le JS ne montre jamais la carte : elle resterait cachée même avec un registre allumé")
+	// La présence des deux identifiants dans le fichier ne prouve rien : casser
+	// l'appel laisse intacte la fonction qui les lit (mesuré le 7/12, contre-épreuve
+	// n° 2 rendue verte par ma propre aide carteReseau/montreNoeuds). On joue donc
+	// le CORPS de loadCluster, forme figée par site comme le 28/11.
+	corps := regexp.MustCompile(`(?s)async function loadCluster\(\)\s*\{[\s\S]*?\n\}`).FindString(vue)
+	if corps == "" {
+		t.Fatal("loadCluster introuvable dans 13c-cluster.js : le filet ne lit plus rien")
+	}
+	if !strings.Contains(corps, "carteReseau()") {
+		t.Error("loadCluster ne demande plus la carte du réseau : la carte resterait cachée, le registre invisible dessous")
+	}
+	if n := strings.Count(corps, "montreNoeuds();"); n != 2 {
+		t.Errorf("montreNoeuds() appelée %d fois dans loadCluster, attendu 2 : un registre allumé laisserait le groupe des nœuds caché", n)
 	}
 	for _, garde := range []string{"403", "404", "503"} {
 		if !strings.Contains(vue, garde) {

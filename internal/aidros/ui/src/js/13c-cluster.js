@@ -1,8 +1,14 @@
 let clusterDonnees = null;
 let clusterJeton = '';
 
+function carteReseau(){ return document.getElementById('bridge-details'); }
+function montreNoeuds(){
+  const g = document.getElementById('cluster-block');
+  if(g) g.hidden = false;
+}
+
 async function loadCluster(){
-  const card = document.getElementById('cluster-details');
+  const card = carteReseau();
   if(!card) return;
   try{
     const r = await jfetch('/api/cluster/registry');
@@ -10,12 +16,14 @@ async function loadCluster(){
     if(r.status === 503){
       clusterDonnees = null;
       card.hidden = false;
+      montreNoeuds();
       renderClusterEteint();
       return;
     }
     const d = await r.json();
     clusterDonnees = d;
     card.hidden = false;
+    montreNoeuds();
     renderCluster(d);
   }catch(e){ }
 }

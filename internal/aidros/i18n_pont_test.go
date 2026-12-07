@@ -1,6 +1,6 @@
 package aidros
 
-// La carte Pont Aidros ↔ Aidros et le nom du projet par défaut, traduits : son
+// La carte du réseau de cette machine et le nom du projet par défaut, traduits : son
 // filet.
 //
 // Le défaut, vu à l'œil sur une capture et non dans le code : le 23/11, la page
@@ -12,11 +12,11 @@ package aidros
 // français en dur.
 //
 // ⚠ Ce que ce filet promet, et ce qu'il ne promet pas. Il garantit la parité des
-// clés bridge.* entre fr et en, qu'aucune clé invoquée ne manque au
+// clés bridge.* et reseau.* entre fr et en, qu'aucune clé invoquée ne manque au
 // dictionnaire, qu'aucune clé écrite ne reste morte, qu'aucun texte VISIBLE de
-// la carte du Pont ne s'affiche sans clé, et qu'aucune chaîne française ne
+// la carte du réseau ne s'affiche sans clé, et qu'aucune chaîne française ne
 // survit en dur dans son JS. Il ne promet PAS que toute l'application est
-// traduite : la garde du texte nu est bornée à la carte du Pont, là où le défaut
+// traduite : la garde du texte nu est bornée à la carte du réseau, là où le défaut
 // a été MESURÉ. L'étendre au gabarit entier se paierait en faux positifs (le
 // français de secours est écrit dans le gabarit, c'est le repli prévu du
 // moteur) : l'élargir est une décision, pas un réglage.
@@ -138,7 +138,7 @@ func clesI18N(t *testing.T) map[string]map[string]bool {
 func clesGardees(cles map[string]bool) []string {
 	var out []string
 	for k := range cles {
-		if strings.HasPrefix(k, "bridge.") || k == "projects.default_name" {
+		if strings.HasPrefix(k, "bridge.") || strings.HasPrefix(k, "reseau.") || k == "projects.default_name" {
 			out = append(out, k)
 		}
 	}
@@ -189,8 +189,8 @@ func TestI18nPontClesInvoqueesExistent(t *testing.T) {
 	cles := clesI18N(t)
 	matiere := matiereI18N(t) // JS éclaté + gabarit, voir l'en-tête de matiereI18N
 	invoquees := map[string]bool{}
-	appels := regexp.MustCompile(`tp?\(\s*'(bridge\.[a-z0-9_.]+|projects\.default_name)'`)
-	marques := regexp.MustCompile(`data-i18n="(bridge\.[a-z0-9_.]+|projects\.default_name)"`)
+	appels := regexp.MustCompile(`tp?\(\s*'(bridge\.[a-z0-9_.]+|reseau\.[a-z0-9_.]+|projects\.default_name)'`)
+	marques := regexp.MustCompile(`data-i18n="(bridge\.[a-z0-9_.]+|reseau\.[a-z0-9_.]+|projects\.default_name)"`)
 	for _, m := range appels.FindAllStringSubmatch(matiere, -1) {
 		invoquees[m[1]] = true
 	}
@@ -228,7 +228,7 @@ func TestI18nPontAucuneCleMorte(t *testing.T) {
 	}
 }
 
-// TestI18nPontGabaritSansTexteNu : dans la carte du Pont du gabarit, tout texte
+// TestI18nPontGabaritSansTexteNu : dans la carte du réseau du gabarit, tout texte
 // VISIBLE doit être porté par data-i18n. C'est la règle qu'applyI18n() impose
 // d'elle-même : un texte sans clé ne se traduit pas, il reste ce qui est écrit.
 //
@@ -281,13 +281,13 @@ func TestI18nPontGabaritSansTexteNu(t *testing.T) {
 		}
 	}
 	if vus < 12 {
-		t.Fatalf("seulement %d fragment(s) de texte trouvé(s) dans la carte du Pont : le parseur ne suit plus le gabarit", vus)
+		t.Fatalf("seulement %d fragment(s) de texte trouvé(s) dans la carte du réseau : le parseur ne suit plus le gabarit", vus)
 	}
 	if len(nu) > 0 {
-		t.Errorf("%d texte(s) visible(s) de la carte du Pont sans data-i18n — ils ne se traduiront jamais :\n  %s",
+		t.Errorf("%d texte(s) visible(s) de la carte du réseau sans data-i18n — ils ne se traduiront jamais :\n  %s",
 			len(nu), strings.Join(nu, "\n  "))
 	}
-	t.Logf("%d fragments de texte contrôlés dans la carte du Pont", vus)
+	t.Logf("%d fragments de texte contrôlés dans la carte du réseau", vus)
 }
 
 // accents : le français en porte, les identifiants JS n'en portent pas. C'est le
@@ -316,7 +316,7 @@ var (
 	motFrancais    = regexp.MustCompile(`'[^']*\p{L}[^']*'`)
 	litterelDouble = regexp.MustCompile(`"[^"]*\p{L}[^"]*"`)
 	motsSansAccent = []string{
-		// Les mots d'écran de la carte du Pont, sans accent, tels qu'ils
+		// Les mots d'écran de la carte du réseau, sans accent, tels qu'ils
 		// s'affichaient en dur le 23/11. Ajoutés un à un, pas une liste au jugé.
 		"Ajouter", "Oublier", "Retirer", "Activer", "Moteurs",
 		"Recevoir", "Parler", "cerveau", "coller",
