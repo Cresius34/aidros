@@ -551,18 +551,25 @@ function flashCopied(btn){
   setTimeout(()=>{ btn.innerHTML = btn._copied; btn._copied = null; btn.classList.remove('copied'); }, 1200);
 }
 function copyApiKey(){ copyText(OAI_KEY, OAI_KEY?t('settings.apikey.copied'):t('settings.apikey.none')); }
+function copyBridgeKey(){ copyText(OAI_KEY, OAI_KEY?t('settings.apikey.copied'):t('settings.apikey.none')); }
+let BRIDGE_REVEAL = false;
+function champCle(id, idOeil, idCopie, d, revel){
+  const inp = document.getElementById(id);
+  if(!inp) return;
+  if(!d.set){ inp.value = t('settings.apikey.none_open_server'); inp.style.opacity = .6; }
+  else { inp.style.opacity = 1; inp.value = revel ? OAI_KEY : d.masked; }
+  const oeil = document.getElementById(idOeil);
+  if(oeil) oeil.style.display = d.set ? '' : 'none';
+  const copie = document.getElementById(idCopie);
+  if(copie) copie.style.display = d.set ? '' : 'none';
+}
 function renderApiKey(d){
   OAI_KEY = d.key || '';
   // URL de l'endpoint : llama-server tourne sur d.port (≠ port de l'UI web).
-  // On prend l'hôte annoncé par le serveur (IP LAN détectée côté Go) :
-  // l'accès OpenAI reste l'adresse locale de la machine.
   const host = d.host || location.hostname;
   document.getElementById('oai-url').value = 'http://'+host+':'+d.port+'/v1';
-  const inp=document.getElementById('oai-key');
-  if(!d.set){ inp.value=t('settings.apikey.none_open_server'); inp.style.opacity=.6; }
-  else { inp.style.opacity=1; inp.value = OAI_REVEAL ? OAI_KEY : d.masked; }
-  document.getElementById('oai-key-eye').style.display = d.set ? '' : 'none';
-  document.getElementById('oai-key-copy').style.display = d.set ? '' : 'none';
+  champCle('oai-key', 'oai-key-eye', 'oai-key-copy', d, OAI_REVEAL);
+  champCle('bridge-key', 'bridge-key-eye', 'bridge-key-copy', d, BRIDGE_REVEAL);
   OAI_SET = !!d.set;
 }
 // Menu ⋮ de la clé : générer, définir, et retirer quand une clé existe.
@@ -661,6 +668,7 @@ async function toggleLAN(){
   loadApiKey();
 }
 function toggleKeyReveal(){ OAI_REVEAL=!OAI_REVEAL; const inp=document.getElementById('oai-key'); if(OAI_KEY) inp.value = OAI_REVEAL ? OAI_KEY : (OAI_KEY.slice(0,8)+'…'+OAI_KEY.slice(-4)); const eye=document.getElementById('oai-key-eye'); if(eye){ eye.title = OAI_REVEAL ? t('settings.apikey.hide') : t('settings.apikey.show'); eye.classList.toggle('on', OAI_REVEAL); } }
+function toggleBridgeKeyReveal(){ BRIDGE_REVEAL=!BRIDGE_REVEAL; const inp=document.getElementById('bridge-key'); if(OAI_KEY) inp.value = BRIDGE_REVEAL ? OAI_KEY : (OAI_KEY.slice(0,8)+'…'+OAI_KEY.slice(-4)); const eye=document.getElementById('bridge-key-eye'); if(eye){ eye.title = BRIDGE_REVEAL ? t('settings.apikey.hide') : t('settings.apikey.show'); eye.classList.toggle('on', BRIDGE_REVEAL); } }
 async function apiKeyAction(action){
   if(action==='clear' && !await askConfirm(t('settings.apikey.remove_confirm_msg'), {title:t('settings.apikey.remove_confirm_title'), okText:t('settings.apikey.remove_ok')})) return;
   if(action==='generate' && OAI_KEY && !await askConfirm(t('settings.apikey.regenerate_confirm_msg'), {title:t('settings.apikey.regenerate_confirm_title'), okText:t('settings.apikey.regenerate_ok')})) return;

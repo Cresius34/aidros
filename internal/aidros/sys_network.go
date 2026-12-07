@@ -65,10 +65,17 @@ type netStatus struct {
 	Hint     string `json:"hint"`     // ce qu'il reste à faire à la main, ou ""
 }
 
+func hôteAnnoncéDeLEndpoint() string {
+	if !lanExposed() {
+		return hostLocalOnly
+	}
+	return localIP()
+}
+
 // networkStatus assemble l'état courant.
 func networkStatus() netStatus {
 	st := netStatus{Exposed: lanExposed(), Host: engineHost(), Port: LLMPort()}
-	st.URL = fmt.Sprintf("http://%s:%d/v1", localIP(), st.Port)
+	st.URL = fmt.Sprintf("http://%s:%d/v1", hôteAnnoncéDeLEndpoint(), st.Port)
 	st.Firewall = firewallState(st.Port)
 	if st.Exposed && st.Firewall == "ferme" {
 		st.Hint = firewallManualHint(st.Port)

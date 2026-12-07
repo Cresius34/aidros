@@ -2436,6 +2436,12 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
         <div class="api-line"><input id="bridge-url" readonly class="api-val">
           <button class="sw-ic" onclick="copyText(document.getElementById('bridge-url').value,t('bridge.copied'));flashCopied(this)" data-i18n="bridge.copy" data-i18n-attr="title" title="copier"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
       </div>
+      <div class="api-ent">
+        <div class="api-lbl"><span data-i18n="api.key_subhead">Clé API</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.key_help" data-i18n-html>Le pont n'admet <b>que la clé API de cette machine</b> : c'est la même que dans la carte API. Elle ne quitte jamais ce poste — c'est le voisin qui doit la coller chez lui.</span></span></div>
+        <div class="api-line"><input id="bridge-key" readonly class="api-val">
+          <button id="bridge-key-eye" class="sw-ic" onclick="toggleBridgeKeyReveal()" data-i18n="api.key_eye_title" data-i18n-attr="title" title="afficher / masquer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button id="bridge-key-copy" class="sw-ic" onclick="copyBridgeKey();flashCopied(this)" data-i18n="api.key_copy_title" data-i18n-attr="title" title="copier la clé"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button></div>
+      </div>
       <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-on" onchange="bridgeToggle(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.lend_title">Prêter ce modèle à un autre Aidros</span></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.lend_help">n’ouvre que l’API du modèle (/v1) sur le réseau local, verrouillée par la clé API de cette machine. Ni la mémoire, ni le chat.</span></span></label>
       <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-agent" onchange="bridgeSetAgent(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.agent_title">Laisser l’agent du voisin travailler ici</span></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.agent_help">un message du canal déclenche un tour d’agent sur CETTE machine : outils, shell, disque. Nécessite aussi le mode Agent de cette machine, sinon rien ne se déclenche.</span></span></label>
       <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-control" onchange="bridgeSetControl(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.control_title">Laisser le voisin changer le moteur de cette machine</span></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.control_help" data-i18n-html>lui ouvre « basculer le preset actif » et « allumer/couper l’agent ». ⚠ basculer un preset <b>arrête le moteur en place</b> et redémarre l’application : le pont de cette machine se coupe quelques secondes, et le canal avec lui.</span></span></label>
@@ -5301,6 +5307,7 @@ fr: {
   "models.dl.file_n_prefix": "fichier ",
   "bridge.title": "Pont Aidros ↔ Aidros",
   "bridge.address_label": "Adresse à coller chez l’autre Aidros",
+  "bridge.key_help": "Le pont n'admet <b>que la clé API de cette machine</b>. Elle ne quitte jamais ce poste — c'est le voisin qui doit la coller chez lui.",
   "bridge.copy": "copier",
   "bridge.copied": "adresse copiée",
   "bridge.lend_title": "Prêter ce modèle à un autre Aidros",
@@ -6944,6 +6951,7 @@ en: {
   "models.dl.file_n_prefix": "file ",
   "bridge.title": "Aidros↔Aidros bridge",
   "bridge.address_label": "Address to paste into the other Aidros",
+  "bridge.key_help": "The bridge admits <b>only this machine's API key</b>. It never leaves this machine — it is the neighbour who must paste it on their side.",
   "bridge.copy": "copy",
   "bridge.copied": "address copied",
   "bridge.lend_title": "Lend this model to another Aidros",
@@ -8587,6 +8595,7 @@ es: {
   "models.dl.file_n_prefix": "archivo",
   "bridge.title": "Puente Aidros ↔ Aidros",
   "bridge.address_label": "Dirección para pegar en el otro Aidros",
+  "bridge.key_help": "El puente solo admite <b>la clave API de esta máquina</b>. Nunca sale de este equipo — es el vecino quien debe pegarla en el suyo.",
   "bridge.copy": "copiar",
   "bridge.copied": "dirección copiada",
   "bridge.lend_title": "Prestar este modelo a otro Aidros",
@@ -10230,6 +10239,7 @@ de: {
   "models.dl.file_n_prefix": "Datei",
   "bridge.title": "Aidros-Brücke ↔ Aidros",
   "bridge.address_label": "Adresse zum Einfügen beim anderen Aidros",
+  "bridge.key_help": "Die Brücke lässt <b>nur den API-Schlüssel dieses Rechners</b> zu. Er verlässt diesen Rechner nie — das Gegenüber muss ihn bei sich einfügen.",
   "bridge.copy": "kopieren",
   "bridge.copied": "Adresse kopiert",
   "bridge.lend_title": "Dieses Modell einem anderen Aidros leihen",
@@ -11873,6 +11883,7 @@ it: {
   "models.dl.file_n_prefix": "file",
   "bridge.title": "Ponte Aidros ↔ Aidros",
   "bridge.address_label": "Indirizzo da incollare nell'altro Aidros",
+  "bridge.key_help": "Il ponte ammette <b>solo la chiave API di questa macchina</b>. Non lascia mai questo computer — è il vicino a doverla incollare da sé.",
   "bridge.copy": "copia",
   "bridge.copied": "indirizzo copiato",
   "bridge.lend_title": "Prestare questo modello a un altro Aidros",
@@ -13516,6 +13527,7 @@ nl: {
   "models.dl.file_n_prefix": "bestand",
   "bridge.title": "Aidros-brug ↔ Aidros",
   "bridge.address_label": "Adres om te plakken bij de andere Aidros",
+  "bridge.key_help": "De brug laat <b>alleen de API-sleutel van deze machine</b> toe. Hij verlaat deze pc nooit — de buur moet hem bij zichzelf plakken.",
   "bridge.copy": "kopiëren",
   "bridge.copied": "adres gekopieerd",
   "bridge.lend_title": "Leen dit model aan een andere Aidros",
@@ -15159,6 +15171,7 @@ pt: {
   "models.dl.file_n_prefix": "arquivo",
   "bridge.title": "Ponte Aidros ↔ Aidros",
   "bridge.address_label": "Endereço para colar no outro Aidros",
+  "bridge.key_help": "A ponte aceita <b>apenas a chave API desta máquina</b>. Ela nunca sai deste computador — é o vizinho que precisa colá-la no seu.",
   "bridge.copy": "copiar",
   "bridge.copied": "endereço copiado",
   "bridge.lend_title": "Emprestar este modelo a outro Aidros",
@@ -16760,15 +16773,24 @@ function flashCopied(btn){
   setTimeout(()=>{ btn.innerHTML = btn._copied; btn._copied = null; btn.classList.remove('copied'); }, 1200);
 }
 function copyApiKey(){ copyText(OAI_KEY, OAI_KEY?t('settings.apikey.copied'):t('settings.apikey.none')); }
+function copyBridgeKey(){ copyText(OAI_KEY, OAI_KEY?t('settings.apikey.copied'):t('settings.apikey.none')); }
+let BRIDGE_REVEAL = false;
+function champCle(id, idOeil, idCopie, d, revel){
+  const inp = document.getElementById(id);
+  if(!inp) return;
+  if(!d.set){ inp.value = t('settings.apikey.none_open_server'); inp.style.opacity = .6; }
+  else { inp.style.opacity = 1; inp.value = revel ? OAI_KEY : d.masked; }
+  const oeil = document.getElementById(idOeil);
+  if(oeil) oeil.style.display = d.set ? '' : 'none';
+  const copie = document.getElementById(idCopie);
+  if(copie) copie.style.display = d.set ? '' : 'none';
+}
 function renderApiKey(d){
   OAI_KEY = d.key || '';
   const host = d.host || location.hostname;
   document.getElementById('oai-url').value = 'http://'+host+':'+d.port+'/v1';
-  const inp=document.getElementById('oai-key');
-  if(!d.set){ inp.value=t('settings.apikey.none_open_server'); inp.style.opacity=.6; }
-  else { inp.style.opacity=1; inp.value = OAI_REVEAL ? OAI_KEY : d.masked; }
-  document.getElementById('oai-key-eye').style.display = d.set ? '' : 'none';
-  document.getElementById('oai-key-copy').style.display = d.set ? '' : 'none';
+  champCle('oai-key', 'oai-key-eye', 'oai-key-copy', d, OAI_REVEAL);
+  champCle('bridge-key', 'bridge-key-eye', 'bridge-key-copy', d, BRIDGE_REVEAL);
   OAI_SET = !!d.set;
 }
 let OAI_SET = false;
@@ -16837,6 +16859,7 @@ async function toggleLAN(){
   loadApiKey();
 }
 function toggleKeyReveal(){ OAI_REVEAL=!OAI_REVEAL; const inp=document.getElementById('oai-key'); if(OAI_KEY) inp.value = OAI_REVEAL ? OAI_KEY : (OAI_KEY.slice(0,8)+'…'+OAI_KEY.slice(-4)); const eye=document.getElementById('oai-key-eye'); if(eye){ eye.title = OAI_REVEAL ? t('settings.apikey.hide') : t('settings.apikey.show'); eye.classList.toggle('on', OAI_REVEAL); } }
+function toggleBridgeKeyReveal(){ BRIDGE_REVEAL=!BRIDGE_REVEAL; const inp=document.getElementById('bridge-key'); if(OAI_KEY) inp.value = BRIDGE_REVEAL ? OAI_KEY : (OAI_KEY.slice(0,8)+'…'+OAI_KEY.slice(-4)); const eye=document.getElementById('bridge-key-eye'); if(eye){ eye.title = BRIDGE_REVEAL ? t('settings.apikey.hide') : t('settings.apikey.show'); eye.classList.toggle('on', BRIDGE_REVEAL); } }
 async function apiKeyAction(action){
   if(action==='clear' && !await askConfirm(t('settings.apikey.remove_confirm_msg'), {title:t('settings.apikey.remove_confirm_title'), okText:t('settings.apikey.remove_ok')})) return;
   if(action==='generate' && OAI_KEY && !await askConfirm(t('settings.apikey.regenerate_confirm_msg'), {title:t('settings.apikey.regenerate_confirm_title'), okText:t('settings.apikey.regenerate_ok')})) return;

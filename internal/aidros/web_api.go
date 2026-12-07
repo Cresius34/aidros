@@ -890,7 +890,7 @@ func handleAPIKey(w http.ResponseWriter, r *http.Request) {
 		"key":    k,
 		"masked": maskAPIKey(k),
 		"port":   LLMPort(),
-		"host":   localIP(),
+		"host":   hôteAnnoncéDeLEndpoint(),
 		// « oai_public » et « machine » sont retirés : l'accès OpenAI PUBLIC
 		// était <machine>.oai.ajean.link, servi par le relais. L'interface ne
 		// lit plus ni l'un ni l'autre depuis le retrait.

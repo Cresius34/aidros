@@ -103,4 +103,25 @@ func TestHandleNetwork(t *testing.T) {
 	if out.Status.Port == 0 || !strings.Contains(out.Status.URL, "/v1") {
 		t.Fatalf("endpoint mal formé : %+v", out.Status)
 	}
+
+	// Le 7/12/2026, mesuré sur le poste de service : la carte API donnait
+	// http://192.168.1.71:18080/v1 pendant que le moteur tenait 127.0.0.1:18080.
+	// L'adresse annoncée ne répondait pas — le Go rendait localIP() sans jamais
+	// lire engineHost(). Un moteur calé sur la boucle locale doit être annoncé
+	// SUR LA BOUCLE LOCALE, sinon l'humain colle une adresse qui refuse la
+	// connexion et le seul diagnostic possible est un netstat.
+	if !strings.Contains(out.Status.URL, "http://"+hostLocalOnly+":") {
+		t.Errorf("moteur éteint sur le réseau et endpoint qui annonce une adresse réseau : %s — cette adresse refuse la connexion, le moteur n'écoute qu'ici", out.Status.URL)
+	}
+
+	// Et l'inverse : allumé, l'adresse ne doit plus être la boucle locale.
+	if _, err := setLANExposure(true); err != nil {
+		t.Fatal(err)
+	}
+	if st := networkStatus(); !st.Exposed || strings.Contains(st.URL, "http://"+hostLocalOnly+":") {
+		t.Errorf("moteur exposé sur le réseau et endpoint qui annonce encore la boucle locale : %+v", st)
+	}
+	if _, err := setLANExposure(false); err != nil {
+		t.Fatal(err)
+	}
 }
