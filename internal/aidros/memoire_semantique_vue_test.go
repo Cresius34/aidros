@@ -395,8 +395,14 @@ func TestLesOptionsDeLaCarteOntDesValeursUniques(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?s)<select id="semantic-[a-z-]+"[^>]*>.*?</select>`).FindAllString(entree[1], -1) {
 		libelles += strings.Count(m, `data-i18n="semantic.`)
 	}
+	// 8 était la mesure d'avant, quand la carte proposait les huit modalités. Elle
+	// ne propose plus que la voie GGUF : les modalités ne se règlent plus, le
+	// sélecteur est sorti. La borne vaut toujours 8, mais pour une autre
+	// composition, mesurée au lieu de la répéter : un libellé d'encodeur, deux de
+	// placement, cinq périodes de veille. Les quatre dimensions en rendent
+	// zéro — ce sont des nombres, il n'y a rien à traduire.
 	if libelles < 8 {
-		t.Errorf("%d libellés d'options traduits dans les sélecteurs, attendu 8 au moins (les huit modalités)", libelles)
+		t.Errorf("%d libellés d'options traduits dans les sélecteurs, attendu 8 au moins (l'encodeur, CPU et GPU, les cinq périodes de veille)", libelles)
 	}
 	t.Logf("%d sélecteurs, valeurs d'options toutes distinctes, %d libellés traduits", len(selecteurs), libelles)
 }

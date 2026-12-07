@@ -1,4 +1,26 @@
 let SEM_CFG=null,SEM_DONNEES=null,SEM_TIMER=null;
+const SEM_VEILLE_CLE='aidros-sem-veille',SEM_VEILLE_DEFAUT='15';
+let SEM_DERNIER=0;
+
+function semLitVeille(){
+  let v=null; try{ v=localStorage.getItem(SEM_VEILLE_CLE); }catch(e){}
+  return (v===null||v==='')?SEM_VEILLE_DEFAUT:v;
+}
+
+function semRegleVeille(valeur){
+  try{ localStorage.setItem(SEM_VEILLE_CLE,String(valeur)); }catch(e){}
+  semVeilleQuand();
+}
+
+function semVeilleQuand(){
+  const choix=semEl('semantic-veille');
+  if(choix){ const regle=semLitVeille(); if(choix.value!==regle) choix.value=regle; }
+  const minutes=parseInt(semLitVeille(),10);
+  if(isNaN(minutes)||minutes<=0){ semEcrire('semantic-veille-quand',t('semantic.veille_jamais')); return; }
+  if(!SEM_DERNIER){ semEcrire('semantic-veille-quand',t('semantic.veille_attente')); return; }
+  const h=new Date(SEM_DERNIER), deux=n=>String(n).padStart(2,'0');
+  semEcrire('semantic-veille-quand',tp('semantic.veille_quand',deux(h.getHours())+':'+deux(h.getMinutes())+':'+deux(h.getSeconds())));
+}
 
 function semEl(id){ return document.getElementById(id); }
 
@@ -58,45 +80,36 @@ function renderSemantic(d){
   semRemplir('semantic-provider',cfg.provider||'llama_cpp');
   semRemplir('semantic-device',cfg.device||'cpu');
   semRemplir('semantic-gpu-device',cfg.gpu_device||'');
-  semRemplir('semantic-modalities',cfg.modalities||'text');
+  semAfficheGpu(cfg.device||'cpu');
   semRemplir('semantic-dimensions',String(cfg.dimensions||768));
   semRemplir('semantic-threads',String(cfg.threads||8));
   semRemplir('semantic-port',String(cfg.port||18081));
   semRemplir('semantic-bin',cfg.bin||'');
   semRemplir('semantic-model',cfg.model||'');
+  semVeilleQuand();
+}
+
+function semAfficheGpu(valeur){
+  const ligne=semEl('semantic-gpu-ligne');
+  if(!ligne) return;
+  ligne.hidden=(valeur!=='gpu');
 }
 
 function semChoixPlacement(){
   const device=semEl('semantic-device');
   const gpu=semEl('semantic-gpu-device');
   if(!device || !gpu) return;
-  if(device.value==='gpu' && !gpu.value.trim()){
-    const provider=semEl('semantic-provider');
-    gpu.value=(provider && provider.value==='transformers')?'cuda:0':'ROCm0';
-  }
+  if(device.value==='gpu' && !gpu.value.trim()) gpu.value='ROCm0';
   if(device.value!=='gpu') gpu.value='';
+  semAfficheGpu(device.value);
 }
 
 function semChoixEncodeur(){
-  const provider=semEl('semantic-provider');
-  if(!provider) return;
-  const modalites=semEl('semantic-modalities');
-  if(provider.value==='llama_cpp' && modalites) modalites.value='text';
   const device=semEl('semantic-device');
   if(device && device.value==='gpu'){
     const gpu=semEl('semantic-gpu-device');
     if(gpu) gpu.value='';
     semChoixPlacement();
-  }
-}
-
-function semChoixModalites(){
-  const modalites=semEl('semantic-modalities');
-  const provider=semEl('semantic-provider');
-  if(!modalites || !provider) return;
-  if(modalites.value!=='text' && provider.value!=='transformers'){
-    provider.value='transformers';
-    semChoixEncodeur();
   }
 }
 
@@ -108,6 +121,7 @@ async function loadSemantic(){
     if(r.status===403 || r.status===404) return;
     if(!r.ok) return;
     const d=await r.json();
+    SEM_DERNIER=Date.now();
     SEM_DONNEES=d;
     card.hidden=false;
     renderSemantic(d);
@@ -123,8 +137,6 @@ function semConfig(){
   base.device=(semEl('semantic-device')||{}).value||base.device||'cpu';
   const gpu=semEl('semantic-gpu-device');
   if(gpu) base.gpu_device=gpu.value.trim();
-  const modalites=semEl('semantic-modalities');
-  if(modalites) base.modalities=modalites.value;
   const dimensions=semEl('semantic-dimensions');
   if(dimensions) base.dimensions=entier(dimensions.value,base.dimensions||768);
   base.threads=entier((semEl('semantic-threads')||{}).value,base.threads||8);
@@ -179,10 +191,12 @@ async function semanticMode(){
 function semVeille(){
   if(SEM_TIMER) return;
   SEM_TIMER=setInterval(function(){
+    const minutes=parseInt(semLitVeille(),10);
+    if(isNaN(minutes)||minutes<=0) return;
     const card=semEl('semantic-details');
     if(!card || card.hidden || !card.open) return;
-    const j=(SEM_DONNEES&&SEM_DONNEES.job)||{};
-    if(j.running) loadSemantic();
+    if(Date.now()-SEM_DERNIER < minutes*60000) return;
+    loadSemantic();
   },20000);
 }
 

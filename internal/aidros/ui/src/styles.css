@@ -746,6 +746,7 @@ details>summary+.subhead{margin-top:4px}
 .switchrow>.sctl{margin-left:auto;order:2;width:auto;max-width:62%}
 
 /* --- Ligne de réglage : hauteur constante, contrôle à droite --- */
+.switchrow[hidden]{display:none}
 .switchrow{position:relative;display:flex;align-items:center;gap:10px;min-height:34px;padding:6px 0;
   font-size:12.5px;cursor:pointer;user-select:none}
 .slist>.switchrow{padding:6px 10px}

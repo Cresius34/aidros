@@ -420,6 +420,7 @@ details>summary+.subhead{margin-top:4px}
 .slist>.rowbody>:last-child{margin-bottom:0}
 .slist>.pages-bar{min-height:34px;padding:4px 10px;margin-top:0}
 .switchrow>.sctl{margin-left:auto;order:2;width:auto;max-width:62%}
+.switchrow[hidden]{display:none}
 .switchrow{position:relative;display:flex;align-items:center;gap:10px;min-height:34px;padding:6px 0;
   font-size:12.5px;cursor:pointer;user-select:none}
 .slist>.switchrow{padding:6px 10px}
@@ -2357,27 +2358,35 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
     </div>
   </details>
   <details data-sec="memory" id="semantic-details" hidden><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="9" cy="18" r="2"/><path d="M7.7 7.6 16 8M7 8l1.4 8M16.4 9.8 10.3 16.6"/></svg></span><span class="stitle" data-i18n="semantic.title">Mémoire sémantique</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="semantic.help" data-i18n-html>Cette carte suit l'<b>encodeur</b> qui transforme tes notes en vecteurs, et son indexation. Elle ne remplace pas les notes Markdown : elles restent la source de vérité.</span></span><span id="semantic-badge" class="sbadge"></span></summary>
-    <div id="semantic-block">
+    <div class="gated-group" id="semantic-etat-block">
+      <div class="subhead sous-tete-mode"><span data-i18n="semantic.state_label">Encodeur</span> <span class="pe-sub" id="semantic-state"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="semantic.etat_help" data-i18n-html>Ce que l'encodeur a déjà transformé en vecteurs, pour ce projet. Les notes Markdown restent la source de vérité : cette carte ne les remplace pas, elle rend l'état de l'index.</span></span></div>
       <div class="slist">
-        <div class="subhead"><span data-i18n="semantic.state_label">Encodeur</span> <span class="pe-sub" id="semantic-state"></span></div>
         <div class="rowbody"><p class="muted" style="margin:0" id="semantic-count"></p></div>
         <div class="rowbody"><p class="muted" style="margin:0;font-size:11px" id="semantic-projet"></p></div>
         <div class="rowbody"><p class="muted" style="margin:0;font-size:11px" id="semantic-cache" hidden></p></div>
         <div class="rowbody"><p class="muted" style="margin:0" id="semantic-progres" hidden></p></div>
         <div class="rowbody"><p class="muted" style="margin:0" id="semantic-avis" hidden></p></div>
       </div>
+    </div>
+    <div class="gated-group" id="semantic-reglages-block">
+      <div class="subhead sous-tete-mode"><span data-i18n="semantic.status_head">Réglages de l'encodeur</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="semantic.reglages_help" data-i18n-html>Le chemin et les réglages de l'encodeur. La voie GGUF est la seule proposée : la voie Python des modèles complets laisse la RAM grimper sans jamais la rendre, mesure du 23/11.</span></span></div>
       <div class="slist">
-        <div class="subhead"><span data-i18n="semantic.status_head">Réglages de l'encodeur</span></div>
         <label class="switchrow"><span class="switch"><input type="checkbox" id="semantic-toggle" onchange="semanticMode()"><span class="slider"></span></span> <span data-i18n="semantic.toggle">recherche par le sens</span></label>
-        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.provider">Encodeur</span><select id="semantic-provider" class="sctl" onchange="semChoixEncodeur();loadSemantic()"><option value="llama_cpp">GGUF</option><option value="transformers">Python</option></select></label>
-        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.device">Placement</span><select id="semantic-device" class="sctl" onchange="semChoixPlacement();loadSemantic()"><option value="cpu">CPU</option><option value="gpu">GPU</option></select></label>
-        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.gpu_device">Périphérique GPU</span><input id="semantic-gpu-device" class="sctl" type="text" spellcheck="false" autocomplete="off" placeholder="ROCm0 / Vulkan0"></label>
-        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.modalities">Modalités actives</span><select id="semantic-modalities" class="sctl" onchange="semChoixModalites();loadSemantic()"><option value="text" data-i18n="semantic.mod_text">Texte / code</option><option value="text,image" data-i18n="semantic.mod_text_image">Texte + images</option><option value="text,audio" data-i18n="semantic.mod_text_audio">Texte + audio</option><option value="text,video" data-i18n="semantic.mod_text_video">Texte + vidéo</option><option value="text,image,video" data-i18n="semantic.mod_text_image_video">Texte + images + vidéo</option><option value="text,image,audio" data-i18n="semantic.mod_text_image_audio">Texte + images + audio</option><option value="text,audio,video" data-i18n="semantic.mod_text_audio_video">Texte + audio + vidéo</option><option value="text,image,audio,video" data-i18n="semantic.mod_all">Toutes</option></select></label>
+        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.provider">Encodeur</span><select id="semantic-provider" class="sctl" onchange="semChoixEncodeur();loadSemantic()"><option value="llama_cpp" data-i18n="semantic.prov_gguf">GGUF · texte compact</option></select></label>
+        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.device">Encodage par</span><select id="semantic-device" class="sctl" onchange="semChoixPlacement();loadSemantic()"><option value="cpu" data-i18n="semantic.dev_cpu">CPU</option><option value="gpu" data-i18n="semantic.dev_gpu">GPU</option></select></label>
+        <label class="switchrow" id="semantic-gpu-ligne" hidden><span class="sw-txt" data-i18n="semantic.gpu_device">Périphérique GPU</span><input id="semantic-gpu-device" class="sctl" type="text" spellcheck="false" autocomplete="off" placeholder="ROCm0 / Vulkan0"></label>
         <label class="switchrow"><span class="sw-txt" data-i18n="semantic.dimensions">Dimensions</span><select id="semantic-dimensions" class="sctl" onchange="loadSemantic()"><option value="768">768</option><option value="512">512</option><option value="256">256</option><option value="128">128</option></select></label>
-        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.threads">Fils CPU</span><span class="sw-num"><input id="semantic-threads" type="number" min="1" max="64" value="8"><span>×</span></span></label>
+        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.threads">Cœurs CPU</span><span class="sw-num"><input id="semantic-threads" type="number" min="1" max="64" value="8"><span>×</span></span></label>
         <label class="switchrow"><span class="sw-txt" data-i18n="semantic.port">Port de l'encodeur</span><span class="sw-num"><input id="semantic-port" type="number" min="1024" max="65534" value="18081"></span></label>
-        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.bin">Programme</span><input id="semantic-bin" class="sctl" type="text" spellcheck="false" autocomplete="off"></label>
+        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.bin">Moteur d'encodage</span><input id="semantic-bin" class="sctl" type="text" spellcheck="false" autocomplete="off"></label>
         <label class="switchrow"><span class="sw-txt" data-i18n="semantic.model">Modèle</span><input id="semantic-model" class="sctl" type="text" spellcheck="false" autocomplete="off"></label>
+      </div>
+    </div>
+    <div class="gated-group" id="semantic-veille-block">
+      <div class="subhead sous-tete-mode"><span data-i18n="semantic.veille_head">Actualisation automatique</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="semantic.veille_help" data-i18n-html>La carte relit son état toute seule, à l'écart : elle ne s'exécute que si ce panneau est OUVERT, jamais en arrière-plan, et ne relance jamais une indexation. Elle rend l'avancement sans que tu rouvres rien.</span></span></div>
+      <div class="slist">
+        <label class="switchrow"><span class="sw-txt" data-i18n="semantic.veille_label">Rafraîchir toutes les</span><select id="semantic-veille" class="sctl" onchange="semRegleVeille(this.value)"><option value="0" data-i18n="semantic.veille_off">Jamais</option><option value="5" data-i18n="semantic.veille_5">5 minutes</option><option value="15" data-i18n="semantic.veille_15">15 minutes</option><option value="30" data-i18n="semantic.veille_30">30 minutes</option><option value="60" data-i18n="semantic.veille_60">1 heure</option></select></label>
+        <div class="rowbody"><p class="muted" style="margin:0;font-size:11px" id="semantic-veille-quand"></p></div>
         <button type="button" class="switchrow sw-action" onclick="semanticSave()"><svg class="sw-ai" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span data-i18n="semantic.save">Enregistrer et indexer</span></button>
         <button type="button" class="switchrow sw-action" onclick="semanticAction('index')"><svg class="sw-ai" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg><span data-i18n="semantic.index">Relancer l'indexation</span></button>
         <button type="button" class="switchrow sw-action" onclick="semanticAction('stop')"><svg class="sw-ai" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg><span data-i18n="semantic.stop">Arrêter l'encodeur</span></button>
@@ -5430,10 +5439,10 @@ fr: {
   "semantic.status_head": "Réglages de l'encodeur",
   "semantic.toggle": "recherche par le sens",
   "semantic.provider": "Encodeur",
-  "semantic.device": "Placement",
-  "semantic.threads": "Fils CPU",
+  "semantic.device": "Encodage par",
+  "semantic.threads": "Cœurs CPU",
   "semantic.port": "Port de l'encodeur",
-  "semantic.bin": "Programme",
+  "semantic.bin": "Moteur d'encodage",
   "semantic.model": "Modèle",
   "semantic.save": "Enregistrer et indexer",
   "semantic.index": "Relancer l'indexation",
@@ -5459,16 +5468,23 @@ fr: {
   "semantic.stopped": "encodeur arrêté",
   "semantic.indexed": "indexation relancée",
   "semantic.gpu_device": "Périphérique GPU",
-  "semantic.modalities": "Modalités actives",
+  "semantic.etat_help": "Ce que l'encodeur a déjà transformé en vecteurs, pour ce projet. Les notes Markdown restent la source de vérité : cette carte ne les remplace pas, elle rend l'état de l'index.",
+  "semantic.reglages_help": "Le chemin et les réglages de l'encodeur. La voie GGUF est la seule proposée : la voie Python des modèles complets laisse la RAM grimper sans jamais la rendre, mesure du 23/11.",
+  "semantic.veille_head": "Actualisation automatique",
+  "semantic.veille_help": "La carte relit son état toute seule, à l'écart : elle ne s'exécute que si ce panneau est OUVERT, jamais en arrière-plan, et ne relance jamais une indexation. Elle rend l'avancement sans que tu rouvres rien.",
+  "semantic.veille_label": "Rafraîchir toutes les",
+  "semantic.veille_off": "Jamais",
+  "semantic.veille_5": "5 minutes",
+  "semantic.veille_15": "15 minutes",
+  "semantic.veille_30": "30 minutes",
+  "semantic.veille_60": "1 heure",
+  "semantic.veille_jamais": "L'actualisation automatique est éteinte.",
+  "semantic.veille_attente": "Premier relevé au prochain tour.",
+  "semantic.veille_quand": "Dernier relevé à {0}",
+  "semantic.prov_gguf": "GGUF · texte compact",
+  "semantic.dev_cpu": "CPU",
+  "semantic.dev_gpu": "GPU",
   "semantic.dimensions": "Dimensions",
-  "semantic.mod_text": "Texte / code",
-  "semantic.mod_text_image": "Texte + images",
-  "semantic.mod_text_audio": "Texte + audio",
-  "semantic.mod_text_video": "Texte + vidéo",
-  "semantic.mod_all": "Toutes",
-  "semantic.mod_text_image_video": "Texte + images + vidéo",
-  "semantic.mod_text_image_audio": "Texte + images + audio",
-  "semantic.mod_text_audio_video": "Texte + audio + vidéo",
 },
 en: {
   "chat.tool.tracker_lbl": "Tracker",
@@ -7080,10 +7096,10 @@ en: {
   "semantic.status_head": "Encoder settings",
   "semantic.toggle": "search by meaning",
   "semantic.provider": "Encoder",
-  "semantic.device": "Placement",
-  "semantic.threads": "CPU threads",
+  "semantic.device": "Encoding by",
+  "semantic.threads": "CPU cores",
   "semantic.port": "Encoder port",
-  "semantic.bin": "Program",
+  "semantic.bin": "Encoding engine",
   "semantic.model": "Model",
   "semantic.save": "Save and index",
   "semantic.index": "Restart indexing",
@@ -7109,16 +7125,23 @@ en: {
   "semantic.stopped": "encoder stopped",
   "semantic.indexed": "indexing restarted",
   "semantic.gpu_device": "GPU device",
-  "semantic.modalities": "Active modalities",
+  "semantic.etat_help": "What the encoder has already turned into vectors for this project. The Markdown notes stay the source of truth: this card replaces none of them, it only reports the index.",
+  "semantic.reglages_help": "The encoder path and settings. Only the GGUF way is offered: the Python way of the full models lets RAM climb and never gives it back, measured on 23/11.",
+  "semantic.veille_head": "Automatic refresh",
+  "semantic.veille_help": "The card re-reads its state by itself, quietly: it only runs while this panel is OPEN, never in the background, and never restarts an indexing run. It reports progress without you reopening anything.",
+  "semantic.veille_label": "Refresh every",
+  "semantic.veille_off": "Never",
+  "semantic.veille_5": "5 minutes",
+  "semantic.veille_15": "15 minutes",
+  "semantic.veille_30": "30 minutes",
+  "semantic.veille_60": "1 hour",
+  "semantic.veille_jamais": "Automatic refresh is off.",
+  "semantic.veille_attente": "First reading on the next tick.",
+  "semantic.veille_quand": "Last read at {0}",
+  "semantic.prov_gguf": "GGUF · compact text",
+  "semantic.dev_cpu": "CPU",
+  "semantic.dev_gpu": "GPU",
   "semantic.dimensions": "Dimensions",
-  "semantic.mod_text": "Text / code",
-  "semantic.mod_text_image": "Text + images",
-  "semantic.mod_text_audio": "Text + audio",
-  "semantic.mod_text_video": "Text + video",
-  "semantic.mod_all": "All",
-  "semantic.mod_text_image_video": "Text + images + video",
-  "semantic.mod_text_image_audio": "Text + images + audio",
-  "semantic.mod_text_audio_video": "Text + audio + video",
 },
 es: {
   "chat.tool.tracker_lbl": "Tracker",
@@ -8730,10 +8753,10 @@ es: {
   "semantic.status_head": "Ajustes del codificador",
   "semantic.toggle": "búsqueda por significado",
   "semantic.provider": "Codificador",
-  "semantic.device": "Ubicación",
-  "semantic.threads": "Hilos de CPU",
+  "semantic.device": "Codificación por",
+  "semantic.threads": "Núcleos de CPU",
   "semantic.port": "Puerto del codificador",
-  "semantic.bin": "Programa",
+  "semantic.bin": "Motor de codificación",
   "semantic.model": "Modelo",
   "semantic.save": "Guardar e indexar",
   "semantic.index": "Reiniciar la indexación",
@@ -8759,16 +8782,23 @@ es: {
   "semantic.stopped": "codificador detenido",
   "semantic.indexed": "indexación reiniciada",
   "semantic.gpu_device": "Dispositivo GPU",
-  "semantic.modalities": "Modalidades activas",
+  "semantic.etat_help": "Lo que el codificador ya convirtió en vectores para este proyecto. Las notas Markdown siguen siendo la fuente de verdad: esta tarjeta no las sustituye, solo informa del índice.",
+  "semantic.reglages_help": "La ruta y los ajustes del codificador. Solo se ofrece la vía GGUF: la vía Python de los modelos completos deja subir la RAM sin devolverla nunca, medido el 23/11.",
+  "semantic.veille_head": "Actualización automática",
+  "semantic.veille_help": "La tarjeta vuelve a leer su estado sola, en silencio: solo se ejecuta si este panel está ABIERTO, nunca en segundo plano, y nunca reinicia una indexación. Muestra el avance sin que abras nada.",
+  "semantic.veille_label": "Actualizar cada",
+  "semantic.veille_off": "Nunca",
+  "semantic.veille_5": "5 minutos",
+  "semantic.veille_15": "15 minutos",
+  "semantic.veille_30": "30 minutos",
+  "semantic.veille_60": "1 hora",
+  "semantic.veille_jamais": "La actualización automática está apagada.",
+  "semantic.veille_attente": "Primera lectura en el siguiente ciclo.",
+  "semantic.veille_quand": "Última lectura a las {0}",
+  "semantic.prov_gguf": "GGUF · texto compacto",
+  "semantic.dev_cpu": "CPU",
+  "semantic.dev_gpu": "GPU",
   "semantic.dimensions": "Dimensiones",
-  "semantic.mod_text": "Texto / código",
-  "semantic.mod_text_image": "Texto + imágenes",
-  "semantic.mod_text_audio": "Texto + audio",
-  "semantic.mod_text_video": "Texto + vídeo",
-  "semantic.mod_all": "Todas",
-  "semantic.mod_text_image_video": "Texto + imágenes + vídeo",
-  "semantic.mod_text_image_audio": "Texto + imágenes + audio",
-  "semantic.mod_text_audio_video": "Texto + audio + vídeo",
 },
 de: {
   "chat.tool.tracker_lbl": "Tracker",
@@ -10380,10 +10410,10 @@ de: {
   "semantic.status_head": "Encoder-Einstellungen",
   "semantic.toggle": "Suche nach Bedeutung",
   "semantic.provider": "Encoder",
-  "semantic.device": "Platzierung",
-  "semantic.threads": "CPU-Threads",
+  "semantic.device": "Kodierung mit",
+  "semantic.threads": "CPU-Kerne",
   "semantic.port": "Encoder-Port",
-  "semantic.bin": "Programm",
+  "semantic.bin": "Kodierungs-Engine",
   "semantic.model": "Modell",
   "semantic.save": "Speichern und indexieren",
   "semantic.index": "Indizierung neu starten",
@@ -10409,16 +10439,23 @@ de: {
   "semantic.stopped": "Encoder angehalten",
   "semantic.indexed": "Indizierung neu gestartet",
   "semantic.gpu_device": "GPU-Gerät",
-  "semantic.modalities": "Aktive Modalitäten",
+  "semantic.etat_help": "Was der Encoder für dieses Projekt bereits in Vektoren gewandelt hat. Die Markdown-Notizen bleiben die Wahrheit: Diese Karte ersetzt sie nicht, sie meldet nur den Index.",
+  "semantic.reglages_help": "Pfad und Einstellungen des Encoders. Nur der GGUF-Weg wird angeboten: Der Python-Weg der Vollmodelle lässt den RAM steigen und gibt ihn nie zurück, gemessen am 23.11.",
+  "semantic.veille_head": "Automatische Aktualisierung",
+  "semantic.veille_help": "Die Karte liest ihren Zustand selbst nach, leise: sie läuft nur, wenn dieses Feld OFFEN ist, nie im Hintergrund, und startet nie eine Indexierung neu. Sie zeigt den Fortschritt, ohne dass du etwas öffnest.",
+  "semantic.veille_label": "Aktualisieren alle",
+  "semantic.veille_off": "Nie",
+  "semantic.veille_5": "5 Minuten",
+  "semantic.veille_15": "15 Minuten",
+  "semantic.veille_30": "30 Minuten",
+  "semantic.veille_60": "1 Stunde",
+  "semantic.veille_jamais": "Die automatische Aktualisierung ist aus.",
+  "semantic.veille_attente": "Erste Ablesung beim nächsten Durchlauf.",
+  "semantic.veille_quand": "Letzte Ablesung um {0}",
+  "semantic.prov_gguf": "GGUF · kompakter Text",
+  "semantic.dev_cpu": "CPU",
+  "semantic.dev_gpu": "GPU",
   "semantic.dimensions": "Dimensionen",
-  "semantic.mod_text": "Text / Code",
-  "semantic.mod_text_image": "Text + Bilder",
-  "semantic.mod_text_audio": "Text + Audio",
-  "semantic.mod_text_video": "Text + Video",
-  "semantic.mod_all": "Alle",
-  "semantic.mod_text_image_video": "Text + Bilder + Video",
-  "semantic.mod_text_image_audio": "Text + Bilder + Audio",
-  "semantic.mod_text_audio_video": "Text + Audio + Video",
 },
 it: {
   "chat.tool.tracker_lbl": "Tracker",
@@ -12030,10 +12067,10 @@ it: {
   "semantic.status_head": "Impostazioni dell'encoder",
   "semantic.toggle": "ricerca per significato",
   "semantic.provider": "Encoder",
-  "semantic.device": "Posizionamento",
-  "semantic.threads": "Thread CPU",
+  "semantic.device": "Codifica tramite",
+  "semantic.threads": "Core CPU",
   "semantic.port": "Porta dell'encoder",
-  "semantic.bin": "Programma",
+  "semantic.bin": "Motore di codifica",
   "semantic.model": "Modello",
   "semantic.save": "Salva e indicizza",
   "semantic.index": "Rilanciare l'indicizzazione",
@@ -12059,16 +12096,23 @@ it: {
   "semantic.stopped": "encoder fermato",
   "semantic.indexed": "indicizzazione rilanciata",
   "semantic.gpu_device": "Dispositivo GPU",
-  "semantic.modalities": "Modalità attive",
+  "semantic.etat_help": "Cosa l'encoder ha già trasformato in vettori per questo progetto. Le note Markdown restano la fonte veritiera: questa scheda non le sostituisce, riferisce solo l'indice.",
+  "semantic.reglages_help": "Il percorso e le impostazioni dell'encoder. È proposta solo la via GGUF: la via Python dei modelli completi fa salire la RAM senza mai restituirla, misurato il 23/11.",
+  "semantic.veille_head": "Aggiornamento automatico",
+  "semantic.veille_help": "La scheda rilegge da sola il proprio stato, in disparte: gira solo se questo pannello è APERTO, mai in background, e non riavvia mai un'indicizzazione. Mostra l'avanzamento senza che tu riapra nulla.",
+  "semantic.veille_label": "Aggiorna ogni",
+  "semantic.veille_off": "Mai",
+  "semantic.veille_5": "5 minuti",
+  "semantic.veille_15": "15 minuti",
+  "semantic.veille_30": "30 minuti",
+  "semantic.veille_60": "1 ora",
+  "semantic.veille_jamais": "L'aggiornamento automatico è spento.",
+  "semantic.veille_attente": "Prima rilevazione al prossimo giro.",
+  "semantic.veille_quand": "Ultima rilevazione alle {0}",
+  "semantic.prov_gguf": "GGUF · testo compatto",
+  "semantic.dev_cpu": "CPU",
+  "semantic.dev_gpu": "GPU",
   "semantic.dimensions": "Dimensioni",
-  "semantic.mod_text": "Testo / codice",
-  "semantic.mod_text_image": "Testo + immagini",
-  "semantic.mod_text_audio": "Testo + audio",
-  "semantic.mod_text_video": "Testo + video",
-  "semantic.mod_all": "Tutte",
-  "semantic.mod_text_image_video": "Testo + immagini + video",
-  "semantic.mod_text_image_audio": "Testo + immagini + audio",
-  "semantic.mod_text_audio_video": "Testo + audio + video",
 },
 nl: {
   "chat.tool.tracker_lbl": "Tracker",
@@ -13680,10 +13724,10 @@ nl: {
   "semantic.status_head": "Instellingen van de encoder",
   "semantic.toggle": "zoeken op betekenis",
   "semantic.provider": "Encoder",
-  "semantic.device": "Plaatsing",
-  "semantic.threads": "CPU-threads",
+  "semantic.device": "Coderen met",
+  "semantic.threads": "CPU-kernen",
   "semantic.port": "Poort van de encoder",
-  "semantic.bin": "Programma",
+  "semantic.bin": "Codeerengine",
   "semantic.model": "Model",
   "semantic.save": "Opslaan en indexeren",
   "semantic.index": "Indexering opnieuw starten",
@@ -13709,16 +13753,23 @@ nl: {
   "semantic.stopped": "encoder gestopt",
   "semantic.indexed": "indexering herstart",
   "semantic.gpu_device": "GPU-apparaat",
-  "semantic.modalities": "Actieve modaliteiten",
+  "semantic.etat_help": "Wat de encoder voor dit project al in vectoren heeft omgezet. De Markdown-notities blijven de bron: dit kaartje vervangt ze niet, het meldt alleen de index.",
+  "semantic.reglages_help": "Het pad en de instellingen van de encoder. Alleen de GGUF-weg wordt aangeboden: de Python-weg van de volledige modellen laat het RAM oplopen en geeft het nooit terug, gemeten op 23/11.",
+  "semantic.veille_head": "Automatisch verversen",
+  "semantic.veille_help": "Het kaartje leest zijn eigen status opnieuw, rustig: het draait alleen terwijl dit venster OPEN is, nooit op de achtergrond, en herstart nooit een indexering. Het toont de voortgang zonder dat je iets heropent.",
+  "semantic.veille_label": "Ververs elke",
+  "semantic.veille_off": "Nooit",
+  "semantic.veille_5": "5 minuten",
+  "semantic.veille_15": "15 minuten",
+  "semantic.veille_30": "30 minuten",
+  "semantic.veille_60": "1 uur",
+  "semantic.veille_jamais": "Automatisch verversen staat uit.",
+  "semantic.veille_attente": "Eerste aflezing bij de volgende beurt.",
+  "semantic.veille_quand": "Laatst afgelezen om {0}",
+  "semantic.prov_gguf": "GGUF · compacte tekst",
+  "semantic.dev_cpu": "CPU",
+  "semantic.dev_gpu": "GPU",
   "semantic.dimensions": "Dimensies",
-  "semantic.mod_text": "Tekst / code",
-  "semantic.mod_text_image": "Tekst + afbeeldingen",
-  "semantic.mod_text_audio": "Tekst + audio",
-  "semantic.mod_text_video": "Tekst + video",
-  "semantic.mod_all": "Alle",
-  "semantic.mod_text_image_video": "Tekst + afbeeldingen + video",
-  "semantic.mod_text_image_audio": "Tekst + afbeeldingen + audio",
-  "semantic.mod_text_audio_video": "Tekst + audio + video",
 },
 pt: {
   "chat.tool.tracker_lbl": "Rastreador",
@@ -15330,10 +15381,10 @@ pt: {
   "semantic.status_head": "Definições do codificador",
   "semantic.toggle": "pesquisa por significado",
   "semantic.provider": "Codificador",
-  "semantic.device": "Posicionamento",
-  "semantic.threads": "Threads de CPU",
+  "semantic.device": "Codificação por",
+  "semantic.threads": "Núcleos de CPU",
   "semantic.port": "Porta do codificador",
-  "semantic.bin": "Programa",
+  "semantic.bin": "Motor de codificação",
   "semantic.model": "Modelo",
   "semantic.save": "Guardar e indexar",
   "semantic.index": "Reiniciar a indexação",
@@ -15359,16 +15410,23 @@ pt: {
   "semantic.stopped": "codificador parado",
   "semantic.indexed": "indexação reiniciada",
   "semantic.gpu_device": "Dispositivo GPU",
-  "semantic.modalities": "Modalidades ativas",
+  "semantic.etat_help": "O que o codificador já transformou em vetores para este projeto. As notas Markdown continuam a fonte de verdade: este cartão não as substitui, apenas informa o índice.",
+  "semantic.reglages_help": "O caminho e as definições do codificador. Só a via GGUF é oferecida: a via Python dos modelos completos deixa a RAM subir e nunca a devolve, medido a 23/11.",
+  "semantic.veille_head": "Atualização automática",
+  "semantic.veille_help": "O cartão relê o seu estado sozinho, discretamente: só corre se este painel estiver ABERTO, nunca em segundo plano, e nunca reinicia uma indexação. Mostra o progresso sem que abras nada.",
+  "semantic.veille_label": "Atualizar a cada",
+  "semantic.veille_off": "Nunca",
+  "semantic.veille_5": "5 minutos",
+  "semantic.veille_15": "15 minutos",
+  "semantic.veille_30": "30 minutos",
+  "semantic.veille_60": "1 hora",
+  "semantic.veille_jamais": "A atualização automática está desligada.",
+  "semantic.veille_attente": "Primeira leitura no próximo ciclo.",
+  "semantic.veille_quand": "Última leitura às {0}",
+  "semantic.prov_gguf": "GGUF · texto compacto",
+  "semantic.dev_cpu": "CPU",
+  "semantic.dev_gpu": "GPU",
   "semantic.dimensions": "Dimensões",
-  "semantic.mod_text": "Texto / código",
-  "semantic.mod_text_image": "Texto + imagens",
-  "semantic.mod_text_audio": "Texto + áudio",
-  "semantic.mod_text_video": "Texto + vídeo",
-  "semantic.mod_all": "Todas",
-  "semantic.mod_text_image_video": "Texto + imagens + vídeo",
-  "semantic.mod_text_image_audio": "Texto + imagens + áudio",
-  "semantic.mod_text_audio_video": "Texto + áudio + vídeo",
 },
 };
 var LANG_NAMES = {
@@ -20533,6 +20591,25 @@ async function exl3PresetDownload(){
   }, 1500);
 }
 let SEM_CFG=null,SEM_DONNEES=null,SEM_TIMER=null;
+const SEM_VEILLE_CLE='aidros-sem-veille',SEM_VEILLE_DEFAUT='15';
+let SEM_DERNIER=0;
+function semLitVeille(){
+  let v=null; try{ v=localStorage.getItem(SEM_VEILLE_CLE); }catch(e){}
+  return (v===null||v==='')?SEM_VEILLE_DEFAUT:v;
+}
+function semRegleVeille(valeur){
+  try{ localStorage.setItem(SEM_VEILLE_CLE,String(valeur)); }catch(e){}
+  semVeilleQuand();
+}
+function semVeilleQuand(){
+  const choix=semEl('semantic-veille');
+  if(choix){ const regle=semLitVeille(); if(choix.value!==regle) choix.value=regle; }
+  const minutes=parseInt(semLitVeille(),10);
+  if(isNaN(minutes)||minutes<=0){ semEcrire('semantic-veille-quand',t('semantic.veille_jamais')); return; }
+  if(!SEM_DERNIER){ semEcrire('semantic-veille-quand',t('semantic.veille_attente')); return; }
+  const h=new Date(SEM_DERNIER), deux=n=>String(n).padStart(2,'0');
+  semEcrire('semantic-veille-quand',tp('semantic.veille_quand',deux(h.getHours())+':'+deux(h.getMinutes())+':'+deux(h.getSeconds())));
+}
 function semEl(id){ return document.getElementById(id); }
 function semEtat(d){
   const j=d.job||{};
@@ -20586,42 +20663,33 @@ function renderSemantic(d){
   semRemplir('semantic-provider',cfg.provider||'llama_cpp');
   semRemplir('semantic-device',cfg.device||'cpu');
   semRemplir('semantic-gpu-device',cfg.gpu_device||'');
-  semRemplir('semantic-modalities',cfg.modalities||'text');
+  semAfficheGpu(cfg.device||'cpu');
   semRemplir('semantic-dimensions',String(cfg.dimensions||768));
   semRemplir('semantic-threads',String(cfg.threads||8));
   semRemplir('semantic-port',String(cfg.port||18081));
   semRemplir('semantic-bin',cfg.bin||'');
   semRemplir('semantic-model',cfg.model||'');
+  semVeilleQuand();
+}
+function semAfficheGpu(valeur){
+  const ligne=semEl('semantic-gpu-ligne');
+  if(!ligne) return;
+  ligne.hidden=(valeur!=='gpu');
 }
 function semChoixPlacement(){
   const device=semEl('semantic-device');
   const gpu=semEl('semantic-gpu-device');
   if(!device || !gpu) return;
-  if(device.value==='gpu' && !gpu.value.trim()){
-    const provider=semEl('semantic-provider');
-    gpu.value=(provider && provider.value==='transformers')?'cuda:0':'ROCm0';
-  }
+  if(device.value==='gpu' && !gpu.value.trim()) gpu.value='ROCm0';
   if(device.value!=='gpu') gpu.value='';
+  semAfficheGpu(device.value);
 }
 function semChoixEncodeur(){
-  const provider=semEl('semantic-provider');
-  if(!provider) return;
-  const modalites=semEl('semantic-modalities');
-  if(provider.value==='llama_cpp' && modalites) modalites.value='text';
   const device=semEl('semantic-device');
   if(device && device.value==='gpu'){
     const gpu=semEl('semantic-gpu-device');
     if(gpu) gpu.value='';
     semChoixPlacement();
-  }
-}
-function semChoixModalites(){
-  const modalites=semEl('semantic-modalities');
-  const provider=semEl('semantic-provider');
-  if(!modalites || !provider) return;
-  if(modalites.value!=='text' && provider.value!=='transformers'){
-    provider.value='transformers';
-    semChoixEncodeur();
   }
 }
 async function loadSemantic(){
@@ -20632,6 +20700,7 @@ async function loadSemantic(){
     if(r.status===403 || r.status===404) return;
     if(!r.ok) return;
     const d=await r.json();
+    SEM_DERNIER=Date.now();
     SEM_DONNEES=d;
     card.hidden=false;
     renderSemantic(d);
@@ -20646,8 +20715,6 @@ function semConfig(){
   base.device=(semEl('semantic-device')||{}).value||base.device||'cpu';
   const gpu=semEl('semantic-gpu-device');
   if(gpu) base.gpu_device=gpu.value.trim();
-  const modalites=semEl('semantic-modalities');
-  if(modalites) base.modalities=modalites.value;
   const dimensions=semEl('semantic-dimensions');
   if(dimensions) base.dimensions=entier(dimensions.value,base.dimensions||768);
   base.threads=entier((semEl('semantic-threads')||{}).value,base.threads||8);
@@ -20697,10 +20764,12 @@ async function semanticMode(){
 function semVeille(){
   if(SEM_TIMER) return;
   SEM_TIMER=setInterval(function(){
+    const minutes=parseInt(semLitVeille(),10);
+    if(isNaN(minutes)||minutes<=0) return;
     const card=semEl('semantic-details');
     if(!card || card.hidden || !card.open) return;
-    const j=(SEM_DONNEES&&SEM_DONNEES.job)||{};
-    if(j.running) loadSemantic();
+    if(Date.now()-SEM_DERNIER < minutes*60000) return;
+    loadSemantic();
   },20000);
 }
 semVeille();
