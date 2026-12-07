@@ -117,6 +117,7 @@ async function loadPeers(){
 
 function renderPeers(){
   const box = document.getElementById('peers-list');
+  setBadge('peers-badge', peersList.length ? true : 'warn', tp('bridge.peers_badge', peersList.length));
   if(!box) return;
   if(!peersList.length){
     box.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('bridge.no_peers')) + '</p></div>';
