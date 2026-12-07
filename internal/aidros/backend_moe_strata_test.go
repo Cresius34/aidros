@@ -114,6 +114,34 @@ func TestStrataConfigKeepsBackendRecommendations(t *testing.T) {
 		t.Fatal("base mutated")
 	}
 }
+
+// L'exposition sur le réseau se règle depuis l'interface, et la voie Strata doit
+// la respecter : elle figeait son hôte en dur, hors de la configuration, si bien
+// que l'interrupteur « joignable depuis le réseau local » ne pouvait pas l'atteindre.
+func TestStrataConfigRespecteHoteExposse(t *testing.T) {
+	parallelTestHome(t)
+	base := map[string]any{"args": []any{"--prefill", "16384"}, "env": map[string]any{}}
+
+	expose, err := moeStrataBuildConfig(base, map[string]string{
+		"MOE_BACKEND": "hip", "PORT": "8080", "HOST": hostAllInterfaces,
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if expose["host"] != hostAllInterfaces {
+		t.Fatalf("moteur exposé sur le réseau et sa config qui écrit %v : l'interrupteur ne le touche pas", expose["host"])
+	}
+
+	renferme, err := moeStrataBuildConfig(base, map[string]string{
+		"MOE_BACKEND": "hip", "PORT": "8080", "HOST": hostLocalOnly,
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if renferme["host"] != hostLocalOnly {
+		t.Fatalf("moteur referme et sa config qui ecrit %v", renferme["host"])
+	}
+}
 func TestStrataPathsMoveAndRejectEscapes(t *testing.T) {
 	home := parallelTestHome(t)
 	original := map[string]any{"exe": filepath.Join(home, "moe", "engine", "strata.exe"), "args": []any{"--pack", filepath.Join(home, "moe", "data", "pack")}}

@@ -33,6 +33,28 @@ func TestEngineHostDefautEtBascule(t *testing.T) {
 	}
 }
 
+// Un build portable neuf n'a pas de clé HOST : son moteur écoute en boucle
+// locale (normalizeParallelConfig écrit HOST=127.0.0.1 à chaque écriture de la
+// configuration). L'annoncer « exposé au réseau » serait un mensonge.
+func TestEngineHostDefautDuPortable(t *testing.T) {
+	testHome(t)
+	avant := BuildFlavor
+	BuildFlavor = "embedding-test"
+	t.Cleanup(func() { BuildFlavor = avant })
+	if h := engineHost(); h != hostLocalOnly {
+		t.Fatalf("portable neuf, HOST absent → %q ; attendu %q", h, hostLocalOnly)
+	}
+	if lanExposed() {
+		t.Fatal("un portable neuf compte comme exposé alors que son moteur est en boucle locale")
+	}
+	if _, err := setLANExposure(true); err != nil {
+		t.Fatal(err)
+	}
+	if !lanExposed() || engineHost() != hostAllInterfaces {
+		t.Fatalf("ouverture sans effet sur le portable : %q", engineHost())
+	}
+}
+
 // « localhost » écrit à la main vaut boucle locale, au même titre que 127.0.0.1.
 func TestLanExposedReconnaitLocalhost(t *testing.T) {
 	testHome(t)

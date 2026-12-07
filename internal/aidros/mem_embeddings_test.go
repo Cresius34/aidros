@@ -200,7 +200,7 @@ func TestParallelProfileBlocksProductionControls(t *testing.T) {
 			t.Fatal(cmd)
 		}
 	}
-	for _, path := range []string{"/api/update/apply", "/api/network", "/api/cloud/accounts/add"} {
+	for _, path := range []string{"/api/update/apply", "/api/cloud/accounts/add"} {
 		hit := false
 		h := parallelHTTPHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit = true }))
 		w := httptest.NewRecorder()

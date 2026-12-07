@@ -464,12 +464,19 @@ func TestParallelPortsMoveTogether(t *testing.T) {
 		t.Fatalf("AJEAN_UI_PORT ignoré : %s", parallelUIPort())
 	}
 	// Un preset importé de la production ne ramène jamais le moteur à 8080.
+	// Son hôte, lui, est respecté : l'exposition sur le réseau est un réglage
+	// de l'humain, plus une écrasé du portable.
 	next, err := normalizeParallelConfig(map[string]string{"MODEL": "Swift.gguf", "PORT": "8080", "HOST": "0.0.0.0"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if next["PORT"] != parallelEnginePortDef || next["HOST"] != "127.0.0.1" {
+	if next["PORT"] != parallelEnginePortDef || next["HOST"] != "0.0.0.0" {
 		t.Fatalf("config d'import non ramenée : %+v", next)
+	}
+	if n, err := normalizeParallelConfig(map[string]string{"MODEL": "Swift.gguf", "HOST": "10.0.0.5"}); err != nil {
+		t.Fatal(err)
+	} else if n["HOST"] != hostLocalOnly {
+		t.Fatalf("un hôte inconnu devrait retomber sur la boucle locale : %+v", n)
 	}
 	// L'encodeur : 18081 reste bon, le port de l'interface décalée est refusé.
 	enc := embeddingConfig{Device: "cpu", Threads: 8, Port: 18081}

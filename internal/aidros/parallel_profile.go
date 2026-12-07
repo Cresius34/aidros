@@ -258,6 +258,8 @@ func parallelCommandAllowed(cmd string) bool {
 	// portable doit donc pouvoir la poser, comme l'UI le fait déjà.
 	case "set-api-key":
 		return true
+	case "network":
+		return true
 	}
 	return false
 }
@@ -272,7 +274,6 @@ var parallelBlockedRoutes = []struct {
 	msg    string
 }{
 	{"/api/update/", "Mise à jour désactivée : cette version portable de Cresius se met à jour à la main (le binaire est livré avec son patch)."},
-	{"/api/network", "Exposition du moteur sur le réseau désactivée dans cette version portable : le seul port ouvert vers l'extérieur est celui du pont Aidros↔Aidros (page Réglages, carte « Pont Aidros ↔ Aidros »), verrouillé par la clé API de la machine. Le port du moteur reste sur cette machine."},
 	{"/api/cloud/", "GPU cloud désactivé dans cette version portable."},
 }
 

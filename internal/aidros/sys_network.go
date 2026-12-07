@@ -40,10 +40,13 @@ const hostLocalOnly = "127.0.0.1"
 const hostAllInterfaces = "0.0.0.0"
 
 // engineHost renvoie l'adresse d'écoute configurée pour le moteur. Vide = le
-// défaut de backend_serve.go, c'est-à-dire toutes les interfaces.
+// défaut : toutes les interfaces, la boucle locale pour le build portable.
 func engineHost() string {
 	h := strings.TrimSpace(ReadConfig()["HOST"])
 	if h == "" {
+		if parallelBuild() {
+			return hostLocalOnly
+		}
 		return hostAllInterfaces
 	}
 	return h

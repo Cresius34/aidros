@@ -113,7 +113,10 @@ func normalizeParallelConfig(cfg map[string]string) (map[string]string, error) {
 	for k, v := range cfg {
 		next[k] = v
 	}
-	next["HOST"], next["PORT"] = "127.0.0.1", parallelEnginePort()
+	if h := next["HOST"]; h != hostLocalOnly && h != hostAllInterfaces {
+		next["HOST"] = hostLocalOnly
+	}
+	next["PORT"] = parallelEnginePort()
 	if isStrataMoe(next) {
 		for _, key := range []string{"MOE_CONFIG", "MOE_SOURCE", "MOE_PYTHON"} {
 			p := next[key]

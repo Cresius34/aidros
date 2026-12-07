@@ -273,6 +273,7 @@ func importPortableExtraArgs(sourceHome, extra string) (string, error) {
 // when the user saves/selects the preset, rather than rejecting the edit. Keep
 // ordinary config writes strict: startup and status reads must not copy files.
 func prepareParallelPreset(cfg map[string]string) (map[string]string, error) {
+	delete(cfg, "HOST")
 	if err := validateEmbeddingPreset(cfg); err != nil {
 		return nil, err
 	}

@@ -484,15 +484,19 @@ func TestParallelRefusentAvecLeurPropreRaison(t *testing.T) {
 		t.Fatalf("des refus partagent la même raison : %d raisons pour %d routes", len(vus), len(parallelBlockedRoutes))
 	}
 
-	// Le cas mesuré : la route réseau doit parler de réseau, pas de mémoire.
+	// La route réseau n'est plus bannie depuis l'ordre du 7/12/2026 : « joignable
+	// depuis le réseau local » doit pouvoir se régler dans le build portable.
+	// Elle atteint son gestionnaire, et la CLI le dit aussi. Son propre next :
+	// celui du test ci-dessus déclare qu'une route atteinte est une faute.
+	atteinte := false
+	hReseau := parallelHTTPHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { atteinte = true }))
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/network", nil))
-	msg := w.Body.String()
-	if strings.Contains(msg, "Mémoire sémantique") {
-		t.Fatalf("le refus réseau renvoie encore à la Mémoire sémantique : %s", msg)
+	hReseau.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/network", nil))
+	if !atteinte {
+		t.Fatalf("/api/network ne rejoint toujours pas son gestionnaire : %d %s", w.Code, w.Body)
 	}
-	if !strings.Contains(msg, "pont") {
-		t.Fatalf("le refus réseau doit désigner le seul port ouvert, le pont : %s", msg)
+	if !parallelCommandAllowed("network") {
+		t.Fatal("`aidros network` est refusé alors que la route l'UI est ouverte")
 	}
 }
 

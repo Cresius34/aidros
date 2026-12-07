@@ -314,7 +314,7 @@ func moeStrataBuildConfig(base map[string]any, c map[string]string, key string) 
 	}
 	out["args"] = list
 	strataSyncUserFlags(out, applied)
-	out["host"] = "127.0.0.1"
+	out["host"] = firstNonEmpty(c["HOST"], "127.0.0.1")
 	port := firstNonEmpty(c["PORT"], "8080")
 	if parallelBuild() {
 		port = parallelEnginePort()
@@ -555,7 +555,7 @@ func serveStrataMoe(c map[string]string) error {
 	_ = os.Unsetenv("CUDA_VISIBLE_DEVICES")
 	_ = os.Unsetenv("HIP_VISIBLE_DEVICES")
 	py := strataPath(c["MOE_PYTHON"])
-	args := []string{py, "-u", "-m", "serve.server", "--engine", "strata", "--config", run, "--host", "127.0.0.1", "--port", fmt.Sprint(final["port"])}
+	args := []string{py, "-u", "-m", "serve.server", "--engine", "strata", "--config", run, "--host", fmt.Sprint(final["host"]), "--port", fmt.Sprint(final["port"])}
 	_ = putBytes(bkState, engineCmdlineKey, []byte(engineCmdline(args)))
 	fmt.Fprintf(os.Stderr, "[aidros serve] Strata %s · %s · port %v\n", strataVersion, c["MOE_BACKEND"], final["port"])
 	return execServer(py, args)

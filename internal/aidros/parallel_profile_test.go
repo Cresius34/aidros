@@ -49,7 +49,10 @@ func TestParallelPresetCRUDAndEmbeddingSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := parseEnv(raw)
-	if cfg["PORT"] != "18080" || cfg["HOST"] != "127.0.0.1" {
+	// PORT est ramené au port de l'instance. HOST ne doit JAMAIS ressortir d'un
+	// preset ouvert vers le réseau : depuis l'ordre du 7/12/2026, l'exposition
+	// est un reglage de la machine (preservedKeys), pas une clause du preset.
+	if cfg["PORT"] != "18080" || (cfg["HOST"] != "" && cfg["HOST"] != hostLocalOnly) {
 		t.Fatal(cfg)
 	}
 	args := splitArgs(cfg["EXTRA_ARGS"])
@@ -64,7 +67,10 @@ func TestParallelPresetCRUDAndEmbeddingSettings(t *testing.T) {
 	}
 	SetConfigKey("PORT", "8080")
 	SetConfigKey("HOST", "0.0.0.0")
-	if LLMPort() != 18080 || ReadConfig()["HOST"] != "127.0.0.1" {
+	// PORT reste le port de l'instance. HOST, lui, survit depuis l'ordre du
+	// 7/12/2026 : « joignable depuis le réseau local » doit pouvoir se régler
+	// dans le build portable. Un preset, en revanche, ne l'ouvre plus (plus haut).
+	if LLMPort() != 18080 || ReadConfig()["HOST"] != hostAllInterfaces {
 		t.Fatal(ReadConfig())
 	}
 	// Editing and deleting remain the official handlers, confined to this DB.
