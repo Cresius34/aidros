@@ -23,6 +23,12 @@
 
 let bridgeEtat = null;
 
+function adresseLocale(u){
+  let h = String(u || '').replace(/^https?:\/\//, '').split('/')[0];
+  if(h.startsWith('[')){ h = h.slice(1).split(']')[0]; } else { h = h.split(':')[0]; }
+  return !h || h === 'localhost' || h.startsWith('127.') || h === '::1';
+}
+
 function renderBridge(d){
   bridgeEtat = d;
   const card = document.getElementById('bridge-details');
@@ -53,7 +59,10 @@ function renderBridge(d){
   const port = document.getElementById('bridge-port');
   if(port) port.value = d.port || '';
   const url = document.getElementById('bridge-url');
-  if(url) url.value = (d.urls && d.urls.length && live) ? d.urls[0] : '';
+  if(url){
+    const adresses = (live && Array.isArray(d.urls)) ? d.urls : [];
+    url.value = adresses.find(u => !adresseLocale(u)) || adresses[0] || '';
+  }
 
   // Ce que le pont prêtera réellement — et d'OÙ il le prend. Le pont ne dépend
   // d'aucun moteur en particulier : il prête le preset actif, qu'il soit un

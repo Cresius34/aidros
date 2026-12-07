@@ -36,6 +36,14 @@ func TestBullesAidePontEtNoeud(t *testing.T) {
 		{"bridge.borrow_help", `id="bridge-details"`, "Recevoir un cerveau"},
 		{"bridge.peers_help", `id="bridge-details"`, "Parler à un autre Aidros"},
 		{"cluster.help", `id="cluster-details"`, "Nœuds du cluster"},
+		// Le 7/12 au matin, la même demande reprise sur les cinq explications qui
+		// restaient en ligne grise dans ces deux cartes. Leurs clés ont été relues
+		// présentes dans les SEPT langues avant le geste, aucune n'est inventée.
+		{"bridge.lend_help", `id="bridge-details"`, "Prêter ce modèle"},
+		{"bridge.agent_help", `id="bridge-details"`, "L'agent du voisin ici"},
+		{"bridge.control_help", `id="bridge-details"`, "Le voisin change le moteur"},
+		{"bridge.port_help", `id="bridge-details"`, "Port d'écoute"},
+		{"cluster.pair_help", `id="cluster-details"`, "Fenêtre d'appairage"},
 	}
 
 	for _, c := range cibles {
@@ -53,7 +61,11 @@ func TestBullesAidePontEtNoeud(t *testing.T) {
 		if !pastille.MatchString(carte) {
 			t.Errorf("carte %s : l'explication « %s » n'est plus dans une pastille ? — la demande du 6/12 est perdue", c.titre, c.cle)
 		}
-		if grise := regexp.MustCompile(`<p class="muted"[^>]*data-i18n="` + regexp.QuoteMeta(c.cle) + `"`); grise.MatchString(carte) {
+		// La ligne grise doit être RETIRÉE, pas seulement doublée d'une pastille.
+		// Le 7/12, la garde ne cherchait que <p class="muted"> : les cinq textes
+		// repris ce matin étaient rendus par .sw-sub et .pe-sub, et auraient
+		// passé cette garde en revenant à l'écran sous leur propre pastille.
+		if grise := regexp.MustCompile(`class="(muted|sw-sub|pe-sub)"[^>]*data-i18n(?:-html)?="` + regexp.QuoteMeta(c.cle) + `"|data-i18n(?:-html)?="` + regexp.QuoteMeta(c.cle) + `"[^>]*class="(muted|sw-sub|pe-sub)"`); grise.MatchString(carte) {
 			t.Errorf("carte %s : « %s » est rendu EN LIGNE GRISE sous la pastille : le texte revient en double", c.titre, c.cle)
 		}
 		if n := strings.Count(carte, `data-i18n="`+c.cle+`"`) + strings.Count(carte, `data-i18n-html="`+c.cle+`"`); n != 1 {
