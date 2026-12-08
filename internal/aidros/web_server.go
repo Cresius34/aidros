@@ -394,6 +394,7 @@ func newWebMux() *http.ServeMux {
 		}
 	}()
 	StartTaskScheduler()
+	demarrerVeilleIndexation()
 	return mux
 }
 
