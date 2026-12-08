@@ -29,9 +29,6 @@ import (
 //     (commentaire de styles.css). D'ou ces filets : ils nomment la PAIRE (conteneur,
 //     regle) et la teinte du filet, pas seulement le rembourrage.
 
-// lesDeuxListesDuReseau : les conteneurs qui posent le probleme de portee.
-var lesDeuxListesDuReseau = []string{"#peers-list", "#cluster-list"}
-
 // carteMemoireAuGabarit isole la carte « Memoire semantique », comme le font deja
 // les filets du 6/12 : juger tout le gabarit, c'est laisser une autre carte
 // satisfaire le motif.
