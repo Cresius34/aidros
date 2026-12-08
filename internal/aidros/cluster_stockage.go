@@ -52,7 +52,13 @@ func bboltJamaisPartage(chemin string) *ClusterErreur {
 }
 
 func cheminReseau(chemin string) bool {
-	c := filepath.Clean(strings.TrimSpace(chemin))
+	brut := strings.TrimSpace(chemin)
+	if len(brut) >= 2 {
+		if (brut[0] == '\\' || brut[0] == '/') && (brut[1] == '\\' || brut[1] == '/') {
+			return true
+		}
+	}
+	c := filepath.Clean(brut)
 	if len(c) >= 2 && (c[0] == '\\' || c[0] == '/') && (c[1] == '\\' || c[1] == '/') {
 		return true
 	}
