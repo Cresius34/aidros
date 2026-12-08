@@ -1,4 +1,4 @@
-let SEM_CFG=null,SEM_DONNEES=null,SEM_TIMER=null;
+let SEM_CFG=null,SEM_DONNEES=null,SEM_TIMER=null,SEM_EN_COURS=false,SEM_DEPART_DEMANDE=0;
 const SEM_VEILLE_CLE='aidros-sem-veille',SEM_VEILLE_DEFAUT='15';
 let SEM_DERNIER=0;
 
@@ -124,6 +124,8 @@ function semChoixEncodeur(){
 async function loadSemantic(){
   const card=semEl('semantic-details');
   if(!card) return;
+  if(SEM_EN_COURS && Date.now()-SEM_DEPART_DEMANDE < 30000) return;
+  SEM_EN_COURS=true; SEM_DEPART_DEMANDE=Date.now();
   try{
     const r=await jfetch('/api/embeddings');
     if(r.status===403 || r.status===404) return;
@@ -134,6 +136,7 @@ async function loadSemantic(){
     card.hidden=false;
     renderSemantic(d);
   }catch(e){ }
+  finally{ SEM_EN_COURS=false; }
 }
 
 function semConfig(){
@@ -199,13 +202,17 @@ async function semanticMode(){
 function semVeille(){
   if(SEM_TIMER) return;
   SEM_TIMER=setInterval(function(){
-    const minutes=parseInt(semLitVeille(),10);
-    if(isNaN(minutes)||minutes<=0) return;
     const card=semEl('semantic-details');
     if(!card || card.hidden || !card.open) return;
-    if(Date.now()-SEM_DERNIER < minutes*60000) return;
+    if(SEM_EN_COURS) return;
+    const minutes=parseInt(semLitVeille(),10);
+    const enPasse=!!(SEM_DONNEES && SEM_DONNEES.job && SEM_DONNEES.job.running);
+    if(!enPasse){
+      if(isNaN(minutes)||minutes<=0) return;
+      if(Date.now()-SEM_DERNIER < minutes*60000) return;
+    }
     loadSemantic();
-  },20000);
+  },1500);
 }
 
 semVeille();

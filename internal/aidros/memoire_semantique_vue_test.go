@@ -512,6 +512,103 @@ func TestLeStatutDeLEncodeurEstUnePastilleAuDessusDuChiffre(t *testing.T) {
 	}
 }
 
+// TestLaCarteRelitEnSecondesEtSeTaitQuandElleEstFermee : la cadence de la carte
+// et ses deux silences. Julien l'a demandée le 8/12 au soir, après avoir vu la
+// carte annoncer « 0 pages / 196 (196 hors index) » pendant qu'une indexation
+// tournait : la carte était vraie à cet instant (l'index n'est publié en RAM
+// qu'à la fin de la passe, mem_embeddings.go:452), mais elle ne se remariait
+// qu'au tour de quinze minutes. Sa phrase, qui règle la conception : « l'idée
+// c'est de ne pas ajouter des couches par dessus de l'existant ». Le battement
+// de veille EXISTAIT, le signal « une passe tourne » aussi (job.running, déjà
+// employé pour la progression) : la tranche remplace ces deux gardes, elle
+// n'ajoute ni sélecteur, ni clé i18n, ni format de réglage.
+//
+// Ce que le filet refuse, chacun mesuré par une contre-épreuve :
+//   - le battement de vingt secondes, qui rend la demande non tenue ;
+//   - la carte fermée qui appellerait quand même : l'économie que Julien
+//     suppose, et qu'il veut voir bornée à ces éléments ;
+//   - « Jamais » qui battrait quand même : le réglage de l'humain ne doit pas
+//     être débranché par une cadence plus rapide ;
+//   - le rebond, deux appels qui se chevauchent à 1,5 s ;
+//   - l'appel parti qui ne revient pas, qui figerait la carte pour la session ;
+//   - un signal de passe puisé ailleurs que dans la réponse : « en cours »
+//     sorti de l'air ferait battre la carte en boucle sans rien à montrer.
+func TestLaCarteRelitEnSecondesEtSeTaitQuandElleEstFermee(t *testing.T) {
+	vue := sourceJs(t, "11-memory.js")
+	veille := corpsDeFonctionDansJS(t, vue, "semVeille")
+	chargeur := corpsDeFonctionDansJS(t, vue, "loadSemantic")
+
+	// 1. LE BATTEMENT. Un setInterval sans nombre de millisecondes, ou à la
+	// valeur d'avant, rend la demande non tenue ; le nombre est relu, pas conté.
+	pas := regexp.MustCompile(`(?s)setInterval\(function\(\)\s*\{.*?\},\s*(\d+)\)`).FindStringSubmatch(veille)
+	if pas == nil {
+		t.Fatal("aucun setInterval à fonction anonyme dans semVeille : la veille de la carte n'est plus cadencée")
+	}
+	if pas[1] != "1500" {
+		t.Errorf("battement de la carte à %s ms, attendu 1500 : la demande du 8/12 (1,5 s) serait non tenue", pas[1])
+	}
+
+	// 2. LE SILENCE HORS DE L'ÉCRAN. Les deux conditions, pas une : une carte
+	// cachée (panneau jamais ouvert) et une carte repliée sont deux états où
+	// personne ne lit. Retirer l'une des deux laisse un appel de trop.
+	for _, silence := range []string{"card.hidden", "card.open"} {
+		if !strings.Contains(veille, silence) {
+			t.Errorf("semVeille ne consulte plus %s : la carte appellerait l'API pour personne", silence)
+		}
+	}
+
+	// 3. LE RÉGLAGE DE L'HUMAIN SURVIT. Hors indexation, la période choisie
+	// commande encore : « Jamais » doit vouloir dire jamais, même à 1,5 s de
+	// battement. Les deux lectures sont exigées, la valeur et l'horodatage.
+	for _, reglage := range []string{"semLitVeille()", "SEM_DERNIER"} {
+		if !strings.Contains(veille, reglage) {
+			t.Errorf("semVeille ne consulte plus %s : la période réglable serait court-circuitée par la cadence rapide", reglage)
+		}
+	}
+
+	// 4. LE SIGNAL VIENT DE LA RÉPONSE. Le mot « running » se lit dans le
+	// payload : l'étiquette json du champ est « running » (embeddingJob,
+	// mem_embeddings.go:38, relue par TestLesChampsDuJobSontLusDuBonCoté). Un
+	// signal inventé ferait battre la carte sans rien à afficher.
+	if !strings.Contains(veille, "job.running") {
+		t.Error("semVeille ne lit pas job.running : l'état « une passe tourne » sortirait d'ailleurs que de la réponse de l'API")
+	}
+	if !strings.Contains(veille, "SEM_DONNEES") {
+		t.Error("semVeille ne s'appuie pas sur les données déjà reçues : il faudrait un appel pour savoir s'il faut appeler")
+	}
+
+	// 5. PAS DE REBOND. À 1,5 s, deux appels peuvent se chevaucher : le
+	// minuteur refuse de repartir pendant qu'une réponse court, et le chargeur
+	// pose et lève le drapeau. Les DEUX moitiés, sinon l'une des deux parle
+	// seule et le garde ne garde rien.
+	if !strings.Contains(veille, "SEM_EN_COURS") {
+		t.Error("semVeille n'observe aucun drapeau d'appel en cours : à 1,5 s, deux requêtes partiraient en parallèle")
+	}
+	for _, drapeau := range []string{"SEM_EN_COURS=true", "SEM_EN_COURS=false"} {
+		if !strings.Contains(chargeur, drapeau) {
+			t.Errorf("loadSemantic ne pose pas %s : le drapeau du minuteur ne serait jamais remis, la carte se figerait", drapeau)
+		}
+	}
+	if !strings.Contains(chargeur, "finally") {
+		t.Error("loadSemantic ne lève pas son drapeau dans finally : un rejet laisserait la carte muette pour la session")
+	}
+
+	// 6. LE GARDE-FOU D'HORLOGE. Le drapeau seul ne suffit pas : un appel parti
+	// qui ne revient jamais (connexion coupée, requête sans réponse) laisserait
+	// le drapeau levé. L'horodatage du départ est la seconde garantie — et il
+	// doit être ÉCRIT, pas seulement lu : une variable déclarée et jamais datée
+	// rend la garde fausse en silence (mesuré en contre-épreuve).
+	if !strings.Contains(chargeur, "SEM_DEPART_DEMANDE=Date.now()") {
+		t.Error("loadSemantic ne date pas le départ de son appel : un appel sans réponse figerait la carte, vivante en ne bougeant plus")
+	}
+	if !strings.Contains(chargeur, "Date.now()-SEM_DEPART_DEMANDE") {
+		t.Error("loadSemantic date son appel sans le consulter : l'horloge ne garderait rien")
+	}
+
+	t.Logf("cadence : battement %s ms, silence hors écran sur %s et %s, période réglable hors passe, drapeau posé et levé, départ daté",
+		pas[1], "card.hidden", "card.open")
+}
+
 // TestLesDeuxThemesDeLaCarteSontDeclares : la couleur doit porter le NOM de la
 // section, sinon la règle --sec ne la trouve pas et la section sort grise. Le filet
 // général (cluster_vue_test.go) énumère les sections ; celui-ci nomme la mienne.
