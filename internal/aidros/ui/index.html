@@ -423,6 +423,8 @@ details>summary+.subhead{margin-top:4px}
 .slist>.rowbody>:first-child{margin-top:0}
 .slist>.rowbody>:last-child{margin-bottom:0}
 .slist>.pages-bar{min-height:34px;padding:4px 10px;margin-top:0}
+.slist>.sem-ligne{padding:6px 10px;font-size:11.5px;line-height:1.45;color:var(--dim)}
+.slist>.sem-chiffre>.muted{color:var(--text);font-size:13.5px;font-weight:600}
 .switchrow>.sctl{margin-left:auto;order:2;width:auto;max-width:62%}
 .switchrow[hidden]{display:none}
 .switchrow{position:relative;display:flex;align-items:center;gap:10px;min-height:34px;padding:6px 0;
@@ -2364,13 +2366,14 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
   </details>
   <details data-sec="memory" id="semantic-details" hidden><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="9" cy="18" r="2"/><path d="M7.7 7.6 16 8M7 8l1.4 8M16.4 9.8 10.3 16.6"/></svg></span><span class="stitle" data-i18n="semantic.title">Mémoire sémantique</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="semantic.help" data-i18n-html>Cette carte suit l'<b>encodeur</b> qui transforme tes notes en vecteurs, et son indexation. Elle ne remplace pas les notes Markdown : elles restent la source de vérité.</span></span><span id="semantic-badge" class="sbadge"></span></summary>
     <div class="gated-group" id="semantic-etat-block">
-      <div class="subhead sous-tete-mode"><span data-i18n="semantic.state_label">Encodeur</span> <span class="pe-sub" id="semantic-state"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="semantic.etat_help" data-i18n-html>Ce que l'encodeur a déjà transformé en vecteurs, pour ce projet. Les notes Markdown restent la source de vérité : cette carte ne les remplace pas, elle rend l'état de l'index.</span></span></div>
+      <div class="subhead sous-tete-mode"><span data-i18n="semantic.state_label">Encodeur</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="semantic.etat_help" data-i18n-html>Ce que l'encodeur a déjà transformé en vecteurs, pour ce projet. Les notes Markdown restent la source de vérité : cette carte ne les remplace pas, elle rend l'état de l'index.</span></span></div>
       <div class="slist">
-        <div class="rowbody"><p class="muted" style="margin:0" id="semantic-count"></p></div>
-        <div class="rowbody"><p class="muted" style="margin:0;font-size:11px" id="semantic-projet"></p></div>
-        <div class="rowbody"><p class="muted" style="margin:0;font-size:11px" id="semantic-cache" hidden></p></div>
-        <div class="rowbody"><p class="muted" style="margin:0" id="semantic-progres" hidden></p></div>
-        <div class="rowbody"><p class="muted" style="margin:0" id="semantic-avis" hidden></p></div>
+        <div class="rowbody sem-ligne"><span class="sbadge" id="semantic-state"></span></div>
+        <div class="rowbody sem-chiffre"><p class="muted" style="margin:0" id="semantic-count"></p></div>
+        <div class="rowbody sem-ligne" id="semantic-projet"></div>
+        <div class="rowbody sem-ligne" id="semantic-progres" hidden></div>
+        <div class="rowbody sem-ligne" id="semantic-avis" hidden></div>
+        <div class="rowbody sem-ligne" id="semantic-cache" hidden></div>
       </div>
     </div>
     <div class="gated-group" id="semantic-reglages-block">
@@ -20618,13 +20621,13 @@ function semVeilleQuand(){
 function semEl(id){ return document.getElementById(id); }
 function semEtat(d){
   const j=d.job||{};
-  if(d.encoder_ok===false) return t('semantic.et_encodeur_absent');
-  if(d.locked) return t('semantic.et_verrouillee');
-  if(j.running) return t('semantic.et_indexation');
-  if(d.ready) return t('semantic.et_pret');
-  if(d.running) return t('semantic.et_chargement');
-  if(SEM_CFG && SEM_CFG.enabled) return t('semantic.et_arrete');
-  return t('semantic.et_desactive');
+  if(d.encoder_ok===false) return {mot:t('semantic.et_encodeur_absent'),etat:'err'};
+  if(d.locked) return {mot:t('semantic.et_verrouillee'),etat:'err'};
+  if(j.running) return {mot:t('semantic.et_indexation'),etat:false};
+  if(d.ready) return {mot:t('semantic.et_pret'),etat:true};
+  if(d.running) return {mot:t('semantic.et_chargement'),etat:false};
+  if(SEM_CFG && SEM_CFG.enabled) return {mot:t('semantic.et_arrete'),etat:'warn'};
+  return {mot:t('semantic.et_desactive'),etat:false};
 }
 function semRemplir(id,valeur){
   const el=semEl(id);
@@ -20647,10 +20650,10 @@ function renderSemantic(d){
   const cfg=d.config||{};
   if(!SEM_CFG) SEM_CFG=cfg;
   const j=d.job||{};
-  semEcrire('semantic-state',semEtat(d));
+  const etat=semEtat(d);
+  setBadge('semantic-state',etat.etat,etat.mot);
   semEcrire('semantic-count',semCompter(d)+' · '+t('semantic.u_blocs')+' '+(d.chunks||0));
   semEcrire('semantic-projet',t('semantic.projet')+' '+(d.project||'?')+' · '+(d.version||'?'));
-  semEcrire('semantic-cache',t('semantic.cache')+' '+(d.cache||''));
   const total=j.Total||0;
   if(j.running && total){
     semEcrire('semantic-progres',tp('semantic.progres',j.Done||0,total),false);
@@ -20659,6 +20662,7 @@ function renderSemantic(d){
   }
   const avis=j.error||d.encoder_avis||d.note||'';
   semEcrire('semantic-avis',avis,!avis);
+  semEcrire('semantic-cache',t('semantic.cache')+' '+(d.cache||''),!d.cache);
   const actif=!!cfg.enabled;
   const pret=!!d.ready && actif;
   const alerte=!!avis && actif;

@@ -26,13 +26,13 @@ function semEl(id){ return document.getElementById(id); }
 
 function semEtat(d){
   const j=d.job||{};
-  if(d.encoder_ok===false) return t('semantic.et_encodeur_absent');
-  if(d.locked) return t('semantic.et_verrouillee');
-  if(j.running) return t('semantic.et_indexation');
-  if(d.ready) return t('semantic.et_pret');
-  if(d.running) return t('semantic.et_chargement');
-  if(SEM_CFG && SEM_CFG.enabled) return t('semantic.et_arrete');
-  return t('semantic.et_desactive');
+  if(d.encoder_ok===false) return {mot:t('semantic.et_encodeur_absent'),etat:'err'};
+  if(d.locked) return {mot:t('semantic.et_verrouillee'),etat:'err'};
+  if(j.running) return {mot:t('semantic.et_indexation'),etat:false};
+  if(d.ready) return {mot:t('semantic.et_pret'),etat:true};
+  if(d.running) return {mot:t('semantic.et_chargement'),etat:false};
+  if(SEM_CFG && SEM_CFG.enabled) return {mot:t('semantic.et_arrete'),etat:'warn'};
+  return {mot:t('semantic.et_desactive'),etat:false};
 }
 
 function semRemplir(id,valeur){
@@ -59,10 +59,10 @@ function renderSemantic(d){
   const cfg=d.config||{};
   if(!SEM_CFG) SEM_CFG=cfg;
   const j=d.job||{};
-  semEcrire('semantic-state',semEtat(d));
+  const etat=semEtat(d);
+  setBadge('semantic-state',etat.etat,etat.mot);
   semEcrire('semantic-count',semCompter(d)+' · '+t('semantic.u_blocs')+' '+(d.chunks||0));
   semEcrire('semantic-projet',t('semantic.projet')+' '+(d.project||'?')+' · '+(d.version||'?'));
-  semEcrire('semantic-cache',t('semantic.cache')+' '+(d.cache||''));
   const total=j.Total||0;
   if(j.running && total){
     semEcrire('semantic-progres',tp('semantic.progres',j.Done||0,total),false);
@@ -71,6 +71,7 @@ function renderSemantic(d){
   }
   const avis=j.error||d.encoder_avis||d.note||'';
   semEcrire('semantic-avis',avis,!avis);
+  semEcrire('semantic-cache',t('semantic.cache')+' '+(d.cache||''),!d.cache);
   const actif=!!cfg.enabled;
   const pret=!!d.ready && actif;
   const alerte=!!avis && actif;

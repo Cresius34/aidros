@@ -231,13 +231,14 @@
        côté serveur ; la carte se montre quand la route répond. -->
   <details data-sec="memory" id="semantic-details" hidden><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="9" cy="18" r="2"/><path d="M7.7 7.6 16 8M7 8l1.4 8M16.4 9.8 10.3 16.6"/></svg></span><span class="stitle" data-i18n="semantic.title">Mémoire sémantique</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="semantic.help" data-i18n-html>Cette carte suit l'<b>encodeur</b> qui transforme tes notes en vecteurs, et son indexation. Elle ne remplace pas les notes Markdown : elles restent la source de vérité.</span></span><span id="semantic-badge" class="sbadge"></span></summary>
     <div class="gated-group" id="semantic-etat-block">
-      <div class="subhead sous-tete-mode"><span data-i18n="semantic.state_label">Encodeur</span> <span class="pe-sub" id="semantic-state"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="semantic.etat_help" data-i18n-html>Ce que l'encodeur a déjà transformé en vecteurs, pour ce projet. Les notes Markdown restent la source de vérité : cette carte ne les remplace pas, elle rend l'état de l'index.</span></span></div>
+      <div class="subhead sous-tete-mode"><span data-i18n="semantic.state_label">Encodeur</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="semantic.etat_help" data-i18n-html>Ce que l'encodeur a déjà transformé en vecteurs, pour ce projet. Les notes Markdown restent la source de vérité : cette carte ne les remplace pas, elle rend l'état de l'index.</span></span></div>
       <div class="slist">
-        <div class="rowbody"><p class="muted" style="margin:0" id="semantic-count"></p></div>
-        <div class="rowbody"><p class="muted" style="margin:0;font-size:11px" id="semantic-projet"></p></div>
-        <div class="rowbody"><p class="muted" style="margin:0;font-size:11px" id="semantic-cache" hidden></p></div>
-        <div class="rowbody"><p class="muted" style="margin:0" id="semantic-progres" hidden></p></div>
-        <div class="rowbody"><p class="muted" style="margin:0" id="semantic-avis" hidden></p></div>
+        <div class="rowbody sem-ligne"><span class="sbadge" id="semantic-state"></span></div>
+        <div class="rowbody sem-chiffre"><p class="muted" style="margin:0" id="semantic-count"></p></div>
+        <div class="rowbody sem-ligne" id="semantic-projet"></div>
+        <div class="rowbody sem-ligne" id="semantic-progres" hidden></div>
+        <div class="rowbody sem-ligne" id="semantic-avis" hidden></div>
+        <div class="rowbody sem-ligne" id="semantic-cache" hidden></div>
       </div>
     </div>
     <div class="gated-group" id="semantic-reglages-block">

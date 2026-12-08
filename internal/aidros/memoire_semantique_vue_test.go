@@ -432,6 +432,86 @@ func TestLaCarteSeMontreQuandLaRouteRepond(t *testing.T) {
 	}
 }
 
+// TestLeStatutDeLEncodeurEstUnePastilleAuDessusDuChiffre : la demande de Julien du
+// 8/12, sur capture — « il manque un espace dans "Encodeurprêt", d'ailleurs ça
+// devrait être juste "Encodeur" ; le statut de celui-ci devrait être dans la brique
+// au-dessus du nombre de pages ».
+//
+// Les deux défauts étaient mesurés, et l'un des deux n'était pas le texte : le
+// gabarit portait bien une espace entre les deux <span>, mais .subhead est en
+// display:flex, et flexbox JETTE les nœuds de texte faits d'espaces entre deux
+// éléments. « Encodeur » et « prêt » se touchaient à l'écran sans qu'aucun octet
+// du fichier soit collé — un filet sur le texte seul serait resté vert sur le bug.
+//
+// Le statut se lit donc dans une pastille .sbadge (le même objet que la pastille
+// de la section : point + mot, couleur déjà déclarée pour les deux thèmes), posée
+// dans sa ligne, AU-DESSUS de la ligne du chiffre. Les deux positions se relisent
+// dans l'ordre du gabarit.
+func TestLeStatutDeLEncodeurEstUnePastilleAuDessusDuChiffre(t *testing.T) {
+	gabarit := sourceGabaritDeLInterface(t)
+	vue := sourceJs(t, "11-memory.js")
+
+	entree := regexp.MustCompile(`(?s)<details data-sec="memory"[^>]*>(.*?)\n  </details>`).FindStringSubmatch(gabarit)
+	if entree == nil {
+		t.Fatal("la carte mémoire est introuvable au gabarit")
+	}
+	corps := entree[1]
+
+	// La ligne qui porte le statut, cherchée ligne par ligne : le gabarit écrit un
+	// élément par ligne. Un motif à lookahead aurait été plus court et est
+	// IMPOSSIBLE ici — regexp/RE2 ne connaît ni (?=…) ni (?!…). Payé à l'exécution
+	// de ce filet : MustCompile a paniqué sur « (?!</div>) », le test est mort en
+	// erreur, pas en échec.
+	ligneEtat := ""
+	for _, ligne := range strings.Split(corps, "\n") {
+		if strings.Contains(ligne, `id="semantic-state"`) {
+			ligneEtat = strings.TrimSpace(ligne)
+			break
+		}
+	}
+	if ligneEtat == "" {
+		t.Fatal("la ligne du statut de l'encodeur est introuvable : elle est sortie de la carte")
+	}
+	if !strings.Contains(ligneEtat, `class="sbadge"`) {
+		t.Errorf("le statut de l'encodeur n'est pas une pastille .sbadge : %s", ligneEtat)
+	}
+	if strings.Contains(corps, `class="pe-sub" id="semantic-state"`) {
+		t.Error("le statut de l'encodeur est rendu en .pe-sub : c'est un texte posé dans une étiquette, là où flexbox mange les espaces")
+	}
+
+	auDessus := strings.Index(corps, `id="semantic-state"`)
+	chiffre := strings.Index(corps, `id="semantic-count"`)
+	if auDessus < 0 || chiffre < 0 {
+		t.Fatal("le statut ou le nombre de pages a quitté la carte")
+	}
+	if auDessus > chiffre {
+		t.Errorf("le statut vient après le nombre de pages (positions %d et %d) : la demande le veut au-dessus", auDessus, chiffre)
+	}
+
+	libelle := regexp.MustCompile(`data-i18n="semantic\.state_label"[^>]*>([^<]*)<`).FindStringSubmatch(corps)
+	if libelle == nil {
+		t.Fatal("le libellé de l'encodeur est introuvable dans la carte")
+	}
+	if strings.TrimSpace(libelle[1]) != "Encodeur" {
+		t.Errorf("le libellé de l'encodeur au gabarit est %q, attendu « Encodeur » seul : l'état a sa propre ligne", libelle[1])
+	}
+	if !strings.Contains(vue, "setBadge('semantic-state'") {
+		t.Error("le JS ne remplit plus la pastille du statut par setBadge : la couleur de l'état serait perdue")
+	}
+	if strings.Contains(vue, "semEcrire('semantic-state'") {
+		t.Error("le JS écrit le statut en texte brut : c'est le rendu collé que la demande de Julien retirait")
+	}
+	// La mesure se rend en deux phrases, pas une : un Logf qui affirmerait « la
+	// ligne du haut porte l'état » en bas d'une rafale d'Errorf raconterait l'état
+	// que le test vient d'infirmer (la leçon est déjà écrite plus haut, à la ligne
+	// des clés sémantiques).
+	if auDessus < chiffre {
+		t.Logf("statut en pastille à la position %d, chiffre à %d : la ligne du haut porte l'état, l'étiquette porte le nom", auDessus, chiffre)
+	} else {
+		t.Logf("positions %d / %d : le statut n'est pas au-dessus du chiffre", auDessus, chiffre)
+	}
+}
+
 // TestLesDeuxThemesDeLaCarteSontDeclares : la couleur doit porter le NOM de la
 // section, sinon la règle --sec ne la trouve pas et la section sort grise. Le filet
 // général (cluster_vue_test.go) énumère les sections ; celui-ci nomme la mienne.

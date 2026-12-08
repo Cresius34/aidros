@@ -755,6 +755,8 @@ details>summary+.subhead{margin-top:4px}
 .slist>.rowbody>:first-child{margin-top:0}
 .slist>.rowbody>:last-child{margin-bottom:0}
 .slist>.pages-bar{min-height:34px;padding:4px 10px;margin-top:0}
+.slist>.sem-ligne{padding:6px 10px;font-size:11.5px;line-height:1.45;color:var(--dim)}
+.slist>.sem-chiffre>.muted{color:var(--text);font-size:13.5px;font-weight:600}
 /* Contrôle posé à droite d'une ligne (liste « mode » de la mémoire) : même place
    que l'interrupteur, largeur ajustée au contenu. */
 .switchrow>.sctl{margin-left:auto;order:2;width:auto;max-width:62%}
