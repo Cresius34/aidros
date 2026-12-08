@@ -2,9 +2,11 @@
 
 ## Vue d'ensemble
 
-**Huit commits au-dessus de `v2.0.0`**, 27 fichiers, **+2 035 / −149**, comptes
-relus sur `v2.0.0..HEAD` au moment de publier. Dont **14 fichiers de production**
-(+782 / −109) et 9 fichiers de test.
+**Onze commits au-dessus de `v2.0.0`**, 36 fichiers, **+2 423 / −346**, comptes
+relus sur `v2.0.0..HEAD` au moment de publier. Trois d'entre eux ne sont pas du
+code : les fiches de la 2.0.0, le millésime, l'archivage des notes. **Huit
+commits font la révision**, et le code seul tient **31 fichiers,
++1 999 / −139** : 21 de production (+785 / −112), 10 de test.
 
 Les deux titres de cette révision disent ce qu'elle répare :
 
@@ -111,8 +113,20 @@ avant son câblage. Elle ne change rien à l'instance en service.
   (`fe55d1a`) : « Paramètres généraux », « Paramètres de cet Aidros », « Aidros
   appariés ». Trois clés × sept langues, plus les textes de repli du gabarit.
   Un titre qui nomme un geste fait chercher le bouton de ce geste ailleurs.
-- **La page servie** pèse 1 628 876 octets ; l'interface parle 1 654 clés dans
-  sept langues.
+- **Les deux lignes que le sélecteur « Encodage par » gouverne se lisent côte à
+  côte** (`7f67423`) : « Cœurs CPU » est remonté auprès de « Périphérique GPU »,
+  au-dessus de « Dimensions ». Ce n'est pas une question de goût : les deux ne
+  montrent jamais la même chose, l'une en CPU, l'autre en GPU. Un réglage
+  permanent les séparait du sélecteur qui les commande — en CPU l'écran lisait
+  « Encodage par / Dimensions / Cœurs CPU », en GPU « Encodage par / Dimensions
+  / Périphérique GPU ». **L'ordre n'était gardé par personne** : redescendre la
+  ligne laisse verts les cinq filets d'à côté, un sixième juge désormais les
+  positions, pas seulement les identifiants.
+- **La page servie** pèse 1 629 155 octets, mesurés sur la réponse HTTP du
+  binaire 2.0.1 (le fichier embarqué en fait 1 628 967 : le serveur ajoute
+  188 octets à la réponse, les notes d'avant appelaient « page servie » la
+  taille du fichier) ; l'interface parle 1 654 clés dans sept langues,
+  aucune clé ajoutée par cette tranche.
 
 ## Filets
 
@@ -132,7 +146,7 @@ l'édition externe (sa garantie se joue désormais sur le **contenu**, puisque
 le mode n'est plus le même).
 
 `gofmt` muet. `go vet` muet sous Windows **et** sous Linux. Suite complète
-**144,947 s sous Windows** et **76,193 s sous Linux** dans l'image du CI
+**164,555 s sous Windows** et **76,179 s sous Linux** dans l'image du CI
 (`golang:1.25`), 0 échec, 0 panique. `staticcheck` appelé comme le CI
 (`@latest`) : une seule alerte, préexistante et nommée.
 
