@@ -388,7 +388,7 @@ func engineInstallVariant(ctx context.Context, tag string, v engineVariant, dl s
 	if err := os.RemoveAll(final); err != nil {
 		return nil, fmt.Errorf("le moteur en place ne peut pas être remplacé (encore en cours d'exécution ?) : %w", err)
 	}
-	if err := os.Rename(stage, final); err != nil {
+	if err := renommageLibere(stage, final); err != nil {
 		return nil, fmt.Errorf("mise en place du moteur : %w", err)
 	}
 	info.dir = final

@@ -244,7 +244,7 @@ func TestParallelConfigurationRebasesAfterMovingFolder(t *testing.T) {
 	if filepath.IsAbs(stored.Bin) || filepath.IsAbs(stored.Model) {
 		t.Fatal("encodeur non portable", stored)
 	}
-	if err := os.Rename(before, after); err != nil {
+	if err := renommageLibere(before, after); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("AJEAN_HOME", filepath.Join(after, "data"))
