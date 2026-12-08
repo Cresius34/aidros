@@ -2,7 +2,7 @@
 
 ## Vue d'ensemble
 
-**Vingt-six commits au-dessus de `v1.4.2`**, 65 fichiers, **+9 437 / −199**, comptes
+**Trente et un commits au-dessus de `v1.4.2`**, 71 fichiers, **+9 854 / −313**, comptes
 relus sur `v1.4.2..HEAD` au moment de publier. C'est le premier cran **majeur** du
 dépôt : deux familles de fonctions y entrent, et le cap du milieu monte.
 
@@ -95,6 +95,14 @@ promettre une deuxième correction.
   annoncée est **celle que le moteur écoute**, pas celle que l'interface devine.
 - **L'exposition du moteur sur le réseau se règle enfin dans le build portable**
   (`3b73567`, 11 fichiers, +91 / −16).
+- **Les trois titres de la carte disent ce qu'ils règlent** (`fe55d1a`, 4 fichiers,
+  +49 / −49, **les sept langues**). Les trois sections étaient nommées d'après un
+  geste — *connaître*, *prêter*, *parler* — alors qu'elles règlent des choses :
+  l'adresse, les modes, les voisins appairés. Un titre qui nomme un geste fait
+  chercher le bouton de ce geste ailleurs. « Ce que le voisin doit connaître » →
+  **Paramètres généraux**, « Ce que cette machine prête » → **Paramètres de cet
+  Aidros**, « Parler à un autre Aidros » → **Aidros appairés**. Trois clés × sept
+  langues = 21 valeurs, plus les trois textes de repli du gabarit.
 - **Les explications du pont et du cluster passent sous un point d'interrogation**
   (`091b074`, 5 fichiers, +179 / −16) : la section garde sa couleur, et **un filet le
   dit** (`60e40a3`) — le CSS du menu latéral est **une table à trois endroits**
@@ -140,6 +148,31 @@ promettre une deuxième correction.
   groupe, « État du registre » rendait à 24 et « Activer le registre » à 40 : leurs
   entrées « champ + bouton » sont remboursées aussi, et le filet de séparation reçoit
   la teinte adoucie des autres cartes.
+- **`bbolt` refusé là où il devait l'être, sur les deux systèmes** (`24ceaf4`, 1 fichier,
+  +7 / −1). Le CI de la `2.0.0` rougit sous **Linux et macOS** sur
+  `TestBboltJamaisSurUnCheminReseau`, un filet de la mission 04 **vert sur ce poste
+  sous Windows**. La cause, mesurée sous les deux systèmes : le garde
+  `cheminReseau` nettoyait le chemin avec `filepath.Clean` **avant** de lire ses
+  deux premiers caractères. Sous Windows, `Clean` rend `\\serveur\partage`, un UNC,
+  refusé ; sous Linux, il réduit les doubles barres de tête à une seule, le chemin
+  ne commence plus par deux barres, le garde dit « local » et **accepte le magasin
+  sur un chemin réseau**. Le garde juge donc la **forme** du texte tel que l'humain
+  l'a écrit. Le test n'était pas fautif : il a mordu, c'est le garde qui mentait.
+- **Déplacer une pièce qu'un autre tient encore** (`5643a1d`, 5 fichiers,
+  +187 / −2). `TestParallelConfigurationRebasesAfterMovingFolder` rougissait sous
+  Windows — « rename … : **Accès refusé** » — et passait sous Linux et macOS. **Le CI
+  ne pouvait pas le voir : il ne tourne que sur les deux systèmes où un fichier
+  ouvert n'empêche pas de renommer un dossier.** La cause est lue dans le dépôt
+  lui-même : `engine_install.go` sonde le moteur fraîchement extrait (`engineProbe`,
+  90 s de délai sous Windows contre 30 s ailleurs) puis **renomme le dossier qui le
+  contient** ; sous Windows, `CreateProcess` garde une poignée sur l'image du `.exe`
+  tant qu'un handle du fichier vit, y compris après la mort du fils. La réparation
+  est au **geste** et non au test : la pièce est rendue pendant **1,8 s** (neuf
+  temps), et une erreur qui n'est pas « la pièce est tenue » — un droit, un disque
+  plein, un chemin trop long — se rend **tout de suite**, sans manger le motif dans
+  le dernier essai. **Un filet a trouvé un défaut de ce correctif à son premier
+  essai** : le message **français** d'une violation de partage n'était pas reconnu,
+  donc la retentée n'attendait pas sur la panne francophone de ce poste.
 - **La migration du slug se joue sous test, sur une copie** (`3c012f6`, 47 lignes).
   Elle avait tourné **sans que personne le décide** : `--version` exécute `Main()`,
   donc un exécutable neuf a migré les vrais dossiers au passage d'un test de
@@ -184,14 +217,32 @@ l'enfant propre d'un commit sans l'avoir mesuré.
   lui, l'appelle avec `@latest`** (`.github/workflows/ci.yml:24`) et il tourne. Ma
   première mesure était donc un faux : j'avais appelé à ma façon, pas à celle du
   dépôt.
-- **Le tableau de bord attend `0.2.8 / 0.1.59 / 0.1.54`** alors que HEAD épingle
-  `0.2.24 / 0.1.72 / 0.1.72` : **huit séances** que les deux `stop` viennent de là.
-  C'est le filet qui est en retard sur la release, pas le dépôt — à trancher par
-  Julien.
-- **La poussée et l'étiquette engagent Julien.** `aidros/main` est à `8d0a4c5`
-  depuis la 1.4.2, **troisième séance sans mouvement amont**. L'étiquette `v2.0.0`
-  se pose sur le commit **des fiches**, et le CI release ne se déclenche que sur une
-  étiquette `v*` : les neuf actifs de `v1.4.2` seront écrasés.
+- **Le tableau de bord ne récite plus ses chiffres** — clos le 8/12, huit séances
+  après. Il attendait `0.2.8 / 0.1.59 / 0.1.54`, **le 14/11**, alors que HEAD épingle
+  `0.2.24 / 0.1.72 / 0.1.72` : **deux des trois `stop` venaient de là**, et ils
+  nommaient une « incohérence » qui était l'arrêt du tableau lui-même. Les trois
+  versions attendues se lisent désormais dans le Go surveillé ; le secours reste et
+  **se nomme** dans le JSON rendu (`attendues_secourues`), un tableau qui rend
+  `null` ne dit pas faux, il ne dit rien. **Ce que le geste coûte, dit** : le check
+  « Versions Go incohérentes » compare le Go à ce qu'il vient de lire, il ne peut
+  plus rougir. Le contrôle **indépendant** se déplace sur `moe_windows_manifest.json`
+  — un autre fichier, écrit par un autre geste — dont `engine_version` et
+  `control_version` sont confrontés aux mêmes attentes, et un nouveau check rougit
+  en nommant **les deux fichiers** quand ils divergent. Contre-épreuve jouée : le
+  Go retiré du dépôt de travail, le tableau rend ses trois secours **nommés** et son
+  nouveau check rougit. **Reste `stop`, nommé** : le paquet moteur `0.1.72` n'a
+  jamais été bâti dans le dépôt de travail (le moteur est venu du poseur), il n'est
+  donc pas dans `build\artefacts`.
+- **La poussée et l'étiquette engagent Julien.** `aidros/main` est à `24ceaf4` — la
+  `2.0.0` est **publiée et étiquetée**, sa CI `ci.yml` relue verte. **Un désaccord
+  est nommé, pas caché** : l'étiquette `v2.0.0` porte `afdcab6`, le commit des
+  fiches, et **la release publiée contient donc le rouge du bbolt réseau** corrigé
+  par `24ceaf4`, qui est sur `main` **après** elle. Déplacer l'étiquette sur `main`
+  **relance le CI release** et écrase les neuf actifs de la `2.0.0` en ligne ; le
+  millésime du binaire est lu par Go depuis son commit, donc un binaire bâti sur
+  `main` n'aura **pas le même sha** que celui publié sous `v2.0.0` aujourd'hui.
+  `git commit --amend` sur une branche poussée engage un force-push : **décision à
+  Julien, pas à moi.**
 - **`v1.3.2` n'a jamais été étiquetée**, et `v1.4.1` non plus : elles ne vivent que
   dans les notes de leur voisine.
 - **Un sujet de commit est double-encodé** : `b7ce2fc` porte « RÃ©seau » dans ses

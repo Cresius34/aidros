@@ -353,11 +353,18 @@ Le pont parle son propre petit protocole (des en-têtes `X-Aidros-*`) et accepte
 les deux orthographes du nom d'en-tête, pour ne pas laisser un voisin plus ancien
 dehors.
 
-**La carte du Pont se met à la langue de l'interface.** Titre, badge d'état,
-intitulés des réglages, messages d'erreur : tout passe par une clé, en français et en
-anglais. Le nom du projet par défaut aussi — mais lui se traduit **sans bouger le nom
+**Le pont et le nœud du cluster ne font plus qu'une carte : « Réseau des Aidros »**
+(elle est née de la fusion, avec la `2.0.0`). Ses trois sections portent un titre qui
+dit **ce qu'elles règlent**, et non un geste : **Paramètres généraux** (le port,
+l'adresse et la clé API qu'un voisin doit connaître), **Paramètres de cet Aidros** (ce
+que cette machine prête, et dans quel mode) et **Aidros appairés** (les voisins à qui
+elle parle).
+
+**La carte « Réseau des Aidros » se met à la langue de l'interface.** Titre, badge d'état,
+intitulés des réglages, messages d'erreur : tout passe par une clé, en **sept langues**
+(fr, en, es, de, it, nl, pt). Le nom du projet par défaut aussi — mais lui se traduit **sans bouger le nom
 stocké**, qui est celui qui nomme le dossier mémoire : un projet rebaptisé « Mon
-atelier » garde « Mon atelier » dans les deux langues. Changer de langue **ne recharge
+atelier » garde « Mon atelier » dans les sept langues. Changer de langue **ne recharge
 pas** le fil de conversation : le libellé se recalcule depuis ce qui est déjà en
 mémoire, pour qu'un changement de langue ne coûte pas plus cher qu'une ouverture de
 tchat.
