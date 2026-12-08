@@ -126,6 +126,45 @@ func TestLesFiletsDuReseauGardentLaTeinteDoucie(t *testing.T) {
 	}
 }
 
+// TestLesDeuxLignesDePlacementRestentSousLeurSelecteur : la demande de Julien du
+// 8/12 au soir, « remonte Coeurs CPU au dessus de Dimensions ». Ce n'est pas une
+// question de gout : les deux lignes masquees ne montrent JAMAIS la meme chose.
+// En CPU, « Coeurs CPU » est visible et « Peripherique GPU » cache ; en GPU,
+// l'inverse. L'ordre d'avant laissait donc « Dimensions », un reglage permanent,
+// SEUL entre le selecteur et sa deuxieme ligne : en CPU l'oeil lisait
+// « Encodage par / Dimensions / Coeurs CPU », en GPU « Encodage par / Dimensions
+// / Peripherique GPU ». La moitie du couple que le filet du 7/12 vient de soumettre
+// a la MEME fonction restait separee de sa soeur par un reglage sans rapport. Le
+// garde-fou juge l'ORDRE, que rien ne gardait : deplacer une ligne du gabarit ne
+// casse ni identifiant, ni i18n, ni CSS — les cinq filets d'aupres restaient verts.
+func TestLesDeuxLignesDePlacementRestentSousLeurSelecteur(t *testing.T) {
+	carte := carteMemoireAuGabarit(t, sourceGabaritDeLInterface(t))
+
+	selecteur := strings.Index(carte, `id="semantic-device"`)
+	coeurs := strings.Index(carte, `id="semantic-coeurs-ligne"`)
+	gpu := strings.Index(carte, `id="semantic-gpu-ligne"`)
+	dimensions := strings.Index(carte, `id="semantic-dimensions"`)
+	for nom, position := range map[string]int{
+		"le selecteur semantic-device": selecteur,
+		"la ligne des coeurs":          coeurs,
+		"la ligne GPU":                 gpu,
+		"la ligne Dimensions":          dimensions,
+	} {
+		if position < 0 {
+			t.Fatalf("%s est introuvable au gabarit : le garde-fou ne peut plus juger l'ordre", nom)
+		}
+	}
+	if coeurs > dimensions {
+		t.Error("« Coeurs CPU » est descendu sous « Dimensions » : en mode CPU, un reglage permanent se glisserait entre le selecteur de placement et sa ligne, et les deux moities du couple ne se liraient plus cote a cote")
+	}
+	if gpu > dimensions {
+		t.Error("« Peripherique GPU » est descendu sous « Dimensions » : en mode GPU, le selecteur et sa ligne seraient separes par un reglage sans rapport")
+	}
+	if selecteur > coeurs || selecteur > gpu {
+		t.Error("une ligne de placement a monte au-dessus du selecteur semantic-device : elle deciderait de sa propre visibilite avant la question qui la commande")
+	}
+}
+
 // TestLesEntreesDuReseauSontRemboursees : dans le MEME groupe cluster, la mesure en
 // pixels donnait « Etat du registre » a 24 et « Activer le registre » a 40. Le
 // modele a suivre est .slist>.switchrow, pas .api-ent (qui, lui, est a 12).
