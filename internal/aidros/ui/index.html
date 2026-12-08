@@ -2448,7 +2448,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
   </details>
   <details data-sec="bridge" id="bridge-details" hidden><summary><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span><span class="stitle" data-i18n="reseau.title">Réseau des Aidros</span></summary>
     <div class="gated-group" id="reseau-commun-block">
-      <div class="subhead sous-tete-mode"><span data-i18n="reseau.commun_head">Ce que le voisin doit connaître</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="reseau.commun_help" data-i18n-html>Port, adresse et clé API : les trois pièces qu'un autre Aidros doit connaître pour joindre cette machine. Elles servent aux <b>deux modes</b>, prêter ici comme parler là-bas.</span></span></div>
+      <div class="subhead sous-tete-mode"><span data-i18n="reseau.commun_head">Paramètres généraux</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="reseau.commun_help" data-i18n-html>Port, adresse et clé API : les trois pièces qu'un autre Aidros doit connaître pour joindre cette machine. Elles servent aux <b>deux modes</b>, prêter ici comme parler là-bas.</span></span></div>
       <div class="slist api-conn">
       <div class="api-ent">
         <div class="api-line"><span class="api-lbl"><span data-i18n="bridge.port_label">Port d’écoute</span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.port_help">doit différer du port de l’interface et de celui du moteur</span></span></span>
@@ -2468,7 +2468,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
       </div>
     </div>
     <div class="gated-group" id="pret-block">
-      <div class="subhead sous-tete-mode"><span data-i18n="bridge.lend_head">Ce que cette machine prête</span><span id="bridge-badge" class="sbadge"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.modes_help">Deux modes de fonctionnement pour les communications Aidros sont disponibles ci-dessous.</span></span></div>
+      <div class="subhead sous-tete-mode"><span data-i18n="bridge.lend_head">Paramètres de cet Aidros</span><span id="bridge-badge" class="sbadge"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.modes_help">Deux modes de fonctionnement pour les communications Aidros sont disponibles ci-dessous.</span></span></div>
       <div class="slist">
       <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-on" onchange="bridgeToggle(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.lend_title">Prêter ce modèle à un autre Aidros</span></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.lend_help">n’ouvre que l’API du modèle (/v1) sur le réseau local, verrouillée par la clé API de cette machine. Ni la mémoire, ni le chat.</span></span></label>
       <label class="switchrow"><span class="switch"><input type="checkbox" id="bridge-agent" onchange="bridgeSetAgent(this.checked)"><span class="slider"></span></span> <span class="sw-txt"><span data-i18n="bridge.agent_title">Laisser l’agent du voisin travailler ici</span></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.agent_help">un message du canal déclenche un tour d’agent sur CETTE machine : outils, shell, disque. Nécessite aussi le mode Agent de cette machine, sinon rien ne se déclenche.</span></span></label>
@@ -2477,7 +2477,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
       </div>
     </div>
     <div class="gated-group" id="peers-block" hidden>
-      <div class="subhead sous-tete-mode"><span data-i18n="bridge.peers_head">Parler à un autre Aidros</span><span id="peers-badge" class="sbadge"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.peers_help" data-i18n-html>Un voisin garde son propre modèle et sa propre mémoire : l’outil <code>peer</code> lui envoie des messages et garde le souvenir de l’échange. Rien ne s’exécute de l’autre côté, et rien ici à sa demande.</span></span></div>
+      <div class="subhead sous-tete-mode"><span data-i18n="bridge.peers_head">Aidros appairés</span><span id="peers-badge" class="sbadge"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="bridge.peers_help" data-i18n-html>Un voisin garde son propre modèle et sa propre mémoire : l’outil <code>peer</code> lui envoie des messages et garde le souvenir de l’échange. Rien ne s’exécute de l’autre côté, et rien ici à sa demande.</span></span></div>
       <div class="slist">
       <div id="peers-list"></div>
       <div class="api-line"><input id="peer-name" class="api-val" data-i18n="bridge.peer_name_ph" data-i18n-attr="placeholder" placeholder="nom (ex. poste-salon)" style="max-width:150px">
@@ -5333,7 +5333,7 @@ fr: {
   "reseau.title": "Réseau des Aidros",
   "reseau.address_label": "Adresse locale de cet Aidros",
   "reseau.address_help": "À coller dans un autre Aidros avec la clé API ci-dessous",
-"reseau.commun_head": "Ce que le voisin doit connaître",
+"reseau.commun_head": "Paramètres généraux",
 "reseau.commun_help": "Port, adresse et clé API : les trois pièces qu'un autre Aidros doit connaître pour joindre cette machine. Elles servent aux <b>deux modes</b>, prêter ici comme parler là-bas.",
   "bridge.key_help": "Le pont n'admet <b>que la clé API de cette machine</b>. Elle ne quitte jamais ce poste — c'est le voisin qui doit la coller chez lui.",
   "bridge.copy": "copier",
@@ -5349,9 +5349,9 @@ fr: {
   "bridge.model_none": "Aucun modèle prêté",
   "bridge.note_idle": "Un pont ouvert sans moteur actif n’a rien à prêter : activer un preset MoE (page Modèles).",
   "bridge.note_no_preset": "Un pont ouvert sans preset actif n’a rien à prêter : activer un preset (page Modèles), MoE local, API externe ou cloud.",
-"bridge.lend_head": "Ce que cette machine prête",
+"bridge.lend_head": "Paramètres de cet Aidros",
   "bridge.modes_help": "Deux modes de fonctionnement pour les communications Aidros sont disponibles ci-dessous.",
-  "bridge.peers_head": "Parler à un autre Aidros",
+  "bridge.peers_head": "Aidros appairés",
 "bridge.peers_badge": "voisins : {0}",
   "bridge.peers_help": "Un voisin garde son propre modèle et sa propre mémoire : l’outil <code>peer</code> lui envoie des messages et garde le souvenir de l’échange. Rien ne s’exécute de l’autre côté, et rien ici à sa demande.",
   "bridge.peer_name_ph": "nom (ex. poste-salon)",
@@ -6990,7 +6990,7 @@ en: {
   "reseau.title": "Aidros network",
   "reseau.address_label": "Local address of this Aidros",
   "reseau.address_help": "Paste it into another Aidros, with the API key below",
-"reseau.commun_head": "What the neighbour must know",
+"reseau.commun_head": "General settings",
 "reseau.commun_help": "Port, address and API key: the three pieces another Aidros must know to reach this machine. They serve <b>both modes</b>, lending here and talking over there.",
   "bridge.key_help": "The bridge admits <b>only this machine's API key</b>. It never leaves this machine — it is the neighbour who must paste it on their side.",
   "bridge.copy": "copy",
@@ -7006,9 +7006,9 @@ en: {
   "bridge.model_none": "No model lent",
   "bridge.note_idle": "An open bridge with no active engine has nothing to lend: activate a MoE preset (Models page).",
   "bridge.note_no_preset": "An open bridge with no active preset has nothing to lend: activate a preset (Models page), local MoE, external API or cloud.",
-"bridge.lend_head": "What this machine lends",
+"bridge.lend_head": "Settings of this Aidros",
   "bridge.modes_help": "Two modes of operation for Aidros communications are available below.",
-  "bridge.peers_head": "Talk to another Aidros",
+  "bridge.peers_head": "Paired Aidros",
 "bridge.peers_badge": "neighbours: {0}",
   "bridge.peers_help": "A neighbour keeps its own model and its own memory: the <code>peer</code> tool sends it messages and keeps the memory of the exchange. Nothing runs over there, and nothing here at its request.",
   "bridge.peer_name_ph": "name (e.g. living-room-pc)",
@@ -8647,7 +8647,7 @@ es: {
   "reseau.title": "Red de Aidros",
   "reseau.address_label": "Dirección local de este Aidros",
   "reseau.address_help": "Pégala en otro Aidros con la clave API de abajo",
-"reseau.commun_head": "Lo que el vecino debe conocer",
+"reseau.commun_head": "Parámetros generales",
 "reseau.commun_help": "Puerto, dirección y clave API: las tres piezas que otro Aidros debe conocer para llegar a esta máquina. Sirven a <b>los dos modos</b>, prestar aquí y hablar allí.",
   "bridge.key_help": "El puente solo admite <b>la clave API de esta máquina</b>. Nunca sale de este equipo — es el vecino quien debe pegarla en el suyo.",
   "bridge.copy": "copiar",
@@ -8663,9 +8663,9 @@ es: {
   "bridge.model_none": "Ningún modelo prestado",
   "bridge.note_idle": "Un puente abierto sin motor activo no tiene nada que prestar: active un preset MoE (página Modelos).",
   "bridge.note_no_preset": "Un puente abierto sin preset activo no tiene nada que prestar: activa un preset (página Modelos), MoE local, API externa o nube.",
-"bridge.lend_head": "Lo que esta máquina presta",
+"bridge.lend_head": "Parámetros de este Aidros",
   "bridge.modes_help": "Hay dos modos de funcionamiento para las comunicaciones de Aidros disponibles más abajo.",
-  "bridge.peers_head": "Hablar con otro Aidros",
+  "bridge.peers_head": "Aidros emparejados",
 "bridge.peers_badge": "vecinos: {0}",
   "bridge.peers_help": "Un vecino mantiene su propio modelo y su propia memoria: la herramienta <code>peer</code> le envía mensajes y conserva el recuerdo del intercambio. Nada se ejecuta en el otro lado, ni nada aquí a su solicitud.",
   "bridge.peer_name_ph": "nombre (ej. puesto-salon)",
@@ -10304,7 +10304,7 @@ de: {
   "reseau.title": "Aidros-Netzwerk",
   "reseau.address_label": "Lokale Adresse dieses Aidros",
   "reseau.address_help": "In einem anderen Aidros einfügen, zusammen mit dem API-Schlüssel unten",
-"reseau.commun_head": "Was das Gegenüber kennen muss",
+"reseau.commun_head": "Allgemeine Einstellungen",
 "reseau.commun_help": "Port, Adresse und API-Schlüssel: die drei Stücke, die ein anderes Aidros kennen muss, um diesen Rechner zu erreichen. Sie dienen <b>beiden Modi</b> — hier leihen wie dort sprechen.",
   "bridge.key_help": "Die Brücke lässt <b>nur den API-Schlüssel dieses Rechners</b> zu. Er verlässt diesen Rechner nie — das Gegenüber muss ihn bei sich einfügen.",
   "bridge.copy": "kopieren",
@@ -10320,9 +10320,9 @@ de: {
   "bridge.model_none": "Kein Modell ausgeliehen",
   "bridge.note_idle": "Eine offene Brücke ohne aktiven Motor hat nichts zu verleihen: Aktivieren Sie ein MoE-Preset (Seite Modelle).",
   "bridge.note_no_preset": "Ein offener Bridge ohne aktives Preset hat nichts zu verleihen: Aktiviere ein Preset (Seite Modelle), lokales MoE, externe API oder Cloud.",
-"bridge.lend_head": "Was dieser Rechner verleiht",
+"bridge.lend_head": "Einstellungen dieses Aidros",
   "bridge.modes_help": "Für die Aidros-Kommunikation stehen unten zwei Funktionsmodi zur Verfügung.",
-  "bridge.peers_head": "Mit einem anderen Aidros sprechen",
+  "bridge.peers_head": "Gekoppelte Aidros",
 "bridge.peers_badge": "Nachbarn: {0}",
   "bridge.peers_help": "Ein Nachbar behält sein eigenes Modell und sein eigenes Gedächtnis: Das Tool <code>peer</code> sendet ihm Nachrichten und bewahrt die Erinnerung an den Austausch. Auf der anderen Seite wird nichts ausgeführt, und hier nichts auf seine Anfrage.",
   "bridge.peer_name_ph": "Name (z. B. Wohnbereich-Station)",
@@ -11961,7 +11961,7 @@ it: {
   "reseau.title": "Rete di Aidros",
   "reseau.address_label": "Indirizzo locale di questo Aidros",
   "reseau.address_help": "Incollalo in un altro Aidros con la chiave API qui sotto",
-"reseau.commun_head": "Ciò che il vicino deve conoscere",
+"reseau.commun_head": "Impostazioni generali",
 "reseau.commun_help": "Porta, indirizzo e chiave API: i tre elementi che un altro Aidros deve conoscere per raggiungere questa macchina. Servono a <b>entrambe le modalità</b>, prestare qui e parlare laggiù.",
   "bridge.key_help": "Il ponte ammette <b>solo la chiave API di questa macchina</b>. Non lascia mai questo computer — è il vicino a doverla incollare da sé.",
   "bridge.copy": "copia",
@@ -11977,9 +11977,9 @@ it: {
   "bridge.model_none": "Nessun modello in prestito",
   "bridge.note_idle": "Un ponte aperto senza motore attivo non ha nulla da prestare: attiva un preset MoE (pagina Modelli).",
   "bridge.note_no_preset": "Un bridge aperto senza preset attivo non ha nulla da prestare: attiva un preset (pagina Modelli), MoE locale, API esterna o cloud.",
-"bridge.lend_head": "Ciò che questa macchina presta",
+"bridge.lend_head": "Impostazioni di questo Aidros",
   "bridge.modes_help": "Sono disponibili due modalità di funzionamento per le comunicazioni Aidros, qui sotto.",
-  "bridge.peers_head": "Parlare con un altro Aidros",
+  "bridge.peers_head": "Aidros abbinati",
 "bridge.peers_badge": "vicini: {0}",
   "bridge.peers_help": "Un vicino mantiene il proprio modello e la propria memoria: lo strumento <code>peer</code> gli invia messaggi e conserva il ricordo dello scambio. Nulla viene eseguito dall'altra parte, né nulla qui su sua richiesta.",
   "bridge.peer_name_ph": "nome (es. posto-soggiorno)",
@@ -13618,7 +13618,7 @@ nl: {
   "reseau.title": "Aidros-netwerk",
   "reseau.address_label": "Lokaal adres van deze Aidros",
   "reseau.address_help": "Plakken in een andere Aidros, met de API-sleutel hieronder",
-"reseau.commun_head": "Wat de buur moet kennen",
+"reseau.commun_head": "Algemene instellingen",
 "reseau.commun_help": "Poort, adres en API-sleutel: de drie stukken die een andere Aidros moet kennen om deze machine te bereiken. Ze dienen voor <b>beide modi</b>, hier lenen en daar spreken.",
   "bridge.key_help": "De brug laat <b>alleen de API-sleutel van deze machine</b> toe. Hij verlaat deze pc nooit — de buur moet hem bij zichzelf plakken.",
   "bridge.copy": "kopiëren",
@@ -13634,9 +13634,9 @@ nl: {
   "bridge.model_none": "Geen model geleend",
   "bridge.note_idle": "Een open brug zonder actieve engine heeft niets te lenen: activeer een MoE-preset (pagina Modellen).",
   "bridge.note_no_preset": "Een open bridge zonder actief preset heeft niets te lenen: activeer een preset (pagina Modellen), lokale MoE, externe API of cloud.",
-"bridge.lend_head": "Wat deze machine leent",
+"bridge.lend_head": "Instellingen van deze Aidros",
   "bridge.modes_help": "Hieronder zijn twee werkingsmodi voor Aidros-communicatie beschikbaar.",
-  "bridge.peers_head": "Spreken met een andere Aidros",
+  "bridge.peers_head": "Gekoppelde Aidros",
 "bridge.peers_badge": "buren: {0}",
   "bridge.peers_help": "Een buur behoudt zijn eigen model en zijn eigen geheugen: het hulpmiddel <code>peer</code> stuurt hem berichten en bewaart de herinnering aan de uitwisseling. Er wordt niets uitgevoerd aan de andere kant, en hier niets op zijn verzoek.",
   "bridge.peer_name_ph": "naam (bijv. woonkamer-station)",
@@ -15275,7 +15275,7 @@ pt: {
   "reseau.title": "Rede de Aidros",
   "reseau.address_label": "Endereço local deste Aidros",
   "reseau.address_help": "Cole-o no outro Aidros com a chave API abaixo",
-"reseau.commun_head": "O que o vizinho deve conhecer",
+"reseau.commun_head": "Parâmetros gerais",
 "reseau.commun_help": "Porta, endereço e chave API: as três peças que outro Aidros precisa conhecer para alcançar esta máquina. Servem aos <b>dois modos</b>, emprestar aqui e falar lá.",
   "bridge.key_help": "A ponte aceita <b>apenas a chave API desta máquina</b>. Ela nunca sai deste computador — é o vizinho que precisa colá-la no seu.",
   "bridge.copy": "copiar",
@@ -15291,9 +15291,9 @@ pt: {
   "bridge.model_none": "Nenhum modelo emprestado",
   "bridge.note_idle": "Uma ponte aberta sem motor ativo não tem nada a emprestar: ative um preset MoE (página Modelos).",
   "bridge.note_no_preset": "Uma ponte aberta sem preset ativo não tem nada a emprestar: ative um preset (página Modelos), MoE local, API externa ou nuvem.",
-"bridge.lend_head": "O que esta máquina empresta",
+"bridge.lend_head": "Parâmetros deste Aidros",
   "bridge.modes_help": "Dois modos de funcionamento para as comunicações Aidros estão disponíveis abaixo.",
-  "bridge.peers_head": "Falar com outro Aidros",
+  "bridge.peers_head": "Aidros emparelhados",
 "bridge.peers_badge": "vizinhos: {0}",
   "bridge.peers_help": "Um vizinho mantém seu próprio modelo e sua própria memória: a ferramenta <code>peer</code> envia-lhe mensagens e guarda a lembrança da troca. Nada é executado do outro lado, nem nada aqui a seu pedido.",
   "bridge.peer_name_ph": "nome (ex. sala-estação)",

@@ -34,7 +34,7 @@ func TestBullesAidePontEtNoeud(t *testing.T) {
 		titre string
 	}{
 		{"bridge.modes_help", `id="bridge-details"`, "Modes réseaux Aidros"},
-		{"bridge.peers_help", `id="bridge-details"`, "Parler à un autre Aidros"},
+		{"bridge.peers_help", `id="bridge-details"`, "Aidros appairés"},
 		{"cluster.help", `id="bridge-details"`, "Nœuds du cluster"},
 		// Le 7/12 au matin, la même demande reprise sur les cinq explications qui
 		// restaient en ligne grise dans ces deux cartes. Leurs clés ont été relues
