@@ -108,9 +108,11 @@ func cheminCacheMemoire(root string) string {
 // hors du verrou aurait exigé de figer une copie de l'index (2,8 Mo de vecteurs)
 // pour la confier à une goroutine. Un seul défaut à la fois.
 //
-// anneau nomme ce qui est posé : « index complet », ou « anneau après N
-// fragments ». Un anneau incomplet est ÉCRIT comme tel, jamais comme un index
-// terminé — sa sécurité vient des clés, pas de ce mot (voir anneauComplet).
+// anneau nomme ce qui est posé : « index complet », « anneau après N fragments »,
+// ou la couverture d'un index publié avec une page bougée (« N pages sur M
+// classées par le sens… », avisCouverture). Un anneau incomplet est ÉCRIT comme
+// tel, jamais comme un index terminé — sa sécurité vient des clés, pas de ce mot
+// (voir anneauComplet).
 func ecrireCacheMemoire(root string, idx *embeddingIndex, anneau string) error {
 	if idx == nil || memLocked() {
 		return nil // rien à écrire, ou mémoire verrouillée : la DEK est partie
@@ -153,9 +155,11 @@ func ecrireCacheMemoire(root string, idx *embeddingIndex, anneau string) error {
 // ⚠ Le drapeau Complet est RECONSTITUÉ ICI depuis le motif posé par l'écrivain :
 // seul anneauComplet lève le doute. Un anneau arrêté en chemin a des empreintes
 // de pages COMPLÈTES — donc indexFresh, qui ne compare que des empreintes, le
-// déclarerait frais avec des vecteurs manquants, et la recherche rendrait moins
-// de résultats sans le dire. Le motif écrit est la seule vérité de la
-// complétude : il voyage avec le fichier, il ne peut pas être déduit après coup.
+// déclarerait frais avec des vecteurs manquants. Depuis le 8/12 la recherche a
+// son propre juge (indexUtilisable) qui accepte un partiel, mais le lui dit :
+// la note nomme les pages classées et les autres. Le motif écrit reste la seule
+// vérité de la complétude : il voyage avec le fichier, il ne peut pas être
+// déduit après coup.
 func lireCacheMemoire(root, fingerprint string) *embeddingIndex {
 	if memLocked() {
 		return nil

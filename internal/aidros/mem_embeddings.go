@@ -29,9 +29,8 @@ type embeddingIndex struct {
 	// en chemin ? Indispensable depuis que le disque s'écrit en cours de route :
 	// les empreintes d'un anneau partiel sont complètes (elles viennent des pages,
 	// pas des vecteurs), donc indexFresh, qui ne compare que des empreintes, le
-	// déclarerait FRAIS alors qu'il lui manque des vecteurs. La recherche rendrait
-	// alors moins de résultats sans le dire — le mensonge que cette page entière
-	// s'efforce d'empêcher.
+	// déclarerait FRAIS alors qu'il lui manque des vecteurs. La publication
+	// poserait alors « index complet » sur le disque, et la carte l'afficherait.
 	Complet bool
 }
 type embeddingJob struct {
@@ -209,6 +208,45 @@ func indexFresh(idx *embeddingIndex, docs []memoryDocument, fp string) bool {
 		}
 	}
 	return true
+}
+
+const avisCouverture = "%d pages sur %d classées par le sens ; les autres par les mots"
+
+func fragmentsClassables(idx *embeddingIndex, docs []memoryDocument, chunks []memoryChunk) []memoryChunk {
+	if idx == nil {
+		return nil
+	}
+	aJour := make(map[string]bool, len(docs))
+	for _, d := range docs {
+		aJour[d.File] = idx.Hashes[d.File] == d.Hash
+	}
+	classes := make([]memoryChunk, 0, len(chunks))
+	for _, c := range chunks {
+		if !aJour[c.File] || len(idx.Vectors[c.Key]) == 0 {
+			continue
+		}
+		classes = append(classes, c)
+	}
+	return classes
+}
+
+func couvertureIndex(idx *embeddingIndex, docs []memoryDocument, chunks []memoryChunk) (couvertes, totales int) {
+	if idx == nil {
+		return 0, 0
+	}
+	vues := map[string]bool{}
+	for _, c := range fragmentsClassables(idx, docs, chunks) {
+		vues[c.File] = true
+	}
+	return len(vues), len(docs)
+}
+
+func indexUtilisable(idx *embeddingIndex, docs []memoryDocument, chunks []memoryChunk, fp string) bool {
+	if idx == nil || idx.Fingerprint != fp || len(idx.Hashes) == 0 || len(idx.Vectors) == 0 {
+		return false
+	}
+	couvertes, _ := couvertureIndex(idx, docs, chunks)
+	return couvertes > 0
 }
 
 // A single worker bounds CPU/RAM use. Capture root/config at launch; a project
@@ -396,16 +434,11 @@ func rebuildEmbeddingIndex(ctx context.Context, root string, cfg embeddingConfig
 		sauveAnneau(root, idx, anneauComplet) // les pages ont bougé, les vecteurs restent
 		return nil, err
 	}
-	if !indexFresh(idx, current, client.Fingerprint) {
-		// ⭐ LE DÉFAUT QUE CETTE LIGNE FERMET, mesuré le 24/11 : l'écriture du
-		// disque ne vivait qu'APRÈS ce juge. Sur un dossier qui bouge — et il
-		// bouge, le ménage de 05 h édite les pages — ce `return` rendait le cache
-		// disque inatteignable par construction, et /api/embeddings répondait
-		// « RAM ; aucun cache disque » en permanence, job fini compris. L'anneau
-		// est posé AVANT de sortir ; l'index incomplet n'est pas publié en RAM,
-		// mais il n'est plus jeté.
-		sauveAnneau(root, idx, anneauComplet)
-		return nil, errors.New("fichiers modifiés pendant l’indexation ; relancer")
+	frais := indexFresh(idx, current, client.Fingerprint)
+	note := anneauComplet
+	if !frais {
+		couvertes, totales := couvertureIndex(idx, current, chunkMemory(current))
+		note = fmt.Sprintf(avisCouverture, couvertes, totales)
 	}
 	embeddingCache.Lock()
 	defer embeddingCache.Unlock()
@@ -417,14 +450,11 @@ func rebuildEmbeddingIndex(ctx context.Context, root string, cfg embeddingConfig
 		embeddingCache.Indexes = make(map[string]*embeddingIndex)
 	}
 	embeddingCache.Indexes[root] = idx
-	// ⭐ L'index publié en RAM couvre DÉSORMAIS chaque fragment : c'est ici, et
-	// nulle part ailleurs, qu'un anneau devient « complet ». Sans ce drapeau,
-	// indexFresh refuserait un index tout juste terminé (voir le champ Complet).
-	idx.Complet = true
+	idx.Complet = frais
 	// Sous le même verrou : l'index publié en RAM et celui posé sur le disque
 	// sont alors le même. Écrire hors du verrou aurait exigé d'en figer une copie
 	// (2,8 Mo de vecteurs) pour la confier à une goroutine. ~30 ms par indexation.
-	if err := ecrireCacheMemoire(root, idx, anneauComplet); err != nil {
+	if err := ecrireCacheMemoire(root, idx, note); err != nil {
 		embeddingCache.Note = "index prêt ; cache disque non écrit : " + err.Error()
 	}
 	return idx, nil
@@ -503,7 +533,7 @@ func SearchMemory(ctx context.Context, query string, limit int) memorySearchResu
 		}
 	}
 	embeddingCache.Unlock()
-	if !indexFresh(idx, docs, client.Fingerprint) {
+	if !indexUtilisable(idx, docs, chunkMemory(docs), client.Fingerprint) {
 		queueEmbeddingIndex(root, cfg)
 		return fallback("index absent ou modifié ; actualisation en arrière-plan")
 	}
@@ -523,14 +553,23 @@ func SearchMemory(ctx context.Context, query string, limit int) memorySearchResu
 	embeddingCache.Lock()
 	valid := epoch == embeddingCache.Epoch
 	embeddingCache.Unlock()
-	if err != nil || !valid || !indexFresh(idx, current, client.Fingerprint) {
+	if err != nil || !valid {
 		return memorySearchResult{Hits: safeLexicalMemorySearch(root, query, limit), Mode: "lexical", Note: "source modifiée pendant la recherche ; relancer"}
 	}
-	hits := rankHybrid(lex, chunkMemory(current), idx, v[0], limit)
+	relus := chunkMemory(current)
+	couvertes, totales := couvertureIndex(idx, current, relus)
+	if couvertes == 0 {
+		return memorySearchResult{Hits: safeLexicalMemorySearch(root, query, limit), Mode: "lexical", Note: "source modifiée pendant la recherche ; relancer"}
+	}
+	hits := rankHybrid(lex, fragmentsClassables(idx, current, relus), idx, v[0], limit)
+	note := ""
+	if couvertes < totales {
+		note = fmt.Sprintf(avisCouverture, couvertes, totales)
+	}
 	embeddingCache.Lock()
-	embeddingCache.Note = ""
+	embeddingCache.Note = note
 	embeddingCache.Unlock()
-	return memorySearchResult{Hits: hits, Mode: "hybrid"}
+	return memorySearchResult{Hits: hits, Mode: "hybrid", Note: note}
 }
 
 // In particular, mixed clear/encrypted files during a migration must not let

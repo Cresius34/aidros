@@ -319,10 +319,31 @@ func TestEmbeddingGGUFIntegration(t *testing.T) {
 	}
 	t.Logf("GGUF réel : mode=%s premier=%s lignes=%d-%d", r.Mode, r.Hits[0].File, r.Hits[0].StartLine, r.Hits[0].EndLine)
 	// A synchronous external edit cannot reuse the stale semantic index.
+	//
+	// ⚠ RÉ-ANCRÉ le 8/12, et l'intention est intacte : ce qui est interdit, c'est
+	// le VIEUX TEXTE qui resurgirait classé par le sens. Ce qui change, c'est la
+	// forme du refus. Avant, la recherche fuyait toute la voie sémantique (mode
+	// lexical) dès qu'une page bougeait — donc 2 pages saines sur 3 restaient
+	// sans classement, et la marche de 7,6 min repartait. Maintenant la page
+	// éditée hors de nous est SEULE exclue de la voie sémantique : sa page se lit
+	// mot à mot sur le texte du jour, les deux autres se classent. La garantie se
+	// joue donc sur le contenu, plus large que le mode.
 	os.WriteFile(filepath.Join(root, "resistance.md"), []byte("# Révision externe\nUne information totalement différente."), 0o600)
 	r = SearchMemory(ctx, "bâtiment", 5)
-	if r.Mode != "lexical" || !strings.Contains(r.Note, "actualisation") {
-		t.Fatalf("édition externe : %+v", r)
+	for _, h := range r.Hits {
+		if h.File != "resistance.md" {
+			continue
+		}
+		// Le texte d'AVANT l'édition, avec ses mots à lui : s'ils ressortent, un
+		// vecteur périmé a parlé pour une page qu'il ne connaît plus.
+		for _, mot := range []string{"socle", "Chaos", "ancrage", "GeometryCollection"} {
+			if strings.Contains(h.Snippet, mot) {
+				t.Fatalf("édition externe : le texte d'avant ressort classé par le sens sur %q — %q", h.File, h.Snippet)
+			}
+		}
+	}
+	if !strings.Contains(r.Note, "sur") {
+		t.Errorf("édition externe : la recherche ne nomme pas sa couverture (%q) : la carte afficherait un index complet alors qu'une page est sortie du sens", r.Note)
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	for {

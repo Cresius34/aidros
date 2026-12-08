@@ -318,28 +318,37 @@ func TestCacheMemoireSurDisqueEstBranche(t *testing.T) {
 		}
 	})
 
-	// ⭐ LE GARDE DU 24/11 : l'anneau est posé AVANT que le juge de fraîcheur
-	// jette. Le défaut, mesuré : ecrireCacheMemoire ne vivait qu'APRÈS ce juge,
-	// donc sur un dossier qui bouge (et il bouge — le ménage de 05 h édite les
-	// pages) le `return` rendait le cache disque inatteignable PAR CONSTRUCTION.
-	// /api/embeddings répondait « RAM ; aucun cache disque » en permanence.
+	// ⭐ LE GARDE DU 24/11, ré-ancré le 8/12. Son intention n'a pas bougé : sur un
+	// dossier qui bouge — et il bouge, le ménage de 05 h édite les pages — le cache
+	// disque doit être écrit, sinon /api/embeddings répond « RAM ; aucun cache
+	// disque » en permanence et chaque lancement repaie l'indexation.
 	//
-	// Le garde est borné au TRONCON entre le juge et son message : chercher
-	// « sauveAnneau » dans tout le corps se satisferait d'une sauvegarde posée
-	// n'importe où ailleurs, y compris après — ce qui est exactement le défaut.
-	t.Run("l'anneau est posé AVANT que le juge de fraîcheur jette l'index", func(t *testing.T) {
+	// Ce qui a bougé, c'est la PRISE : le juge ne « jette » plus. Depuis le 8/12,
+	// un index à qui une page a bougé pendant la marche est PUBLIÉ et écrit quand
+	// même (voir mem_juge_couverture_test.go). Le `return` que ce garde bordait a
+	// disparu, donc chercher « le juge et son message » ne borde plus rien. La
+	// version d'aujourd'hui borde le même danger sous sa forme neuve : sur la voie
+	// NON FRAIS, une écriture du cache doit avoir lieu.
+	t.Run("l'anneau part se pose sur le disque, lui aussi", func(t *testing.T) {
 		corps := corpsDeFonction(t, "mem_embeddings.go", "rebuildEmbeddingIndex")
-		i := strings.Index(corps, "!indexFresh(idx, current,")
+		i := strings.Index(corps, "frais := indexFresh(idx, current,")
 		if i < 0 {
-			t.Fatal("le juge de fraîcheur n'est plus dans l'indexation : le garde n'a plus de prise")
+			t.Fatal("le juge de fraîcheur n'est plus consulté à la publication : le garde n'a plus de prise")
 		}
-		j := strings.Index(corps[i:], "fichiers modifiés pendant")
+		troncon := corps[i:]
+		j := strings.Index(troncon, "ecrireCacheMemoire(")
 		if j < 0 {
-			t.Fatal("le message du juge a changé : relire ce garde avant de conclure")
+			t.Fatal("aucune écriture du cache après le juge : le cache disque redevient inatteignable sur un dossier qui bouge")
 		}
-		troncon := corps[i : i+j]
-		if !strings.Contains(troncon, "sauveAnneau(") {
-			t.Error("aucune sauvegarde entre le juge et son abandon : le cache disque redevient inatteignable sur un dossier qui bouge")
+		// ⚠ L'écriture doit être ATTEIGNABLE depuis la voie non frais. Écrite
+		// derrière un `return` sur cette voie, elle redeviendrait le défaut exact
+		// du 24/11 — et seul un dossier qui bouge le révélerait, jamais un test de
+		// poste au repos.
+		if !strings.Contains(troncon[:j], "if !frais") {
+			t.Error("la voie non frais ne nomme pas son cas avant l'écriture : l'anneau part risquerait de repartir sans se poser")
+		}
+		if strings.Contains(troncon[:j], `errors.New("fichiers modifiés`) {
+			t.Error("l'index partiel est encore abandonné avant l'écriture : le tout-ou-rien du 24/11 est revenu par derrière")
 		}
 	})
 
