@@ -1,4 +1,5 @@
-let SEM_CFG=null,SEM_DONNEES=null,SEM_TIMER=null,SEM_EN_COURS=false,SEM_DEPART_DEMANDE=0;
+var SEM_EN_COURS=false,SEM_DEPART_DEMANDE=0;
+let SEM_CFG=null,SEM_DONNEES=null,SEM_TIMER=null;
 const SEM_VEILLE_CLE='aidros-sem-veille',SEM_VEILLE_DEFAUT='15';
 let SEM_DERNIER=0;
 
