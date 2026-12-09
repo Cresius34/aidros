@@ -20,8 +20,8 @@ Les trois titres de cette révision disent ce qu'elle répare :
   couverture**, et un **veilleur** relance l'indexation quand le poste est au
   calme. C'est la fonction qui a le plus bougé, et c'est celle qui se voit.
 - **La carte « Mémoire sémantique » a disparu de l'interface sans un mot à
-  l'écran, et sans un test rouge.** Ni erreur, ni bandeau, ni requête : les
-  quinze filets de la carte restaient verts pendant qu'elle était morte. La
+  l'écran, et sans un test rouge.** Ni erreur, ni bandeau, ni requête : ses huit
+  filets, joués en `-count=1`, restaient verts pendant qu'elle était morte. La
   cause n'était ni l'appel, ni la route, ni le masque : c'était l'**ordre des
   fichiers** dans le script assemblé, et une variable lue en **zone morte**.
   Le correctif tient par le mécanisme, et un filet nomme désormais les deux
@@ -30,10 +30,6 @@ Les trois titres de cette révision disent ce qu'elle répare :
   premier faisait rougir le CI sous Linux et macOS ; le second ne rougissait
   que sous Windows, là où le CI ne joue pas. Les deux sont corrigés **au
   geste, pas au test**.
-
-Le reste : une brique de la mission 06 (le magasin des jobs du cluster), une
-pastille de statut sur la carte Mémoire sémantique, trois titres d'interface
-qui disent ce qu'ils règlent.
 
 Le reste : une brique de la mission 06 (le magasin des jobs du cluster), une
 pastille de statut sur la carte Mémoire sémantique, trois titres d'interface
@@ -79,8 +75,9 @@ silence, et ce n'était pas l'encodeur qui la fermait.
 
 **Ce que l'on voyait** : la carte « Mémoire sémantique » n'était plus dans la
 barre latérale. Pas de message d'erreur, pas de bandeau, pas de requête dans le
-journal. Et **les quinze filets de la carte étaient verts** — l'appel, la route,
-le masque, la cadence, les deux lignes de placement, les clés : tout passait.
+journal. Et **ses huit filets, joués en `-count=1`, étaient verts** — l'appel,
+la route, le masque, la cadence, les deux lignes de placement, les clés : tout
+passait.
 
 **La cause, mesurée.** `tools/assemble-ui` concatène `ui/src/js/NN-*.js` dans
 l'ordre des numéros et en fait **un seul script**. `loadAll` est défini dans
@@ -119,8 +116,9 @@ les deux variables avec leurs lignes ; rétabli, le généré ressort au SHA-256
 identique (`6B7C50EB…`).
 
 **Ce que la leçon a de désagréable, écrit ici** : la carte est morte **une
-demi-journée** avec quinze filets verts, et son défaut est né d'une tranche que
-ces mêmes filets avaient validée. Un filet qui vérifie l'**existence** d'une
+demi-journée** avec ses huit filets joués tous verts, et son défaut est né d'une
+tranche que ces mêmes filets avaient validée. Un filet qui vérifie
+l'**existence** d'une
 garde ne garde pas sa **position** ni sa **portée** — la leçon du 8/12 sur
 l'ordre des lignes se rejouait, une couche plus bas.
 
@@ -198,13 +196,22 @@ avant son câblage. Elle ne change rien à l'instance en service.
 
 ## Filets
 
-**Dix filets neufs sur la mémoire sémantique** (quatre sur le juge de
-couverture, cinq sur le veilleur, un sur l'ordre des fichiers assemblés),
-**trente-deux contre-épreuves** rouges
-puis rétablies à l'octet sur l'ensemble de la révision, dont une qui rendait
-vert pour un motif sans rapport (une ancre en deux occurrences) et deux qui ne
-rougissaient pas parce que leur ancre était périmée après un renommage : le
-filet refuse de muer à l'aveugle, l'ancre se re-ankète, la morsure se rejoue.
+**Vingt-huit filets neufs sur la révision**, comptés par nom de fonction de test
+entre `v2.0.0` et `v2.0.1` (les fichiers ajoutés, plus les tests ajoutés dans un
+fichier déjà là) : **douze sur la mémoire sémantique** — quatre sur le juge de
+couverture, cinq sur le veilleur, un sur la zone morte, deux sur la carte (la
+pastille, la cadence) — **douze sur le magasin des jobs**, **trois sur le
+renommage Windows**, **un sur l'ordre des lignes de placement**. ⚠ Le compte
+d'avant disait « dix » : il datait d'avant la carte muette et n'avait pas été
+relu. **Chaque note additionnait la précédente au lieu de recompter** — le même
+défaut que les tailles, une séance plus tôt.
+
+Les **contre-épreuves se comptent par tranche, pas par révision** : dix pour la
+cadence de la carte, quatorze pour les deux briques sémantiques, une pour l'ordre
+des lignes, une pour la zone morte. Chacune rouge POUR SON MOTIF, rétablie à
+l'octet ; deux d'entre elles rendaient vert pour une ancre en deux occurrences
+ou une ancre périmée après un renommage — le filet refuse de muer à l'aveugle,
+l'ancre se re-ankète, la morsure se rejoue.
 
 **Un filet vert ne prouve pas que l'écran marche** : la carte est morte une
 demi-journée avec quinze de ses filets verts. Celui qui l'a trouvée ne vérifie
