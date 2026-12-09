@@ -255,30 +255,14 @@ func battementDuNoeud(nodeID string) (NodeHeartbeat, *ClusterErreur) {
 		Sante:         santeAgentVivant,
 		RamLibreMiB:   &libre,
 	}
-	for i, g := range vramGPUs() {
-		nom, _ := g["name"].(string)
-		totalG, totalVu := valeurEntiere(g, "total")
-		utilG, _ := valeurEntiere(g, "used")
-		ress := GPUResource{
-			SchemaVersion:   schemaVersion,
-			GpuID:           "gpu-" + strconv.Itoa(i),
-			NodeID:          nodeID,
-			Nom:             strings.TrimSpace(nom),
-			Assurance:       assuranceConstruitNonTeste,
-			VramTotaleMiB:   totalG,
-			VramUtiliseeMiB: utilG,
-		}
-		if util, ok := valeurEntiere(g, "util"); ok {
-			ress.ChargePct = &util
-		}
-		if temp, ok := valeurEntiere(g, "temp"); ok {
-			ress.TemperatureC = &temp
-		}
-		if totalVu && totalG >= utilG {
-			l := totalG - utilG
-			ress.VramLibreMiB = &l
-		}
-		hb.Gpu = append(hb.Gpu, ress)
+	annonce, erreurAnnonce := lisVramLibreDuMoteur()
+	var annonceVue *annonceVramDuMoteur
+	if erreurAnnonce == nil {
+		annonceVue = &annonce
+	}
+	for _, g := range vramGPUs() {
+		i := len(hb.Gpu)
+		hb.Gpu = append(hb.Gpu, ressourceGPUduBattement(i, nodeID, g, annonceVue))
 	}
 	return hb, nil
 }
