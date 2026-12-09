@@ -74,6 +74,9 @@ func battementLocalDuNoeud() (map[string]any, *ClusterErreur) {
 	if e != nil {
 		return nil, e
 	}
+	if riche, e := battementDuNoeud(n.NodeID); e == nil {
+		consigneBattementDuNoeud(riche)
+	}
 	return map[string]any{"node_id": battu.NodeID, "derniere_vue": battu.DerniereVue, "vie": vieDuNoeud(battu)}, nil
 }
 

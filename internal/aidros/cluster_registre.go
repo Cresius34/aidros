@@ -222,6 +222,22 @@ func carteRegistre() map[string]any {
 			ligne["silence_secondes"] = int64(duree.Seconds())
 			ligne["battements_manques"] = int64(duree / (time.Duration(dureeHeartbeatSecondes) * time.Second))
 		}
+		if hb, vu := battementConserve(n.NodeID); vu {
+			ligne["battement_date"] = hb.Date
+			ligne["gpu_compte"] = len(hb.Gpu)
+			if minMiB, _, mesure := vramLibreMinDuBattement(hb); mesure {
+				ligne["vram_libre_mib"] = minMiB
+			}
+			if hb.RamLibreMiB != nil {
+				ligne["ram_libre_mib"] = *hb.RamLibreMiB
+			}
+			if hb.LatenceMs != nil {
+				ligne["latence_ms"] = *hb.LatenceMs
+			}
+			if len(hb.MoteursActifs) > 0 {
+				ligne["moteurs_actifs"] = hb.MoteursActifs
+			}
+		}
 		if n.Avis != "" {
 			ligne["avis"] = n.Avis
 		}
@@ -388,7 +404,33 @@ func handleClusterRegistre(w http.ResponseWriter, r *http.Request) {
 			sendJSON(w, http.StatusNotFound, *e)
 			return
 		}
-		sendJSON(w, http.StatusOK, clusterSansSecrets(map[string]any{"node_id": battu.NodeID, "derniere_vue": battu.DerniereVue, "vie": vieDuNoeud(battu)}))
+		mesureGardee := false
+		var avisMesure string
+		if r.Body != nil {
+			if brut, _ := io.ReadAll(r.Body); strings.TrimSpace(string(brut)) != "" {
+				var hb NodeHeartbeat
+				if err := json.Unmarshal(brut, &hb); err != nil {
+					avisMesure = "le battement reçu n'est pas lisible : " + err.Error()
+				} else {
+					if strings.TrimSpace(hb.NodeID) == "" {
+						hb.NodeID = battu.NodeID
+					}
+					if e := consigneBattementDuNoeud(hb); e != nil {
+						avisMesure = e.Code + " : " + e.Message
+					} else {
+						mesureGardee = true
+					}
+				}
+			}
+		}
+		rendu := map[string]any{"node_id": battu.NodeID, "derniere_vue": battu.DerniereVue, "vie": vieDuNoeud(battu)}
+		if mesureGardee {
+			rendu["mesure_gardee"] = true
+		}
+		if avisMesure != "" {
+			rendu["avis_mesure"] = avisMesure
+		}
+		sendJSON(w, http.StatusOK, clusterSansSecrets(rendu))
 
 	default:
 		sendJSON(w, http.StatusMethodNotAllowed, ClusterErreur{Code: "methode_refusee", Message: "le registre se lit, s'écrit par une inscription, se tient par un battement", Recu: r.Method, Attendu: "GET | POST | PATCH", Champ: "(méthode)", Remediable: true})
