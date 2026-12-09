@@ -1,70 +1,74 @@
-package aidros
+package cluster
 
 import "strconv"
 
 const (
-	protocoleMajeur = 1
-	protocoleMineur = 0
+	ProtocoleMajeur = 1
+	ProtocoleMineur = 0
 
-	schemaVersion = 1
+	SchemaVersion = 1
 )
 
 const (
-	assuranceAssure            = "assuré"
-	assuranceConstruitNonTeste = "construit-non-testé"
-	assuranceNonTeste          = "non-testé"
-	assuranceInconnu           = "inconnu"
+	PlafondReservationMiB = 8192
 )
 
 const (
-	roleHub     = "hub"
-	roleAgent   = "agent"
-	roleLesDeux = "agent+hub"
+	AssuranceAssure            = "assuré"
+	AssuranceConstruitNonTeste = "construit-non-testé"
+	AssuranceNonTeste          = "non-testé"
+	AssuranceInconnu           = "inconnu"
 )
 
 const (
-	enregistrementInconnu    = "inconnu"
-	enregistrementEnAttente  = "en-attente"
-	enregistrementEnregistre = "enregistré"
-	enregistrementRevoque    = "révoqué"
+	RoleHub     = "hub"
+	RoleAgent   = "agent"
+	RoleLesDeux = "agent+hub"
 )
 
 const (
-	jobAccepte  = "accepté"
-	jobEnFile   = "en-file"
-	jobReserve  = "réservé"
-	jobEnCours  = "en-cours"
-	jobFinalise = "finalisation"
-	jobReussi   = "réussi"
-	jobEchoue   = "échoué"
-	jobAnnule   = "annulé"
-	jobPerdu    = "perdu"
+	EnregistrementInconnu    = "inconnu"
+	EnregistrementEnAttente  = "en-attente"
+	EnregistrementEnregistre = "enregistré"
+	EnregistrementRevoque    = "révoqué"
 )
 
 const (
-	porteeLocale   = "local"
-	porteePartagee = "partagé"
-
-	plafondArtefactPartage = 32 * 1024 * 1024
+	JobAccepte  = "accepté"
+	JobEnFile   = "en-file"
+	JobReserve  = "réservé"
+	JobEnCours  = "en-cours"
+	JobFinalise = "finalisation"
+	JobReussi   = "réussi"
+	JobEchoue   = "échoué"
+	JobAnnule   = "annulé"
+	JobPerdu    = "perdu"
 )
 
-var etatsAutorisesDuJob = []string{
-	jobAccepte, jobEnFile, jobReserve, jobEnCours, jobFinalise,
-	jobReussi, jobEchoue, jobAnnule, jobPerdu,
+const (
+	PorteeLocale   = "local"
+	PorteePartagee = "partagé"
+
+	PlafondArtefactPartage = 32 * 1024 * 1024
+)
+
+var EtatsAutorisesDuJob = []string{
+	JobAccepte, JobEnFile, JobReserve, JobEnCours, JobFinalise,
+	JobReussi, JobEchoue, JobAnnule, JobPerdu,
 }
 
-var transitionsInterdites = [][2]string{
-	{jobReussi, "*"},
-	{jobPerdu, jobEnCours},
-	{jobEchoue, jobEnCours},
-	{jobReserve, jobReussi},
-	{jobEnFile, jobEnCours},
-	{jobAccepte, jobReserve},
-	{jobAnnule, "*"},
+var TransitionsInterdites = [][2]string{
+	{JobReussi, "*"},
+	{JobPerdu, JobEnCours},
+	{JobEchoue, JobEnCours},
+	{JobReserve, JobReussi},
+	{JobEnFile, JobEnCours},
+	{JobAccepte, JobReserve},
+	{JobAnnule, "*"},
 }
 
-func clusterTransitionInterdite(de, vers string) bool {
-	for _, t := range transitionsInterdites {
+func TransitionInterdite(de, vers string) bool {
+	for _, t := range TransitionsInterdites {
 		if t[0] == de && (t[1] == vers || t[1] == "*") {
 			return true
 		}
@@ -254,7 +258,7 @@ type ClusterErreur struct {
 	Remediable bool   `json:"remediable"`
 }
 
-func clusterReservationValide(r ResourceReservation) *ClusterErreur {
+func ReservationValide(r ResourceReservation) *ClusterErreur {
 	if r.ReservationID == "" {
 		return &ClusterErreur{Code: "reservation_sans_identifiant", Message: "la réservation n'a pas d'identifiant", Champ: "reservation_id", Remediable: false}
 	}
@@ -264,22 +268,22 @@ func clusterReservationValide(r ResourceReservation) *ClusterErreur {
 	if r.ExpireLe <= r.AccordeeLe {
 		return &ClusterErreur{Code: "reservation_echeance_avant_accord", Message: "l'échéance précède l'accord", Recu: r.ExpireLe, Attendu: "> " + r.AccordeeLe, Champ: "expire_le", Remediable: false}
 	}
-	if r.VramReserveeMiB > moeMaxReserveMiB {
-		return &ClusterErreur{Code: "reserve_au_dessus_du_plafond", Message: "la réservation dépasse le plafond de réservation du moteur", Recu: itoa(r.VramReserveeMiB), Attendu: "<= " + itoa(moeMaxReserveMiB), Champ: "vram_reservee_mib", Remediable: true}
+	if r.VramReserveeMiB > PlafondReservationMiB {
+		return &ClusterErreur{Code: "reserve_au_dessus_du_plafond", Message: "la réservation dépasse le plafond de réservation du moteur", Recu: strconv.Itoa(r.VramReserveeMiB), Attendu: "<= " + strconv.Itoa(PlafondReservationMiB), Champ: "vram_reservee_mib", Remediable: true}
 	}
 	return nil
 }
 
-func clusterCapabiliteAssuree(c WorkerCapability) *ClusterErreur {
-	if c.Assurance == assuranceAssure && c.Avis == "" {
+func CapabiliteAssuree(c WorkerCapability) *ClusterErreur {
+	if c.Assurance == AssuranceAssure && c.Avis == "" {
 		return &ClusterErreur{Code: "assure_sans_preuve", Message: "le mot « assuré » exige une preuve : un test joué ou un document lu, avec sa date", Champ: "avis", Remediable: true}
 	}
 	return nil
 }
 
-func clusterArtefactTientDansLaPortee(a ClusterArtifact) *ClusterErreur {
-	if a.Portee == porteePartagee && a.TailleOctets > plafondArtefactPartage {
-		return &ClusterErreur{Code: "artefact_trop_gros_pour_le_canal", Message: "au-delà de la limite du canal, ce n'est plus un artefact : c'est un objet à télécharger à part", Recu: strconv.FormatInt(a.TailleOctets, 10), Attendu: "<= " + strconv.FormatInt(int64(plafondArtefactPartage), 10), Champ: "taille_octets", Remediable: true}
+func ArtefactTientDansLaPortee(a ClusterArtifact) *ClusterErreur {
+	if a.Portee == PorteePartagee && a.TailleOctets > PlafondArtefactPartage {
+		return &ClusterErreur{Code: "artefact_trop_gros_pour_le_canal", Message: "au-delà de la limite du canal, ce n'est plus un artefact : c'est un objet à télécharger à part", Recu: strconv.FormatInt(a.TailleOctets, 10), Attendu: "<= " + strconv.FormatInt(int64(PlafondArtefactPartage), 10), Champ: "taille_octets", Remediable: true}
 	}
 	return nil
 }
