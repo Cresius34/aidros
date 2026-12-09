@@ -198,6 +198,20 @@ dessous du dossier mémoire du projet) : redémarrer ne repaie plus les ~25 minu
 de réencodage, et une indexation arrêtée en chemin reprend là où elle s'était
 arrêtée au lieu de repartir du premier fragment.
 
+Un index **partiel** se sert quand même, et il **dit ce qu'il couvre** : « 194
+pages sur 195 classées par le sens ; les autres par les mots ». Personne ne lit
+plus « index complet » là où il manque une page. Le refus qui ne se négocie pas
+reste l'**empreinte du moteur** : deux moteurs ne rendent pas des vecteurs
+comparables, et aucune couverture ne rattrape un classement faux. Un partiel
+classe **moins** de pages, jamais mal. Un second veilleur relance l'indexation
+quand le poste est au calme — encodeur prêt, aucune marche en cours, dossier
+sans écriture depuis deux minutes — pour qu'une séance de travail qui écrit une
+page ne condamne plus la recherche au seul mot-clé. La carte « Mémoire
+sémantique » affiche le statut de l'encodeur en **pastille**, au-dessus du
+nombre de pages, et les deux lignes que le sélecteur « Encodage par » gouverne
+— « Périphérique GPU » et « Cœurs CPU », qui ne se montrent jamais ensemble —
+se lisent **côte à côte**, sous leur sélecteur.
+
 **Traceurs.** Les données datées qui s'accumulent : compteurs, mesures, un
 suivi qui court. L'IA les écrit, et vous les parcourez par niveau — une année,
 un mois, un point — au lieu de relire une longue note.

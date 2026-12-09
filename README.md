@@ -193,6 +193,19 @@ restarting no longer repays the ~25 minutes of re-encoding, and an indexing job
 stopped midway picks up where it stopped instead of starting over from the first
 fragment.
 
+A **partial** index is still served, and it **says what it covers**: "194 of 195
+pages ranked by meaning; the rest by words". Nobody reads "index complete" where
+a page is missing any more. The refusal that is not negotiable stays the
+**engine fingerprint**: two engines do not return comparable vectors, and no
+coverage figure makes up for a wrong ranking. A partial index ranks **fewer**
+pages, never badly. A second watchdog restarts indexing when the machine is
+quiet — encoder ready, no job running, folder unwritten for two minutes — so a
+work session that writes one page no longer condemns search to keywords alone.
+The "Semantic memory" card shows the encoder's status as a **badge**, above the
+page count, and the two lines governed by the "Encoding by" selector — "GPU
+device" and "CPU cores", which are never shown together — read **side by side**,
+under their selector.
+
 **Trackers.** Dated data that piles up: counters, readings, a running follow-up.
 The AI writes them, and you browse them by level — a year, a month, one point —
 instead of reading one long note.

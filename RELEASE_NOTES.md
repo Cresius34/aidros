@@ -1,14 +1,17 @@
-# Aidros `2.0.1` — la mémoire sémantique se relit, et deux rouges ont trouvé leur cause
+# Aidros `2.0.1` — la mémoire sémantique se relit, et sa carte muette a une cause lue
 
 ## Vue d'ensemble
 
-**Onze commits au-dessus de `v2.0.0`**, 36 fichiers, **+2 423 / −346**, comptes
-relus sur `v2.0.0..HEAD` au moment de publier. Trois d'entre eux ne sont pas du
-code : les fiches de la 2.0.0, le millésime, l'archivage des notes. **Huit
-commits font la révision**, et le code seul tient **31 fichiers,
-+1 999 / −139** : 21 de production (+785 / −112), 10 de test.
+**Quinze commits au-dessus de `v2.0.0`**, 37 fichiers, **+2 707 / −368**, comptes
+relus sur `v2.0.0..HEAD` au moment de publier. Quatre d'entre eux ne sont pas du
+code : les fiches de la 2.0.0 sous `docs/`, les notes de la 2.0.1 et leur
+reprise, la fiche du binaire. **Onze commits font la révision**, et le code seul
+tient **32 fichiers,
++2 250 / −147** : 21 de production (+816 / −127), 11 de test (+1 434 / −20).
+Quatorze commits sont hors poussée avant celle-ci (`aidros/main` relu au
+`ls-remote`).
 
-Les deux titres de cette révision disent ce qu'elle répare :
+Les trois titres de cette révision disent ce qu'elle répare :
 
 - **La mémoire sémantique refusait de servir un index qu'elle avait presque
   tout classé.** Elle rendait ses mots, affichait « index complet », et
@@ -16,10 +19,21 @@ Les deux titres de cette révision disent ce qu'elle répare :
   changent le contrat : la recherche **accepte un partiel et nomme sa
   couverture**, et un **veilleur** relance l'indexation quand le poste est au
   calme. C'est la fonction qui a le plus bougé, et c'est celle qui se voit.
+- **La carte « Mémoire sémantique » a disparu de l'interface sans un mot à
+  l'écran, et sans un test rouge.** Ni erreur, ni bandeau, ni requête : les
+  quinze filets de la carte restaient verts pendant qu'elle était morte. La
+  cause n'était ni l'appel, ni la route, ni le masque : c'était l'**ordre des
+  fichiers** dans le script assemblé, et une variable lue en **zone morte**.
+  Le correctif tient par le mécanisme, et un filet nomme désormais les deux
+  lignes qui font le risque — l'existence des gardes ne gardait pas leur place.
 - **Deux rouges de test avaient une cause, et elle était dans le dépôt.** Le
   premier faisait rougir le CI sous Linux et macOS ; le second ne rougissait
   que sous Windows, là où le CI ne joue pas. Les deux sont corrigés **au
   geste, pas au test**.
+
+Le reste : une brique de la mission 06 (le magasin des jobs du cluster), une
+pastille de statut sur la carte Mémoire sémantique, trois titres d'interface
+qui disent ce qu'ils règlent.
 
 Le reste : une brique de la mission 06 (le magasin des jobs du cluster), une
 pastille de statut sur la carte Mémoire sémantique, trois titres d'interface
@@ -60,6 +74,55 @@ silence, et ce n'était pas l'encodeur qui la fermait.
   et le hachage du dossier — qui est ce que coûtait le veilleur avant même
   d'exister — ne se paie qu'après le triage léger : au plus une fois par page
   écrite, pas soixante fois l'heure.
+
+## La carte muette : l'ordre des fichiers, pas l'appel
+
+**Ce que l'on voyait** : la carte « Mémoire sémantique » n'était plus dans la
+barre latérale. Pas de message d'erreur, pas de bandeau, pas de requête dans le
+journal. Et **les quinze filets de la carte étaient verts** — l'appel, la route,
+le masque, la cadence, les deux lignes de placement, les clés : tout passait.
+
+**La cause, mesurée.** `tools/assemble-ui` concatène `ui/src/js/NN-*.js` dans
+l'ordre des numéros et en fait **un seul script**. `loadAll` est défini dans
+`06-settings.js` et **appelé tout nu, au premier niveau**, ligne 19 735 du
+généré ; `11-memory.js` commence ligne 20 601. Or un `let` de premier niveau
+n'est initialisé qu'**à sa ligne** : le lire avant, c'est la **zone morte de
+temporalité**, une `ReferenceError`. `loadSemantic` lisait `SEM_EN_COURS` dans
+sa partie **synchrone**, avant son premier `await`. La fonction est `async` :
+l'erreur devient un rejet, et `loadAll` enveloppe ses chargeurs dans
+`Promise.allSettled`, qui **avale les rejets sans les montrer**. La carte
+restait `display:none`, muette, et rien à l'écran ni dans un test ne le disait.
+
+**La mesure, pas la déduction.** Rejouée en Node, avec la forme exacte du
+généré : avec `let`, `loadSemantic` n'entrait **jamais** (0 entrée effective, la
+carte cachée) ; avec `var`, **1 entrée** et la carte se montre. Bissection jouée
+sur deux binaires, même dossier de données, même projet, même port moteur : la
+variante qui ne lit rien en synchrone montre la carte, la version complète la
+cache. Le correctif est relu dans le navigateur sur une URL neuve — le
+navigateur ressert sa page en cache, l'observation initiale l'avait payé une
+fois.
+
+**Le remède tient par le mécanisme, pas par l'ordre des fichiers.** `var` est
+hoisté et initialisé à `undefined` : la lecture réussit, la garde ne mord pas au
+premier appel, le chargeur travaille. Déplacer les fichiers changerait les lignes
+sans changer le risque ; c'est la **nature de la déclaration** qui ferme le trou.
+
+**Le filet neuf nomme les deux lignes qui font le risque.** `TestLesVariablesLuesAuPremierAppelSontHoistables`
+relit **le généré** (`ui/index.html`, ce qui est embarqué et servi), et non la
+source : c'est l'assemblage qui crée l'ordre, un test sur la seule source ne
+verrait pas le désordre. Il refuse tout `let`/`const` de premier niveau lu avant
+le premier `await` de `loadSemantic`, et il exige que l'appel nu de `loadAll()`
+soit toujours au premier niveau — sans lui la carte ne se chargerait plus qu'au
+battement du minuteur. Son message cite **la ligne de l'amorce et celle de la
+déclaration**. Contre-épreuve jouée : le `let` fautif remis, le filet rougit sur
+les deux variables avec leurs lignes ; rétabli, le généré ressort au SHA-256
+identique (`6B7C50EB…`).
+
+**Ce que la leçon a de désagréable, écrit ici** : la carte est morte **une
+demi-journée** avec quinze filets verts, et son défaut est né d'une tranche que
+ces mêmes filets avaient validée. Un filet qui vérifie l'**existence** d'une
+garde ne garde pas sa **position** ni sa **portée** — la leçon du 8/12 sur
+l'ordre des lignes se rejouait, une couche plus bas.
 
 ## Les deux rouges, nommés
 
@@ -122,20 +185,32 @@ avant son câblage. Elle ne change rien à l'instance en service.
   / Périphérique GPU ». **L'ordre n'était gardé par personne** : redescendre la
   ligne laisse verts les cinq filets d'à côté, un sixième juge désormais les
   positions, pas seulement les identifiants.
-- **La page servie** pèse 1 629 155 octets, mesurés sur la réponse HTTP du
-  binaire 2.0.1 (le fichier embarqué en fait 1 628 967 : le serveur ajoute
+- **La carte est de retour, et sa place est gardée** (`fd19d13`) : la carte
+  « Mémoire sémantique » réapparaît dans la barre latérale, là où elle était
+  avant de mourir en silence. Voir « La carte muette » ci-dessus : le défaut
+  était l'ordre des fichiers assemblés, pas la carte.
+- **La page servie** pèse 1 629 490 octets, mesurés sur la réponse HTTP du
+  binaire 2.0.1 (le fichier embarqué en fait 1 629 302 : le serveur ajoute
   188 octets à la réponse, les notes d'avant appelaient « page servie » la
   taille du fichier) ; l'interface parle 1 654 clés dans sept langues,
-  aucune clé ajoutée par cette tranche.
+  **aucune clé ajoutée** par cette révision (52 clés sémantiques dans chacune
+  des sept langues, relu par le filet).
 
 ## Filets
 
-**Neuf filets neufs sur la mémoire sémantique** (quatre sur le juge de
-couverture, cinq sur le veilleur), **trente et une contre-épreuves** rouges
+**Dix filets neufs sur la mémoire sémantique** (quatre sur le juge de
+couverture, cinq sur le veilleur, un sur l'ordre des fichiers assemblés),
+**trente-deux contre-épreuves** rouges
 puis rétablies à l'octet sur l'ensemble de la révision, dont une qui rendait
 vert pour un motif sans rapport (une ancre en deux occurrences) et deux qui ne
 rougissaient pas parce que leur ancre était périmée après un renommage : le
 filet refuse de muer à l'aveugle, l'ancre se re-ankète, la morsure se rejoue.
+
+**Un filet vert ne prouve pas que l'écran marche** : la carte est morte une
+demi-journée avec quinze de ses filets verts. Celui qui l'a trouvée ne vérifie
+plus ce que vérifiaient les autres — il lit le **généré** et nomme des **lignes**
+(l'amorce, la déclaration), parce que le défaut est une **position**, pas une
+absence.
 
 Le **routage est fileté, pas supposé** : sans l'appel du veilleur dans le
 serveur, il est du code mort et ses filets restent verts. La garde l'a attrapé.
@@ -146,7 +221,7 @@ l'édition externe (sa garantie se joue désormais sur le **contenu**, puisque
 le mode n'est plus le même).
 
 `gofmt` muet. `go vet` muet sous Windows **et** sous Linux. Suite complète
-**164,555 s sous Windows** et **76,179 s sous Linux** dans l'image du CI
+**144,028 s sous Windows** et **74,945 s sous Linux** dans l'image du CI
 (`golang:1.25`), 0 échec, 0 panique. `staticcheck` appelé comme le CI
 (`@latest`) : une seule alerte, préexistante et nommée.
 
