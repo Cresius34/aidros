@@ -196,6 +196,7 @@ func newWebMux() *http.ServeMux {
 	api("/api/cluster/operations", handleClusterOperations)
 	api("/api/cluster/registry", handleClusterRegistre)
 	api("/api/cluster/agent", handleClusterAgent)
+	api("/api/cluster/allocation", handleClusterAllocation)
 	api("/api/config", handleConfigEnv)
 	api("/api/engine/cmdline", handleEngineCmdline) // commande llama-server du dernier lancement (#108)
 	api("/api/model/layers", handleModelLayers)     // nombre de couches du modèle (#43)
