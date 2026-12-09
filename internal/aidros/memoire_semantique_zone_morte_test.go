@@ -41,15 +41,12 @@ func leScriptAssemble(t *testing.T) string {
 	return string(brut)
 }
 
-// ligneDans relit le numéro de ligne d'une ancre, pour que l'ORDRE se mesure et
-// ne se déduise pas d'une lecture.
-func ligneDans(t *testing.T, texte, ancre string) int {
-	t.Helper()
-	i := strings.Index(texte, ancre)
-	if i < 0 {
-		t.Fatalf("ancre introuvable dans le servi : %s", ancre)
-	}
-	return strings.Count(texte[:i], "\n") + 1
+// ligneDans rend le numéro de ligne d'un décalage, pour que l'ORDRE se mesure et
+// ne se déduise pas d'une lecture. Le décalage, et non une ancre : la même ancre
+// peut revenir ailleurs dans le servi, et le premier exemplaire vu n'est pas
+// forcément celui de premier niveau que l'amorce représente.
+func ligneDans(texte string, decalage int) int {
+	return strings.Count(texte[:decalage], "\n") + 1
 }
 
 // TestLesVariablesLuesAuPremierAppelSontHoistables tient l'ordre que l'assemblage
@@ -70,7 +67,7 @@ func TestLesVariablesLuesAuPremierAppelSontHoistables(t *testing.T) {
 	if amorce == nil {
 		t.Fatal("aucun appel nu de loadAll() au premier niveau : la carte ne se chargerait qu'au battement du minuteur")
 	}
-	ligneAmorce := strings.Count(servi[:amorce[0]], "\n") + 1
+	ligneAmorce := ligneDans(servi, amorce[0])
 
 	// 2. LES VARIABLES LUES AVANT LE PREMIER AWAIT. Le corps de loadSemantic,
 	// jusqu'à son premier await : tout ce qui précède s'exécute en synchrone,
@@ -90,19 +87,22 @@ func TestLesVariablesLuesAuPremierAppelSontHoistables(t *testing.T) {
 		t.Error("aucune variable de la carte lue avant le premier await de loadSemantic : le filet ne garde plus rien, vérifier que la partie synchrone est bien là")
 	}
 	for _, mot := range avantAwait {
-		// La déclaration de premier niveau, telle qu'elle est dans le servi.
-		decl := regexp.MustCompile(`(?m)^(` + mot + `)\s*=`).FindStringSubmatch(servi)
-		if decl == nil {
-			// Déclaration sur une ligne à plusieurs noms : on cherche le nom
-			// dans l'amorce de déclaration, et le mot-clé qui laouvre.
-			decl = regexp.MustCompile(`(?m)^(let|const|var)\s+[^\n]*\b` + mot + `\b\s*=`).FindStringSubmatch(servi)
-			if decl == nil {
-				t.Errorf("%s : aucune déclaration de premier niveau dans le servi : la carte lirait une variable inconnue", mot)
-				continue
-			}
+		// La déclaration de premier niveau, telle qu'elle est dans le servi. Un
+		// mot-clé est exigé : sans lui, une simple affectation de premier niveau
+		// (« SEM_EN_COURS=false; ») se lirait comme une déclaration, et le filet
+		// rougirait sur du code qui n'a rien d'illégal. Le chevron autorise le « = » :
+		// une déclaration peut aligner plusieurs noms (« var A=false,B=0; »), et le
+		// second nom n'est joignable qu'en traversant le premier « = ».
+		// FindStringSubmatchIndex, et non Index(decl[0]) : le texte déclaré se retrouve aussi dans des
+		// affectations indentées, ce qui rendrait la ligne d'une affectation pour
+		// la ligne de la déclaration.
+		loc := regexp.MustCompile(`(?m)^(let|const|var)\s+[^\n;{]*\b` + mot + `\b\s*=`).FindStringSubmatchIndex(servi)
+		if loc == nil {
+			t.Errorf("%s : aucune déclaration de premier niveau dans le servi : la carte lirait une variable inconnue", mot)
+			continue
 		}
-		motCle := decl[1]
-		ligneDecl := strings.Count(servi[:strings.Index(servi, decl[0])], "\n") + 1
+		motCle := servi[loc[2]:loc[3]]
+		ligneDecl := ligneDans(servi, loc[0])
 		if motCle != "var" && ligneDecl < ligneAmorce {
 			continue // « let » déclaré avant l'amorce : hors zone morte, il a raison.
 		}
