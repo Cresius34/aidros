@@ -89,17 +89,55 @@ func TestLaMargeInterditLePlacementJuste(t *testing.T) {
 	}
 }
 
-// TestLaMargeEstUneFractionAvecPlancher : la marge est 5 % du besoin, jamais
-// sous 1 024 (le patron du dépôt, compactSafetyMargin).
-func TestLaMargeEstUneFractionAvecPlancher(t *testing.T) {
-	if got := margeVRAMDeSecurite(4096); got != 1024 {
-		t.Errorf("marge pour 4096 = %d, attendu 1024 (le plancher gagne, 5%% = 204)", got)
+// TestLaMargeEstPlateALaValeurDemandee : la marge qui doit rester libre vaut
+// 1024 Mio, à plat, quelle que soit la taille de la réservation. Elle ne croît
+// plus avec le besoin : un ordre du 10/12 (Julien) — « 1024 Mio en tout, pas
+// besoin d'autant, sinon ça bride trop les performances ». La fraction de 5 %
+// ne pouvait que dépasser ce chiffre sur la RAM, et y refusait des machines qui
+// avaient de la place.
+func TestLaMargeEstPlateALaValeurDemandee(t *testing.T) {
+	if got := margeVRAMDeSecurite(); got != allocationMargeSecuriteMiB {
+		t.Errorf("marge = %d, attendu %d", got, allocationMargeSecuriteMiB)
 	}
-	if got := margeVRAMDeSecurite(32768); got != 1638 {
-		t.Errorf("marge pour 32768 = %d, attendu 1638 (5%% du besoin)", got)
+	if allocationMargeSecuriteMiB != 1024 {
+		t.Errorf("la marge réglée vaut %d Mio, attendu 1024", allocationMargeSecuriteMiB)
 	}
-	if got := margeVRAMDeSecurite(0); got != 1024 {
-		t.Errorf("marge pour 0 = %d, attendu le plancher 1024", got)
+	// Borné au plafond du moteur : au-delà, decideAllocation refuse la réservation
+	// AVANT de regarder la marge, et ce refus-là n'est pas une marge qui bride.
+	// Le plafond est aussi ce qui rend la fraction inoffensive en VRAM : 5 % de
+	// 8192 valent 410 Mio, toujours sous 1024.
+	for _, besoin := range []int{0, 1, 512, 2048, 4096, moeMaxReserveMiB} {
+		d := decideAllocation(jobDemandeVRAM(besoin), []NodeHeartbeat{noeuudAvecVRAM("n", []*int{intPtr(besoin + 1024)}, nil)})
+		if !allocationAcceptee(d) {
+			t.Errorf("refus pour un besoin de %d avec %d libres : la marge ne doit pas exiger plus de 1024 au-delà du besoin — %s", besoin, besoin+1024, d.AvisRefus)
+		}
+	}
+}
+
+// TestLaMargeNeBridePlusUnGrosBesoinEnRAM : le chemin où la fraction mordait. Un
+// job qui demande 64 GiB de RAM sur une machine qui en a 65 GiB de libres : sous
+// la fraction de 5 %, la marge valait 3 277 Mio et le placement était refusé ;
+// à marge plate de 1024, il passe. C'est le « ça bride trop » de l'ordre, rendu.
+func TestLaMargeNeBridePlusUnGrosBesoinEnRAM(t *testing.T) {
+	ram := NodeHeartbeat{SchemaVersion: schemaVersion, NodeID: "serveur", Sante: santeAgentVivant, RamLibreMiB: intPtr(66560)}
+	job := ClusterJob{JobID: "job-ram-grosse", Etat: jobEnFile, Requirements: map[string]int{cleExigenceRamMib: 65536}}
+
+	d := decideAllocation(job, []NodeHeartbeat{ram})
+	if !allocationAcceptee(d) {
+		t.Fatalf("refusé alors qu'il reste 1024 Mio après réservation : %s — %s", d.Refus, d.AvisRefus)
+	}
+	if d.RamReservee != 65536 {
+		t.Errorf("RAM réservée = %d, attendu 65536", d.RamReservee)
+	}
+
+	// Et la garde tient : 512 Mio seulement au-delà du besoin, sous la marge.
+	juste := NodeHeartbeat{SchemaVersion: schemaVersion, NodeID: "juste", Sante: santeAgentVivant, RamLibreMiB: intPtr(66048)}
+	d2 := decideAllocation(job, []NodeHeartbeat{juste})
+	if allocationAcceptee(d2) {
+		t.Error("placé avec 512 Mio de reste, sous la marge de 1024 : la garde est partie avec la fraction")
+	}
+	if d2.Refus != "ram_insuffisante" {
+		t.Errorf("refus = %q, attendu ram_insuffisante", d2.Refus)
 	}
 }
 

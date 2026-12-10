@@ -6,8 +6,7 @@ import (
 )
 
 const (
-	allocationMargePlancherMiB = 1024
-	allocationMargePct         = 5
+	allocationMargeSecuriteMiB = 1024
 	cleExigenceVramMib         = "vram_reservee_mib"
 	cleExigenceRamMib          = "ram_reservee_mib"
 )
@@ -24,15 +23,8 @@ type decisionAllocation struct {
 
 func allocationAcceptee(d decisionAllocation) bool { return d.Refus == "" }
 
-func margeVRAMDeSecurite(besoinMiB int) int {
-	if besoinMiB <= 0 {
-		return allocationMargePlancherMiB
-	}
-	marge := besoinMiB * allocationMargePct / 100
-	if marge < allocationMargePlancherMiB {
-		return allocationMargePlancherMiB
-	}
-	return marge
+func margeVRAMDeSecurite() int {
+	return allocationMargeSecuriteMiB
 }
 
 func vramExigeeDuJob(j ClusterJob) int { return j.Requirements[cleExigenceVramMib] }
@@ -65,7 +57,7 @@ func decideAllocation(job ClusterJob, candidats []NodeHeartbeat) decisionAllocat
 
 	for _, hb := range candidats {
 		if vramBesoin > 0 {
-			marge := margeVRAMDeSecurite(vramBesoin)
+			marge := margeVRAMDeSecurite()
 			carte, place, mesure := meilleureCarteDuBattement(hb, vramBesoin, marge)
 			if !mesure {
 				continue
@@ -83,7 +75,7 @@ func decideAllocation(job ClusterJob, candidats []NodeHeartbeat) decisionAllocat
 				uneAbsenceRam = true
 				continue
 			}
-			if *hb.RamLibreMiB-ramBesoin < margeVRAMDeSecurite(ramBesoin) {
+			if *hb.RamLibreMiB-ramBesoin < margeVRAMDeSecurite() {
 				continue
 			}
 		}
