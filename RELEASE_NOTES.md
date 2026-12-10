@@ -1,123 +1,86 @@
-# Aidros `2.0.2` — le nœud dit d'où vient son chiffre de VRAM, et les contrats du cluster ont un sol à eux
+# Aidros `2.1.0` — le cluster place, réserve, loue, et nomme ce qu'il mesure
 
 ## Vue d'ensemble
 
-**Quatre commits au-dessus de `v2.0.1`**, 15 fichiers, **+911 / −83**, comptes
-relus sur `v2.0.1..HEAD` au moment de publier (`git rev-list --count`,
-`git diff --shortstat`). Un seul des quatre n'est pas du code : le millésime.
-**Le code tient 7 fichiers, +901 / −73** : 5 de production (+368 / −73),
-2 de test (+533 / −0).
+**Neuf commits au-dessus de `v2.0.2`**, 35 fichiers, **+3 668 / −44**, comptes relus sur `v2.0.2..HEAD` au moment de publier (`git rev-list --count`, `git diff --numstat`, champ par champ). Un seul des neuf n'est pas du code : le millésime. **Le code tient 35 fichiers, +3 668 / −44** — 28 de production (**+1 390 / −44**) et 7 de test (**+2 278 / −0**).
 
-Les deux titres disent ce qu'ils font :
+**Pourquoi le chiffre du milieu, pas le bout.** Le millésime est `Majeur.fonction.correction`, et `fonction` nomme ce qui a changé en profondeur. La fonction « cluster » a reçu ce qu'elle n'avait pas : un ordonnanceur qui **place et réserve**, un bail qui **expire, se renouvelle et se libère**, un régime de travail qui **commande la durée**, une vue matérielle du nœud et du Hub, un fournisseur **nommé** par voie de mesure. Deux routes HTTP sont neuves, un code d'erreur du protocole est neuf, trois clés d'interface × sept langues s'affichent.
 
-- **Le battement du nœud dit d'où vient son chiffre de mémoire vidéo.**
-  Il la *dérivait* d'une soustraction qui ignore la réservation du moteur. Il
-  lit maintenant le moteur **en propre**, dans son journal, et garde les deux
-  chiffres séparés, chacun avec sa source nommée et son âge.
-- **Les contrats du cluster ont un paquet qui n'importe personne.** Ils
-  vivaient dans le paquet de tout le monde ; ils forment désormais un sol que
-  la frontière surveille, et l'ancien chemin se relit par des réexports.
+Ce qui n'a **pas** changé de contrat, nommé pour que l'arbitrage se relise : `internal/cluster/contracts.go` n'est touché par **aucun** des neuf commits, `SchemaVersion` vaut toujours `1`, et aucune persistance neuve n'est apparue (compté fichier par fichier : **zéro** indice de base de données dans les six fichiers neufs) — donc **aucune migration au démarrage**.
 
-## La VRAM du moteur : une mesure à côté, pas une soustraction
+Les cinq titres disent ce qu'ils font :
 
-**Ce que l'on mesurait sur le poste** : `cluster_agent.go` remplissait la
-mémoire vidéo libre en **soustrayant** l'usage au total (`totalG − utilG`). La
-valeur est donc **dérivée**, et elle ignore la réserve que le moteur Strata
-pose à son démarrage — 1 024 Mio ici. Un ordonnanceur qui décide sur ce chiffre
-décide sur une soustraction.
+- **L'ordonnanceur place, et réserve avant d'exécuter.** Il décidait sur une soustraction ; il décide sur la **mesure**, avec une marge à plat de 1 024 Mio, et le contrat de réservation est enfin **produit** par un geste, pas seulement déclaré.
+- **Le bail du cluster existe.** Il a une échéance, il se renouvelle, il se libère — et un moteur en train de tourner **refuse** d'être libéré.
+- **Le régime de travail commande la durée du bail.** Quatre régimes nommés ; un régime hors protocole est **refusé à la porte d'entrée**, avec la liste de ce qui est admis, et non ignoré en secret.
+- **Le nœud et le Hub rendent une vue matérielle.** Carte par carte, les baux avec leur échéance, les tâches par **état réel**, les moteurs rassemblés **sans doublon**.
+- **Chaque fournisseur de métriques est identifiable.** Neuf noms, un par voie, et la voie de repli Windows en nomme **deux**.
 
-Cette révision ajoute la **seconde** mesure, celle du moteur, et ne remplace
-pas la première :
+## L'ordonnancement : de la soustraction à la mesure
 
-- Le moteur écrit dans son journal une estimation de ce qui resterait libre
-  **une fois tout chargé** : `VRAM free with everything loaded`. Elle est lue
-  là où elle est écrite, en **fenêtre de 4 Mio** en bout de fichier, pendant
-  que le moteur tient son verrou d'écriture.
-- **Une erreur ne rend jamais zéro.** Cinq causes sont nommées et distinctes :
-  moteur sans journal, journal absent, journal illisible, annonce absente,
-  annonce illisible. Un zéro silencieux aurait ressemblé à « plus de place ».
-- **Le chemin du journal a une seule formule**, partagée avec le moteur. La clé
-  `"log"` du fichier de configuration servi était **absente**, mesurée : on ne
-  pouvait pas s'y fier. Un filet attache les deux bouts de la chaîne.
-- **Les deux chiffres gardent leur nom.** La provenance dit explicitement
-  qu'elle **n'est pas** une mesure de la carte, et l'âge de l'annonce est
-  porté avec elle.
+`ResourceReservation` vivait dans les contrats sans que personne le produise. Cette révision écrit le geste : un nœud **vivant** et **mesuré** est choisi sur la place réellement libre, la marge est appliquée **avant** le placement, et un nœud sans mesure est **écarté** — il ne reçoit rien, au lieu de recevoir un zéro volé à une absence. Un nœud aveugle se dit **aveugle**, pas « insuffisant » : les deux se lisaient pareil avant.
 
-**La leçon de la fiche, et elle vaut au-delà du cluster** : l'annonce **varie**.
-Mesurée trois fois le même soir : 2 387, puis 1 061, puis 5 278 Mio. C'est une
-**estimation**, pas un état. Le cahier des missions l'écrit : une VRAM estimée
-par un modèle ne vaut jamais garantie de disponibilité. Le texte le dit, et le
-champ d'âge avec lui.
+**La marge, qui valait 5 % avec un plancher, vaut 1 024 Mio à plat** (ordre de l'humain, 10/12). Conséquence jouée par les filets : un besoin de 4 096 Mio exige 5 120 Mio libres, donc un nœud à 4 000 ou 2 048 se fait **refuser** ; et la marge **ne bride plus** un gros besoin en RAM, ce qu'elle bridait sous la forme en pourcentage.
 
-## Les contrats du cluster, posés sur leur propre sol
+## Le bail : une échéance qui court, et un moteur qui tient
 
-Treize types de contrat vivaient dans le paquet de tout le monde. Ils sont
-**déplacés** (git les suit en renomination, pas recopiés : 52 lignes pour,
-48 contre) dans un paquet qui **n'importe personne** du sol. Deux filets
-gardent la frontière : aucun paquet interne n'importe le sol, et le plafond de
-réservation suit celui du moteur. L'ancien chemin reste lisible par des
-**réexports**, pour que rien de ce qui les lisait ne casse.
+Le bail se renouvelle en gardant sa durée, ne se **ranime** pas une fois expiré, ne se renouvelle pas sur un job terminé. Le balayage purge un job terminé ou absent, **signale** une échéance qu'il n'arrive pas à lire au lieu de la taire, et **ne touche pas** au moteur en service. La route du bail exige un identifiant, refuse de libérer un moteur qui court, et rend la carte des baux.
+
+**Le régime de travail** (quatre régimes du cahier, nommés) détermine la durée du bail ; le `timeout` du job **gagne** sur le régime ; un job sans régime garde exactement le comportement d'avant. Un régime inconnu sort par un **code nommé** et la liste des régimes admis.
+
+## La vue matérielle : sept champs, et l'absence reste une absence
+
+La carte du nœud et celle du Hub rendent les sept champs que le cahier demande : machines, GPU, VRAM utilisée, VRAM disponible, tâches, réservations, moteurs actifs. Deux règles tenues :
+
+- **Un nœud jamais battu rend l'objet vide et rien d'autre.** Pas de zéro à la place d'une mesure absente.
+- **Les tâches d'un nœud viennent de ses baux**, pas du magasin entier : une job en file n'est rattaché à personne.
+
+Deux clés ont été renommées en cours de route pour que le sens ne se marche pas dessus : `cartes` est la **liste**, le nombre est `cartes_total` (idem `baux_total`).
+
+## Le fournisseur : neuf noms, un par voie
+
+**Aucun des cinq producteurs de cartes n'écrivait la clé du fournisseur.** Mesuré avant/après contre le parent du commit : `git show` sur les cinq fichiers rendait la clé **absente**, donc la lecture retombait **toujours** sur son repli générique « carte ». Le contrat était conforme, la donnée n'était jamais remplie.
+
+Neuf noms, un par voie : `nvidia-smi`, `amd-smi`, `rocm-smi`, `ioreg`, `strata-device`, `llama-list-devices`, `compteurs-windows`, `temperature-adl`, et le repli `carte` pour une carte qui ne dit rien.
+
+**La voie de repli Windows nomme deux outils, et c'est le fond du chapitre.** L'énumération du moteur donne l'identité et la mémoire totale ; les **compteurs système Windows** donnent l'usage et la charge ; **l'ADL d'AMD** donne la température. Sans la soudure, la carte aurait porté « llama-list-devices » sur une occupation mesurée par Windows. Elle se lit en réel : **`llama-list-devices+compteurs-windows`**.
 
 ## Ce que l'on voit à l'écran
 
-**Rien, mesuré — et c'est écrit plutôt que promis.** Aucun fichier d'interface
-n'est touché par la révision, et la carte du cluster ne lit ni le champ `gpu`
-ni le champ `vram` (compté dans son fichier). Le chiffre neuf part par le
-battement, vers le registre du Hub : il est **lu par la route**, pas encore
-par une page.
+**La carte du cluster affiche la ligne matérielle**, mesuré dans la page servie : la clé d'affichage est présente et ses trois libellés sont traduits dans les sept langues, avec un libellé distinct quand **aucune carte n'a déclaré sa VRAM** — l'absence a sa phrase, elle ne rend pas une ligne vide.
 
-La seule chose que l'on voie d'une version à l'autre est le millésime :
-**2.0.2** dans les propriétés Windows et dans `--version`, sur les deux cibles.
+**Le fournisseur, lui, n'est pas affiché, et c'est écrit plutôt que promis.** Compté dans la page servie : le mot est à **zéro** occurrence, dans le fichier de la carte comme dans les clés d'interface. La donnée **arrive** à la carte du Hub (relu par la route en réel) ; l'humain ne la lit pas encore. C'est une unité d'interface, pas un trou du contrat.
+
+Le millésime, lui, se voit : **2.1.0** dans les propriétés Windows des deux cibles.
 
 ## Filets
 
-**Dix-huit filets neufs, comptés par nom de fonction de test** (16 sur la VRAM
-du moteur, 2 sur la frontière), et non par addition des notes précédentes.
-Cinq d'entre eux ont été **rougis exprès** puis rétablis au SHA-256 complet :
-annonce fabriquée, fournisseur retiré, fenêtre de lecture élargie, chemin du
-moteur rendu en dur, phrase de provenance effacée.
+**Soixante-quinze filets neufs**, comptés **par nom de fonction de test** et non additionnés des notes d'avant : ordonnancement 23 (12 + 11), baux 19, vue matérielle 8, battements du magasin 8, régimes 8, fournisseurs 9.
 
-**Deux trous étaient dans les filets, trouvés par la contre-épreuve et non par
-la lecture :**
+**Onze contre-épreuves sur le fournisseur**, toutes rouges **pour leur motif**, puis rétablies au SHA-256 complet. Deux d'entre elles ont trouvé un trou **dans les filets** :
 
-- La fenêtre de 4 Mio était un **budget sans garde** : le test *suit* la
-  constante, l'élargir à 64 Mio le laissait vert. Elle a maintenant un plafond
-  chiffré sur la mesure et un plancher, et le coût de lecture est relu.
-- Cinq filets exigeaient une phrase de provenance qui se lisait **aussi**
-  dans la phrase d'âge : effacer la première laissait les cinq verts. L'une des
-  assertions porte depuis une sous-chaîne qui n'appartient qu'à la provenance.
+- Retirer la soudure des compteurs Windows laissait le test **vert** : l'énumération du moteur « nommait une source » toute seule. Le filet a été refait **fonction par fonction**, parce que les compteurs mesurent à **deux** endroits et qu'une lecture du fichier entier est satisfaite par une seule des deux écritures.
+- Retirer la clé du fournisseur de la vue du Hub faisait rougir **le nouveau** filet, pas le **filet existant** qui pourtant détaille les cartes : la donnée atteignait la carte **sans être gardée**.
 
-**Joués** : `gofmt -l` muet · `go build ./...` muet · `go vet ./...` muet sous
-**Windows et Linux** · **suite complète `-count=1` : `ok 150,874 s` et
-`ok 0,281 s`, 0 échec, 0 panic, 0 saut** · les quatre gardes-fous du millésime
-joués en `-count=1` et **nommés** à la relecture de la liste des exécutions.
+**Joués** : `gofmt -l` muet · `go vet` muet sous **Windows et Linux** · `go build` muet · **suite complète `-count=1` sous Windows : `ok 144,009 s` + `ok 0,280 s`, 0 échec, 0 panic, 0 saut** · **suite complète sous Linux rejouée localement sous Docker : `ok 78,503 s`, 0 échec, 0 panic**, avec `go vet`, `go build` et `staticcheck` **muets** · les **six** gardes du millésime et de l'identité Windows jouées en `-count=1` et **nommées** à la relecture de la liste des exécutions.
+
+⚠ **Un « ok » de `go test` n'est pas une preuve** : mon premier filtre de noms a rendu `ok` en une seconde et demie **sans sélectionner un seul test** (le « aucun test à jouer » était coupé par mon propre filtre de lignes). Six exécutions relues, six réussies, zéro échec — c'est la liste des exécutions qui le dit, pas la ligne `ok`.
 
 ## Ce que cette révision coûte et ce qu'elle ne promet pas
 
-**Coût mesuré de la nouvelle lecture** : **9 ms** au chaud pour la fenêtre de
-4 Mio (156 à 250 ms à froid), sur un battement de 15 secondes. Les lignes du
-journal du moteur **ne sont pas horodatées** : la fraîcheur vient de la date du
-fichier, avec un seuil de vétusté de 15 minutes.
+**Coût non mesuré pour la voie du fournisseur**, écrit comme tel : les neuf noms sont écrits à la fabrique de la carte, sur des outils **déjà** lancés avant elle. Aucun coût nouveau n'a été chiffré cette fois, et je n'en écris aucun comme mesuré.
 
 **Ce qui n'est pas fait, nommé pour ne pas être promis** :
 
-- **Aucune allocation, aucun bail, aucune marge.** L'ordonnanceur décide encore
-  sur la soustraction. Le contrat de réservation existe, le geste qui le
-  produit n'existe pas.
-- **Les cinq fournisseurs de la carte ne sont pas nommés exactement sous
-  Windows.** La voie de correction Windows ajuste les chiffres sans changer le
-  nom de la source : le nom précis reste à écrire, pour une autre fois.
-- **Aucune vue matérielle du cluster.**
+- **Le fournisseur ne s'affiche pas** (ci-dessus).
+- **`Architecture` et `Pilote`** du contrat de la carte restent **non remplis** : le contrat les porte, personne ne les écrit.
+- **La priorité n'ordonne pas les tâches attendues** : la fonction de validation est écrite et **jouée par ses filets**, mais elle n'a **aucun appelant** sur la route des jobs.
+- **La voie CPU** du cahier ne fabrique aucune carte : rien à nommer pour elle.
+- **Aucun emploi Windows dans la CI.** Un vert ne disculperait donc pas les filets du repli Windows — justement ceux que cette révision nomme à deux outils.
 
 **Deux faits tenus séparément, à ne pas fondre l'un dans l'autre** :
 
-1. Le binaire qui me porte est à jour pour la **2.0.1** (relu à ses octets :
-   `aidros-2.0.1-carte.exe`, pid 52256, ports 18090 et 18190).
-2. **La 2.0.2 n'est pas en service** : rien de cette révision ne se verra ni ne
-   se mesurera en direct avant une relance, qui reste à ta main.
+1. **L'instance qui me porte est `aidros-fournisseur.exe`, millésime 2.0.2**, et elle **porte déjà** la tranche du fournisseur : ses cinq marqueurs sont à ×1 dans ses octets, relu ce soir. C'est elle qui sert la vue matérielle et le fournisseur en réel.
+2. **Le millésime 2.1.0 n'est pas en service** : `2.1.0` est à **×0** dans l'exe qui me répond, ×8 dans les deux binaires neufs. Rien du millésime nouveau ne se verra avant une relance, qui reste à ta main.
 
-Les deux binaires de cette révision sont bâtis depuis HEAD (18 947 584 o pour
-l'entrée officielle, 18 948 096 o pour la cible portable, sha256
-`ae24715f…` et `9ec4f1b9…`), `--version` relu sur les deux. Le portable écrit
-ses données **à côté de lui** : sa course a été isolée sur un dossier à lui, et
-les ports relus libres après.
+Les deux binaires de cette révision sont bâtis depuis HEAD **propre** (`git status --porcelain -- internal cmd` rendu vide avant le build) : la cible portable **19 046 400 o** (`b9689e74…`), l'entrée officielle que publie le CI **19 045 888 o** (`0c83c3ea…`). `-trimpath -s -w`, go1.25.0, `CGO_ENABLED=0`. **Les deux portent leur commit** : `vcs.revision=726f25e…`, `vcs.time=2026-12-10T17:29:20Z`, relu dans leurs octets. ⚠ `--version` **n'a pas été joué** sur eux : cette option exécute `Main()`, qui appelle la bascule du slug du projet — l'identité se relit dans les octets et les champs Windows, pas en ligne de commande. Le portable écrit ses données **à côté de lui** ; son dossier de course a été isolé, et le bac mémoire du poste n'a rien reçu de lui.
