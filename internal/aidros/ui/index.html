@@ -5438,6 +5438,9 @@ fr: {
   "cluster.row_version": "version",
   "cluster.row_address": "adresse",
   "cluster.row_last": "dernière activité",
+  "cluster.mat_none": "Aucune carte GPU n'a déclaré sa VRAM",
+  "cluster.mat_summary": "{0} cartes GPU · {1} Mio libres · {2} Mio utilisées · {3} réservations · {4} tâches · {5} moteurs actifs",
+  "cluster.row_hardware": "matériel : {0} GPU · {1} Mio libres · {2} Mio utilisées · {3} réservations · {4} tâches · {5} moteurs",
   "cluster.error": "Cluster : {0}",
   "cluster.jeton_expire": "expire à {0}",
   "projects.default_name": "Générale",
@@ -7095,6 +7098,9 @@ en: {
   "cluster.row_version": "version",
   "cluster.row_address": "address",
   "cluster.row_last": "last activity",
+  "cluster.mat_none": "No GPU card has reported its VRAM",
+  "cluster.mat_summary": "{0} GPU cards · {1} MiB free · {2} MiB used · {3} reservations · {4} jobs · {5} active engines",
+  "cluster.row_hardware": "hardware: {0} GPU · {1} MiB free · {2} MiB used · {3} reservations · {4} jobs · {5} engines",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "expires at {0}",
   "projects.default_name": "General",
@@ -8752,6 +8758,9 @@ es: {
   "cluster.row_version": "versión",
   "cluster.row_address": "dirección",
   "cluster.row_last": "última actividad",
+  "cluster.mat_none": "Ninguna tarjeta GPU ha declarado su VRAM",
+  "cluster.mat_summary": "{0} tarjetas GPU · {1} MiB libres · {2} MiB usadas · {3} reservas · {4} tareas · {5} motores activos",
+  "cluster.row_hardware": "hardware: {0} GPU · {1} MiB libres · {2} MiB usadas · {3} reservas · {4} tareas · {5} motores",
   "cluster.error": "Clúster: {0}",
   "cluster.jeton_expire": "vence a las {0}",
   "projects.default_name": "General",
@@ -10409,6 +10418,9 @@ de: {
   "cluster.row_version": "Version",
   "cluster.row_address": "Adresse",
   "cluster.row_last": "letzte Aktivität",
+  "cluster.mat_none": "Keine GPU-Karte hat ihren VRAM gemeldet",
+  "cluster.mat_summary": "{0} GPU-Karten · {1} MiB frei · {2} MiB genutzt · {3} Reservierungen · {4} Aufgaben · {5} aktive Engines",
+  "cluster.row_hardware": "Hardware: {0} GPU · {1} MiB frei · {2} MiB genutzt · {3} Reservierungen · {4} Aufgaben · {5} Engines",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "läuft ab um {0}",
   "projects.default_name": "Allgemein",
@@ -12066,6 +12078,9 @@ it: {
   "cluster.row_version": "versione",
   "cluster.row_address": "indirizzo",
   "cluster.row_last": "ultima attività",
+  "cluster.mat_none": "Nessuna scheda GPU ha dichiarato la sua VRAM",
+  "cluster.mat_summary": "{0} schede GPU · {1} MiB liberi · {2} MiB usati · {3} prenotazioni · {4} attività · {5} motori attivi",
+  "cluster.row_hardware": "hardware: {0} GPU · {1} MiB liberi · {2} MiB usati · {3} prenotazioni · {4} attività · {5} motori",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "scade alle {0}",
   "projects.default_name": "Generale",
@@ -13723,6 +13738,9 @@ nl: {
   "cluster.row_version": "versie",
   "cluster.row_address": "adres",
   "cluster.row_last": "laatste activiteit",
+  "cluster.mat_none": "Geen GPU-kaart heeft haar VRAM gemeld",
+  "cluster.mat_summary": "{0} GPU-kaarten · {1} MiB vrij · {2} MiB gebruikt · {3} reserveringen · {4} taken · {5} actieve engines",
+  "cluster.row_hardware": "hardware: {0} GPU · {1} MiB vrij · {2} MiB gebruikt · {3} reserveringen · {4} taken · {5} engines",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "verloopt om {0}",
   "projects.default_name": "Algemeen",
@@ -15380,6 +15398,9 @@ pt: {
   "cluster.row_version": "versão",
   "cluster.row_address": "endereço",
   "cluster.row_last": "atividade recente",
+  "cluster.mat_none": "Nenhuma placa GPU declarou sua VRAM",
+  "cluster.mat_summary": "{0} placas GPU · {1} MiB livres · {2} MiB usadas · {3} reservas · {4} tarefas · {5} motores ativos",
+  "cluster.row_hardware": "hardware: {0} GPU · {1} MiB livres · {2} MiB usadas · {3} reservas · {4} tarefas · {5} motores",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "expira às {0}",
   "projects.default_name": "Geral",
@@ -21281,6 +21302,29 @@ function renderClusterEteint(){
   const liste = document.getElementById('cluster-list');
   if(liste) liste.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.no_nodes')) + '</p></div>';
 }
+function nombre(v){ return (v === null || v === undefined) ? '?' : String(v); }
+function ligneMaterielCluster(m){
+  if(!m) return '';
+  if(!m.cartes_total){
+    return '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.mat_none')) + '</p></div>';
+  }
+  const taches = (m.taches_du_magasin && m.taches_du_magasin.total) ? m.taches_du_magasin.total : 0;
+  return '<div class="switchrow"><span class="sw-txt"><span>' +
+    escHtml(tp('cluster.mat_summary', m.cartes_total, nombre(m.vram_libre_mib), nombre(m.vram_utilisee_mib),
+      m.baux_total, taches, (m.moteurs_total || 0))) + '</span></span></div>';
+}
+function ligneMaterielNoeud(n){
+  const mat = n.materiel;
+  if(!mat) return '';
+  const cartes = (mat.cartes && mat.cartes.length) ? mat.cartes.length : 0;
+  if(!cartes) return '';
+  const v = mat.vram || {};
+  const moteurs = (mat.moteurs && mat.moteurs.length) ? mat.moteurs.join(', ') : '—';
+  const taches = (mat.taches && mat.taches.total) ? mat.taches.total : 0;
+  return '<span class="sw-sub">' +
+    escHtml(tp('cluster.row_hardware', cartes, nombre(v.vram_libre_mib), nombre(v.vram_utilisee_mib),
+      (mat.baux ? mat.baux.length : 0), taches, moteurs)) + '</span>';
+}
 function renderCluster(d){
   clusterSetEtat(true);
   const seuil = document.getElementById('cluster-seuil');
@@ -21296,7 +21340,7 @@ function renderCluster(d){
     if(!lignes.length){
       liste.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.no_nodes')) + '</p></div>';
     }else{
-      liste.innerHTML = lignes.map(function(n){
+      liste.innerHTML = ligneMaterielCluster(d.materiel) + lignes.map(function(n){
         const vivant = n.vie === 'vivant';
         const nom = n.nom_affiche || n.node_id || '';
         const adresse = n.hote ? (n.hote + (n.port_interface ? ':' + n.port_interface : '')) : '';
@@ -21307,7 +21351,8 @@ function renderCluster(d){
           '<span class="sw-sub">' + escHtml(tp('cluster.row_address') + ' ' + adresse) + ' · ' +
           escHtml(tp('cluster.row_system') + ' ' + (n.systeme || '?') + ' · ' + tp('cluster.row_version') + ' ' + (n.version || '?')) + '</span>' +
           '<span class="sw-sub">' + escHtml(tp('cluster.row_roles') + ' ' + roles + ' · ' + tp('cluster.row_state') + ' ' + (n.etat || '?')) + '</span>' +
-          '<span class="sw-sub">' + escHtml(tp('cluster.row_last') + ' ' + quand) + '</span></span></div>';
+          '<span class="sw-sub">' + escHtml(tp('cluster.row_last') + ' ' + quand) + '</span>' +
+          ligneMaterielNoeud(n) + '</span></div>';
       }).join('');
     }
   }

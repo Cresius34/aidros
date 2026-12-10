@@ -222,7 +222,9 @@ func carteRegistre() map[string]any {
 			ligne["silence_secondes"] = int64(duree.Seconds())
 			ligne["battements_manques"] = int64(duree / (time.Duration(dureeHeartbeatSecondes) * time.Second))
 		}
+		ligne[cleMateriel] = carteDuNoeud(n.NodeID, NodeHeartbeat{})
 		if hb, vu := battementConserve(n.NodeID); vu {
+			ligne[cleMateriel] = carteDuNoeud(n.NodeID, hb)
 			ligne["battement_date"] = hb.Date
 			ligne["gpu_compte"] = len(hb.Gpu)
 			if minMiB, _, mesure := vramLibreMinDuBattement(hb); mesure {
@@ -248,6 +250,7 @@ func carteRegistre() map[string]any {
 		"total":                  len(lignes),
 		"vivants":                vivants,
 		"sans_vie":               sansVie,
+		cleMateriel:              materielDuCluster(lignes),
 		"battement_secondes":     dureeHeartbeatSecondes,
 		"declare_sans_vie_apres": dureeHeartbeatSecondes * mortsApresBattementsManques,
 		"seuil_sans_vie_lu":      seuilSansVieLu(),

@@ -1,0 +1,255 @@
+package aidros
+
+import (
+	"sort"
+	"strings"
+	"time"
+)
+
+const (
+	cleMateriel        = "materiel"
+	cleCartes          = "cartes"
+	cleVram            = "vram"
+	cleBaux            = "baux"
+	cleTaches          = "taches"
+	cleMoteurs         = "moteurs"
+	cleTachesDuMagasin = "taches_du_magasin"
+	cleCartesTotal     = "cartes_total"
+	cleBauxTotal       = "baux_total"
+	cleCartesAvecLibre = "cartes_avec_vram_libre"
+	cleSansJob         = "sans_job"
+	cleParEtat         = "par_etat"
+	cleNoeudsMesures   = "noeuds_mesures"
+)
+
+func entierDeLaCle(m map[string]any, cle string) (int, bool) {
+	v, presente := m[cle]
+	if !presente {
+		return 0, false
+	}
+	n, entier := v.(int)
+	return n, entier
+}
+
+func listeDesJobsDuMagasin() []ClusterJob {
+	cles := allKeys(bkJobs)
+	jobs := make([]ClusterJob, 0, len(cles))
+	for _, cle := range cles {
+		if !strings.HasPrefix(cle, cleJob+cleSeparateur) {
+			continue
+		}
+		var j ClusterJob
+		if !getJSON(bkJobs, cle, &j) || j.JobID == "" {
+			continue
+		}
+		jobs = append(jobs, j)
+	}
+	sort.Slice(jobs, func(i, j int) bool { return jobs[i].JobID < jobs[j].JobID })
+	return jobs
+}
+
+func carteDeLaGPU(g GPUResource) map[string]any {
+	c := map[string]any{
+		"gpu_id":            g.GpuID,
+		"nom":               g.Nom,
+		"fournisseur":       g.Fournisseur,
+		"assurance":         g.Assurance,
+		"vram_totale_mib":   g.VramTotaleMiB,
+		"vram_utilisee_mib": g.VramUtiliseeMiB,
+	}
+	if g.VramLibreMiB != nil {
+		c["vram_libre_mib"] = *g.VramLibreMiB
+	}
+	if g.ChargePct != nil {
+		c["charge_pct"] = *g.ChargePct
+	}
+	if g.TemperatureC != nil {
+		c["temperature_c"] = *g.TemperatureC
+	}
+	if g.Avis != "" {
+		c["avis"] = g.Avis
+	}
+	return c
+}
+
+func cartesDuBattement(hb NodeHeartbeat) []map[string]any {
+	cartes := make([]map[string]any, 0, len(hb.Gpu))
+	for _, g := range hb.Gpu {
+		cartes = append(cartes, carteDeLaGPU(g))
+	}
+	return cartes
+}
+
+func vramDesCartes(cartes []map[string]any) map[string]any {
+	if len(cartes) == 0 {
+		return nil
+	}
+	totale, utilisee, libre, avecLibre := 0, 0, 0, 0
+	for _, c := range cartes {
+		if n, ok := entierDeLaCle(c, "vram_totale_mib"); ok {
+			totale += n
+		}
+		if n, ok := entierDeLaCle(c, "vram_utilisee_mib"); ok {
+			utilisee += n
+		}
+		if n, ok := entierDeLaCle(c, "vram_libre_mib"); ok {
+			libre += n
+			avecLibre++
+		}
+	}
+	vram := map[string]any{
+		"cartes":            len(cartes),
+		"vram_totale_mib":   totale,
+		"vram_utilisee_mib": utilisee,
+	}
+	if avecLibre > 0 {
+		vram["vram_libre_mib"] = libre
+		vram[cleCartesAvecLibre] = avecLibre
+	}
+	return vram
+}
+
+func ligneDuBail(r ResourceReservation) map[string]any {
+	l := map[string]any{
+		"reservation_id":    r.ReservationID,
+		"job_id":            r.JobID,
+		"gpu_id":            r.GpuID,
+		"politique":         r.Politique,
+		"vram_reservee_mib": r.VramReserveeMiB,
+		"accordee_le":       r.AccordeeLe,
+		"expire_le":         r.ExpireLe,
+	}
+	if r.RamReserveeMiB != 0 {
+		l["ram_reservee_mib"] = r.RamReserveeMiB
+	}
+	if r.RenouveleeLe != "" {
+		l["renouvelee_le"] = r.RenouveleeLe
+	}
+	if j, vu := jobDuMagasin(r.JobID); vu {
+		l["etat_job"] = j.Etat
+	} else {
+		l["job_absent"] = true
+	}
+	echeance, err := time.Parse(time.RFC3339, r.ExpireLe)
+	l["bail_expire"] = err == nil && !echeance.After(time.Now().UTC())
+	return l
+}
+
+func bauxDuNoeud(nodeID string) []map[string]any {
+	baux := make([]map[string]any, 0)
+	for _, r := range listeDesBaux() {
+		if r.NodeID != nodeID {
+			continue
+		}
+		baux = append(baux, ligneDuBail(r))
+	}
+	return baux
+}
+
+func tachesDuNoeud(baux []map[string]any) map[string]any {
+	parEtat := map[string]int{}
+	sansJob := 0
+	for _, b := range baux {
+		if etat, connue := b["etat_job"].(string); connue {
+			parEtat[etat]++
+			continue
+		}
+		sansJob++
+	}
+	t := map[string]any{"total": len(baux), cleParEtat: parEtat}
+	if sansJob > 0 {
+		t[cleSansJob] = sansJob
+	}
+	return t
+}
+
+func tachesDuMagasin() map[string]any {
+	jobs := listeDesJobsDuMagasin()
+	parEtat := map[string]int{}
+	for _, j := range jobs {
+		parEtat[j.Etat]++
+	}
+	return map[string]any{"total": len(jobs), cleParEtat: parEtat}
+}
+
+func moteursDuNoeud(hb NodeHeartbeat) []string {
+	if len(hb.MoteursActifs) == 0 {
+		return []string{}
+	}
+	return hb.MoteursActifs
+}
+
+func carteDuNoeud(nodeID string, hb NodeHeartbeat) map[string]any {
+	cartes := cartesDuBattement(hb)
+	baux := bauxDuNoeud(nodeID)
+	mat := map[string]any{
+		cleCartes:  cartes,
+		cleBaux:    baux,
+		cleTaches:  tachesDuNoeud(baux),
+		cleMoteurs: moteursDuNoeud(hb),
+	}
+	if v := vramDesCartes(cartes); v != nil {
+		mat[cleVram] = v
+	}
+	return mat
+}
+
+func materielDuCluster(lignes []map[string]any) map[string]any {
+	cartes, noeudsMesures, baux := 0, 0, 0
+	totale, utilisee, libre, cartesAvecLibre := 0, 0, 0, 0
+	moteurs := make([]string, 0)
+	vus := map[string]bool{}
+	for _, l := range lignes {
+		mat, _ := l[cleMateriel].(map[string]any)
+		if mat == nil {
+			continue
+		}
+		if liste, ok := mat[cleCartes].([]map[string]any); ok && len(liste) > 0 {
+			noeudsMesures++
+			cartes += len(liste)
+		}
+		if liste, ok := mat[cleBaux].([]map[string]any); ok {
+			baux += len(liste)
+		}
+		if v, ok := mat[cleVram].(map[string]any); ok {
+			if n, ok := entierDeLaCle(v, "vram_totale_mib"); ok {
+				totale += n
+			}
+			if n, ok := entierDeLaCle(v, "vram_utilisee_mib"); ok {
+				utilisee += n
+			}
+			if n, ok := entierDeLaCle(v, "vram_libre_mib"); ok {
+				libre += n
+			}
+			if n, ok := entierDeLaCle(v, cleCartesAvecLibre); ok {
+				cartesAvecLibre += n
+			}
+		}
+		if m, ok := mat[cleMoteurs].([]string); ok {
+			for _, nom := range m {
+				if !vus[nom] {
+					vus[nom] = true
+					moteurs = append(moteurs, nom)
+				}
+			}
+		}
+	}
+	sort.Strings(moteurs)
+	out := map[string]any{
+		"noeuds":           len(lignes),
+		cleNoeudsMesures:   noeudsMesures,
+		cleCartesTotal:     cartes,
+		cleBauxTotal:       baux,
+		cleMoteurs:         moteurs,
+		"moteurs_total":    len(moteurs),
+		cleTachesDuMagasin: tachesDuMagasin(),
+	}
+	if cartes > 0 {
+		out["vram_totale_mib"] = totale
+		out["vram_utilisee_mib"] = utilisee
+	}
+	if cartesAvecLibre > 0 {
+		out["vram_libre_mib"] = libre
+	}
+	return out
+}

@@ -63,6 +63,32 @@ function renderClusterEteint(){
   if(liste) liste.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.no_nodes')) + '</p></div>';
 }
 
+function nombre(v){ return (v === null || v === undefined) ? '?' : String(v); }
+
+function ligneMaterielCluster(m){
+  if(!m) return '';
+  if(!m.cartes_total){
+    return '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.mat_none')) + '</p></div>';
+  }
+  const taches = (m.taches_du_magasin && m.taches_du_magasin.total) ? m.taches_du_magasin.total : 0;
+  return '<div class="switchrow"><span class="sw-txt"><span>' +
+    escHtml(tp('cluster.mat_summary', m.cartes_total, nombre(m.vram_libre_mib), nombre(m.vram_utilisee_mib),
+      m.baux_total, taches, (m.moteurs_total || 0))) + '</span></span></div>';
+}
+
+function ligneMaterielNoeud(n){
+  const mat = n.materiel;
+  if(!mat) return '';
+  const cartes = (mat.cartes && mat.cartes.length) ? mat.cartes.length : 0;
+  if(!cartes) return '';
+  const v = mat.vram || {};
+  const moteurs = (mat.moteurs && mat.moteurs.length) ? mat.moteurs.join(', ') : '—';
+  const taches = (mat.taches && mat.taches.total) ? mat.taches.total : 0;
+  return '<span class="sw-sub">' +
+    escHtml(tp('cluster.row_hardware', cartes, nombre(v.vram_libre_mib), nombre(v.vram_utilisee_mib),
+      (mat.baux ? mat.baux.length : 0), taches, moteurs)) + '</span>';
+}
+
 function renderCluster(d){
   clusterSetEtat(true);
   const seuil = document.getElementById('cluster-seuil');
@@ -78,7 +104,7 @@ function renderCluster(d){
     if(!lignes.length){
       liste.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.no_nodes')) + '</p></div>';
     }else{
-      liste.innerHTML = lignes.map(function(n){
+      liste.innerHTML = ligneMaterielCluster(d.materiel) + lignes.map(function(n){
         const vivant = n.vie === 'vivant';
         const nom = n.nom_affiche || n.node_id || '';
         const adresse = n.hote ? (n.hote + (n.port_interface ? ':' + n.port_interface : '')) : '';
@@ -89,7 +115,8 @@ function renderCluster(d){
           '<span class="sw-sub">' + escHtml(tp('cluster.row_address') + ' ' + adresse) + ' · ' +
           escHtml(tp('cluster.row_system') + ' ' + (n.systeme || '?') + ' · ' + tp('cluster.row_version') + ' ' + (n.version || '?')) + '</span>' +
           '<span class="sw-sub">' + escHtml(tp('cluster.row_roles') + ' ' + roles + ' · ' + tp('cluster.row_state') + ' ' + (n.etat || '?')) + '</span>' +
-          '<span class="sw-sub">' + escHtml(tp('cluster.row_last') + ' ' + quand) + '</span></span></div>';
+          '<span class="sw-sub">' + escHtml(tp('cluster.row_last') + ' ' + quand) + '</span>' +
+          ligneMaterielNoeud(n) + '</span></div>';
       }).join('');
     }
   }
