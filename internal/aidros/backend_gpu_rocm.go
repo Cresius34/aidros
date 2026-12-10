@@ -74,11 +74,12 @@ func rocmParseJSON(out []byte) []map[string]any {
 			name = fmt.Sprintf("AMD GPU %d", i)
 		}
 		gpus = append(gpus, map[string]any{
-			"name":  name,
-			"used":  rocmBytesToMiB(rocmNum(e, "vram total used memory")),
-			"total": rocmBytesToMiB(rocmNum(e, "vram total memory")),
-			"util":  rocmPos(rocmNum(e, "gpu use (%)", "gpu use")),
-			"temp":  rocmTemp(e),
+			"name":     name,
+			"used":     rocmBytesToMiB(rocmNum(e, "vram total used memory")),
+			"total":    rocmBytesToMiB(rocmNum(e, "vram total memory")),
+			"util":     rocmPos(rocmNum(e, "gpu use (%)", "gpu use")),
+			"temp":     rocmTemp(e),
+			"provider": fournisseurCarteRocmSmi,
 		})
 	}
 	return gpus

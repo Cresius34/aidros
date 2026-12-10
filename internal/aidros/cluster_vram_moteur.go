@@ -17,6 +17,22 @@ const (
 	anonceMoteurTropVieille = 15 * time.Minute
 
 	fournisseurCarteVram = "carte"
+
+	fournisseurCarteNvidia = "nvidia-smi"
+
+	fournisseurCarteAmdSmi = "amd-smi"
+
+	fournisseurCarteRocmSmi = "rocm-smi"
+
+	fournisseurCarteIoreg = "ioreg"
+
+	fournisseurCarteStrata = "strata-device"
+
+	fournisseurCarteLlama = "llama-list-devices"
+
+	fournisseurCompteursWindows = "compteurs-windows"
+
+	fournisseurAdlTemperature = "temperature-adl"
 )
 
 type annonceVramDuMoteur struct {

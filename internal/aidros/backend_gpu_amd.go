@@ -92,11 +92,12 @@ func amdVramGPUs() []map[string]any {
 			name = fmt.Sprintf("AMD GPU %d", idx)
 		}
 		out = append(out, map[string]any{
-			"name":  name,
-			"used":  amdPos(amdDig(e, "mem_usage", "used_vram")),
-			"total": amdPos(amdDig(e, "mem_usage", "total_vram")),
-			"util":  amdPos(amdDig(e, "usage", "gfx_activity")),
-			"temp":  amdPos(amdTemp(e)),
+			"name":     name,
+			"used":     amdPos(amdDig(e, "mem_usage", "used_vram")),
+			"total":    amdPos(amdDig(e, "mem_usage", "total_vram")),
+			"util":     amdPos(amdDig(e, "usage", "gfx_activity")),
+			"temp":     amdPos(amdTemp(e)),
+			"provider": fournisseurCarteAmdSmi,
 		})
 	}
 	return out

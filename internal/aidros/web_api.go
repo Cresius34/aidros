@@ -265,22 +265,7 @@ func sampleVramGPUs() []map[string]any {
 		"--format=csv,noheader,nounits")).Output()
 	gpus := []map[string]any{}
 	if err == nil {
-		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-			parts := strings.Split(line, ",")
-			if len(parts) != 5 {
-				continue
-			}
-			for i := range parts {
-				parts[i] = strings.TrimSpace(parts[i])
-			}
-			used, _ := strconv.Atoi(parts[1])
-			total, _ := strconv.Atoi(parts[2])
-			util, _ := strconv.Atoi(parts[3])
-			temp, _ := strconv.Atoi(parts[4])
-			gpus = append(gpus, map[string]any{
-				"name": parts[0], "used": used, "total": total, "util": util, "temp": temp,
-			})
-		}
+		gpus = append(gpus, cartesDeNvidiaSmi(out)...)
 	}
 	// Aucune carte NVIDIA (nvidia-smi absent ou muet) → on tente amd-smi, pour que
 	// les GPU AMD apparaissent aussi dans l'UI (issue #32). Mélanger les deux
@@ -306,6 +291,28 @@ func sampleVramGPUs() []map[string]any {
 		if vk := vulkanVramGPUs(); len(vk) > 0 {
 			gpus = vk
 		}
+	}
+	return gpus
+}
+
+func cartesDeNvidiaSmi(out []byte) []map[string]any {
+	gpus := []map[string]any{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		parts := strings.Split(line, ",")
+		if len(parts) != 5 {
+			continue
+		}
+		for i := range parts {
+			parts[i] = strings.TrimSpace(parts[i])
+		}
+		used, _ := strconv.Atoi(parts[1])
+		total, _ := strconv.Atoi(parts[2])
+		util, _ := strconv.Atoi(parts[3])
+		temp, _ := strconv.Atoi(parts[4])
+		gpus = append(gpus, map[string]any{
+			"name": parts[0], "used": used, "total": total, "util": util, "temp": temp,
+			"provider": fournisseurCarteNvidia,
+		})
 	}
 	return gpus
 }

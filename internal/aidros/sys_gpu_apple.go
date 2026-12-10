@@ -117,6 +117,7 @@ func appleGPUs() []map[string]any {
 	}
 	return []map[string]any{{
 		"name": appleChipName(), "used": used, "total": total, "util": s.util, "temp": 0,
-		"unified": true,
+		"unified":  true,
+		"provider": fournisseurCarteIoreg,
 	}}
 }

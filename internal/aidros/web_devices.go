@@ -480,10 +480,32 @@ func vulkanVramGPUs() []map[string]any {
 		}
 		gpus = append(gpus, map[string]any{
 			"name": d["name"], "used": used, "total": total, "util": 0, "temp": 0,
+			"provider": sourceDEnumerationDuMoteur(bin),
 		})
 	}
 	applyWindowsDedicatedUsage(gpus)
 	return gpus
+}
+
+func sourceDEnumerationDuMoteur(bin string) string {
+	if tool := strataDeviceTool(bin); tool != "" {
+		return fournisseurCarteStrata
+	}
+	return fournisseurCarteLlama
+}
+
+func fournisseurAjoute(g map[string]any, source string) {
+	if source == "" {
+		return
+	}
+	if deja, ok := g["provider"].(string); ok && deja != "" {
+		if strings.Contains(deja, source) {
+			return
+		}
+		g["provider"] = deja + "+" + source
+		return
+	}
+	g["provider"] = source
 }
 
 // applyWindowsDedicatedUsage corrige "used" et "util" sur Windows avec les
@@ -539,12 +561,14 @@ func applyWindowsDedicatedUsage(gpus []map[string]any) {
 		if amdTempOK && !amdTempUsed {
 			g["temp"] = amdTemp
 			amdTempUsed = true
+			fournisseurAjoute(g, fournisseurAdlTemperature)
 		}
 		if ai >= len(adapters) {
 			continue
 		}
 		g["used"] = adapters[ai].DedicatedMiB
 		g["util"] = adapters[ai].UtilPct
+		fournisseurAjoute(g, fournisseurCompteursWindows)
 		ai++
 	}
 	assignIntegratedUsage(gpus, adapters[min(ai, len(adapters)):])
@@ -567,6 +591,7 @@ func assignIntegratedUsage(gpus []map[string]any, rest []windowsAdapterStat) {
 		}
 		g["used"] = used
 		g["util"] = rest[ri].UtilPct
+		fournisseurAjoute(g, fournisseurCompteursWindows)
 		ri++
 	}
 }
