@@ -2,7 +2,7 @@
 
 **English** · [Français](README.fr.md)
 
-![Aidros' whole window in the dark theme: the tabs bar (Conversation, Semantic memory), the "Filter settings…" field and the sidebar (device, configuration, presets, engine, AI tools, Aidros' voice, tasks, API, the Aidros↔Aidros bridge, appearance, settings), the GPU and RAM gauges and the composer](docs/ui-en.png)
+![Aidros' whole window in the dark theme: the tabs bar (Conversation, Semantic memory), the "Filter settings…" field and the sidebar with its twelve sections in order (device, configuration, presets, engine, AI tools, semantic memory, Aidros' voice, tasks, API, the Aidros network, appearance, settings), the GPU and RAM gauges and the composer](docs/ui-en.png)
 
 > **Aidros runs its own line.** Following a change of direction in the original
 > project, Aidros carries on as its own product, with its own releases. It
@@ -365,6 +365,27 @@ which is the name of the memory folder: a project renamed to "My workshop" stays
 workshop" in all seven languages. Switching language **does not reload** the conversation
 thread: the label is recomputed from what is already in memory, so changing language
 costs less than opening a chat.
+
+**The cluster registry lives on that same card, and it is off by default.** Turned on,
+this machine keeps the list of the Aidros instances that declare themselves to it and
+**lends work** to them: a task asks for memory, a scheduler picks the machine to run it
+on, and **reserves** it — a lease with a deadline, renewed while the work runs and
+released when it stops. An engine that is currently running **refuses** to be released:
+the registry does not cut off what is running.
+
+The card shows the **material view** of each node and of the whole cluster: the GPU cards
+**one by one** — their name, their used and free VRAM, and **which tool took the
+measurement**, because two machines do not read it the same way —, the reservations with
+their deadlines, the tasks counted by **real** state, the active engines gathered
+**without duplicates**. A machine that measured nothing invents **nothing**: no zero
+stolen from a missing reading, a line that says so. A card's load and temperature only
+appear if it measured them; on a machine where Windows does not expose them, the line
+stays quiet on that point.
+
+Two things to know, because this is the honest part: the scheduler **refuses** a card
+whose free VRAM does not exceed the request by at least 1024 MiB — the margin is a flat
+one, it protects the machine instead of stacking models on it; and **priority** does not
+yet order the tasks that are waiting.
 
 ---
 

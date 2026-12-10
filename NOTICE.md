@@ -16,13 +16,14 @@ nôtre.
 
 ## Ce que ce fork ajoute à l'amont
 
-Sept fronts, tous dans notre code, aucun dans le leur :
+Huit fronts, tous dans notre code, aucun dans le leur :
 
 | Front | Ce qui est ajouté |
 | --- | --- |
 | **Moteur MoE Strata** | `backend_moe_strata.go`, `backend_moe_windows/_linux/_other.go`, `moe_probe.go` (route `/api/moe`), catalogue de modèles **lu dans le moteur** plutôt que recopié à la main |
 | **Mémoire sémantique EmbeddingGemma 2** | `mem_embeddings.go`, `mem_embedding_backend/_media/_settings/_transformers.go`, `embedding_server.py` — un moteur d'embeddings local, sur carte AMD |
 | **Pont Aidros↔Aidros** | `parallel_bridge.go`, `parallel_peer.go`, `parallel_bridge_agent/_control/_files/_pilot.go` — deux instances d'un même réseau local se parlent, chacune garde sa mémoire ; protocole `X-Aidros-*` |
+| **Cluster : registre, ordonnanceur, baux** | `cluster_registre.go`, `cluster_allocation*.go`, `cluster_bail*.go`, `cluster_battement*.go`, `cluster_job_magasin.go`, `cluster_regime.go`, `cluster_vram_moteur.go`, `cluster_vue_materielle.go` (routes `/api/cluster/registry`, `/allocation`, `/leases`, `/node`, `/operations`, `/agent`, `/storage`) — une tâche demande de la VRAM, est placée sur une machine mesurée, **réservée** par un bail à échéance ; chaque relevé porte **le nom de l'outil qui l'a pris**. Le contrat du protocole vit dans `internal/cluster/contracts.go` |
 | **Déduplication des appels d'outils** | `repeat_exempt.go`, tests `llm_dedup_*` |
 | **Outillage d'installation Windows** | `tools/patch-canal/` — poseur, points de retour, pose du moteur sur carte AMD |
 | **Réglage du seuil de compactage** | `COMPACT_FRAC` (pourcentage) + marge de sécurité |

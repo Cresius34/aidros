@@ -2,7 +2,7 @@
 
 [**English**](README.md) · Français
 
-![La fenêtre entière d'Aidros en thème sombre : la barre d'onglets (Conversation, Mémoire sémantique), le champ « Filtrer les réglages… » et la barre latérale (appareil, configuration, presets, moteur, outils de l'IA, voix d'Aidros, tâches, API, Pont Aidros↔Aidros, apparence, paramètres), les jauges GPU et mémoire vive et le composeur](docs/ui-fr.png)
+![La fenêtre entière d'Aidros en thème sombre : la barre d'onglets (Conversation, Mémoire sémantique), le champ « Filtrer les réglages… » et la barre latérale avec ses douze sections dans l'ordre (appareil, configuration, presets, moteur, outils de l'IA, mémoire sémantique, voix d'Aidros, tâches, API, Réseau des Aidros, apparence, paramètres), les jauges GPU et mémoire vive et le composeur](docs/ui-fr.png)
 
 > **Aidros suit sa propre ligne.** À la suite d'un changement de direction du
 > projet originel, Aidros continue en produit à part entière, avec ses propres
@@ -382,6 +382,27 @@ atelier » garde « Mon atelier » dans les sept langues. Changer de langue **ne
 pas** le fil de conversation : le libellé se recalcule depuis ce qui est déjà en
 mémoire, pour qu'un changement de langue ne coûte pas plus cher qu'une ouverture de
 tchat.
+
+**Le registre du cluster est sur cette même carte, et il est éteint par défaut.** Allumé,
+cette machine tient la liste des Aidros qui se déclarent chez elle et leur **prête du
+travail** : une tâche demande de la mémoire, un ordonnanceur choisit sur quelle machine
+la faire tourner, et **réserve** — un bail avec une échéance, qui se renouvelle tant que
+le travail court et se libère quand il s'arrête. Un moteur en train de tourner **refuse**
+d'être libéré : le registre ne coupe pas ce qui tourne.
+
+La carte rend la **vue matérielle** de chaque nœud et du cluster entier : les cartes GPU
+**une par une** — leur nom, leur VRAM utilisée et disponible, et **l'outil qui a fait la
+mesure**, car deux machines ne la relèvent pas de la même façon —, les réservations avec
+leur échéance, les tâches par état réel, les moteurs actifs rassemblés **sans doublon**.
+Une machine qui n'a rien mesuré ne rend **rien d'inventé** : pas de zéro volé à une
+mesure absente, une ligne qui le dit. La charge et la température d'une carte ne
+s'affichent que si elle les a mesurées ; sur une machine où Windows ne les expose pas, la
+ligne se tait sur ce point.
+
+Deux choses à savoir, parce que c'est la partie honnête : l'ordonnanceur **refuse** une
+carte dont la VRAM libre ne dépasse pas la demande d'au moins 1024 Mio — la marge est
+plate, elle protège la machine au lieu d'empiler les modèles ; et la **priorité**
+n'ordonne pas encore les tâches qui attendent.
 
 ---
 
