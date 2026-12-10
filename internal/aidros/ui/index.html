@@ -5441,6 +5441,9 @@ fr: {
   "cluster.mat_none": "Aucune carte GPU n'a déclaré sa VRAM",
   "cluster.mat_summary": "{0} cartes GPU · {1} Mio libres · {2} Mio utilisées · {3} réservations · {4} tâches · {5} moteurs actifs",
   "cluster.row_hardware": "matériel : {0} GPU · {1} Mio libres · {2} Mio utilisées · {3} réservations · {4} tâches · {5} moteurs",
+  "cluster.card_line": "{0} · {1} · {2}/{3} Mio utilisés · fournisseur : {4}",
+  "cluster.card_load": "charge {0} %",
+  "cluster.card_temp": "{0} °C",
   "cluster.error": "Cluster : {0}",
   "cluster.jeton_expire": "expire à {0}",
   "projects.default_name": "Générale",
@@ -7101,6 +7104,9 @@ en: {
   "cluster.mat_none": "No GPU card has reported its VRAM",
   "cluster.mat_summary": "{0} GPU cards · {1} MiB free · {2} MiB used · {3} reservations · {4} jobs · {5} active engines",
   "cluster.row_hardware": "hardware: {0} GPU · {1} MiB free · {2} MiB used · {3} reservations · {4} jobs · {5} engines",
+  "cluster.card_line": "{0} · {1} · {2}/{3} MiB used · provider: {4}",
+  "cluster.card_load": "load {0}%",
+  "cluster.card_temp": "{0} °C",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "expires at {0}",
   "projects.default_name": "General",
@@ -8761,6 +8767,9 @@ es: {
   "cluster.mat_none": "Ninguna tarjeta GPU ha declarado su VRAM",
   "cluster.mat_summary": "{0} tarjetas GPU · {1} MiB libres · {2} MiB usadas · {3} reservas · {4} tareas · {5} motores activos",
   "cluster.row_hardware": "hardware: {0} GPU · {1} MiB libres · {2} MiB usadas · {3} reservas · {4} tareas · {5} motores",
+  "cluster.card_line": "{0} · {1} · {2}/{3} MiB usados · proveedor: {4}",
+  "cluster.card_load": "carga {0} %",
+  "cluster.card_temp": "{0} °C",
   "cluster.error": "Clúster: {0}",
   "cluster.jeton_expire": "vence a las {0}",
   "projects.default_name": "General",
@@ -10421,6 +10430,9 @@ de: {
   "cluster.mat_none": "Keine GPU-Karte hat ihren VRAM gemeldet",
   "cluster.mat_summary": "{0} GPU-Karten · {1} MiB frei · {2} MiB genutzt · {3} Reservierungen · {4} Aufgaben · {5} aktive Engines",
   "cluster.row_hardware": "Hardware: {0} GPU · {1} MiB frei · {2} MiB genutzt · {3} Reservierungen · {4} Aufgaben · {5} Engines",
+  "cluster.card_line": "{0} · {1} · {2}/{3} MiB genutzt · Anbieter: {4}",
+  "cluster.card_load": "Auslastung {0} %",
+  "cluster.card_temp": "{0} °C",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "läuft ab um {0}",
   "projects.default_name": "Allgemein",
@@ -12081,6 +12093,9 @@ it: {
   "cluster.mat_none": "Nessuna scheda GPU ha dichiarato la sua VRAM",
   "cluster.mat_summary": "{0} schede GPU · {1} MiB liberi · {2} MiB usati · {3} prenotazioni · {4} attività · {5} motori attivi",
   "cluster.row_hardware": "hardware: {0} GPU · {1} MiB liberi · {2} MiB usati · {3} prenotazioni · {4} attività · {5} motori",
+  "cluster.card_line": "{0} · {1} · {2}/{3} MiB usati · letti da: {4}",
+  "cluster.card_load": "carico {0} %",
+  "cluster.card_temp": "{0} °C",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "scade alle {0}",
   "projects.default_name": "Generale",
@@ -13741,6 +13756,9 @@ nl: {
   "cluster.mat_none": "Geen GPU-kaart heeft haar VRAM gemeld",
   "cluster.mat_summary": "{0} GPU-kaarten · {1} MiB vrij · {2} MiB gebruikt · {3} reserveringen · {4} taken · {5} actieve engines",
   "cluster.row_hardware": "hardware: {0} GPU · {1} MiB vrij · {2} MiB gebruikt · {3} reserveringen · {4} taken · {5} engines",
+  "cluster.card_line": "{0} · {1} · {2}/{3} MiB gebruikt · uitgelezen door: {4}",
+  "cluster.card_load": "belasting {0} %",
+  "cluster.card_temp": "{0} °C",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "verloopt om {0}",
   "projects.default_name": "Algemeen",
@@ -15401,6 +15419,9 @@ pt: {
   "cluster.mat_none": "Nenhuma placa GPU declarou sua VRAM",
   "cluster.mat_summary": "{0} placas GPU · {1} MiB livres · {2} MiB usadas · {3} reservas · {4} tarefas · {5} motores ativos",
   "cluster.row_hardware": "hardware: {0} GPU · {1} MiB livres · {2} MiB usadas · {3} reservas · {4} tarefas · {5} motores",
+  "cluster.card_line": "{0} · {1} · {2}/{3} MiB usadas · lida por: {4}",
+  "cluster.card_load": "carga {0} %",
+  "cluster.card_temp": "{0} °C",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "expira às {0}",
   "projects.default_name": "Geral",
@@ -21313,6 +21334,16 @@ function ligneMaterielCluster(m){
     escHtml(tp('cluster.mat_summary', m.cartes_total, nombre(m.vram_libre_mib), nombre(m.vram_utilisee_mib),
       m.baux_total, taches, (m.moteurs_total || 0))) + '</span></span></div>';
 }
+function ligneDeLaCarte(c){
+  if(!c) return '';
+  const extras = [];
+  if(c.charge_pct !== null && c.charge_pct !== undefined) extras.push(tp('cluster.card_load', c.charge_pct));
+  if(c.temperature_c) extras.push(tp('cluster.card_temp', c.temperature_c));
+  return '<span class="sw-sub">' +
+    escHtml(tp('cluster.card_line', (c.gpu_id || '?'), (c.nom || '?'),
+      nombre(c.vram_utilisee_mib), nombre(c.vram_totale_mib), (c.fournisseur || '?'))) +
+    (extras.length ? escHtml(' · ' + extras.join(' · ')) : '') + '</span>';
+}
 function ligneMaterielNoeud(n){
   const mat = n.materiel;
   if(!mat) return '';
@@ -21321,9 +21352,10 @@ function ligneMaterielNoeud(n){
   const v = mat.vram || {};
   const moteurs = (mat.moteurs && mat.moteurs.length) ? mat.moteurs.join(', ') : '—';
   const taches = (mat.taches && mat.taches.total) ? mat.taches.total : 0;
+  const detail = mat.cartes.map(ligneDeLaCarte).join('');
   return '<span class="sw-sub">' +
     escHtml(tp('cluster.row_hardware', cartes, nombre(v.vram_libre_mib), nombre(v.vram_utilisee_mib),
-      (mat.baux ? mat.baux.length : 0), taches, moteurs)) + '</span>';
+      (mat.baux ? mat.baux.length : 0), taches, moteurs)) + '</span>' + detail;
 }
 function renderCluster(d){
   clusterSetEtat(true);

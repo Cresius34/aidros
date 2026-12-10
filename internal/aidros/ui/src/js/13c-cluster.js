@@ -76,6 +76,17 @@ function ligneMaterielCluster(m){
       m.baux_total, taches, (m.moteurs_total || 0))) + '</span></span></div>';
 }
 
+function ligneDeLaCarte(c){
+  if(!c) return '';
+  const extras = [];
+  if(c.charge_pct !== null && c.charge_pct !== undefined) extras.push(tp('cluster.card_load', c.charge_pct));
+  if(c.temperature_c) extras.push(tp('cluster.card_temp', c.temperature_c));
+  return '<span class="sw-sub">' +
+    escHtml(tp('cluster.card_line', (c.gpu_id || '?'), (c.nom || '?'),
+      nombre(c.vram_utilisee_mib), nombre(c.vram_totale_mib), (c.fournisseur || '?'))) +
+    (extras.length ? escHtml(' · ' + extras.join(' · ')) : '') + '</span>';
+}
+
 function ligneMaterielNoeud(n){
   const mat = n.materiel;
   if(!mat) return '';
@@ -84,9 +95,10 @@ function ligneMaterielNoeud(n){
   const v = mat.vram || {};
   const moteurs = (mat.moteurs && mat.moteurs.length) ? mat.moteurs.join(', ') : '—';
   const taches = (mat.taches && mat.taches.total) ? mat.taches.total : 0;
+  const detail = mat.cartes.map(ligneDeLaCarte).join('');
   return '<span class="sw-sub">' +
     escHtml(tp('cluster.row_hardware', cartes, nombre(v.vram_libre_mib), nombre(v.vram_utilisee_mib),
-      (mat.baux ? mat.baux.length : 0), taches, moteurs)) + '</span>';
+      (mat.baux ? mat.baux.length : 0), taches, moteurs)) + '</span>' + detail;
 }
 
 function renderCluster(d){
