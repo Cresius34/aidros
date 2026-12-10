@@ -12,6 +12,7 @@ const (
 	plancherDureeResaSec   = 60
 	emetteurRepasseur      = "hub-repasseur"
 	cleDonneeReservationID = "reservation_id"
+	cleDonneeDureeBail     = "duree_du_bail"
 	cleDonneeCarte         = "carte"
 	cleDonneeNoeud         = "node_id"
 )
@@ -66,12 +67,18 @@ func candidatsDuRegistre() []NodeHeartbeat {
 	return candidats
 }
 
-func dureeReservationDuJob(j ClusterJob) int {
-	d := j.TimeoutS
-	if d < plancherDureeResaSec {
-		return plancherDureeResaSec
+func dureeReservationDuJob(j ClusterJob) (int, string) {
+	regime := regimeDuJob(j)
+	if regime == "" {
+		return borneLaDuree(j.TimeoutS), annonceDeLaDuree(borneLaDuree(j.TimeoutS), "le job ne nomme pas son régime : la durée vient de son timeout")
 	}
-	return d
+	if duree, connu := dureeDuRegime(regime); connu {
+		if j.TimeoutS > 0 {
+			return borneLaDuree(j.TimeoutS), annonceDeLaDuree(borneLaDuree(j.TimeoutS), "le régime "+regime+" s'efface devant le timeout nommé par le job")
+		}
+		return duree, annonceDeLaDuree(duree, "le régime "+regime+" commande la durée")
+	}
+	return borneLaDuree(j.TimeoutS), annonceDeLaDuree(borneLaDuree(j.TimeoutS), "le régime "+regime+" n'est pas du protocole : la durée vient du timeout")
 }
 
 func placeLeJob(jobID string) (resultatPlacement, *ClusterErreur) {
@@ -93,7 +100,8 @@ func placeLeJob(jobID string) (resultatPlacement, *ClusterErreur) {
 	}
 
 	maintenant := heureDuJob()
-	expiration := time.Now().UTC().Add(time.Duration(dureeReservationDuJob(j)) * time.Second).Format(time.RFC3339)
+	dureeBail, annonceBail := dureeReservationDuJob(j)
+	expiration := time.Now().UTC().Add(time.Duration(dureeBail) * time.Second).Format(time.RFC3339)
 	reservation := ResourceReservation{
 		SchemaVersion:   schemaVersion,
 		ReservationID:   identifiantDuJob("resa"),
@@ -127,6 +135,7 @@ func placeLeJob(jobID string) (resultatPlacement, *ClusterErreur) {
 			cleDonneeReservationID: reservation.ReservationID,
 			cleDonneeNoeud:         reservation.NodeID,
 			cleDonneeCarte:         reservation.GpuID,
+			cleDonneeDureeBail:     annonceBail,
 		},
 	}); e != nil {
 		return resultatPlacement{}, e

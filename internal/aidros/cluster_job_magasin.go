@@ -176,6 +176,9 @@ func validationDuJob(j ClusterJob) *ClusterErreur {
 	if j.Priorite < 0 {
 		return &ClusterErreur{Code: codeJobReglageRefuse, Message: "une priorité négative ne se range nulle part", Recu: strconv.Itoa(j.Priorite), Attendu: "zéro ou un rang", Champ: "priorite", Remediable: true}
 	}
+	if regime := regimeDuJob(j); regime != "" && !regimeConnu(regime) {
+		return &ClusterErreur{Code: codeRegimeInconnu, Message: "ce régime de travail n'est pas du protocole Aidros : le Hub ne saurait pas quelle durée de bail en tirer", Recu: regime, Attendu: listeDesRegimes(), Champ: "target." + cleRegime, Remediable: true}
+	}
 	if j.Etat != "" && !etatDuJobConnu(j.Etat) {
 		return &ClusterErreur{Code: codeJobEtatInconnu, Message: "cet état n'est pas du protocole Aidros", Recu: j.Etat, Attendu: listeDesEtatsDuJob(), Champ: "etat", Remediable: true}
 	}
