@@ -254,6 +254,7 @@ func battementDuNoeud(nodeID string) (NodeHeartbeat, *ClusterErreur) {
 		Date:          time.Now().UTC().Format(time.RFC3339),
 		Sante:         santeAgentVivant,
 		RamLibreMiB:   &libre,
+		Cpu:           cpuDuNoeud(nodeID),
 	}
 	annonce, erreurAnnonce := lisVramLibreDuMoteur()
 	var annonceVue *annonceVramDuMoteur

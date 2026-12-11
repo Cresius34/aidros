@@ -54,6 +54,7 @@ type (
 	ClusterWorker       = cluster.ClusterWorker
 	WorkerCapability    = cluster.WorkerCapability
 	GPUResource         = cluster.GPUResource
+	CPUResource         = cluster.CPUResource
 	ResourceReservation = cluster.ResourceReservation
 	ModelDescriptor     = cluster.ModelDescriptor
 	ClusterJob          = cluster.ClusterJob

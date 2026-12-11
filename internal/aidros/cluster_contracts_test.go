@@ -47,8 +47,8 @@ func TestContratsClusterSerialisesEnJsonAttendu(t *testing.T) {
 			[]string{"schema_version", "project_slug", "nom", "noeud_ecriture", "racine_memoire_lue"},
 			[]string{"description", "pages_indexees", "pages_total", "modifie_le"}},
 		{"NodeHeartbeat", NodeHeartbeat{SchemaVersion: schemaVersion, NodeID: "n1", Date: "2026-12-05T08:00:00Z", Sante: "ok", CompteJobs: 0},
-			[]string{"schema_version", "node_id", "date", "sante", "compte_jobs"},
-			[]string{"gpu", "ram_libre_mib", "stockage_libre_octets", "latence_ms", "moteurs_actifs", "avertissement"}},
+		[]string{"schema_version", "node_id", "date", "sante", "compte_jobs"},
+		[]string{"cpu", "gpu", "ram_libre_mib", "stockage_libre_octets", "latence_ms", "moteurs_actifs", "avertissement"}},
 	}
 
 	for _, c := range cas {

@@ -135,6 +135,19 @@ type GPUResource struct {
 	Avis            string `json:"avis,omitempty"`
 }
 
+type CPUResource struct {
+	SchemaVersion   int    `json:"schema_version"`
+	NodeID          string `json:"node_id"`
+	Fournisseur     string `json:"fournisseur"`
+	Nom             string `json:"nom"`
+	JeuInstructions string `json:"jeu_instructions"`
+	Assurance       string `json:"assurance"`
+	CoeursLogiques  int    `json:"coeurs_logiques"`
+	FrequenceMHz    *int   `json:"frequence_mhz,omitempty"`
+	CoeursPhysiques *int   `json:"coeurs_physiques,omitempty"`
+	Avis            string `json:"avis,omitempty"`
+}
+
 type ResourceReservation struct {
 	SchemaVersion   int    `json:"schema_version"`
 	ReservationID   string `json:"reservation_id"`
@@ -242,6 +255,7 @@ type NodeHeartbeat struct {
 	Sante               string        `json:"sante"`
 	CompteJobs          int           `json:"compte_jobs"`
 	Gpu                 []GPUResource `json:"gpu,omitempty"`
+	Cpu                 *CPUResource  `json:"cpu,omitempty"`
 	RamLibreMiB         *int          `json:"ram_libre_mib,omitempty"`
 	StockageLibreOctets *int64        `json:"stockage_libre_octets,omitempty"`
 	LatenceMs           *int          `json:"latence_ms,omitempty"`

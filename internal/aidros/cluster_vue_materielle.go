@@ -17,6 +17,10 @@ const (
 	cleCartesTotal     = "cartes_total"
 	cleBauxTotal       = "baux_total"
 	cleCartesAvecLibre = "cartes_avec_vram_libre"
+	cleCpu             = "cpu"
+	cleCpuTotal        = "cpu_total"
+	cleCpuCoeurs       = "cpu_coeurs_logiques"
+	cleCpuModeles      = "cpu_modeles"
 	cleSansJob         = "sans_job"
 	cleParEtat         = "par_etat"
 	cleNoeudsMesures   = "noeuds_mesures"
@@ -183,6 +187,29 @@ func moteursDuNoeud(hb NodeHeartbeat) []string {
 	return hb.MoteursActifs
 }
 
+func carteDuCPU(c *CPUResource) map[string]any {
+	if c == nil {
+		return nil
+	}
+	o := map[string]any{
+		"nom":              c.Nom,
+		"fournisseur":      c.Fournisseur,
+		"jeu_instructions": c.JeuInstructions,
+		"assurance":        c.Assurance,
+		"coeurs_logiques":  c.CoeursLogiques,
+	}
+	if c.FrequenceMHz != nil {
+		o["frequence_mhz"] = *c.FrequenceMHz
+	}
+	if c.CoeursPhysiques != nil {
+		o["coeurs_physiques"] = *c.CoeursPhysiques
+	}
+	if c.Avis != "" {
+		o["avis"] = c.Avis
+	}
+	return o
+}
+
 func carteDuNoeud(nodeID string, hb NodeHeartbeat) map[string]any {
 	cartes := cartesDuBattement(hb)
 	baux := bauxDuNoeud(nodeID)
@@ -192,10 +219,52 @@ func carteDuNoeud(nodeID string, hb NodeHeartbeat) map[string]any {
 		cleTaches:  tachesDuNoeud(baux),
 		cleMoteurs: moteursDuNoeud(hb),
 	}
+	if cpu := carteDuCPU(hb.Cpu); cpu != nil {
+		mat[cleCpu] = cpu
+	}
 	if v := vramDesCartes(cartes); v != nil {
 		mat[cleVram] = v
 	}
 	return mat
+}
+
+func cpuDuCluster(lignes []map[string]any) map[string]any {
+	modeles := make([]string, 0)
+	vus := map[string]bool{}
+	nommees, coeurs := 0, 0
+	for _, l := range lignes {
+		mat, _ := l[cleMateriel].(map[string]any)
+		cpu, _ := mat[cleCpu].(map[string]any)
+		if cpu == nil {
+			continue
+		}
+		if n, ok := entierDeLaCle(cpu, "coeurs_logiques"); ok {
+			coeurs += n
+		}
+		nom, _ := cpu["nom"].(string)
+		nom = strings.TrimSpace(nom)
+		if nom == "" {
+			continue
+		}
+		nommees++
+		if !vus[nom] {
+			vus[nom] = true
+			modeles = append(modeles, nom)
+		}
+	}
+	sort.Strings(modeles)
+	out := map[string]any{
+		cleCpuTotal:   len(lignes),
+		cleCpuCoeurs:  coeurs,
+		cleCpuModeles: modeles,
+	}
+	if len(modeles) > 0 {
+		out["cpu_modeles_total"] = len(modeles)
+	}
+	if nommees > 0 {
+		out["cpu_nommes"] = nommees
+	}
+	return out
 }
 
 func materielDuCluster(lignes []map[string]any) map[string]any {
@@ -247,6 +316,9 @@ func materielDuCluster(lignes []map[string]any) map[string]any {
 		cleMoteurs:         moteurs,
 		"moteurs_total":    len(moteurs),
 		cleTachesDuMagasin: tachesDuMagasin(),
+	}
+	for cle, valeur := range cpuDuCluster(lignes) {
+		out[cle] = valeur
 	}
 	if cartes > 0 {
 		out["vram_totale_mib"] = totale
