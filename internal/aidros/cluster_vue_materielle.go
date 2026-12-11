@@ -204,6 +204,9 @@ func carteDuCPU(c *CPUResource) map[string]any {
 	if c.CoeursPhysiques != nil {
 		o["coeurs_physiques"] = *c.CoeursPhysiques
 	}
+	if c.ChargePct != nil {
+		o["charge_pct"] = *c.ChargePct
+	}
 	if c.Avis != "" {
 		o["avis"] = c.Avis
 	}

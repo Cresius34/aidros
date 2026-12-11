@@ -126,14 +126,17 @@ func TestFournisseurSoudeDuProcesseur(t *testing.T) {
 }
 
 // TestLesVoiesDeRelevePortentDesNomsDistincts : la phrase du cahier, ligne 680,
-// portée au processeur. Quatre voies, quatre noms ; l'oublier ferait croire
-// qu'un relevé vient d'un autre.
+// portée au processeur. Sept voies, sept noms ; l'oublier ferait croire qu'un
+// relevé vient d'un autre.
 func TestLesVoiesDeRelevePortentDesNomsDistincts(t *testing.T) {
 	toutes := []string{
 		fournisseurProcesseurRegistre,
 		fournisseurProcesseurRuntime,
 		fournisseurProcesseurLinux,
 		fournisseurProcesseurDarwin,
+		fournisseurProcesseurInfoLogiques,
+		fournisseurProcesseurTempsKernel32,
+		fournisseurProcesseurProcStat,
 	}
 	vus := map[string]bool{}
 	for _, s := range toutes {
@@ -198,8 +201,15 @@ func TestLeProcesseurDeCetteMachineEstLu(t *testing.T) {
 	if c.Assurance != assuranceConstruitNonTeste {
 		t.Errorf("assurance = %q", c.Assurance)
 	}
-	if c.CoeursPhysiques != nil && *c.CoeursPhysiques > c.CoeursLogiques {
-		t.Errorf("coeurs_physiques = %d pour %d logiques", *c.CoeursPhysiques, c.CoeursLogiques)
+	if c.CoeursPhysiques == nil {
+		t.Logf("coeurs_physiques absent sur cette machine : la voie ne l'a pas compté")
+	} else {
+		if *c.CoeursPhysiques <= 0 {
+			t.Errorf("coeurs_physiques = %d : la voie de comptage a rendu un nombre non physique", *c.CoeursPhysiques)
+		}
+		if *c.CoeursPhysiques > c.CoeursLogiques {
+			t.Errorf("coeurs_physiques = %d pour %d logiques", *c.CoeursPhysiques, c.CoeursLogiques)
+		}
 	}
 	frequence := "absente"
 	if c.FrequenceMHz != nil {

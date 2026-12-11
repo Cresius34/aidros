@@ -67,13 +67,22 @@ function nombre(v){ return (v === null || v === undefined) ? '?' : String(v); }
 
 function ligneMaterielCluster(m){
   if(!m) return '';
-  if(!m.cartes_total){
+  if(!m.cartes_total && !m.cpu_nommes){
     return '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.mat_none')) + '</p></div>';
   }
   const taches = (m.taches_du_magasin && m.taches_du_magasin.total) ? m.taches_du_magasin.total : 0;
-  return '<div class="switchrow"><span class="sw-txt"><span>' +
-    escHtml(tp('cluster.mat_summary', m.cartes_total, nombre(m.vram_libre_mib), nombre(m.vram_utilisee_mib),
-      m.baux_total, taches, (m.moteurs_total || 0))) + '</span></span></div>';
+  let sortie = '';
+  if(m.cartes_total){
+    sortie += '<div class="switchrow"><span class="sw-txt"><span>' +
+      escHtml(tp('cluster.mat_summary', m.cartes_total, nombre(m.vram_libre_mib), nombre(m.vram_utilisee_mib),
+        m.baux_total, taches, (m.moteurs_total || 0))) + '</span></span></div>';
+  }
+  if(m.cpu_nommes){
+    sortie += '<div class="switchrow"><span class="sw-txt"><span>' +
+      escHtml(tp('cluster.cpu_summary', m.cpu_nommes, nombre(m.cpu_coeurs_logiques), m.cpu_modeles_total || 0)) +
+      '</span></span></div>';
+  }
+  return sortie;
 }
 
 function ligneDeLaCarte(c){
@@ -89,18 +98,36 @@ function ligneDeLaCarte(c){
     (extras.length ? escHtml(' · ' + extras.join(' · ')) : '') + '</span>';
 }
 
+function ligneDuCpuNoeud(n){
+  const c = n.materiel.cpu;
+  if(!c) return '';
+  const extras = [];
+  if(c.jeu_instructions) extras.push(tp('cluster.cpu_arch', c.jeu_instructions));
+  if(c.frequence_mhz !== null && c.frequence_mhz !== undefined) extras.push(tp('cluster.cpu_speed', c.frequence_mhz));
+  if(c.charge_pct !== null && c.charge_pct !== undefined) extras.push(tp('cluster.cpu_load', c.charge_pct));
+  return '<span class="sw-sub">' +
+    escHtml(tp('cluster.cpu_line', (c.nom || '?'), nombre(c.coeurs_physiques), nombre(c.coeurs_logiques),
+      (c.fournisseur || '?'))) +
+    (extras.length ? escHtml(' · ' + extras.join(' · ')) : '') + '</span>';
+}
+
 function ligneMaterielNoeud(n){
   const mat = n.materiel;
   if(!mat) return '';
   const cartes = (mat.cartes && mat.cartes.length) ? mat.cartes.length : 0;
-  if(!cartes) return '';
+  const cpu = mat.cpu ? ligneDuCpuNoeud(n) : '';
+  if(!cartes && !cpu) return '';
   const v = mat.vram || {};
   const moteurs = (mat.moteurs && mat.moteurs.length) ? mat.moteurs.join(', ') : '—';
   const taches = (mat.taches && mat.taches.total) ? mat.taches.total : 0;
-  const detail = mat.cartes.map(ligneDeLaCarte).join('');
-  return '<span class="sw-sub">' +
-    escHtml(tp('cluster.row_hardware', cartes, nombre(v.vram_libre_mib), nombre(v.vram_utilisee_mib),
-      (mat.baux ? mat.baux.length : 0), taches, moteurs)) + '</span>' + detail;
+  let sortie = '';
+  if(cartes){
+    const detail = mat.cartes.map(ligneDeLaCarte).join('');
+    sortie += '<span class="sw-sub">' +
+      escHtml(tp('cluster.row_hardware', cartes, nombre(v.vram_libre_mib), nombre(v.vram_utilisee_mib),
+        (mat.baux ? mat.baux.length : 0), taches, moteurs)) + '</span>' + detail;
+  }
+  return sortie + cpu;
 }
 
 function renderCluster(d){

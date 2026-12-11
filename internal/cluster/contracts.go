@@ -145,6 +145,7 @@ type CPUResource struct {
 	CoeursLogiques  int    `json:"coeurs_logiques"`
 	FrequenceMHz    *int   `json:"frequence_mhz,omitempty"`
 	CoeursPhysiques *int   `json:"coeurs_physiques,omitempty"`
+	ChargePct       *int   `json:"charge_pct,omitempty"`
 	Avis            string `json:"avis,omitempty"`
 }
 

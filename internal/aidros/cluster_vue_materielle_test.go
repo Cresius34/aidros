@@ -403,13 +403,13 @@ func TestLaVueLitLeMaterielQueLaRouteRend(t *testing.T) {
 
 	// L'agrégat, lu par la vue sous le nom « m » : chaque clé que le JS nomme
 	// doit sortir de la carte sous ce nom exact.
-	clesDeLAgregat := regexp.MustCompile(`\bm\.(cartes_total|baux_total|moteurs_total|vram_libre_mib|vram_utilisee_mib|taches_du_magasin)\b`)
+	clesDeLAgregat := regexp.MustCompile(`\bm\.(cartes_total|baux_total|moteurs_total|vram_libre_mib|vram_utilisee_mib|taches_du_magasin|cpu_nommes|cpu_coeurs_logiques|cpu_modeles_total)\b`)
 	vues := map[string]bool{}
 	for _, m := range clesDeLAgregat.FindAllStringSubmatch(vue, -1) {
 		vues[m[1]] = true
 	}
-	if len(vues) < 4 {
-		t.Errorf("la vue ne lit plus que %d clés de l'agrégat sur 6 : %v", len(vues), vues)
+	if len(vues) < 7 {
+		t.Errorf("la vue ne lit plus que %d clés de l'agrégat sur 9 : %v", len(vues), vues)
 	}
 	for cle := range vues {
 		if _, presente := mere[cle]; !presente {
@@ -418,7 +418,7 @@ func TestLaVueLitLeMaterielQueLaRouteRend(t *testing.T) {
 	}
 
 	// Le matériel du nœud, lu sous le nom « mat ».
-	clesDuMaterielDuNoeud := regexp.MustCompile(`\bmat\.(cartes|vram|baux|taches|moteurs)\b`)
+	clesDuMaterielDuNoeud := regexp.MustCompile(`\bmat\.(cartes|vram|baux|taches|moteurs|cpu)\b`)
 	mat := materielDe(t, carte, "coude")
 	comptees := 0
 	for _, m := range clesDuMaterielDuNoeud.FindAllStringSubmatch(vue, -1) {
@@ -427,7 +427,7 @@ func TestLaVueLitLeMaterielQueLaRouteRend(t *testing.T) {
 			t.Errorf("la vue lit mat.%s, que le matériel du nœud ne rend pas", m[1])
 		}
 	}
-	if comptees < 5 {
-		t.Errorf("la vue ne lit plus que %d des cinq volets du matériel d'un nœud", comptees)
+	if comptees < 6 {
+		t.Errorf("la vue ne lit plus que %d des six volets du matériel d'un nœud", comptees)
 	}
 }
