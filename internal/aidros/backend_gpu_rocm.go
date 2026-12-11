@@ -36,7 +36,8 @@ func rocmVramGPUs() []map[string]any {
 	// demandent explicitement nom, VRAM, charge et température ; une version qui
 	// ignore un drapeau inconnu rend juste moins de champs, sans casser le JSON.
 	out, err := hideCmd(exec.Command("rocm-smi",
-		"--showproductname", "--showmeminfo", "vram", "--showuse", "--showtemp", "--json")).Output()
+		"--showproductname", "--showmeminfo", "vram", "--showuse", "--showtemp",
+		"--showdriverversion", "--json")).Output()
 	if err != nil || len(out) == 0 {
 		return nil
 	}
@@ -73,14 +74,18 @@ func rocmParseJSON(out []byte) []map[string]any {
 		if name == "" {
 			name = fmt.Sprintf("AMD GPU %d", i)
 		}
-		gpus = append(gpus, map[string]any{
+		carte := map[string]any{
 			"name":     name,
 			"used":     rocmBytesToMiB(rocmNum(e, "vram total used memory")),
 			"total":    rocmBytesToMiB(rocmNum(e, "vram total memory")),
 			"util":     rocmPos(rocmNum(e, "gpu use (%)", "gpu use")),
 			"temp":     rocmTemp(e),
 			"provider": fournisseurCarteRocmSmi,
-		})
+		}
+		if pilote := texteDuReleve(rocmStr(e, "driver version", "driver")); pilote != "" {
+			carte["driver"] = pilote
+		}
+		gpus = append(gpus, carte)
 	}
 	return gpus
 }

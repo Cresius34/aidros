@@ -114,6 +114,9 @@ func parseStrataDevices(out string) []map[string]any {
 			(*last)["total_mib"] = total
 			(*last)["free_mib"] = total
 		}
+		if arch := texteDuReleve(m[1]); arch != "" {
+			(*last)["arch"] = arch
+		}
 		if fallback[len(devs)-1] {
 			if label, ok := strataArchNames[strings.ToLower(m[1])]; ok {
 				(*last)["name"] = label
@@ -484,7 +487,66 @@ func vulkanVramGPUs() []map[string]any {
 		})
 	}
 	applyWindowsDedicatedUsage(gpus)
+	for _, g := range gpus {
+		donneSonPilote(g)
+	}
 	return gpus
+}
+
+var (
+	pilotesMu     sync.Mutex
+	pilotesParNom map[string]string
+	pilotesAt     time.Time
+)
+
+func pilotesWindowsParNom() map[string]string {
+	pilotesMu.Lock()
+	defer pilotesMu.Unlock()
+	if pilotesParNom != nil && time.Since(pilotesAt) < 10*time.Minute {
+		return pilotesParNom
+	}
+	const script = `@(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ` +
+		`Where-Object { $_.Name } | ForEach-Object { [PSCustomObject]@{name=$_.Name;pilote=$_.DriverVersion} }) ` +
+		`| ConvertTo-Json -Compress -Depth 3`
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	out, err := hideCmd(exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", script)).Output()
+	if err != nil || len(out) == 0 {
+		return pilotesParNom
+	}
+	var parsed []struct {
+		Nom    string `json:"name"`
+		Pilote string `json:"pilote"`
+	}
+	if json.Unmarshal(out, &parsed) != nil {
+		return pilotesParNom
+	}
+	vus := map[string]string{}
+	for _, it := range parsed {
+		nom := strings.TrimSpace(it.Nom)
+		pilote := texteDuReleve(it.Pilote)
+		if nom != "" && pilote != "" {
+			vus[nom] = pilote
+		}
+	}
+	if len(vus) == 0 {
+		return pilotesParNom
+	}
+	pilotesParNom, pilotesAt = vus, time.Now()
+	return pilotesParNom
+}
+
+func donneSonPilote(g map[string]any) {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	nom, _ := g["name"].(string)
+	pilote, ok := pilotesWindowsParNom()[strings.TrimSpace(nom)]
+	if !ok || pilote == "" {
+		return
+	}
+	g["driver"] = pilote
+	fournisseurAjoute(g, fournisseurPiloteWmi)
 }
 
 func sourceDEnumerationDuMoteur(bin string) string {

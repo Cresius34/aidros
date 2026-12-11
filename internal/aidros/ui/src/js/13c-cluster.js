@@ -79,6 +79,8 @@ function ligneMaterielCluster(m){
 function ligneDeLaCarte(c){
   if(!c) return '';
   const extras = [];
+  if(c.architecture) extras.push(tp('cluster.card_arch', c.architecture));
+  if(c.pilote) extras.push(tp('cluster.card_driver', c.pilote));
   if(c.charge_pct !== null && c.charge_pct !== undefined) extras.push(tp('cluster.card_load', c.charge_pct));
   if(c.temperature_c) extras.push(tp('cluster.card_temp', c.temperature_c));
   return '<span class="sw-sub">' +

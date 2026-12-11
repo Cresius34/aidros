@@ -29,7 +29,7 @@ import (
 
 // les deux champs que la route ne rend que mesurés, et qui arrivent à zéro sur
 // ce poste : lus sans garde, ils peignent une mesure inventée.
-var champsOptionnelsDeLaCarte = []string{"charge_pct", "temperature_c"}
+var champsOptionnelsDeLaCarte = []string{"charge_pct", "temperature_c", "pilote"}
 
 func ligneDeLaCarteJS(t *testing.T, vue string) string {
 	t.Helper()

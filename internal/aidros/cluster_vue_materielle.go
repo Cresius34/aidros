@@ -53,9 +53,13 @@ func carteDeLaGPU(g GPUResource) map[string]any {
 		"gpu_id":            g.GpuID,
 		"nom":               g.Nom,
 		"fournisseur":       g.Fournisseur,
+		"architecture":      g.Architecture,
 		"assurance":         g.Assurance,
 		"vram_totale_mib":   g.VramTotaleMiB,
 		"vram_utilisee_mib": g.VramUtiliseeMiB,
+	}
+	if g.Pilote != "" {
+		c["pilote"] = g.Pilote
 	}
 	if g.VramLibreMiB != nil {
 		c["vram_libre_mib"] = *g.VramLibreMiB

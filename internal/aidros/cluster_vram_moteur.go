@@ -33,7 +33,22 @@ const (
 	fournisseurCompteursWindows = "compteurs-windows"
 
 	fournisseurAdlTemperature = "temperature-adl"
+
+	fournisseurPiloteWmi = "pilote-wmi"
 )
+
+func texteDuReleve(s string) string {
+	switch strings.ToLower(strings.Trim(strings.TrimSpace(s), "[]")) {
+	case "", "n/a", "na", "not available", "not supported", "unknown":
+		return ""
+	}
+	return strings.TrimSpace(s)
+}
+
+func uneChaineDeLaCarte(g map[string]any, cle string) string {
+	s, _ := g[cle].(string)
+	return s
+}
 
 type annonceVramDuMoteur struct {
 	Mib     int
@@ -232,6 +247,12 @@ func ressourceGPUduBattement(index int, nodeID string, g map[string]any, annonce
 	}
 	if temp, ok := valeurEntiere(g, "temp"); ok {
 		ress.TemperatureC = &temp
+	}
+	if pilote := texteDuReleve(uneChaineDeLaCarte(g, "driver")); pilote != "" {
+		ress.Pilote = pilote
+	}
+	if arch := texteDuReleve(uneChaineDeLaCarte(g, "arch")); arch != "" {
+		ress.Architecture = arch
 	}
 	if totalVu && totalG >= utilG {
 		libre := totalG - utilG

@@ -261,7 +261,7 @@ func sampleVramGPUs() []map[string]any {
 		return apple
 	}
 	out, err := hideCmd(exec.Command("nvidia-smi",
-		"--query-gpu=name,memory.used,memory.total,utilization.gpu,temperature.gpu",
+		"--query-gpu=name,memory.used,memory.total,utilization.gpu,temperature.gpu,driver_version",
 		"--format=csv,noheader,nounits")).Output()
 	gpus := []map[string]any{}
 	if err == nil {
@@ -299,7 +299,7 @@ func cartesDeNvidiaSmi(out []byte) []map[string]any {
 	gpus := []map[string]any{}
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		parts := strings.Split(line, ",")
-		if len(parts) != 5 {
+		if len(parts) < 5 {
 			continue
 		}
 		for i := range parts {
@@ -309,10 +309,16 @@ func cartesDeNvidiaSmi(out []byte) []map[string]any {
 		total, _ := strconv.Atoi(parts[2])
 		util, _ := strconv.Atoi(parts[3])
 		temp, _ := strconv.Atoi(parts[4])
-		gpus = append(gpus, map[string]any{
+		carte := map[string]any{
 			"name": parts[0], "used": used, "total": total, "util": util, "temp": temp,
 			"provider": fournisseurCarteNvidia,
-		})
+		}
+		if len(parts) > 5 {
+			if pilote := texteDuReleve(parts[5]); pilote != "" {
+				carte["driver"] = pilote
+			}
+		}
+		gpus = append(gpus, carte)
 	}
 	return gpus
 }

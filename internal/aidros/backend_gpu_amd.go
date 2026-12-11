@@ -56,10 +56,16 @@ func gpuTelemetryOff() bool {
 // fois (tant qu'ils sont trouvés), et un amd-smi qui échoue n'est retenté
 // qu'après une pause, pas à chaque tick de l'UI.
 var (
-	amdMu      sync.Mutex
-	amdNames   map[int]string
-	amdRetryAt time.Time
+	amdMu       sync.Mutex
+	amdNames    map[int]string
+	amdStatique map[int]amdStatiqueGPU
+	amdRetryAt  time.Time
 )
+
+type amdStatiqueGPU struct {
+	arch   string
+	pilote string
+}
 
 // amdVramGPUs renvoie les GPU AMD au même format que handleVram
 // ({name, used, total, util, temp}), ou nil si amd-smi est absent / muet.
@@ -72,10 +78,11 @@ func amdVramGPUs() []map[string]any {
 	if time.Now().Before(amdRetryAt) {
 		return nil
 	}
-	if len(amdNames) == 0 {
-		amdNames = amdSmiNames()
+	if len(amdNames) == 0 || len(amdStatique) == 0 {
+		amdLireLeStatique()
 	}
 	names := amdNames
+	static := amdStatique
 	metric := amdSmiJSON("metric")
 	if len(metric) == 0 {
 		amdRetryAt = time.Now().Add(time.Minute)
@@ -91,14 +98,22 @@ func amdVramGPUs() []map[string]any {
 		if name == "" {
 			name = fmt.Sprintf("AMD GPU %d", idx)
 		}
-		out = append(out, map[string]any{
+		st := static[idx]
+		carte := map[string]any{
 			"name":     name,
 			"used":     amdPos(amdDig(e, "mem_usage", "used_vram")),
 			"total":    amdPos(amdDig(e, "mem_usage", "total_vram")),
 			"util":     amdPos(amdDig(e, "usage", "gfx_activity")),
 			"temp":     amdPos(amdTemp(e)),
 			"provider": fournisseurCarteAmdSmi,
-		})
+		}
+		if arch := texteDuReleve(st.arch); arch != "" {
+			carte["arch"] = arch
+		}
+		if pilote := texteDuReleve(st.pilote); pilote != "" {
+			carte["driver"] = pilote
+		}
+		out = append(out, carte)
 	}
 	return out
 }
@@ -112,12 +127,17 @@ func amdPos(n int) int {
 	return n
 }
 
-// amdSmiNames lit le nom lisible de chaque carte (asic.market_name), indexé par
-// numéro de GPU. Vide si `amd-smi static` échoue : on retombe alors sur un nom
+// Lit le nom lisible de chaque carte (asic.market_name), indexé par numéro de
+// GPU. Vide si `amd-smi static` échoue : on retombe alors sur un nom
 // générique, sans empêcher l'affichage du reste.
-func amdSmiNames() map[int]string {
+func amdLireLeStatique() {
+	amdNames, amdStatique = nomsEtStatiqueDeAmd(amdSmiJSON("static"))
+}
+
+func nomsEtStatiqueDeAmd(entrees []map[string]any) (map[int]string, map[int]amdStatiqueGPU) {
 	names := map[int]string{}
-	for i, e := range amdSmiJSON("static") {
+	static := map[int]amdStatiqueGPU{}
+	for i, e := range entrees {
 		idx := amdNum(e["gpu"])
 		if idx < 0 {
 			idx = i
@@ -127,8 +147,31 @@ func amdSmiNames() map[int]string {
 				names[idx] = strings.TrimSpace(s)
 			}
 		}
+		arch := texteDuReleve(amdDigTexte(e, "asic", "target_graphics_version"))
+		pilote := texteDuReleve(amdDigTexte(e, "driver", "version"))
+		if arch != "" || pilote != "" {
+			static[idx] = amdStatiqueGPU{arch: arch, pilote: pilote}
+		}
 	}
-	return names
+	return names, static
+}
+
+func amdDigTexte(m map[string]any, keys ...string) string {
+	var cur any = m
+	for _, k := range keys {
+		mm, ok := cur.(map[string]any)
+		if !ok {
+			return ""
+		}
+		cur, ok = mm[k]
+		if !ok {
+			return ""
+		}
+	}
+	if s, ok := cur.(string); ok {
+		return s
+	}
+	return ""
 }
 
 // amdSmiJSON lance `amd-smi <sub> --json` et décode la sortie en liste d'objets
