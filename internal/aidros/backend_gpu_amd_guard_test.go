@@ -35,7 +35,7 @@ func fakeAmdSmi(t *testing.T, fail bool) (logPath string) {
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	amdMu.Lock()
-	amdNames, amdRetryAt = nil, time.Time{}
+	amdNames, amdStatique, amdStatiqueLu, amdRetryAt = nil, nil, time.Time{}, time.Time{}
 	amdMu.Unlock()
 	return logPath
 }
@@ -99,6 +99,33 @@ func TestAmdSmiLinuxBackoff(t *testing.T) {
 	amdVramGPUs()
 	if len(calls(log)) == n {
 		t.Fatal("pas de nouvel essai après la pause")
+	}
+}
+
+// Linux : la table statique (nom, architecture, pilote) est relue quand sa
+// durée de vie est passée, pas à chaque tour. Sans ce filet, le cache serait
+// vert pour la vie du processus : le pilote d'une carte qui se met à jour ne
+// remonterait plus à l'écran avant un redémarrage d'Aidros.
+func TestAmdSmiRelitLeStatiqueApresSaDuree(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("hors Windows")
+	}
+	log := fakeAmdSmi(t, false)
+	for i := 0; i < 3; i++ {
+		amdVramGPUs()
+	}
+	if got := strings.Join(calls(log), ","); got != "static,metric,metric,metric" {
+		t.Fatalf("avant la durée de vie : %s", got)
+	}
+
+	amdMu.Lock()
+	amdStatiqueLu = time.Now().Add(-11 * time.Minute)
+	amdMu.Unlock()
+
+	amdVramGPUs()
+	got := strings.Join(calls(log), ",")
+	if got != "static,metric,metric,metric,static,metric" {
+		t.Fatalf("après la durée de vie : %s", got)
 	}
 }
 

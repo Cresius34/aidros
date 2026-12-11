@@ -56,10 +56,11 @@ func gpuTelemetryOff() bool {
 // fois (tant qu'ils sont trouvés), et un amd-smi qui échoue n'est retenté
 // qu'après une pause, pas à chaque tick de l'UI.
 var (
-	amdMu       sync.Mutex
-	amdNames    map[int]string
-	amdStatique map[int]amdStatiqueGPU
-	amdRetryAt  time.Time
+	amdMu         sync.Mutex
+	amdNames      map[int]string
+	amdStatique   map[int]amdStatiqueGPU
+	amdStatiqueLu time.Time
+	amdRetryAt    time.Time
 )
 
 type amdStatiqueGPU struct {
@@ -78,7 +79,7 @@ func amdVramGPUs() []map[string]any {
 	if time.Now().Before(amdRetryAt) {
 		return nil
 	}
-	if len(amdNames) == 0 || len(amdStatique) == 0 {
+	if len(amdNames) == 0 || time.Since(amdStatiqueLu) >= 10*time.Minute {
 		amdLireLeStatique()
 	}
 	names := amdNames
@@ -131,7 +132,11 @@ func amdPos(n int) int {
 // GPU. Vide si `amd-smi static` échoue : on retombe alors sur un nom
 // générique, sans empêcher l'affichage du reste.
 func amdLireLeStatique() {
-	amdNames, amdStatique = nomsEtStatiqueDeAmd(amdSmiJSON("static"))
+	noms, statique := nomsEtStatiqueDeAmd(amdSmiJSON("static"))
+	amdNames, amdStatique = noms, statique
+	if len(noms) > 0 {
+		amdStatiqueLu = time.Now()
+	}
 }
 
 func nomsEtStatiqueDeAmd(entrees []map[string]any) (map[int]string, map[int]amdStatiqueGPU) {
