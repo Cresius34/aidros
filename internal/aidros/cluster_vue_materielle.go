@@ -21,6 +21,9 @@ const (
 	cleCpuTotal        = "cpu_total"
 	cleCpuCoeurs       = "cpu_coeurs_logiques"
 	cleCpuModeles      = "cpu_modeles"
+	cleModeles         = "modeles"
+	cleModelesTotal    = "modeles_total"
+	cleModelesFournis  = "modeles_fournisseurs"
 	cleSansJob         = "sans_job"
 	cleParEtat         = "par_etat"
 	cleNoeudsMesures   = "noeuds_mesures"
@@ -187,6 +190,22 @@ func moteursDuNoeud(hb NodeHeartbeat) []string {
 	return hb.MoteursActifs
 }
 
+func modelesDeLaVue(hb NodeHeartbeat) []string {
+	if len(hb.Modeles) == 0 {
+		return nil
+	}
+	modeles := make([]string, 0, len(hb.Modeles))
+	for _, m := range hb.Modeles {
+		if nom := strings.TrimSpace(m); nom != "" {
+			modeles = append(modeles, nom)
+		}
+	}
+	if len(modeles) == 0 {
+		return nil
+	}
+	return modeles
+}
+
 func carteDuCPU(c *CPUResource) map[string]any {
 	if c == nil {
 		return nil
@@ -221,6 +240,12 @@ func carteDuNoeud(nodeID string, hb NodeHeartbeat) map[string]any {
 		cleBaux:    baux,
 		cleTaches:  tachesDuNoeud(baux),
 		cleMoteurs: moteursDuNoeud(hb),
+	}
+	if modeles := modelesDeLaVue(hb); modeles != nil {
+		mat[cleModeles] = modeles
+		if hb.FournisseurModeles != "" {
+			mat[cleModelesFournis] = []string{hb.FournisseurModeles}
+		}
 	}
 	if cpu := carteDuCPU(hb.Cpu); cpu != nil {
 		mat[cleCpu] = cpu
@@ -266,6 +291,62 @@ func cpuDuCluster(lignes []map[string]any) map[string]any {
 	}
 	if nommees > 0 {
 		out["cpu_nommes"] = nommees
+	}
+	return out
+}
+
+func modelesDuCluster(lignes []map[string]any) map[string]any {
+	modeles := make([]string, 0)
+	fournisseurs := make([]string, 0)
+	vus := map[string]bool{}
+	vusF := map[string]bool{}
+	noeuds := 0
+	for _, l := range lignes {
+		mat, _ := l[cleMateriel].(map[string]any)
+		if mat == nil {
+			continue
+		}
+		liste, _ := mat[cleModeles].([]string)
+		if len(liste) == 0 {
+			continue
+		}
+		nomme := false
+		for _, m := range liste {
+			nom := strings.TrimSpace(m)
+			if nom == "" {
+				continue
+			}
+			nomme = true
+			if !vus[nom] {
+				vus[nom] = true
+				modeles = append(modeles, nom)
+			}
+		}
+		if !nomme {
+			continue
+		}
+		noeuds++
+		if f, ok := mat[cleModelesFournis].([]string); ok {
+			for _, nom := range f {
+				nom = strings.TrimSpace(nom)
+				if nom != "" && !vusF[nom] {
+					vusF[nom] = true
+					fournisseurs = append(fournisseurs, nom)
+				}
+			}
+		}
+	}
+	sort.Strings(modeles)
+	sort.Strings(fournisseurs)
+	out := map[string]any{
+		cleModeles:      modeles,
+		cleModelesTotal: len(modeles),
+	}
+	if len(modeles) > 0 {
+		out["modeles_noeuds"] = noeuds
+	}
+	if len(fournisseurs) > 0 {
+		out[cleModelesFournis] = fournisseurs
 	}
 	return out
 }
@@ -321,6 +402,9 @@ func materielDuCluster(lignes []map[string]any) map[string]any {
 		cleTachesDuMagasin: tachesDuMagasin(),
 	}
 	for cle, valeur := range cpuDuCluster(lignes) {
+		out[cle] = valeur
+	}
+	for cle, valeur := range modelesDuCluster(lignes) {
 		out[cle] = valeur
 	}
 	if cartes > 0 {

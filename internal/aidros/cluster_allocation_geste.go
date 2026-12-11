@@ -93,6 +93,9 @@ func placeLeJob(jobID string) (resultatPlacement, *ClusterErreur) {
 	if j.Etat != jobEnFile {
 		return resultatPlacement{}, &ClusterErreur{Code: "job_pas_en_file", Message: "on ne place que ce qui est en file ; la transition en-file → réservé est la seule autorisée", Recu: j.Etat, Attendu: jobEnFile, Champ: "etat", Remediable: true}
 	}
+	if e := validationDuJob(j); e != nil {
+		return resultatPlacement{}, e
+	}
 
 	decision := decideAllocation(j, candidatsDuRegistre())
 	if !allocationAcceptee(decision) {

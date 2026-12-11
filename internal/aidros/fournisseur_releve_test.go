@@ -106,6 +106,8 @@ func TestLesSourcesDeRelevePortentDesNomsDistincts(t *testing.T) {
 		fournisseurCompteursWindows,
 		fournisseurAdlTemperature,
 		fournisseurPiloteWmi,
+		fournisseurModelesMoteur,
+		fournisseurModelesPreset,
 	}
 	vus := map[string]bool{}
 	for _, s := range toutes {

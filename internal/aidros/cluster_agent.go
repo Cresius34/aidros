@@ -231,6 +231,19 @@ func capacitesDuNoeud(nodeID string) []WorkerCapability {
 			Avis:          "VRAM " + strconv.Itoa(totalG) + " Mio, utilisée " + strconv.Itoa(utilG) + " Mio — relevé par le même lecteur que l'interface, jamais par une mesure sûre",
 		})
 	}
+	if annonce := modelesDuBattement(); annonce.vu() {
+		caps = append(caps, WorkerCapability{
+			SchemaVersion: schemaVersion,
+			CapabiliteID:  "modeles",
+			NodeID:        nodeID,
+			Type:          "modeles",
+			Assurance:     assuranceConstruitNonTeste,
+			DeclareLe:     time.Now().UTC().Format(time.RFC3339),
+			Moteur:        annonce.Fournisseur,
+			Modele:        annonce.Modeles[0],
+			Avis:          "annoncé par le moteur lui-même sur " + cheminDesModelesDuMoteur + ", jamais deviné du preset qu'il n'a pas chargé",
+		})
+	}
 	return caps
 }
 
@@ -264,6 +277,10 @@ func battementDuNoeud(nodeID string) (NodeHeartbeat, *ClusterErreur) {
 	for _, g := range vramGPUs() {
 		i := len(hb.Gpu)
 		hb.Gpu = append(hb.Gpu, ressourceGPUduBattement(i, nodeID, g, annonceVue))
+	}
+	if annonce := modelesDuBattement(); annonce.vu() {
+		hb.Modeles = annonce.Modeles
+		hb.FournisseurModeles = annonce.Fournisseur
 	}
 	return hb, nil
 }

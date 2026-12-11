@@ -67,7 +67,7 @@ function nombre(v){ return (v === null || v === undefined) ? '?' : String(v); }
 
 function ligneMaterielCluster(m){
   if(!m) return '';
-  if(!m.cartes_total && !m.cpu_nommes){
+  if(!m.cartes_total && !m.cpu_nommes && !m.modeles_total){
     return '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.mat_none')) + '</p></div>';
   }
   const taches = (m.taches_du_magasin && m.taches_du_magasin.total) ? m.taches_du_magasin.total : 0;
@@ -80,6 +80,12 @@ function ligneMaterielCluster(m){
   if(m.cpu_nommes){
     sortie += '<div class="switchrow"><span class="sw-txt"><span>' +
       escHtml(tp('cluster.cpu_summary', m.cpu_nommes, nombre(m.cpu_coeurs_logiques), m.cpu_modeles_total || 0)) +
+      '</span></span></div>';
+  }
+  if(m.modeles_total){
+    const fournisseurs = (m.modeles_fournisseurs && m.modeles_fournisseurs.length) ? m.modeles_fournisseurs.join(', ') : '—';
+    sortie += '<div class="switchrow"><span class="sw-txt"><span>' +
+      escHtml(tp('cluster.models_summary', m.modeles_total, m.modeles_noeuds || 0, fournisseurs)) +
       '</span></span></div>';
   }
   return sortie;
@@ -116,7 +122,11 @@ function ligneMaterielNoeud(n){
   if(!mat) return '';
   const cartes = (mat.cartes && mat.cartes.length) ? mat.cartes.length : 0;
   const cpu = mat.cpu ? ligneDuCpuNoeud(n) : '';
-  if(!cartes && !cpu) return '';
+  const modeles = (mat.modeles && mat.modeles.length) ? mat.modeles : [];
+  const fournisseurs = (mat.modeles_fournisseurs && mat.modeles_fournisseurs.length) ? mat.modeles_fournisseurs.join(', ') : '—';
+  const lignesModeles = modeles.length ?
+    '<span class="sw-sub">' + escHtml(tp('cluster.models_line', modeles.join(', '), fournisseurs)) + '</span>' : '';
+  if(!cartes && !cpu && !lignesModeles) return '';
   const v = mat.vram || {};
   const moteurs = (mat.moteurs && mat.moteurs.length) ? mat.moteurs.join(', ') : '—';
   const taches = (mat.taches && mat.taches.total) ? mat.taches.total : 0;
@@ -127,7 +137,7 @@ function ligneMaterielNoeud(n){
       escHtml(tp('cluster.row_hardware', cartes, nombre(v.vram_libre_mib), nombre(v.vram_utilisee_mib),
         (mat.baux ? mat.baux.length : 0), taches, moteurs)) + '</span>' + detail;
   }
-  return sortie + cpu;
+  return sortie + lignesModeles + cpu;
 }
 
 function renderCluster(d){

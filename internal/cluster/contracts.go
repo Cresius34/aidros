@@ -261,6 +261,8 @@ type NodeHeartbeat struct {
 	StockageLibreOctets *int64        `json:"stockage_libre_octets,omitempty"`
 	LatenceMs           *int          `json:"latence_ms,omitempty"`
 	MoteursActifs       []string      `json:"moteurs_actifs,omitempty"`
+	Modeles             []string      `json:"modeles,omitempty"`
+	FournisseurModeles  string        `json:"fournisseur_modeles,omitempty"`
 	Avertissement       string        `json:"avertissement,omitempty"`
 }
 
