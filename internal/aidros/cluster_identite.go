@@ -136,9 +136,13 @@ func handleClusterNode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	capacites := []string{}
-	var v WorkerCapability
-	if getJSON(bkCluster, "capacites", &v) && v.Type != "" {
-		capacites = append(capacites, v.Type)
+	var caps []WorkerCapability
+	if getJSON(bkCluster, cleAgentCapacites, &caps) {
+		for _, c := range caps {
+			if c.CapabiliteID != "" {
+				capacites = append(capacites, c.CapabiliteID)
+			}
+		}
 	}
 	carte := map[string]any{
 		"node_id":             n.NodeID,
