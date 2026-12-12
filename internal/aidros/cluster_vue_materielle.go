@@ -27,6 +27,15 @@ const (
 	cleSansJob         = "sans_job"
 	cleParEtat         = "par_etat"
 	cleNoeudsMesures   = "noeuds_mesures"
+	clePaniers         = "paniers"
+)
+
+const (
+	panierEnAttente = "en_attente"
+	panierEnCours   = "en_cours"
+	panierTermines  = "termines"
+	panierEchoues   = "echoues"
+	panierAutres    = "autres"
 )
 
 func entierDeLaCle(m map[string]any, cle string) (int, bool) {
@@ -174,13 +183,44 @@ func tachesDuNoeud(baux []map[string]any) map[string]any {
 	return t
 }
 
+func panierDuJob(etatJob string) string {
+	if moteurEnService(etatJob) {
+		return panierEnCours
+	}
+	if etatJob == jobEchoue {
+		return panierEchoues
+	}
+	if estUnJobTermine(etatJob) {
+		return panierTermines
+	}
+	switch etatJob {
+	case jobAccepte, jobEnFile, jobReserve:
+		return panierEnAttente
+	}
+	return panierAutres
+}
+
+func paniersDesJobs(jobs []ClusterJob) map[string]int {
+	paniers := map[string]int{
+		panierEnAttente: 0,
+		panierEnCours:   0,
+		panierTermines:  0,
+		panierEchoues:   0,
+		panierAutres:    0,
+	}
+	for _, j := range jobs {
+		paniers[panierDuJob(j.Etat)]++
+	}
+	return paniers
+}
+
 func tachesDuMagasin() map[string]any {
 	jobs := listeDesJobsDuMagasin()
 	parEtat := map[string]int{}
 	for _, j := range jobs {
 		parEtat[j.Etat]++
 	}
-	return map[string]any{"total": len(jobs), cleParEtat: parEtat}
+	return map[string]any{"total": len(jobs), cleParEtat: parEtat, clePaniers: paniersDesJobs(jobs)}
 }
 
 func moteursDuNoeud(hb NodeHeartbeat) []string {

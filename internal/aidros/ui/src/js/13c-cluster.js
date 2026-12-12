@@ -67,10 +67,10 @@ function nombre(v){ return (v === null || v === undefined) ? '?' : String(v); }
 
 function ligneMaterielCluster(m){
   if(!m) return '';
-  if(!m.cartes_total && !m.cpu_nommes && !m.modeles_total){
+  const taches = (m.taches_du_magasin && m.taches_du_magasin.total) ? m.taches_du_magasin.total : 0;
+  if(!m.cartes_total && !m.cpu_nommes && !m.modeles_total && !taches){
     return '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.mat_none')) + '</p></div>';
   }
-  const taches = (m.taches_du_magasin && m.taches_du_magasin.total) ? m.taches_du_magasin.total : 0;
   let sortie = '';
   if(m.cartes_total){
     sortie += '<div class="switchrow"><span class="sw-txt"><span>' +
@@ -86,6 +86,13 @@ function ligneMaterielCluster(m){
     const fournisseurs = (m.modeles_fournisseurs && m.modeles_fournisseurs.length) ? m.modeles_fournisseurs.join(', ') : '—';
     sortie += '<div class="switchrow"><span class="sw-txt"><span>' +
       escHtml(tp('cluster.models_summary', m.modeles_total, m.modeles_noeuds || 0, fournisseurs)) +
+      '</span></span></div>';
+  }
+  if(taches){
+    const p = (m.taches_du_magasin && m.taches_du_magasin.paniers) || {};
+    sortie += '<div class="switchrow"><span class="sw-txt"><span>' +
+      escHtml(tp('cluster.jobs_summary', taches, nombre(p.en_attente), nombre(p.en_cours),
+        nombre(p.termines), nombre(p.echoues), nombre(p.autres))) +
       '</span></span></div>';
   }
   return sortie;
