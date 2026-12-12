@@ -19,7 +19,8 @@ const (
 	cleCorpsRelance     = "retry"
 	cleCorpsIdempotence = "idempotency_key"
 
-	cleQuestionJob = "job"
+	cleQuestionJob     = "job"
+	cleQuestionAnnuler = "annuler"
 
 	cleRenduJobs             = "jobs"
 	cleRenduJobsTotal        = "jobs_total"
@@ -52,7 +53,8 @@ func codeHTTPDuRefusDuJob(e *ClusterErreur) int {
 	switch e.Code {
 	case cleRefusJobInconnu:
 		return http.StatusNotFound
-	case cleRefusSansOperation, codeJobReglageRefuse, codeRegimeInconnu,
+	case cleRefusSansOperation, cleRefusJobDejaTermine,
+		codeJobReglageRefuse, codeRegimeInconnu,
 		codeJobEtatInconnu, codeJobNatureInconnue, codeJobSansIdentifiant,
 		codeJobTransitionRef, codeJobEvenementInco:
 		return http.StatusUnprocessableEntity
@@ -242,6 +244,23 @@ func handleClusterJobs(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method != http.MethodPost {
 		sendJSON(w, http.StatusMethodNotAllowed, ClusterErreur{Code: cleRefusMethode, Message: "une demande de job se dépose par un POST, se lit par un GET", Recu: r.Method, Attendu: http.MethodPost, Champ: "(méthode)", Remediable: true})
+		return
+	}
+
+	if demandeAnnulation := strings.TrimSpace(r.URL.Query().Get(cleQuestionAnnuler)); demandeAnnulation != "" {
+		resultat, e := annulerLeJob(demandeAnnulation, strings.TrimSpace(r.URL.Query().Get(cleDonneeMotif)))
+		if e != nil {
+			sendJSON(w, codeHTTPDuRefusDuJob(e), *e)
+			return
+		}
+		sendJSON(w, http.StatusOK, clusterSansSecrets(map[string]any{
+			cleRenduAnnule:           true,
+			cleRenduJob:              carteDuJobPourLaRoute(resultat.Job),
+			cleRenduExecutionClose:   resultat.ExecutionClose,
+			cleRenduBailLeve:         resultat.BailLeve,
+			cleRenduEvenementsEcrits: []string{evenementAnnule},
+			cleRenduHorodatage:       heureDuJob(),
+		}))
 		return
 	}
 
