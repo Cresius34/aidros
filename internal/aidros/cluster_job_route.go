@@ -53,7 +53,8 @@ func codeHTTPDuRefusDuJob(e *ClusterErreur) int {
 	case cleRefusJobInconnu:
 		return http.StatusNotFound
 	case cleRefusSansOperation, codeJobReglageRefuse, codeRegimeInconnu,
-		codeJobEtatInconnu, codeJobNatureInconnue, codeJobSansIdentifiant:
+		codeJobEtatInconnu, codeJobNatureInconnue, codeJobSansIdentifiant,
+		codeJobTransitionRef, codeJobEvenementInco:
 		return http.StatusUnprocessableEntity
 	default:
 		return http.StatusInternalServerError
