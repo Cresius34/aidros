@@ -314,10 +314,24 @@ func ecrireLExecution(ex JobExecution) *ClusterErreur {
 	return nil
 }
 
+func rangDeLEvenement(typeEvenement string) int {
+	for i, connu := range typesDEvenementsJob {
+		if connu == typeEvenement {
+			return i
+		}
+	}
+	return len(typesDEvenementsJob)
+}
+
 func trierLesEvenements(evenements []JobEvent) {
-	sort.Slice(evenements, func(i, j int) bool {
+	sort.SliceStable(evenements, func(i, j int) bool {
 		if evenements[i].Date != evenements[j].Date {
 			return evenements[i].Date < evenements[j].Date
+		}
+		ri := rangDeLEvenement(evenements[i].Type)
+		rj := rangDeLEvenement(evenements[j].Type)
+		if ri != rj {
+			return ri < rj
 		}
 		return evenements[i].EventID < evenements[j].EventID
 	})
