@@ -42,6 +42,7 @@ const (
 	cleRenduEtat             = "etat"
 	cleRenduPriorite         = "priorite"
 	cleRenduTimeout          = "timeout_s"
+	cleRenduPanier           = "panier"
 
 	cleRefusJobInconnu     = "job_inconnu"
 	cleRefusMethode        = "methode_refusee"
@@ -71,6 +72,7 @@ func carteDuJobPourLaRoute(j ClusterJob) map[string]any {
 		cleRenduPriorite: j.Priorite,
 		cleRenduEtat:     j.Etat,
 		cleRenduTimeout:  j.TimeoutS,
+		cleRenduPanier:   panierDuJob(j.Etat),
 	}
 	if j.IdempotencyKey != "" {
 		carte[cleCorpsIdempotence] = j.IdempotencyKey

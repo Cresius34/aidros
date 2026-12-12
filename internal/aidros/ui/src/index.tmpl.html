@@ -411,6 +411,12 @@
         <div class="subhead"><span data-i18n="cluster.nodes_head">Nœuds enregistrés</span> <span class="pe-sub" id="cluster-summary"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" id="cluster-seuil"></span></span></div>
         <div id="cluster-list"></div>
       </div>
+      <div class="slist">
+        <div class="subhead"><span data-i18n="cluster.jobs_head">Supervision des tâches</span> <span class="pe-sub" id="cluster-jobs-summary"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="cluster.jobs_help">Le Job Manager garde chaque tâche du magasin, avec son état, ses événements et ses exécutions. Choisis un panier pour ne voir que celui-là ; ouvre une tâche pour lire son historique.</span></span></div>
+        <div class="switchrow" id="cluster-jobs-filtres" role="group"><span class="sw-txt"><span class="statuspill" id="cluster-filtre-tous" onclick="clusterFiltre('')" data-i18n="cluster.jobs_all">toutes</span><span class="statuspill" id="cluster-filtre-en_attente" onclick="clusterFiltre('en_attente')" data-i18n="cluster.jobs_waiting">en attente</span><span class="statuspill" id="cluster-filtre-en_cours" onclick="clusterFiltre('en_cours')" data-i18n="cluster.jobs_running">en cours</span><span class="statuspill" id="cluster-filtre-termines" onclick="clusterFiltre('termines')" data-i18n="cluster.jobs_done">terminées</span><span class="statuspill" id="cluster-filtre-echoues" onclick="clusterFiltre('echoues')" data-i18n="cluster.jobs_failed">échouées</span></span></div>
+        <div id="cluster-jobs-list"></div>
+        <div id="cluster-job-detail" hidden></div>
+      </div>
     </div>
   </details>
   <div class="sgroup-sep" aria-hidden="true"></div>

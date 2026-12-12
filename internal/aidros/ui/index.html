@@ -2503,6 +2503,12 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
         <div class="subhead"><span data-i18n="cluster.nodes_head">Nœuds enregistrés</span> <span class="pe-sub" id="cluster-summary"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" id="cluster-seuil"></span></span></div>
         <div id="cluster-list"></div>
       </div>
+      <div class="slist">
+        <div class="subhead"><span data-i18n="cluster.jobs_head">Supervision des tâches</span> <span class="pe-sub" id="cluster-jobs-summary"></span><span class="help" tabindex="0" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle('open')">?<span class="tip" data-i18n="cluster.jobs_help">Le Job Manager garde chaque tâche du magasin, avec son état, ses événements et ses exécutions. Choisis un panier pour ne voir que celui-là ; ouvre une tâche pour lire son historique.</span></span></div>
+        <div class="switchrow" id="cluster-jobs-filtres" role="group"><span class="sw-txt"><span class="statuspill" id="cluster-filtre-tous" onclick="clusterFiltre('')" data-i18n="cluster.jobs_all">toutes</span><span class="statuspill" id="cluster-filtre-en_attente" onclick="clusterFiltre('en_attente')" data-i18n="cluster.jobs_waiting">en attente</span><span class="statuspill" id="cluster-filtre-en_cours" onclick="clusterFiltre('en_cours')" data-i18n="cluster.jobs_running">en cours</span><span class="statuspill" id="cluster-filtre-termines" onclick="clusterFiltre('termines')" data-i18n="cluster.jobs_done">terminées</span><span class="statuspill" id="cluster-filtre-echoues" onclick="clusterFiltre('echoues')" data-i18n="cluster.jobs_failed">échouées</span></span></div>
+        <div id="cluster-jobs-list"></div>
+        <div id="cluster-job-detail" hidden></div>
+      </div>
     </div>
   </details>
   <div class="sgroup-sep" aria-hidden="true"></div>
@@ -5455,6 +5461,22 @@ fr: {
   "cluster.cpu_summary": "{0} CPU nommés · {1} cœurs logiques · {2} modèles distincts",
   "cluster.models_summary": "{0} modèles chargés · annoncés par {1} nœud(s) · lus par : {2}",
   "cluster.jobs_summary": "{0} tâches · {1} en attente · {2} en cours · {3} terminées · {4} échouées · {5} autres",
+  "cluster.jobs_head": "Supervision des tâches",
+  "cluster.jobs_help": "Le Job Manager garde chaque tâche du magasin, avec son état, ses événements et ses exécutions. Choisis un panier pour ne voir que celui-là ; ouvre une tâche pour lire son historique.",
+  "cluster.jobs_all": "toutes",
+  "cluster.jobs_waiting": "en attente",
+  "cluster.jobs_running": "en cours",
+  "cluster.jobs_done": "terminées",
+  "cluster.jobs_failed": "échouées",
+  "cluster.jobs_row": "priorité {0} · vu pour la dernière fois {1}",
+  "cluster.jobs_open": "lire l'historique et les exécutions",
+  "cluster.jobs_none": "aucune tâche dans ce panier",
+  "cluster.jobs_detail": "{0} · état {1} · priorité {2} · délai {3} s",
+  "cluster.jobs_detail_counts": "{0} exigences · {1} entrées · {2} artefacts · {3} résultats",
+  "cluster.jobs_detail_error": "erreur {0} : {1}",
+  "cluster.jobs_execution": "tentative {0} · noeud {1} · debut {2} · fin {3}",
+  "cluster.jobs_executions_head": "Executions ({0})",
+  "cluster.jobs_history_head": "Historique ({0})",
   "cluster.models_line": "modèles chargés : {0} · lus par : {1}",
   "cluster.error": "Cluster : {0}",
   "cluster.jeton_expire": "expire à {0}",
@@ -7130,6 +7152,22 @@ en: {
   "cluster.cpu_summary": "{0} CPUs named · {1} logical cores · {2} distinct models",
   "cluster.models_summary": "{0} loaded models · reported by {1} node(s) · read by: {2}",
   "cluster.jobs_summary": "{0} jobs · {1} waiting · {2} running · {3} finished · {4} failed · {5} other",
+  "cluster.jobs_head": "Job supervision",
+  "cluster.jobs_help": "The Job Manager keeps every job in the store, with its state, its events and its executions. Pick a basket to see only that one; open a job to read its history.",
+  "cluster.jobs_all": "all",
+  "cluster.jobs_waiting": "waiting",
+  "cluster.jobs_running": "running",
+  "cluster.jobs_done": "finished",
+  "cluster.jobs_failed": "failed",
+  "cluster.jobs_row": "priority {0} · last seen {1}",
+  "cluster.jobs_open": "read the history and the executions",
+  "cluster.jobs_none": "no job in this basket",
+  "cluster.jobs_detail": "{0} · state {1} · priority {2} · timeout {3} s",
+  "cluster.jobs_detail_counts": "{0} requirements · {1} inputs · {2} artifacts · {3} results",
+  "cluster.jobs_detail_error": "error {0}: {1}",
+  "cluster.jobs_execution": "attempt {0} · node {1} · start {2} · end {3}",
+  "cluster.jobs_executions_head": "Executions ({0})",
+  "cluster.jobs_history_head": "History ({0})",
   "cluster.models_line": "loaded models: {0} · read by: {1}",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "expires at {0}",
@@ -8805,6 +8843,22 @@ es: {
   "cluster.cpu_summary": "{0} CPU nombrados · {1} núcleos lógicos · {2} modelos distintos",
   "cluster.models_summary": "{0} modelos cargados · anunciados por {1} nodo(s) · leídos por: {2}",
   "cluster.jobs_summary": "{0} tareas · {1} en espera · {2} en curso · {3} terminadas · {4} fallidas · {5} otras",
+  "cluster.jobs_head": "Supervisión de tareas",
+  "cluster.jobs_help": "El Gestor de trabajos guarda cada tarea del almacén, con su estado, sus eventos y sus ejecuciones. Elige una cesta para ver solo esa; abre una tarea para leer su historial.",
+  "cluster.jobs_all": "todas",
+  "cluster.jobs_waiting": "en espera",
+  "cluster.jobs_running": "en curso",
+  "cluster.jobs_done": "terminadas",
+  "cluster.jobs_failed": "fallidas",
+  "cluster.jobs_row": "prioridad {0} · vista por última vez {1}",
+  "cluster.jobs_open": "leer el historial y las ejecuciones",
+  "cluster.jobs_none": "ninguna tarea en esta cesta",
+  "cluster.jobs_detail": "{0} · estado {1} · prioridad {2} · tiempo límite {3} s",
+  "cluster.jobs_detail_counts": "{0} requisitos · {1} entradas · {2} artefactos · {3} resultados",
+  "cluster.jobs_detail_error": "error {0}: {1}",
+  "cluster.jobs_execution": "intento {0} · nodo {1} · inicio {2} · fin {3}",
+  "cluster.jobs_executions_head": "Ejecuciones ({0})",
+  "cluster.jobs_history_head": "Historial ({0})",
   "cluster.models_line": "modelos cargados: {0} · leídos por: {1}",
   "cluster.error": "Clúster: {0}",
   "cluster.jeton_expire": "vence a las {0}",
@@ -10480,6 +10534,22 @@ de: {
   "cluster.cpu_summary": "{0} CPUs benannt · {1} logische Kerne · {2} verschiedene Modelle",
   "cluster.models_summary": "{0} geladene Modelle · gemeldet von {1} Knoten · gelesen von: {2}",
   "cluster.jobs_summary": "{0} Aufgaben · {1} wartend · {2} laufend · {3} abgeschlossen · {4} fehlgeschlagen · {5} sonstige",
+  "cluster.jobs_head": "Aufsicht der Aufgaben",
+  "cluster.jobs_help": "Der Job-Manager bewahrt jede Aufgabe des Speichers, mit ihrem Zustand, ihren Ereignissen und ihren Ausführungen. Wähle einen Korb, um nur diesen zu sehen; öffne eine Aufgabe, um ihren Verlauf zu lesen.",
+  "cluster.jobs_all": "alle",
+  "cluster.jobs_waiting": "wartend",
+  "cluster.jobs_running": "laufend",
+  "cluster.jobs_done": "beendet",
+  "cluster.jobs_failed": "fehlgeschlagen",
+  "cluster.jobs_row": "Priorität {0} · zuletzt gesehen {1}",
+  "cluster.jobs_open": "Verlauf und Ausführungen lesen",
+  "cluster.jobs_none": "keine Aufgabe in diesem Korb",
+  "cluster.jobs_detail": "{0} · Zustand {1} · Priorität {2} · Zeitlimit {3} s",
+  "cluster.jobs_detail_counts": "{0} Anforderungen · {1} Eingaben · {2} Artefakte · {3} Ergebnisse",
+  "cluster.jobs_detail_error": "Fehler {0}: {1}",
+  "cluster.jobs_execution": "Versuch {0} · Knoten {1} · Beginn {2} · Ende {3}",
+  "cluster.jobs_executions_head": "Ausführungen ({0})",
+  "cluster.jobs_history_head": "Verlauf ({0})",
   "cluster.models_line": "geladene Modelle: {0} · gelesen von: {1}",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "läuft ab um {0}",
@@ -12155,6 +12225,22 @@ it: {
   "cluster.cpu_summary": "{0} CPU nominati · {1} core logici · {2} modelli distinti",
   "cluster.models_summary": "{0} modelli caricati · annunciati da {1} nodo/i · letti da: {2}",
   "cluster.jobs_summary": "{0} attività · {1} in attesa · {2} in corso · {3} concluse · {4} fallite · {5} altre",
+  "cluster.jobs_head": "Supervisione delle attività",
+  "cluster.jobs_help": "Il Job Manager conserva ogni attività del magazzino, con il suo stato, i suoi eventi e le sue esecuzioni. Scegli un cesto per vedere solo quello; apri un'attività per leggere il suo storico.",
+  "cluster.jobs_all": "tutte",
+  "cluster.jobs_waiting": "in attesa",
+  "cluster.jobs_running": "in corso",
+  "cluster.jobs_done": "concluse",
+  "cluster.jobs_failed": "fallite",
+  "cluster.jobs_row": "priorità {0} · vista l'ultima volta {1}",
+  "cluster.jobs_open": "leggi lo storico e le esecuzioni",
+  "cluster.jobs_none": "nessuna attività in questo cesto",
+  "cluster.jobs_detail": "{0} · stato {1} · priorità {2} · tempo limite {3} s",
+  "cluster.jobs_detail_counts": "{0} requisiti · {1} ingressi · {2} artefatti · {3} risultati",
+  "cluster.jobs_detail_error": "errore {0}: {1}",
+  "cluster.jobs_execution": "tentativo {0} · nodo {1} · inizio {2} · fine {3}",
+  "cluster.jobs_executions_head": "Esecuzioni ({0})",
+  "cluster.jobs_history_head": "Storico ({0})",
   "cluster.models_line": "modelli caricati: {0} · letti da: {1}",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "scade alle {0}",
@@ -13830,6 +13916,22 @@ nl: {
   "cluster.cpu_summary": "{0} CPU's genoemd · {1} logische kernen · {2} verschillende modellen",
   "cluster.models_summary": "{0} geladen modellen · gemeld door {1} node(s) · gelezen door: {2}",
   "cluster.jobs_summary": "{0} taken · {1} wachtend · {2} lopend · {3} voltooid · {4} mislukt · {5} overige",
+  "cluster.jobs_head": "Toezicht op taken",
+  "cluster.jobs_help": "De Job Manager bewaart elke taak van de opslag, met haar staat, haar gebeurtenissen en haar uitvoeringen. Kies een mand om alleen die te zien; open een taak om haar geschiedenis te lezen.",
+  "cluster.jobs_all": "alle",
+  "cluster.jobs_waiting": "wachtend",
+  "cluster.jobs_running": "lopend",
+  "cluster.jobs_done": "voltooid",
+  "cluster.jobs_failed": "mislukt",
+  "cluster.jobs_row": "prioriteit {0} · laatst gezien {1}",
+  "cluster.jobs_open": "geschiedenis en uitvoeringen lezen",
+  "cluster.jobs_none": "geen taak in deze mand",
+  "cluster.jobs_detail": "{0} · staat {1} · prioriteit {2} · tijdslimiet {3} s",
+  "cluster.jobs_detail_counts": "{0} vereisten · {1} invoer · {2} artefacten · {3} resultaten",
+  "cluster.jobs_detail_error": "fout {0}: {1}",
+  "cluster.jobs_execution": "poging {0} · knoop {1} · begin {2} · einde {3}",
+  "cluster.jobs_executions_head": "Uitvoeringen ({0})",
+  "cluster.jobs_history_head": "Geschiedenis ({0})",
   "cluster.models_line": "geladen modellen: {0} · gelezen door: {1}",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "verloopt om {0}",
@@ -15505,6 +15607,22 @@ pt: {
   "cluster.cpu_summary": "{0} CPUs nomeados · {1} núcleos lógicos · {2} modelos distintos",
   "cluster.models_summary": "{0} modelos carregados · anunciados por {1} nó(s) · lidos por: {2}",
   "cluster.jobs_summary": "{0} tarefas · {1} em espera · {2} em curso · {3} concluídas · {4} falhadas · {5} outras",
+  "cluster.jobs_head": "Supervisão das tarefas",
+  "cluster.jobs_help": "O Gerenciador de trabalhos guarda cada tarefa do depósito, com seu estado, seus eventos e suas execuções. Escolha uma cesta para ver só aquela; abra uma tarefa para ler seu histórico.",
+  "cluster.jobs_all": "todas",
+  "cluster.jobs_waiting": "em espera",
+  "cluster.jobs_running": "em curso",
+  "cluster.jobs_done": "concluídas",
+  "cluster.jobs_failed": "falhadas",
+  "cluster.jobs_row": "prioridade {0} · vista pela última vez {1}",
+  "cluster.jobs_open": "ler o histórico e as execuções",
+  "cluster.jobs_none": "nenhuma tarefa nesta cesta",
+  "cluster.jobs_detail": "{0} · estado {1} · prioridade {2} · tempo limite {3} s",
+  "cluster.jobs_detail_counts": "{0} requisitos · {1} entradas · {2} artefatos · {3} resultados",
+  "cluster.jobs_detail_error": "erro {0}: {1}",
+  "cluster.jobs_execution": "tentativa {0} · nó {1} · início {2} · fim {3}",
+  "cluster.jobs_executions_head": "Execuções ({0})",
+  "cluster.jobs_history_head": "Histórico ({0})",
   "cluster.models_line": "modelos carregados: {0} · lidos por: {1}",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "expira às {0}",
@@ -21366,6 +21484,7 @@ async function loadCluster(){
       card.hidden = false;
       montreNoeuds();
       renderClusterEteint();
+      chargeLesJobsDuMagasin();
       return;
     }
     const d = await r.json();
@@ -21373,6 +21492,7 @@ async function loadCluster(){
     card.hidden = false;
     montreNoeuds();
     renderCluster(d);
+    chargeLesJobsDuMagasin();
   }catch(e){ }
 }
 function clusterSetEtat(on){
@@ -21573,6 +21693,142 @@ async function clusterPair(){
     toast(tp('cluster.pair_opened', d.duree_minutes));
     clusterSetJeton({});
   }catch(e){ }
+}
+let clusterFiltreActif = '';
+let clusterJobs = [];
+let clusterJobOuvert = '';
+function panierDuJobAffiche(j){ return (j && j.panier) ? j.panier : 'autres'; }
+function pastilleFiltre(panier){ return document.getElementById('cluster-filtre-' + panier); }
+function clusterSurligneFiltre(){
+  const paniers = ['tous', 'en_attente', 'en_cours', 'termines', 'echoues'];
+  for(const p of paniers){
+    const pastille = pastilleFiltre(p);
+    if(!pastille) continue;
+    const actif = (p === 'tous' && !clusterFiltreActif) || p === clusterFiltreActif;
+    pastille.classList.toggle('ok', actif);
+  }
+}
+function clusterFiltre(panier){
+  clusterFiltreActif = panier || '';
+  clusterJobOuvert = '';
+  clusterSurligneFiltre();
+  renderClusterJobs();
+}
+function compteDesPaniers(jobs){
+  const comptes = { en_attente: 0, en_cours: 0, termines: 0, echoues: 0, autres: 0 };
+  for(const j of jobs){
+    const p = panierDuJobAffiche(j);
+    if(Object.prototype.hasOwnProperty.call(comptes, p)) comptes[p]++;
+    else comptes.autres++;
+  }
+  return comptes;
+}
+function ligneDuJob(j){
+  const etat = j.etat || '?';
+  const fini = etat === 'reussi' || etat === 'echoue' || etat === 'annule' || etat === 'perdu';
+  const enCours = etat === 'en_cours' || etat === 'finalise';
+  const couleur = j.panier === 'echoues' ? 'err' : (fini ? 'ok' : (enCours ? 'loading' : ''));
+  const quand = j.mis_a_jour_le ? new Date(j.mis_a_jour_le).toLocaleString() : '';
+  const erreur = j.erreur && j.erreur.message ? ' · ' + escHtml(j.erreur.message) : '';
+  return '<div class="switchrow"><span class="sw-txt"><span>' + escHtml(j.job_id || '?') +
+    ' <span class="statuspill ' + couleur + '">' + escHtml(etat) + '</span></span>' +
+    '<span class="sw-sub">' + escHtml(tp('cluster.jobs_row', nombre(j.priorite), quand)) + erreur + '</span>' +
+    '</span><button type="button" class="sw-ic" data-detail="' + escHtml(j.job_id || '') + '" title="' +
+    escHtml(t('cluster.jobs_open')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button></div>';
+}
+function ligneDeLExecution(e){
+  const quand = e.debut ? new Date(e.debut).toLocaleString() : '';
+  const fin = e.fin ? new Date(e.fin).toLocaleString() : '';
+  const progression = (e.progression_pct === null || e.progression_pct === undefined) ? '' : (' · ' + e.progression_pct + '%');
+  return '<div class="switchrow"><span class="sw-txt"><span>' + escHtml(e.execution_id || '?') +
+    ' <span class="statuspill">' + escHtml(e.etat || '?') + '</span></span>' +
+    '<span class="sw-sub">' + escHtml(tp('cluster.jobs_execution', nombre(e.tentative), (e.node_id || '?'), quand, fin)) + progression + '</span>' +
+    '</span></div>';
+}
+function ligneDeLEvenement(e){
+  const quand = e.date ? new Date(e.date).toLocaleString() : '';
+  const message = e.message ? (' · ' + escHtml(e.message)) : '';
+  return '<div class="switchrow"><span class="sw-txt">' +
+    '<span class="sw-sub">' + escHtml(quand + ' · ' + (e.type || '?') + ' · ' + (e.emetteur || '?')) + message + '</span>' +
+    '</span></div>';
+}
+function rendLeDetail(d){
+  const bloc = document.getElementById('cluster-job-detail');
+  if(!bloc) return;
+  const job = (d && d.job) ? d.job : null;
+  const executions = (d && d.executions) ? d.executions : [];
+  const evenements = (d && d.evenements) ? d.evenements : [];
+  if(!job){ bloc.hidden = false; bloc.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.jobs_none')) + '</p></div>'; return; }
+  const exigences = job.requirements ? Object.keys(job.requirements).length : 0;
+  const entree = job.input ? Object.keys(job.input).length : 0;
+  const artefacts = job.artifact_ids ? job.artifact_ids.length : 0;
+  const resultat = job.resultat ? Object.keys(job.resultat).length : 0;
+  let sortie = '<div class="rowbody"><p class="muted" style="margin:0">' +
+    escHtml(tp('cluster.jobs_detail', (job.job_id || '?'), (job.etat || '?'), nombre(job.priorite), nombre(job.timeout_s))) +
+    '</p><p class="muted" style="margin:0">' +
+    escHtml(tp('cluster.jobs_detail_counts', nombre(exigences), nombre(entree), nombre(artefacts), nombre(resultat))) +
+    '</p></div>';
+  if(job.erreur && job.erreur.message){
+    sortie += '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(tp('cluster.jobs_detail_error', job.erreur.code || '?', job.erreur.message)) + '</p></div>';
+  }
+  if(executions.length){
+    sortie += '<div class="subhead">' + escHtml(tp('cluster.jobs_executions_head', executions.length)) + '</div>' +
+      executions.map(ligneDeLExecution).join('');
+  }
+  if(evenements.length){
+    sortie += '<div class="subhead">' + escHtml(tp('cluster.jobs_history_head', evenements.length)) + '</div>' +
+      evenements.map(ligneDeLEvenement).join('');
+  }
+  bloc.innerHTML = sortie;
+  bloc.hidden = false;
+}
+async function clusterOuvreLeDetail(jobID){
+  const bloc = document.getElementById('cluster-job-detail');
+  if(!bloc) return;
+  if(clusterJobOuvert === jobID){ clusterJobOuvert = ''; bloc.hidden = true; bloc.innerHTML = ''; return; }
+  clusterJobOuvert = jobID;
+  try{
+    const r = await jfetch('/api/cluster/jobs?job=' + encodeURIComponent(jobID));
+    if(r.status !== 200){
+      bloc.hidden = false;
+      bloc.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.jobs_none')) + '</p></div>';
+      return;
+    }
+    rendLeDetail(await r.json());
+  }catch(e){
+    bloc.hidden = false;
+    bloc.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.jobs_none')) + '</p></div>';
+  }
+}
+function renderClusterJobs(){
+  const liste = document.getElementById('cluster-jobs-list');
+  const compte = document.getElementById('cluster-jobs-summary');
+  const total = clusterJobs.length;
+  const paniers = compteDesPaniers(clusterJobs);
+  if(compte) compte.textContent = tp('cluster.jobs_summary', total, nombre(paniers.en_attente),
+    nombre(paniers.en_cours), nombre(paniers.termines), nombre(paniers.echoues), nombre(paniers.autres));
+  clusterSurligneFiltre();
+  if(!liste) return;
+  const visibles = clusterFiltreActif ? clusterJobs.filter(function(j){ return panierDuJobAffiche(j) === clusterFiltreActif; }) : clusterJobs;
+  if(!visibles.length){
+    liste.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.jobs_none')) + '</p></div>';
+    return;
+  }
+  liste.innerHTML = visibles.map(ligneDuJob).join('');
+  liste.querySelectorAll('[data-detail]').forEach(function(bouton){
+    bouton.onclick = function(){ clusterOuvreLeDetail(bouton.getAttribute('data-detail')); };
+  });
+}
+async function chargeLesJobsDuMagasin(){
+  const carte = carteReseau();
+  if(!carte) return;
+  try{
+    const r = await jfetch('/api/cluster/jobs');
+    if(r.status !== 200){ clusterJobs = []; renderClusterJobs(); return; }
+    const d = await r.json();
+    clusterJobs = (d && d.jobs) ? d.jobs : [];
+    renderClusterJobs();
+  }catch(e){ clusterJobs = []; renderClusterJobs(); }
 }
 const ATTACH_MAX = 1024*1024*1024;
 const ATTACH_CHUNK = 8*1024*1024;

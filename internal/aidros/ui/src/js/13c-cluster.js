@@ -18,6 +18,7 @@ async function loadCluster(){
       card.hidden = false;
       montreNoeuds();
       renderClusterEteint();
+      chargeLesJobsDuMagasin();
       return;
     }
     const d = await r.json();
@@ -25,6 +26,7 @@ async function loadCluster(){
     card.hidden = false;
     montreNoeuds();
     renderCluster(d);
+    chargeLesJobsDuMagasin();
   }catch(e){ }
 }
 
@@ -237,4 +239,152 @@ async function clusterPair(){
     toast(tp('cluster.pair_opened', d.duree_minutes));
     clusterSetJeton({});
   }catch(e){ }
+}
+let clusterFiltreActif = '';
+let clusterJobs = [];
+let clusterJobOuvert = '';
+
+function panierDuJobAffiche(j){ return (j && j.panier) ? j.panier : 'autres'; }
+
+function pastilleFiltre(panier){ return document.getElementById('cluster-filtre-' + panier); }
+
+function clusterSurligneFiltre(){
+  const paniers = ['tous', 'en_attente', 'en_cours', 'termines', 'echoues'];
+  for(const p of paniers){
+    const pastille = pastilleFiltre(p);
+    if(!pastille) continue;
+    const actif = (p === 'tous' && !clusterFiltreActif) || p === clusterFiltreActif;
+    pastille.classList.toggle('ok', actif);
+  }
+}
+
+function clusterFiltre(panier){
+  clusterFiltreActif = panier || '';
+  clusterJobOuvert = '';
+  clusterSurligneFiltre();
+  renderClusterJobs();
+}
+
+function compteDesPaniers(jobs){
+  const comptes = { en_attente: 0, en_cours: 0, termines: 0, echoues: 0, autres: 0 };
+  for(const j of jobs){
+    const p = panierDuJobAffiche(j);
+    if(Object.prototype.hasOwnProperty.call(comptes, p)) comptes[p]++;
+    else comptes.autres++;
+  }
+  return comptes;
+}
+
+function ligneDuJob(j){
+  const etat = j.etat || '?';
+  const fini = etat === 'reussi' || etat === 'echoue' || etat === 'annule' || etat === 'perdu';
+  const enCours = etat === 'en_cours' || etat === 'finalise';
+  const couleur = j.panier === 'echoues' ? 'err' : (fini ? 'ok' : (enCours ? 'loading' : ''));
+  const quand = j.mis_a_jour_le ? new Date(j.mis_a_jour_le).toLocaleString() : '';
+  const erreur = j.erreur && j.erreur.message ? ' · ' + escHtml(j.erreur.message) : '';
+  return '<div class="switchrow"><span class="sw-txt"><span>' + escHtml(j.job_id || '?') +
+    ' <span class="statuspill ' + couleur + '">' + escHtml(etat) + '</span></span>' +
+    '<span class="sw-sub">' + escHtml(tp('cluster.jobs_row', nombre(j.priorite), quand)) + erreur + '</span>' +
+    '</span><button type="button" class="sw-ic" data-detail="' + escHtml(j.job_id || '') + '" title="' +
+    escHtml(t('cluster.jobs_open')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button></div>';
+}
+
+function ligneDeLExecution(e){
+  const quand = e.debut ? new Date(e.debut).toLocaleString() : '';
+  const fin = e.fin ? new Date(e.fin).toLocaleString() : '';
+  const progression = (e.progression_pct === null || e.progression_pct === undefined) ? '' : (' · ' + e.progression_pct + '%');
+  return '<div class="switchrow"><span class="sw-txt"><span>' + escHtml(e.execution_id || '?') +
+    ' <span class="statuspill">' + escHtml(e.etat || '?') + '</span></span>' +
+    '<span class="sw-sub">' + escHtml(tp('cluster.jobs_execution', nombre(e.tentative), (e.node_id || '?'), quand, fin)) + progression + '</span>' +
+    '</span></div>';
+}
+
+function ligneDeLEvenement(e){
+  const quand = e.date ? new Date(e.date).toLocaleString() : '';
+  const message = e.message ? (' · ' + escHtml(e.message)) : '';
+  return '<div class="switchrow"><span class="sw-txt">' +
+    '<span class="sw-sub">' + escHtml(quand + ' · ' + (e.type || '?') + ' · ' + (e.emetteur || '?')) + message + '</span>' +
+    '</span></div>';
+}
+
+function rendLeDetail(d){
+  const bloc = document.getElementById('cluster-job-detail');
+  if(!bloc) return;
+  const job = (d && d.job) ? d.job : null;
+  const executions = (d && d.executions) ? d.executions : [];
+  const evenements = (d && d.evenements) ? d.evenements : [];
+  if(!job){ bloc.hidden = false; bloc.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.jobs_none')) + '</p></div>'; return; }
+  const exigences = job.requirements ? Object.keys(job.requirements).length : 0;
+  const entree = job.input ? Object.keys(job.input).length : 0;
+  const artefacts = job.artifact_ids ? job.artifact_ids.length : 0;
+  const resultat = job.resultat ? Object.keys(job.resultat).length : 0;
+  let sortie = '<div class="rowbody"><p class="muted" style="margin:0">' +
+    escHtml(tp('cluster.jobs_detail', (job.job_id || '?'), (job.etat || '?'), nombre(job.priorite), nombre(job.timeout_s))) +
+    '</p><p class="muted" style="margin:0">' +
+    escHtml(tp('cluster.jobs_detail_counts', nombre(exigences), nombre(entree), nombre(artefacts), nombre(resultat))) +
+    '</p></div>';
+  if(job.erreur && job.erreur.message){
+    sortie += '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(tp('cluster.jobs_detail_error', job.erreur.code || '?', job.erreur.message)) + '</p></div>';
+  }
+  if(executions.length){
+    sortie += '<div class="subhead">' + escHtml(tp('cluster.jobs_executions_head', executions.length)) + '</div>' +
+      executions.map(ligneDeLExecution).join('');
+  }
+  if(evenements.length){
+    sortie += '<div class="subhead">' + escHtml(tp('cluster.jobs_history_head', evenements.length)) + '</div>' +
+      evenements.map(ligneDeLEvenement).join('');
+  }
+  bloc.innerHTML = sortie;
+  bloc.hidden = false;
+}
+
+async function clusterOuvreLeDetail(jobID){
+  const bloc = document.getElementById('cluster-job-detail');
+  if(!bloc) return;
+  if(clusterJobOuvert === jobID){ clusterJobOuvert = ''; bloc.hidden = true; bloc.innerHTML = ''; return; }
+  clusterJobOuvert = jobID;
+  try{
+    const r = await jfetch('/api/cluster/jobs?job=' + encodeURIComponent(jobID));
+    if(r.status !== 200){
+      bloc.hidden = false;
+      bloc.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.jobs_none')) + '</p></div>';
+      return;
+    }
+    rendLeDetail(await r.json());
+  }catch(e){
+    bloc.hidden = false;
+    bloc.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.jobs_none')) + '</p></div>';
+  }
+}
+
+function renderClusterJobs(){
+  const liste = document.getElementById('cluster-jobs-list');
+  const compte = document.getElementById('cluster-jobs-summary');
+  const total = clusterJobs.length;
+  const paniers = compteDesPaniers(clusterJobs);
+  if(compte) compte.textContent = tp('cluster.jobs_summary', total, nombre(paniers.en_attente),
+    nombre(paniers.en_cours), nombre(paniers.termines), nombre(paniers.echoues), nombre(paniers.autres));
+  clusterSurligneFiltre();
+  if(!liste) return;
+  const visibles = clusterFiltreActif ? clusterJobs.filter(function(j){ return panierDuJobAffiche(j) === clusterFiltreActif; }) : clusterJobs;
+  if(!visibles.length){
+    liste.innerHTML = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.jobs_none')) + '</p></div>';
+    return;
+  }
+  liste.innerHTML = visibles.map(ligneDuJob).join('');
+  liste.querySelectorAll('[data-detail]').forEach(function(bouton){
+    bouton.onclick = function(){ clusterOuvreLeDetail(bouton.getAttribute('data-detail')); };
+  });
+}
+
+async function chargeLesJobsDuMagasin(){
+  const carte = carteReseau();
+  if(!carte) return;
+  try{
+    const r = await jfetch('/api/cluster/jobs');
+    if(r.status !== 200){ clusterJobs = []; renderClusterJobs(); return; }
+    const d = await r.json();
+    clusterJobs = (d && d.jobs) ? d.jobs : [];
+    renderClusterJobs();
+  }catch(e){ clusterJobs = []; renderClusterJobs(); }
 }
