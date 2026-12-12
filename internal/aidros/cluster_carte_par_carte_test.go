@@ -156,6 +156,7 @@ func TestLesChampsOptionnelsNeSontJamaisLusSansGarde(t *testing.T) {
 	for _, paire := range [][2]string{
 		{"charge_pct", "cluster.card_load"},
 		{"temperature_c", "cluster.card_temp"},
+		{"assurance", "cluster.card_assurance"},
 	} {
 		champ, cle := paire[0], paire[1]
 		garde := "if(c." + champ

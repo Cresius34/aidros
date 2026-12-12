@@ -98,6 +98,7 @@ function ligneDeLaCarte(c){
   if(c.pilote) extras.push(tp('cluster.card_driver', c.pilote));
   if(c.charge_pct !== null && c.charge_pct !== undefined) extras.push(tp('cluster.card_load', c.charge_pct));
   if(c.temperature_c) extras.push(tp('cluster.card_temp', c.temperature_c));
+  if(c.assurance) extras.push(tp('cluster.card_assurance', c.assurance));
   return '<span class="sw-sub">' +
     escHtml(tp('cluster.card_line', (c.gpu_id || '?'), (c.nom || '?'),
       nombre(c.vram_utilisee_mib), nombre(c.vram_totale_mib), (c.fournisseur || '?'))) +
@@ -111,6 +112,7 @@ function ligneDuCpuNoeud(n){
   if(c.jeu_instructions) extras.push(tp('cluster.cpu_arch', c.jeu_instructions));
   if(c.frequence_mhz !== null && c.frequence_mhz !== undefined) extras.push(tp('cluster.cpu_speed', c.frequence_mhz));
   if(c.charge_pct !== null && c.charge_pct !== undefined) extras.push(tp('cluster.cpu_load', c.charge_pct));
+  if(c.assurance) extras.push(tp('cluster.cpu_assurance', c.assurance));
   return '<span class="sw-sub">' +
     escHtml(tp('cluster.cpu_line', (c.nom || '?'), nombre(c.coeurs_physiques), nombre(c.coeurs_logiques),
       (c.fournisseur || '?'))) +

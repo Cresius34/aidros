@@ -149,6 +149,7 @@ func TestLesChampsOptionnelsDuProcesseurNeSontJamaisLusSansGarde(t *testing.T) {
 	for _, paire := range [][2]string{
 		{"charge_pct", "cluster.cpu_load"},
 		{"frequence_mhz", "cluster.cpu_speed"},
+		{"assurance", "cluster.cpu_assurance"},
 	} {
 		champ, cle := paire[0], paire[1]
 		depart := strings.Index(corps, "if(c."+champ)
