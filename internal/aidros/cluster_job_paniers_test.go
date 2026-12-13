@@ -38,10 +38,7 @@ func TestLesNeufEtatsDuContratOntChacunSonPanier(t *testing.T) {
 	}
 	sort.Strings(relues)
 
-	var etatsDuContrat []string
-	for _, e := range etatsAutorisesDuJob {
-		etatsDuContrat = append(etatsDuContrat, e)
-	}
+	etatsDuContrat := append([]string(nil), etatsAutorisesDuJob...)
 	sort.Strings(etatsDuContrat)
 	if len(etatsDuContrat) != len(attendus) {
 		t.Fatalf("le contrat autorise %d états, ma table en nomme %d : un état a été oublié",
