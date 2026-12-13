@@ -398,9 +398,11 @@ whose free VRAM does not exceed the request by at least 1024 MiB — the margin 
 one, it protects the machine instead of stacking models on it; and **priority** does not
 yet order the tasks that are waiting. One more, measured rather than assumed: a node
 **measures** its free disk and reports it to the registry, but the card does not read that
-key yet; and a node that does not **declare** its running engines shows **zero** of them —
-the read side is wired, the write side is not, so the zero is an honest absence and not a
-measurement.
+key yet; and a node now **names** the engines running on it — the write side has been wired
+since 2.3.1, so **zero** engines today means **nothing answers**, no longer "the node cannot
+tell". An installed but silent engine, like a service API in service, is not counted: only
+**what answers** gets named, and a local engine's name is read from the engine itself, never
+guessed from Aidros.
 
 ---
 

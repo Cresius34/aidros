@@ -415,9 +415,11 @@ carte dont la VRAM libre ne dépasse pas la demande d'au moins 1024 Mio — la m
 plate, elle protège la machine au lieu d'empiler les modèles ; et la **priorité**
 n'ordonne pas encore les tâches qui attendent. Une de plus, mesurée et non supposée : un
 nœud **mesure** son espace disque libre et le déclare au registre, mais la carte ne lit
-pas encore cette clé ; et un nœud qui ne **déclare** pas ses moteurs en cours montre
-**zéro** moteur — la lecture est câblée, l'écriture ne l'est pas, donc ce zéro est une
-absence honnête et non une mesure.
+pas encore cette clé ; et un nœud **nomme** les moteurs qui tournent sur lui — la voie
+d'écriture est câblée depuis la 2.3.1, donc un **zéro** moteur veut dire aujourd'hui
+**rien ne répond**, et non plus « le nœud ne sait pas le dire ». Un moteur installé et
+muet, comme une API de service en service, n'est pas compté : on ne nomme que **ce qui
+répond**, et le nom du moteur local se lit chez lui, jamais deviné depuis Aidros.
 
 ---
 
