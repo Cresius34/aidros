@@ -70,6 +70,17 @@ func cheminReseau(chemin string) bool {
 	return false
 }
 
+func stockageLibreDuNoeud(chemin string) *int64 {
+	if chemin = strings.TrimSpace(chemin); chemin == "" {
+		return nil
+	}
+	libres := diskFree(chemin)
+	if libres < 0 {
+		return nil
+	}
+	return &libres
+}
+
 func urlDuHub(brut string) (string, *ClusterErreur) {
 	if brut = strings.TrimSpace(brut); brut == "" {
 		return "", &ClusterErreur{Code: "url_du_hub_manquante", Message: "aucune adresse de Hub : l'Agent reste autonome", Recu: "(vide)", Attendu: "http://hote:port ou https://hote", Champ: "url_du_hub", Remediable: true}

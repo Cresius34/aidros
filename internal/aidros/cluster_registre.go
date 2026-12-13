@@ -233,6 +233,9 @@ func carteRegistre() map[string]any {
 			if hb.RamLibreMiB != nil {
 				ligne["ram_libre_mib"] = *hb.RamLibreMiB
 			}
+			if hb.StockageLibreOctets != nil {
+				ligne["stockage_libre_octets"] = *hb.StockageLibreOctets
+			}
 			if hb.LatenceMs != nil {
 				ligne["latence_ms"] = *hb.LatenceMs
 			}

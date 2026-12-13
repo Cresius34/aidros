@@ -262,12 +262,13 @@ func battementDuNoeud(nodeID string) (NodeHeartbeat, *ClusterErreur) {
 		libre = 0
 	}
 	hb := NodeHeartbeat{
-		SchemaVersion: schemaVersion,
-		NodeID:        nodeID,
-		Date:          time.Now().UTC().Format(time.RFC3339),
-		Sante:         santeAgentVivant,
-		RamLibreMiB:   &libre,
-		Cpu:           cpuDuNoeud(nodeID),
+		SchemaVersion:       schemaVersion,
+		NodeID:              nodeID,
+		Date:                time.Now().UTC().Format(time.RFC3339),
+		Sante:               santeAgentVivant,
+		RamLibreMiB:         &libre,
+		StockageLibreOctets: stockageLibreDuNoeud(AidrosHome()),
+		Cpu:                 cpuDuNoeud(nodeID),
 	}
 	annonce, erreurAnnonce := lisVramLibreDuMoteur()
 	var annonceVue *annonceVramDuMoteur
