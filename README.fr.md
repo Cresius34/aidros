@@ -399,10 +399,25 @@ mesure absente, une ligne qui le dit. La charge et la température d'une carte n
 s'affichent que si elle les a mesurées ; sur une machine où Windows ne les expose pas, la
 ligne se tait sur ce point.
 
+**Le travail arrive à ce registre par une porte à lui** (`POST /api/cluster/jobs`, et une
+route de compte rendu pour le suivre). Une demande est validée avant d'être gardée, et une
+**clé d'idempotence** fait que la même demande deux fois reste **un seul** job. Un compte
+rendu fait avancer l'état le long de la table que le contrat avait déjà — et la liste des
+transitions interdites a le dernier mot : un résultat reçu deux fois est **refusé**, pas
+appliqué deux fois. Annuler un job rend la machine **pour de vrai** : le bail est levé et
+l'exécution est fermée. La carte range ensuite le travail en **cinq paniers**, et la page
+montre la liste, l'historique et les exécutions. Les paniers **appellent la table d'états
+qui existait déjà** dans la garde du bail : aucun état n'a été inventé pour l'écran, et les
+comptes viennent **du Go**, non d'une seconde table recopiée en JavaScript.
+
 Deux choses à savoir, parce que c'est la partie honnête : l'ordonnanceur **refuse** une
 carte dont la VRAM libre ne dépasse pas la demande d'au moins 1024 Mio — la marge est
 plate, elle protège la machine au lieu d'empiler les modèles ; et la **priorité**
-n'ordonne pas encore les tâches qui attendent.
+n'ordonne pas encore les tâches qui attendent. Une de plus, mesurée et non supposée : un
+nœud **mesure** son espace disque libre et le déclare au registre, mais la carte ne lit
+pas encore cette clé ; et un nœud qui ne **déclare** pas ses moteurs en cours montre
+**zéro** moteur — la lecture est câblée, l'écriture ne l'est pas, donc ce zéro est une
+absence honnête et non une mesure.
 
 ---
 
@@ -543,6 +558,11 @@ perdre sans qu'il ait rien demandé.
 L'interface est une petite API HTTP avec les mêmes clés que les boutons
 (`/api/status`, `/api/presets`, `/api/peers`, `/api/tasks`, `/api/update`…),
 protégée par votre clé API. Tout ce qu'on peut cliquer, un script peut l'appeler.
+
+Le nœud du cluster répond sur ses propres routes (`/api/cluster/registry`, `/node`,
+`/agent`, `/allocation`, `/leases`, `/storage`, `/operations`, et `/jobs` avec
+`/rapport` pour le travail qu'il tient) : le registre est **éteint par défaut** et
+s'allume depuis la carte ou par `POST /api/cluster/registry?activer=1`.
 
 ---
 

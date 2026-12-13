@@ -382,10 +382,25 @@ stolen from a missing reading, a line that says so. A card's load and temperatur
 appear if it measured them; on a machine where Windows does not expose them, the line
 stays quiet on that point.
 
+**Work arrives at that registry through a door of its own** (`POST /api/cluster/jobs`,
+and a report route to follow it). A request is validated before it is kept, and an
+**idempotence key** means the same request twice stays **one** job. A report moves the
+state along the table the contract already had — and the contract's list of forbidden
+moves has the last word: a result received twice is refused, not applied twice. Cancelling
+a job hands the machine **back**: the lease is released and the run is closed. The card
+then sorts the work into **five baskets**, and the page shows the list, the history and the
+runs. The baskets **call the state table that already existed** in the lease guard, so no
+state was invented for the screen, and the counts come **from the Go**, not from a second
+table copied into JavaScript.
+
 Two things to know, because this is the honest part: the scheduler **refuses** a card
 whose free VRAM does not exceed the request by at least 1024 MiB — the margin is a flat
 one, it protects the machine instead of stacking models on it; and **priority** does not
-yet order the tasks that are waiting.
+yet order the tasks that are waiting. One more, measured rather than assumed: a node
+**measures** its free disk and reports it to the registry, but the card does not read that
+key yet; and a node that does not **declare** its running engines shows **zero** of them —
+the read side is wired, the write side is not, so the zero is an honest absence and not a
+measurement.
 
 ---
 
@@ -523,6 +538,11 @@ renaming them without admitting them would lose them without anyone asking.
 The interface is a small HTTP API with the same keys as the buttons
 (`/api/status`, `/api/presets`, `/api/peers`, `/api/tasks`, `/api/update`…),
 authenticated with your API key. Anything you can click, a script can call.
+
+The cluster node answers on its own routes (`/api/cluster/registry`, `/node`,
+`/agent`, `/allocation`, `/leases`, `/storage`, `/operations`, and `/jobs` with
+`/rapport` for the work it holds): the registry is **off by default** and turns on
+from the card or from `POST /api/cluster/registry?activer=1`.
 
 ---
 
