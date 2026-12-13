@@ -230,3 +230,7 @@ func purge019Root() {
 		_ = exec.Command("systemctl", "daemon-reload").Run()
 	}
 }
+
+// aidrosUnitNamesAvant : les anciens noms d'unité que le désinstallateur doit
+// encore aller chercher, un par poste installé avant la campagne du 26/11.
+func aidrosUnitNamesAvant() []string { return []string{ajeanUnitNameAvant} }

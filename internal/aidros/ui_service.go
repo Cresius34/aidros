@@ -29,10 +29,6 @@ const (
 	ajeanUnitNameAvant = "ajean-ui"
 )
 
-// aidrosUnitNamesAvant : les anciens noms d'unité que le désinstallateur doit
-// encore aller chercher, un par poste installé avant la campagne du 26/11.
-func aidrosUnitNamesAvant() []string { return []string{ajeanUnitNameAvant} }
-
 func uiServiceName() string { return aidrosUnitName }
 
 // cmdUI pilote le service de l'INTERFACE (l'unité systemd « ajean-ui », ou le
