@@ -283,6 +283,7 @@ func battementDuNoeud(nodeID string) (NodeHeartbeat, *ClusterErreur) {
 		hb.Modeles = annonce.Modeles
 		hb.FournisseurModeles = annonce.Fournisseur
 	}
+	hb.MoteursActifs = moteursActifsDuNoeud()
 	return hb, nil
 }
 
