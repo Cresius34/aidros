@@ -70,8 +70,9 @@ const (
 )
 
 var (
-	parallelBridgeMu sync.Mutex
-	parallelBridgeLn net.Listener
+	parallelBridgeMu  sync.Mutex
+	parallelBridgeLn  net.Listener
+	parallelBridgeSrv *http.Server
 )
 
 func parallelBridgeRequested() bool { return getBool(bkState, parallelBridgeFlagKey) }
@@ -585,6 +586,7 @@ func startParallelBridge() error {
 		// Complétions longues et streaming SSE : aucun WriteTimeout.
 	}
 	parallelBridgeLn = ln
+	parallelBridgeSrv = srv
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			fmt.Fprintf(os.Stderr, "[pont aidros] %v\n", err)
@@ -615,6 +617,10 @@ func stopParallelBridge() error {
 	}
 	err := parallelBridgeLn.Close()
 	parallelBridgeLn = nil
+	if parallelBridgeSrv != nil {
+		_ = parallelBridgeSrv.Close()
+		parallelBridgeSrv = nil
+	}
 	if !firewallInert {
 		if n, conv := strconv.Atoi(parallelBridgePort()); conv == nil {
 			_ = firewallClose(n)

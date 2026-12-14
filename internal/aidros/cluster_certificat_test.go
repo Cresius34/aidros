@@ -1,6 +1,7 @@
 package aidros
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/x509"
 	"encoding/json"
@@ -23,8 +24,12 @@ func TestClePriveeSeRelitEtNeSeRedelivrePas(t *testing.T) {
 	if e != nil {
 		t.Fatalf("aucune clé privée n'a été générée : %s — %s", e.Code, e.Message)
 	}
-	if cle == nil || cle.D == nil {
+	if cle == nil {
 		t.Fatal("la clé privée est nulle")
+	}
+	premiersBruts, errBruts := cle.Bytes()
+	if errBruts != nil || len(premiersBruts) == 0 {
+		t.Fatalf("la clé privée ne se chiffre pas : %v", errBruts)
 	}
 	if !clePriveePresente() {
 		t.Fatal("la clé n'a pas été écrite sur le disque : elle vit dans la mémoire du seul processus")
@@ -34,7 +39,11 @@ func TestClePriveeSeRelitEtNeSeRedelivrePas(t *testing.T) {
 	if e != nil {
 		t.Fatalf("la clé privée ne se relit pas : %s — %s", e.Code, e.Message)
 	}
-	if relu.D.Cmp(cle.D) != 0 {
+	reluBruts, errRelu := relu.Bytes()
+	if errRelu != nil {
+		t.Fatalf("la clé relue ne se chiffre pas : %v", errRelu)
+	}
+	if !bytes.Equal(premiersBruts, reluBruts) {
 		t.Error("deux lectures ont rendu deux clés différentes : la machine changerait d'identité à chaque redémarrage")
 	}
 }
@@ -207,7 +216,15 @@ func TestClePriveeJamaisRendue(t *testing.T) {
 	if !ok {
 		t.Fatal("la clé du certificat n'est pas une clé EC")
 	}
-	if cleDuCert.X.Cmp(cle.PublicKey.X) != 0 || cleDuCert.Y.Cmp(cle.PublicKey.Y) != 0 {
+	brutsDuCert, errEnc := cleDuCert.Bytes()
+	if errEnc != nil {
+		t.Fatalf("la clé du certificat ne se chiffre pas : %v", errEnc)
+	}
+	brutsDuNoeud, errEnc := cle.PublicKey.Bytes()
+	if errEnc != nil {
+		t.Fatalf("la clé du nœud ne se chiffre pas : %v", errEnc)
+	}
+	if !bytes.Equal(brutsDuCert, brutsDuNoeud) {
 		t.Error("le certificat ne porte pas la clé du nœud : il ne prouve rien")
 	}
 }
