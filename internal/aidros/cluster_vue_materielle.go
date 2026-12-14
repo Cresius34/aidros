@@ -29,6 +29,10 @@ const (
 	cleParEtat           = "par_etat"
 	cleNoeudsMesures     = "noeuds_mesures"
 	clePaniers           = "paniers"
+	cleWorkers           = "workers"
+	cleWorkersTotal      = "workers_total"
+	cleWorkersNoeuds     = "workers_noeuds"
+	cleWorkersOperations = "workers_operations"
 )
 
 const (
@@ -229,6 +233,80 @@ func tachesPorteesParLeBattement(hb NodeHeartbeat) map[string]any {
 		return nil
 	}
 	return map[string]any{"total": hb.CompteJobs}
+}
+
+func executionsOuvertesDuMagasin() map[string]JobExecution {
+	parJob := map[string][]JobExecution{}
+	for _, cle := range allKeys(bkExecutions) {
+		if !strings.HasPrefix(cle, cleDeLExecution("")) {
+			continue
+		}
+		var ex JobExecution
+		if !getJSON(bkExecutions, cle, &ex) || strings.TrimSpace(ex.JobID) == "" {
+			continue
+		}
+		parJob[ex.JobID] = append(parJob[ex.JobID], ex)
+	}
+	ouverts := map[string]JobExecution{}
+	for jobID, liste := range parJob {
+		if ouverte, trouvee := executionOuverteDuJob(liste); trouvee {
+			ouverts[jobID] = ouverte
+		}
+	}
+	return ouverts
+}
+
+func carteDuWorker(j ClusterJob, ex JobExecution) map[string]any {
+	ligne := map[string]any{
+		"node_id":      strings.TrimSpace(ex.NodeID),
+		"job_id":       j.JobID,
+		"etat":         j.Etat,
+		"execution_id": ex.ExecutionID,
+		"tentative":    ex.Tentative,
+	}
+	if depuis := strings.TrimSpace(ex.Debut); depuis != "" {
+		ligne["depuis"] = depuis
+	}
+	if operation := operationDuJob(j); operation != "" {
+		ligne["operation"] = operation
+	}
+	if progression := ex.ProgressionPct; progression != nil {
+		ligne["progression_pct"] = *progression
+	}
+	return ligne
+}
+
+func trierLesWorkers(lignes []map[string]any) {
+	sort.Slice(lignes, func(i, j int) bool {
+		depuisI, _ := lignes[i]["depuis"].(string)
+		depuisJ, _ := lignes[j]["depuis"].(string)
+		if depuisI != depuisJ {
+			return depuisI < depuisJ
+		}
+		jobI, _ := lignes[i]["job_id"].(string)
+		jobJ, _ := lignes[j]["job_id"].(string)
+		return jobI < jobJ
+	})
+}
+
+func workersDuMagasin() []map[string]any {
+	ouvertes := executionsOuvertesDuMagasin()
+	lignes := make([]map[string]any, 0, len(ouvertes))
+	for _, j := range listeDesJobsDuMagasin() {
+		if !moteurEnService(j.Etat) {
+			continue
+		}
+		ex, court := ouvertes[j.JobID]
+		if !court {
+			continue
+		}
+		if strings.TrimSpace(ex.NodeID) == "" {
+			continue
+		}
+		lignes = append(lignes, carteDuWorker(j, ex))
+	}
+	trierLesWorkers(lignes)
+	return lignes
 }
 
 func moteursDuNoeud(hb NodeHeartbeat) []string {
@@ -452,6 +530,24 @@ func materielDuCluster(lignes []map[string]any) map[string]any {
 		"moteurs_total":    len(moteurs),
 		cleTachesDuMagasin: tachesDuMagasin(),
 	}
+	workers := workersDuMagasin()
+	noeudsQuiTravaillent := map[string]bool{}
+	operations := make([]string, 0)
+	vusOperations := map[string]bool{}
+	for _, w := range workers {
+		if noeud, _ := w["node_id"].(string); strings.TrimSpace(noeud) != "" {
+			noeudsQuiTravaillent[noeud] = true
+		}
+		if op, _ := w["operation"].(string); strings.TrimSpace(op) != "" && !vusOperations[op] {
+			vusOperations[op] = true
+			operations = append(operations, op)
+		}
+	}
+	sort.Strings(operations)
+	out[cleWorkers] = workers
+	out[cleWorkersTotal] = len(workers)
+	out[cleWorkersNoeuds] = len(noeudsQuiTravaillent)
+	out[cleWorkersOperations] = operations
 	for cle, valeur := range cpuDuCluster(lignes) {
 		out[cle] = valeur
 	}

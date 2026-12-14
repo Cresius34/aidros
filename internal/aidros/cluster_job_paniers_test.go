@@ -223,11 +223,19 @@ func TestLeBailDuNoeudEtLesPaniersDuHubDisentPareil(t *testing.T) {
 // TestLaGardeDeLaVueNeJettePasLesSeulesTaches : la ligne des tâches se pose sous
 // le matériel, mais un poste sans GPU, sans CPU nommé et sans modèle annoncé n'en
 // est pas privé — le cahier veut les jobs en cours et en attente, pas les cartes.
-// La ligne « aucun matériel » doit donc rester le dernier recours des quatre
-// absences, pas trois. Filet sur la source : le dépôt juge la couture JS ainsi.
+// La ligne « aucun matériel » doit donc rester le dernier recours de CES
+// absences-là, pas trois. Filet sur la source : le dépôt juge la couture JS ainsi.
+//
+// ⚠ LA FORME DE LA GARDE S'EST ALLONGEE le 14/12 (la rubrique ⑩ « workers actifs »
+// a ajouté son terme) : ma regex du 12/12 épélait « !taches) », parenthèse
+// fermée, et rendait ce filet ROUGE sur une garde qui rangeait mieux les jobs
+// qu'avant. C'est le trou des listes fermées du 7/12 et du 12/12, payé par moi
+// cette fois. La regex exige toujours les QUATRE termes qu'elle nomme, dans
+// l'ordre, et admet qu'un terme de plus les suive : retirer « !taches » la fait
+// toujours rougir, allonger la liste non.
 func TestLaGardeDeLaVueNeJettePasLesSeulesTaches(t *testing.T) {
 	vue := sourceJs(t, "13c-cluster.js")
-	if !regexp.MustCompile(`if\s*\(\s*!m\.cartes_total\s*&&\s*!m\.cpu_nommes\s*&&\s*!m\.modeles_total\s*&&\s*!taches\s*\)`).MatchString(vue) {
+	if !regexp.MustCompile(`if\s*\(\s*!m\.cartes_total\s*&&\s*!m\.cpu_nommes\s*&&\s*!m\.modeles_total\s*&&\s*!taches\b[^)]*\)`).MatchString(vue) {
 		t.Errorf("la garde de %q ne range plus les seules tâches du magasin parmi ce qui s'affiche : un poste sans GPU verrait « aucun matériel » alors qu'il a des jobs", "13c-cluster.js")
 	}
 	if !regexp.MustCompile(`const taches = \(m\.taches_du_magasin && m\.taches_du_magasin\.total\)`).MatchString(vue) {

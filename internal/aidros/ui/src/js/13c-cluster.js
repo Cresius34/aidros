@@ -70,7 +70,8 @@ function nombre(v){ return (v === null || v === undefined) ? '?' : String(v); }
 function ligneMaterielCluster(m){
   if(!m) return '';
   const taches = (m.taches_du_magasin && m.taches_du_magasin.total) ? m.taches_du_magasin.total : 0;
-  if(!m.cartes_total && !m.cpu_nommes && !m.modeles_total && !taches){
+  const workers = (m.workers_total || 0);
+  if(!m.cartes_total && !m.cpu_nommes && !m.modeles_total && !taches && !workers){
     return '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('cluster.mat_none')) + '</p></div>';
   }
   let sortie = '';
@@ -95,6 +96,12 @@ function ligneMaterielCluster(m){
     sortie += '<div class="switchrow"><span class="sw-txt"><span>' +
       escHtml(tp('cluster.jobs_summary', taches, nombre(p.en_attente), nombre(p.en_cours),
         nombre(p.termines), nombre(p.echoues), nombre(p.autres))) +
+      '</span></span></div>';
+  }
+  if(workers){
+    const operations = (m.workers_operations && m.workers_operations.length) ? m.workers_operations.join(', ') : '—';
+    sortie += '<div class="switchrow"><span class="sw-txt"><span>' +
+      escHtml(tp('cluster.workers_summary', workers, m.workers_noeuds || 0, operations)) +
       '</span></span></div>';
   }
   return sortie;
