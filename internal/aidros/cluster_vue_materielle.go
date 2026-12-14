@@ -7,27 +7,28 @@ import (
 )
 
 const (
-	cleMateriel        = "materiel"
-	cleCartes          = "cartes"
-	cleVram            = "vram"
-	cleBaux            = "baux"
-	cleTaches          = "taches"
-	cleMoteurs         = "moteurs"
-	cleTachesDuMagasin = "taches_du_magasin"
-	cleCartesTotal     = "cartes_total"
-	cleBauxTotal       = "baux_total"
-	cleCartesAvecLibre = "cartes_avec_vram_libre"
-	cleCpu             = "cpu"
-	cleCpuTotal        = "cpu_total"
-	cleCpuCoeurs       = "cpu_coeurs_logiques"
-	cleCpuModeles      = "cpu_modeles"
-	cleModeles         = "modeles"
-	cleModelesTotal    = "modeles_total"
-	cleModelesFournis  = "modeles_fournisseurs"
-	cleSansJob         = "sans_job"
-	cleParEtat         = "par_etat"
-	cleNoeudsMesures   = "noeuds_mesures"
-	clePaniers         = "paniers"
+	cleMateriel          = "materiel"
+	cleCartes            = "cartes"
+	cleVram              = "vram"
+	cleBaux              = "baux"
+	cleTaches            = "taches"
+	cleTachesDuBattement = "taches_du_battement"
+	cleMoteurs           = "moteurs"
+	cleTachesDuMagasin   = "taches_du_magasin"
+	cleCartesTotal       = "cartes_total"
+	cleBauxTotal         = "baux_total"
+	cleCartesAvecLibre   = "cartes_avec_vram_libre"
+	cleCpu               = "cpu"
+	cleCpuTotal          = "cpu_total"
+	cleCpuCoeurs         = "cpu_coeurs_logiques"
+	cleCpuModeles        = "cpu_modeles"
+	cleModeles           = "modeles"
+	cleModelesTotal      = "modeles_total"
+	cleModelesFournis    = "modeles_fournisseurs"
+	cleSansJob           = "sans_job"
+	cleParEtat           = "par_etat"
+	cleNoeudsMesures     = "noeuds_mesures"
+	clePaniers           = "paniers"
 )
 
 const (
@@ -223,6 +224,13 @@ func tachesDuMagasin() map[string]any {
 	return map[string]any{"total": len(jobs), cleParEtat: parEtat, clePaniers: paniersDesJobs(jobs)}
 }
 
+func tachesPorteesParLeBattement(hb NodeHeartbeat) map[string]any {
+	if strings.TrimSpace(hb.Date) == "" {
+		return nil
+	}
+	return map[string]any{"total": hb.CompteJobs}
+}
+
 func moteursDuNoeud(hb NodeHeartbeat) []string {
 	if len(hb.MoteursActifs) == 0 {
 		return []string{}
@@ -280,6 +288,9 @@ func carteDuNoeud(nodeID string, hb NodeHeartbeat) map[string]any {
 		cleBaux:    baux,
 		cleTaches:  tachesDuNoeud(baux),
 		cleMoteurs: moteursDuNoeud(hb),
+	}
+	if taches := tachesPorteesParLeBattement(hb); taches != nil {
+		mat[cleTachesDuBattement] = taches
 	}
 	if modeles := modelesDeLaVue(hb); modeles != nil {
 		mat[cleModeles] = modeles

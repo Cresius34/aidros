@@ -140,7 +140,7 @@ function ligneMaterielNoeud(n){
   if(!cartes && !cpu && !lignesModeles) return '';
   const v = mat.vram || {};
   const moteurs = (mat.moteurs && mat.moteurs.length) ? mat.moteurs.join(', ') : '—';
-  const taches = (mat.taches && mat.taches.total) ? mat.taches.total : 0;
+  const taches = (mat.taches_du_battement && mat.taches_du_battement.total) ? mat.taches_du_battement.total : 0;
   let sortie = '';
   if(cartes){
     const detail = mat.cartes.map(ligneDeLaCarte).join('');

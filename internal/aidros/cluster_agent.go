@@ -269,6 +269,7 @@ func battementDuNoeud(nodeID string) (NodeHeartbeat, *ClusterErreur) {
 		RamLibreMiB:         &libre,
 		StockageLibreOctets: stockageLibreDuNoeud(AidrosHome()),
 		Cpu:                 cpuDuNoeud(nodeID),
+		CompteJobs:          len(listeDesJobsDuMagasin()),
 	}
 	annonce, erreurAnnonce := lisVramLibreDuMoteur()
 	var annonceVue *annonceVramDuMoteur
