@@ -74,6 +74,12 @@ func battementLocalDuNoeud() (map[string]any, *ClusterErreur) {
 	if e != nil {
 		return nil, e
 	}
+	if battu.Version != Version {
+		battu.Version = Version
+		if err := putJSON(bkNoeuds, cleNoeud+":"+battu.NodeID, battu); err != nil {
+			return nil, &ClusterErreur{Code: "registre_illisible", Message: "la version de ce poste n'a pas pu être rappelée au registre", Recu: err.Error(), Attendu: "aucune erreur du magasin", Champ: "version", Remediable: true}
+		}
+	}
 	if riche, e := battementDuNoeud(n.NodeID); e == nil {
 		consigneBattementDuNoeud(riche)
 	}
