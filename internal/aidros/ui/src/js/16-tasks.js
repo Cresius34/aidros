@@ -201,6 +201,7 @@ function openTask(id){
   // stockés en négation) ; sur une nouvelle on suit l'état global de la machine.
   document.getElementById('task-mem').checked = tk ? !tk.no_mem : TASK_MEM_ON;
   document.getElementById('task-web').checked = tk ? !tk.no_web : TASK_WEB_ON;
+  document.getElementById('task-catchup').checked = tk ? !tk.no_catchup : true;
   fillPresetSelect(tk ? (tk.preset||'') : '');
   fillProjectSelect(tk ? (tk.project||'') : '');
   // Type de tâche (IA ou script) + sélecteur de script.
@@ -414,6 +415,7 @@ async function saveTask(){
   const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || '';
   const no_mem = !document.getElementById('task-mem').checked;
   const no_web = !document.getElementById('task-web').checked;
+  const no_catchup = !document.getElementById('task-catchup').checked;
   const kind = (document.querySelector('input[name="task-kind"]:checked')||{}).value || 'agent';
   const script = document.getElementById('task-script').value;
   const project = (document.getElementById('task-project')||{}).value || '';
@@ -423,7 +425,7 @@ async function saveTask(){
     if(!script){ st.textContent = t('tasks.script_required'); st.style.color = 'var(--err)'; return; }
   } else if(!prompt){ st.textContent = t('tasks.prompt_required'); st.style.color = 'var(--err)'; return; }
   if(!schedule){ st.textContent = t('tasks.schedule_invalid'); st.style.color = 'var(--err)'; return; }
-  const r = await jpost('/api/tasks/save', {id: taskEditing||'', name, prompt, schedule, enabled, preset, project, tz, no_mem, no_web, kind, script});
+  const r = await jpost('/api/tasks/save', {id: taskEditing||'', name, prompt, schedule, enabled, preset, project, tz, no_mem, no_web, no_catchup, kind, script});
   if(!r || !r.ok){ st.textContent = (r && r.error) || t('tasks.failed'); st.style.color = 'var(--err)'; return; }
   closeTask();
   await loadTasks();

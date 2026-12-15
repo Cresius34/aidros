@@ -38,7 +38,10 @@ func taskSchedLoop() {
 func primeNextRuns() {
 	now := time.Now()
 	for _, t := range listTasks() {
-		if t.Enabled && t.NextRun == 0 {
+		if !t.Enabled {
+			continue
+		}
+		if t.NextRun == 0 || (t.NoCatchup && t.NextRun < now.UnixMilli()) {
 			t.NextRun = computeNextRun(t.Schedule, t.TZ, now)
 			_ = saveTask(t)
 		}

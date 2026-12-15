@@ -40,6 +40,7 @@ type Task struct {
 	// (tâches créées avant ces champs) garde le comportement historique : accès.
 	NoMem      bool   `json:"no_mem"` // true = pas d'accès à la mémoire pour cette tâche
 	NoWeb      bool   `json:"no_web"` // true = pas d'accès au web pour cette tâche
+	NoCatchup  bool   `json:"no_catchup"`
 	Enabled    bool   `json:"enabled"`
 	LastRun    int64  `json:"last_run"`    // epoch ms, 0 = jamais
 	NextRun    int64  `json:"next_run"`    // epoch ms, 0 = à (re)calculer

@@ -88,18 +88,19 @@ func handleTasks(w http.ResponseWriter, r *http.Request) {
 // recalcule NextRun. Un ID vide = création.
 func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		ID       string `json:"id"`
-		Name     string `json:"name"`
-		Prompt   string `json:"prompt"`
-		Schedule string `json:"schedule"`
-		TZ       string `json:"tz"`
-		Preset   string `json:"preset"`
-		Project  string `json:"project"`
-		NoMem    bool   `json:"no_mem"`
-		NoWeb    bool   `json:"no_web"`
-		Enabled  bool   `json:"enabled"`
-		Kind     string `json:"kind"`   // "" / "agent" = consigne IA ; "script" = script seul
-		Script   string `json:"script"` // nom du script (dossier protégé) pour kind=="script"
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		Prompt    string `json:"prompt"`
+		Schedule  string `json:"schedule"`
+		TZ        string `json:"tz"`
+		Preset    string `json:"preset"`
+		Project   string `json:"project"`
+		NoMem     bool   `json:"no_mem"`
+		NoWeb     bool   `json:"no_web"`
+		NoCatchup bool   `json:"no_catchup"`
+		Enabled   bool   `json:"enabled"`
+		Kind      string `json:"kind"`   // "" / "agent" = consigne IA ; "script" = script seul
+		Script    string `json:"script"` // nom du script (dossier protégé) pour kind=="script"
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -153,6 +154,7 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	// DÉFAUT — donc lire la mémoire d'un projet au lieu de celle du mode.
 	t.Aidros = estTacheDuMode(req.Project)
 	t.NoMem, t.NoWeb = req.NoMem, req.NoWeb
+	t.NoCatchup = req.NoCatchup
 	t.Kind, t.Script = req.Kind, req.Script
 	// Recalcule NextRun si la fréquence a changé (ou à la création).
 	if t.Schedule != req.Schedule || t.NextRun == 0 {
