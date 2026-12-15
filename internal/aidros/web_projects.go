@@ -25,7 +25,8 @@ func handleProjects(w http.ResponseWriter, r *http.Request) {
 			// l'humain a écrit.
 			"name_default": p.Slug == defaultProjectSlug && p.Name == defaultProjectName})
 	}
-	sendJSON(w, 200, map[string]any{"ok": true, "projects": out, "active": activeProjectSlug()})
+	sendJSON(w, 200, map[string]any{"ok": true, "projects": out, "active": activeProjectSlug(),
+		"contexte_caracteres": caracteresDuContexte()})
 }
 
 // handleProjectCreate (POST {name}) : crée un projet.

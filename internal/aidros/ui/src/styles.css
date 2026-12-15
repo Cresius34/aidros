@@ -183,6 +183,21 @@ h1{margin:0;font-size:18px;color:var(--accent)}
 .ask-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:8px}
 .ask-msg{font-size:13px;color:var(--dim);line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .ask-input{width:100%;box-sizing:border-box;margin-top:12px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:9px 11px;font:inherit;font-size:13px}
+/* La variante multiligne (décrire un projet) rend sa fenêtre 1,5 fois plus
+   large : 420 x 1,5 = 630, bornée a 92 % de l'affichage pour un petit écran.
+   La confirmation et le prompt court gardent la largeur d'avant. */
+.ask-box.wide{max-width:min(630px,92vw)}
+/* Avertissement de taille du prompt initial, au-dessus du texte. Quatre couleurs,
+   pas trois : la demande nomme ses quatre seuils. Le vert et le rouge viennent du
+   theme (deja lisibles sur ses deux fonds) ; le jaune et l'orange n'y existent pas,
+   ils sont poses en litteral, un par theme. Un filet en mesure le contraste. */
+.ask-pct{margin-top:12px;font-size:12px;line-height:1.45;white-space:pre-wrap}
+.ask-pct.vert{color:var(--add)}
+.ask-pct.jaune{color:#8a5c07}
+.ask-pct.orange{color:#a8480a}
+.ask-pct.rouge{color:var(--err)}
+[data-theme="dark"] .ask-pct.jaune{color:#e0a83c}
+[data-theme="dark"] .ask-pct.orange{color:#e0863f}
 .ask-input:focus{outline:none;border-color:var(--accent)}
 .ask-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .ask-actions button{margin:0;padding:7px 16px}

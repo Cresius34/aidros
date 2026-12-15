@@ -176,29 +176,20 @@ func projectDesc(slug string) string {
 	return ""
 }
 
-const (
-	promptInitialPlancher      = 2000
-	promptInitialPartContexte  = 0.05
-	caracteresParJetonContexte = 2.8
-)
+const caracteresParJetonContexte = 2.8
 
-func limitePromptInitial() int {
-	lim := int(float64(ctxWindow()) * promptInitialPartContexte * caracteresParJetonContexte)
-	if lim > promptInitialPlancher {
-		return lim
-	}
-	return promptInitialPlancher
+// caracteresDuContexte : la fenetre du poste (config.env CTX, en jetons) exprimee
+// en CARACTERES, pour que l'interface dise quelle fraction d'un contexte un texte
+// injecte a chaque tour occupe. Le facteur est celui que le depot applique deja a
+// chat_compact.go pour plafonner une transcription avant de la resumer.
+func caracteresDuContexte() int {
+	return int(float64(ctxWindow()) * caracteresParJetonContexte)
 }
 
-// setProjectDesc enregistre la description d'un projet (tronquée à une taille
-// raisonnable : c'est un contexte injecté à chaque conversation, pas un cahier
-// des charges). Une chaîne vide efface la description.
+// setProjectDesc enregistre la description d'un projet. Une chaîne vide efface
+// la description. Aucune troncature : l'interface avertit, elle ne coupe pas.
 func setProjectDesc(slug, desc string) error {
 	desc = strings.TrimSpace(desc)
-	max := limitePromptInitial()
-	if len([]rune(desc)) > max {
-		desc = strings.TrimSpace(string([]rune(desc)[:max]))
-	}
 	list := listProjects()
 	found := false
 	for i := range list {

@@ -44,6 +44,9 @@ async function loadProjects(){
   LIVE_GENERATING = !!(s && s.generating);
   if(s && s.mode) setModeFromConv(s.mode); // la conversation en cours garde son mode
   if(!r || !r.ok) return;
+  // La fenetre du poste, en caracteres : l'avertissement de taille du prompt
+  // initial en a besoin avant meme que la fenetre s'ouvre.
+  if(r.contexte_caracteres) CONTEXTE_CARACTERES = r.contexte_caracteres;
   PROJECTS = r.projects || [];
   ACTIVE_PROJECT = r.active || '';
   const act = PROJECTS.find(p=>p.slug===ACTIVE_PROJECT);
@@ -116,7 +119,7 @@ async function optionsProjectUI(p){
   // Nom + description dans la même fenêtre (le renommage n'a plus d'entrée à part).
   const res = await askPrompt(
     t('projects.describe_prompt'),
-    {title:t('projects.options_title'), okText:t('projects.save_btn'), multiline:true,
+    {title:t('projects.options_title'), okText:t('projects.save_btn'), multiline:true, contexte:true,
      name: projLabel(p), namePlaceholder:t('projects.rename_placeholder'),
      default: p.desc||'', placeholder:t('projects.describe_placeholder')});
   if(res===null) return;                  // annulé : on ne touche à rien

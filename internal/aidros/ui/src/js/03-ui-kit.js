@@ -50,6 +50,35 @@ function askResolve(ok){
   else if(_askKind==='prompt') r(ok ? document.getElementById(_askMultiline?'ask-textarea':'ask-input').value : null);
   else r(ok);
 }
+// CONTEXTE_CARACTERES : la fenetre du poste, en CARACTERES, rendue par
+// /api/projects. L'avertissement de taille en a besoin ; le JS ne la connait par
+// aucune autre route (mesure : git grep ctx dans ui/src/js ne rend que des noms
+// de variables sans rapport).
+let CONTEXTE_CARACTERES = 0;
+
+// Les quatre seuils de la demande, aux bornes pres : « vert <10 %, jaune 10-25 %,
+// orange 25-50 %, rouge >50 % ». 25 est donc jaune et 50 orange, comme dit.
+function _askPctCouleur(p){
+  if(p < 10) return 'vert';
+  if(p <= 25) return 'jaune';
+  if(p <= 50) return 'orange';
+  return 'rouge';
+}
+// Deux decimales en dessous de 10 % : a 2 000 caracteres sur 733 187, un arrondi
+// a l'unite n'afficherait que « 0 % » et ne dirait plus rien.
+function _askPctFormater(p){
+  return p >= 100 ? String(Math.round(p)) : p.toFixed(p >= 10 ? 1 : 2);
+}
+function _askPctRendre(){
+  const el = document.getElementById('ask-pct');
+  if(!el) return;
+  const ta = document.getElementById('ask-textarea');
+  if(!ta || ta.style.display === 'none' || !CONTEXTE_CARACTERES){ el.style.display='none'; return; }
+  const p = [...ta.value].length * 100 / CONTEXTE_CARACTERES;
+  el.textContent = tp('projects.pct_contexte', _askPctFormater(p));
+  el.className = 'ask-pct ' + _askPctCouleur(p);
+  el.style.display = '';
+}
 function _askKey(e){
   if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); askResolve(false); }
   // En multiligne, Entrée insère un saut de ligne (Ctrl/⌘+Entrée valide) ; sinon
@@ -82,6 +111,17 @@ function _openAsk(kind, message, opts){
     _askWithName = _askMultiline && opts.name!=null;
     if(_askWithName){ inp.style.display=''; inp.value=opts.name; inp.placeholder=opts.namePlaceholder||''; }
   } else { inp.style.display='none'; ta.style.display='none'; }
+  // La variante multiligne rend sa fenetre 1,5 fois plus large ; les autres
+  // prompts et confirmations gardent la largeur d'avant. Gere HORS de la branche
+  // prompt : la modale est une seule instance DOM reusee, une confirmation
+  // ouverte apres une description heriterait de sa classe et de son avertissement.
+  const box = document.querySelector('#ask-modal .ask-box');
+  if(box) box.classList.toggle('wide', _askMultiline);
+  // oninput (et non addEventListener) : meme raison, un ecouteur ajoute a chaque
+  // ouverture s'empilerait sur le meme element.
+  ta.oninput = (_askMultiline && opts.contexte) ? _askPctRendre : null;
+  if(_askMultiline && opts.contexte) _askPctRendre();
+  else { const ael = document.getElementById('ask-pct'); if(ael) ael.style.display='none'; }
   // Liste de choix facultative : [{value,label}], opts.choice = valeur présélectionnée.
   const sel=document.getElementById('ask-select');
   if(Array.isArray(opts.choices) && opts.choices.length){

@@ -98,6 +98,14 @@ h1{margin:0;font-size:18px;color:var(--accent)}
 .ask-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:8px}
 .ask-msg{font-size:13px;color:var(--dim);line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .ask-input{width:100%;box-sizing:border-box;margin-top:12px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:9px 11px;font:inherit;font-size:13px}
+.ask-box.wide{max-width:min(630px,92vw)}
+.ask-pct{margin-top:12px;font-size:12px;line-height:1.45;white-space:pre-wrap}
+.ask-pct.vert{color:var(--add)}
+.ask-pct.jaune{color:#8a5c07}
+.ask-pct.orange{color:#a8480a}
+.ask-pct.rouge{color:var(--err)}
+[data-theme="dark"] .ask-pct.jaune{color:#e0a83c}
+[data-theme="dark"] .ask-pct.orange{color:#e0863f}
 .ask-input:focus{outline:none;border-color:var(--accent)}
 .ask-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .ask-actions button{margin:0;padding:7px 16px}
@@ -2692,6 +2700,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
     <div id="ask-title" class="ask-title"></div>
     <div id="ask-msg" class="ask-msg"></div>
     <input id="ask-input" class="ask-input" style="display:none">
+    <div id="ask-pct" class="ask-pct" style="display:none"></div>
     <textarea id="ask-textarea" class="ask-input" rows="6" style="display:none;resize:vertical;min-height:120px"></textarea>
     <select id="ask-select" class="ask-input" style="display:none"></select>
     <label id="ask-check" class="pe-delmodel" style="display:none"><input type="checkbox" id="ask-check-input"><span id="ask-check-label"></span></label>
@@ -5096,6 +5105,7 @@ fr: {
   "projects.save_failed": "enregistrement impossible",
   "projects.desc_saved": "description enregistrée",
   "projects.desc_cleared": "description effacée",
+  "projects.pct_contexte": "Le prompt représente {0} % du contexte global. Ce dernier est réinjecté périodiquement et peut déclencher plus régulièrement la compression du contexte, ce qui peut entraîner des « oublis ».",
   "projects.no_other_project": "aucun autre projet",
   "projects.move_failed": "déplacement impossible",
   "projects.moved_toast_prefix": "conversation déplacée vers ",
@@ -6790,6 +6800,7 @@ en: {
   "projects.save_failed": "save failed",
   "projects.desc_saved": "description saved",
   "projects.desc_cleared": "description cleared",
+  "projects.pct_contexte": "The prompt represents {0} % of the global context. That context is re-injected periodically and can trigger context compression more often, which may lead to 'oversights'.",
   "projects.no_other_project": "no other project",
   "projects.move_failed": "move failed",
   "projects.moved_toast_prefix": "conversation moved to ",
@@ -8484,6 +8495,7 @@ es: {
   "projects.save_failed": "imposible guardar",
   "projects.desc_saved": "descripción guardada",
   "projects.desc_cleared": "descripción borrada",
+  "projects.pct_contexte": "El prompt representa el {0} % del contexto global. Este se reinyecta periódicamente y puede provocar con más frecuencia la compresión del contexto, lo que puede causar «olvidos».",
   "projects.no_other_project": "ningún otro proyecto",
   "projects.move_failed": "desplazamiento imposible",
   "projects.moved_toast_prefix": "conversación movida a ",
@@ -10178,6 +10190,7 @@ de: {
   "projects.save_failed": "Speichern nicht möglich",
   "projects.desc_saved": "Beschreibung gespeichert",
   "projects.desc_cleared": "Beschreibung gelöscht",
+  "projects.pct_contexte": "Die Prompt entspricht {0} % des globalen Kontexts. Dieser wird regelmäßig neu eingespeist und kann die Kontextkompression häufiger auslösen, was zu »Vergesslichkeiten« führen kann.",
   "projects.no_other_project": "kein anderes progetto",
   "projects.move_failed": "Verschiebung nicht möglich",
   "projects.moved_toast_prefix": "Gespräch verschoben nach ",
@@ -11872,6 +11885,7 @@ it: {
   "projects.save_failed": "impossibile salvare",
   "projects.desc_saved": "descrizione salvata",
   "projects.desc_cleared": "descrizione cancellata",
+  "projects.pct_contexte": "Il prompt rappresenta il {0} % del contesto globale. Quest'ultimo viene reimmesso periodicamente e può provocare più spesso la compressione del contesto, causando «dimenticanze».",
   "projects.no_other_project": "nessun altro progetto",
   "projects.move_failed": "spostamento impossibile",
   "projects.moved_toast_prefix": "conversazione spostata in ",
@@ -13566,6 +13580,7 @@ nl: {
   "projects.save_failed": "niet mogelijk op te slaen",
   "projects.desc_saved": "beschrijving opgeslagen",
   "projects.desc_cleared": "beschrijving gewist",
+  "projects.pct_contexte": "De prompt neemt {0} % van de globale context in. Die context wordt periodiek opnieuw ingebracht en kan vaker de contextcompressie triggeren, wat 'vergetelheid' kan veroorzaken.",
   "projects.no_other_project": "geen ander project",
   "projects.move_failed": "verplaatsing niet mogelijk",
   "projects.moved_toast_prefix": "gesprek verplaatst naar ",
@@ -15260,6 +15275,7 @@ pt: {
   "projects.save_failed": "não foi possível salvar",
   "projects.desc_saved": "descrição salva",
   "projects.desc_cleared": "descrição apagada",
+  "projects.pct_contexte": "O prompt representa {0} % do contexto global. Esse contexto é reinjetado periodicamente e pode acionar com mais frequência a compressão do contexto, o que pode causar «esquecimentos».",
   "projects.no_other_project": "nenhum outro projeto",
   "projects.move_failed": "deslocamento impossível",
   "projects.moved_toast_prefix": "conversa movida para ",
@@ -15884,6 +15900,26 @@ function askResolve(ok){
   else if(_askKind==='prompt') r(ok ? document.getElementById(_askMultiline?'ask-textarea':'ask-input').value : null);
   else r(ok);
 }
+let CONTEXTE_CARACTERES = 0;
+function _askPctCouleur(p){
+  if(p < 10) return 'vert';
+  if(p <= 25) return 'jaune';
+  if(p <= 50) return 'orange';
+  return 'rouge';
+}
+function _askPctFormater(p){
+  return p >= 100 ? String(Math.round(p)) : p.toFixed(p >= 10 ? 1 : 2);
+}
+function _askPctRendre(){
+  const el = document.getElementById('ask-pct');
+  if(!el) return;
+  const ta = document.getElementById('ask-textarea');
+  if(!ta || ta.style.display === 'none' || !CONTEXTE_CARACTERES){ el.style.display='none'; return; }
+  const p = [...ta.value].length * 100 / CONTEXTE_CARACTERES;
+  el.textContent = tp('projects.pct_contexte', _askPctFormater(p));
+  el.className = 'ask-pct ' + _askPctCouleur(p);
+  el.style.display = '';
+}
 function _askKey(e){
   if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); askResolve(false); }
   else if(e.key==='Enter'){
@@ -15907,6 +15943,11 @@ function _openAsk(kind, message, opts){
     _askWithName = _askMultiline && opts.name!=null;
     if(_askWithName){ inp.style.display=''; inp.value=opts.name; inp.placeholder=opts.namePlaceholder||''; }
   } else { inp.style.display='none'; ta.style.display='none'; }
+  const box = document.querySelector('#ask-modal .ask-box');
+  if(box) box.classList.toggle('wide', _askMultiline);
+  ta.oninput = (_askMultiline && opts.contexte) ? _askPctRendre : null;
+  if(_askMultiline && opts.contexte) _askPctRendre();
+  else { const ael = document.getElementById('ask-pct'); if(ael) ael.style.display='none'; }
   const sel=document.getElementById('ask-select');
   if(Array.isArray(opts.choices) && opts.choices.length){
     sel.innerHTML='';
@@ -22983,6 +23024,7 @@ async function loadProjects(){
   LIVE_GENERATING = !!(s && s.generating);
   if(s && s.mode) setModeFromConv(s.mode); 
   if(!r || !r.ok) return;
+  if(r.contexte_caracteres) CONTEXTE_CARACTERES = r.contexte_caracteres;
   PROJECTS = r.projects || [];
   ACTIVE_PROJECT = r.active || '';
   const act = PROJECTS.find(p=>p.slug===ACTIVE_PROJECT);
@@ -23036,7 +23078,7 @@ async function optionsProjectUI(p){
   const slug = p.slug;
   const res = await askPrompt(
     t('projects.describe_prompt'),
-    {title:t('projects.options_title'), okText:t('projects.save_btn'), multiline:true,
+    {title:t('projects.options_title'), okText:t('projects.save_btn'), multiline:true, contexte:true,
      name: projLabel(p), namePlaceholder:t('projects.rename_placeholder'),
      default: p.desc||'', placeholder:t('projects.describe_placeholder')});
   if(res===null) return;                  
