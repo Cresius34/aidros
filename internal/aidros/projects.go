@@ -176,12 +176,26 @@ func projectDesc(slug string) string {
 	return ""
 }
 
+const (
+	promptInitialPlancher      = 2000
+	promptInitialPartContexte  = 0.05
+	caracteresParJetonContexte = 2.8
+)
+
+func limitePromptInitial() int {
+	lim := int(float64(ctxWindow()) * promptInitialPartContexte * caracteresParJetonContexte)
+	if lim > promptInitialPlancher {
+		return lim
+	}
+	return promptInitialPlancher
+}
+
 // setProjectDesc enregistre la description d'un projet (tronquée à une taille
 // raisonnable : c'est un contexte injecté à chaque conversation, pas un cahier
 // des charges). Une chaîne vide efface la description.
 func setProjectDesc(slug, desc string) error {
 	desc = strings.TrimSpace(desc)
-	const max = 2000
+	max := limitePromptInitial()
 	if len([]rune(desc)) > max {
 		desc = strings.TrimSpace(string([]rune(desc)[:max]))
 	}
