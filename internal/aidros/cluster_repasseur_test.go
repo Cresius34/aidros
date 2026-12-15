@@ -161,6 +161,20 @@ func TestLaPrioriteCommandeLordreDuRepasseur(t *testing.T) {
 // une tâche au résultat incertain. La relanceAutorisee du dépôt tranche selon la
 // nature ; jobNeuf pose « effets » par défaut (cluster_job_magasin.go:235), dont
 // le plafond est un essai (defautEssaisEffets, :42). Un second placement donc se refuse.
+//
+// LA MATIÈRE A CHANGE DE SENS LE 15/12, et c'est le défaut des neuf jobs qui l'a
+// montré : une réservation seule ne prouvait plus rien (voir
+// TestUneReservationSansDemarrageNeConsumePasSaRelance). Cette page garde donc le
+// cas où l'essai A COURU — l'exécution porte un « debut », posé par la voie du
+// rapport, pas par ma main.
+//
+// ⚠ LE JOB EST REMIS EN FILE À LA MAIN, fait mesuré et non négociable : AUCUNE
+// voie du dépôt ne rend à la file un job passé à « en cours ». Le réconciliateur
+// (cluster_bail.go:214) et la libération (:143) ne repartent que de « réservé », et
+// un bail expiré sur un job qui court est épargné (« le cahier défend de libérer
+// tout seul », :230). Ce couple — en file SOUS une exécution démarrée — naîtra du
+// geste qui rendra un travail interrompu à la file ; en l'attendant, c'est lui qui
+// juge le décompte, et il rougit si on l'efface.
 func TestLeRepasseurNeRelancePasAveuglement(t *testing.T) {
 	testHome(t)
 	if err := activeRegistre(true); err != nil {
@@ -169,22 +183,26 @@ func TestLeRepasseurNeRelancePasAveuglement(t *testing.T) {
 	noeudVivantEtBattu(t, "repasseur-riche", []*int{intPtr(12000)}, nil)
 	jobID := jobEnFileAvecPriorite(t, "aaa-un-seul", 0, 4096)
 
+	// LA PASSE FAIT LE GESTE D'UN TOUR : elle place, et l'ouvrier démarre.
 	if g := passeDuRepasseur(); !g.Place {
 		t.Fatalf("première passe : %s", g.Motif)
 	}
-	// Le bail meurt, le job revient en file : c'est la matière d'une relance.
+	if _, e := rapporteLeJob(jobID, evenementDemarre, "repasseur-riche", "l'ouvrier a démarré", nil, nil, nil, nil); e != nil {
+		t.Fatalf("démarrer l'exécution : %s — %s", e.Code, e.Message)
+	}
+	if n := tentativesDejaCourues(jobID); n != 1 {
+		t.Fatalf("tentativesDejaCourues = %d, attendu 1 : la voie du rapport n'a pas posé de début", n)
+	}
 	for _, r := range listeDesBaux() {
 		horlogeAvancee(t, r.ReservationID, -1)
 	}
-
-	// LA PASSE FAIT LES DEUX GESTES D'UN TOUR : elle réconcilie (le bail expiré
-	// rend le job à la file) et elle tente le placement. C'est plus fort que si
-	// j'assertais deux passes : le refus tombe sur un job que LA MÊME passe vient
-	// de remettre en file.
-	geste := passeDuRepasseur()
-	if j, _ := jobDuMagasin(jobID); j.Etat != jobEnFile {
-		t.Fatalf("etat = %q, attendu %q : la passe n'a pas rendu le job à la file après l'expiration du bail", j.Etat, jobEnFile)
+	j, _ := jobDuMagasin(jobID)
+	j.Etat = jobEnFile
+	if e := ecrireLeJob(j); e != nil {
+		t.Fatalf("rendre le job à la file : %s", e.Code)
 	}
+
+	geste := passeDuRepasseur()
 	if geste.Place {
 		t.Errorf("le répasseur a replacé un travail d'effets déjà tenté une fois : %s", geste.Motif)
 	}
@@ -196,6 +214,147 @@ func TestLeRepasseurNeRelancePasAveuglement(t *testing.T) {
 	}
 	if n := essaisDuJob(jobID); n != 1 {
 		t.Errorf("essaisDuJob = %d, attendu 1 : le refus a quand même réservé", n)
+	}
+}
+
+// TestUneReservationSansDemarrageNeConsumePasSaRelance : LE DÉFAUT DES NEUF JOBS
+// DU 15/12, mesuré sur le service. Un job réservé qu'aucun ouvrier n'a réclamé
+// n'a produit AUCUN effet et rendu AUCUN résultat : son bail expire, le
+// réconciliateur le rend à la file (« rien ne tournait »), et la passe d'avant le
+// refusait pour « tentative 2 dépasse le plafond de 1 essais pour un travail de
+// nature effets » — 1 100 refus en 1 102 tours, le job immobile à jamais.
+// Compter la réservation comme une tentative confondait « le Hub a choisi » et
+// « quelqu'un a travaillé ». Ici la seconde passe doit replacer.
+func TestUneReservationSansDemarrageNeConsumePasSaRelance(t *testing.T) {
+	testHome(t)
+	if err := activeRegistre(true); err != nil {
+		t.Fatalf("allumer le registre : %v", err)
+	}
+	noeudVivantEtBattu(t, "repasseur-riche", []*int{intPtr(12000)}, nil)
+	jobID := jobEnFileAvecPriorite(t, "aaa-sans-ouvrier", 0, 4096)
+
+	if g := passeDuRepasseur(); !g.Place {
+		t.Fatalf("première passe : %s", g.Motif)
+	}
+	for _, r := range listeDesBaux() {
+		horlogeAvancee(t, r.ReservationID, -1)
+	}
+
+	geste := passeDuRepasseur()
+	if !geste.Place {
+		t.Errorf("la seconde passe refuse un job qu'aucun ouvrier n'a jamais fait démarrer : %s", geste.Motif)
+	}
+	if strings.Contains(geste.Motif, "plafond") {
+		t.Errorf("le refus invoque le plafond des essais sur une tentative jamais courue : %q", geste.Motif)
+	}
+	if j, _ := jobDuMagasin(jobID); j.Etat != jobReserve {
+		t.Errorf("etat = %q, attendu %q : la relance n'a pas atteint le magasin", j.Etat, jobReserve)
+	}
+	if n := tentativesDejaCourues(jobID); n != 0 {
+		t.Errorf("tentativesDejaCourues = %d, attendu 0 : aucune exécution n'a de début sur ce job", n)
+	}
+	// Le voisin reste vrai : les réservations, elles, bien comptées. Le diagnostic
+	// de la carte ne doit pas se vider pendant que la relance s'ouvre.
+	if n := essaisDuJob(jobID); n != 2 {
+		t.Errorf("essaisDuJob = %d, attendu 2 : deux réservations ont été écrites, la carte doit les compter", n)
+	}
+}
+
+// TestLaCarteDistingueReservationEtEssaiCouru : la carte est la seule façon de
+// voir, sur le service, si le répasseur relance ou s'il se retient. Elle doit donc
+// DIRE la différence entre « réservé, personne n'a travaillé » et « un essai a
+// couru ». Le geste est joué par LA VEILLE (veilleDuRepasseurUneFois), ce qui tourne
+// en production — passeDuRepasseur seul ne remplit pas la carte, fait mesuré.
+//
+// LE VOISIN EST ASSERTÉ EN LITTÉRAL : le 13/12, un filet qui nommait la constante Go
+// laissait vert un renommage de sa valeur, et c'est le littéral JSON que le JS lit.
+func TestLaCarteDistingueReservationEtEssaiCouru(t *testing.T) {
+	testHome(t)
+	reposeLaVeilleDuRepasseur()
+	if err := activeRegistre(true); err != nil {
+		t.Fatalf("allumer le registre : %v", err)
+	}
+	noeudVivantEtBattu(t, "repasseur-riche", []*int{intPtr(12000)}, nil)
+	jobID := jobEnFileAvecPriorite(t, "aaa-carte", 0, 4096)
+
+	if _, d := veilleDuRepasseurUneFois(); d <= 0 {
+		t.Fatal("le tour de veille n'a rien placé")
+	}
+	carte := carteVeilleDuRepasseur()
+	if n, estEntier := carte["tentatives_courues"].(int); !estEntier || n != 0 {
+		t.Errorf("tentatives_courues = %v, attendu l'entier 0 : une réservation sans démarrage n'a couru aucune exécution", carte["tentatives_courues"])
+	}
+	if n, estEntier := carte["essais"].(int); !estEntier || n != 1 {
+		t.Errorf("essais = %v, attendu l'entier 1 : la carte doit compter les réservations posées", carte["essais"])
+	}
+	if carte["voie"] != voieRepasseurPlace {
+		t.Errorf("voie = %v, attendu %q", carte["voie"], voieRepasseurPlace)
+	}
+
+	// Le bail meurt sans que personne ait travaillé : le tour de veille suivant DOIT
+	// replacer, et la carte doit le dire — deux réservations, aucune exécution courue.
+	for _, r := range listeDesBaux() {
+		horlogeAvancee(t, r.ReservationID, -1)
+	}
+	// La garde de fraîcheur de la VEILLE (un placement vient de dater) est un autre
+	// juge, vérifié par son propre filet. Ici on veut attraper le second tour, donc
+	// on rend son repos à l'horloge — reposeLaVeilleDuRepasseur remet « dernier » à
+	// zéro, c'est son usage (l'état est global, une goroutine par test).
+	reposeLaVeilleDuRepasseur()
+	// ⚠ FAIT MESURÉ, et il concerne la mission : le tour de veille qui ne voit
+	// AUCUN job plaçable ne réconcilie PAS. decideRepasseur (:33) compte les jobs
+	// AVANT la passe, rend « rien », et passeDuRepasseur — qui porte
+	// reconcilieLesBaux — n'est jamais appelé. Un bail expiré ne rend donc son job
+	// à la file que par la route des baux (celle que battement et ouvrier frappent).
+	// C'est elle que joue ce filet, comme sur le service.
+	reconcilieLesBaux()
+	if _, d := veilleDuRepasseurUneFois(); d <= 0 {
+		t.Fatal("le second tour de veille n'a rien placé")
+	}
+	carte = carteVeilleDuRepasseur()
+	if n, estEntier := carte["tentatives_courues"].(int); !estEntier || n != 0 {
+		t.Errorf("tentatives_courues = %v, attendu l'entier 0 après la relance", carte["tentatives_courues"])
+	}
+	if n, estEntier := carte["essais"].(int); !estEntier || n != 2 {
+		t.Errorf("essais = %v, attendu l'entier 2 après la relance", carte["essais"])
+	}
+	if carte["voie"] != voieRepasseurPlace {
+		t.Errorf("voie = %v, attendu %q après la relance : la carte doit dire que le job est reparti", carte["voie"], voieRepasseurPlace)
+	}
+	if carte["dernier_job"] != jobID {
+		t.Errorf("dernier_job = %v, attendu %q", carte["dernier_job"], jobID)
+	}
+
+	// TROISIEME FACE, la seule où « tentatives_courues » vaut autre chose que zéro :
+	// l'ouvrier a DÉMARRÉ, le job est rendu à la file, et le tour de veille se
+	// retient sur le plafond. La carte doit alors dire les deux à la fois : deux
+	// réservations posées, UNE tentative courue. Sans ce cas, la clé neuve ne se
+	// voit jamais non nulle et une casse qui l'efface passe inaperçue.
+	if _, e := rapporteLeJob(jobID, evenementDemarre, "repasseur-riche", "l'ouvrier a démarré", nil, nil, nil, nil); e != nil {
+		t.Fatalf("démarrer l'exécution : %s — %s", e.Code, e.Message)
+	}
+	for _, r := range listeDesBaux() {
+		horlogeAvancee(t, r.ReservationID, -1)
+	}
+	// Le job est passé à « en cours » par le rapport : AUCUNE voie du dépôt ne le
+	// rend à la file (cluster_bail.go:230 épargne un job qui court), donc la file se
+	// pose à la main — même matière que TestLeRepasseurNeRelancePasAveuglement.
+	j, _ := jobDuMagasin(jobID)
+	j.Etat = jobEnFile
+	if e := ecrireLeJob(j); e != nil {
+		t.Fatalf("rendre le job à la file : %s", e.Code)
+	}
+	reposeLaVeilleDuRepasseur()
+	veilleDuRepasseurUneFois()
+	carte = carteVeilleDuRepasseur()
+	if n, estEntier := carte["tentatives_courues"].(int); !estEntier || n != 1 {
+		t.Errorf("tentatives_courues = %v, attendu l'entier 1 : l'exécution a un début, la carte doit le dire", carte["tentatives_courues"])
+	}
+	if n, estEntier := carte["essais"].(int); !estEntier || n != 2 {
+		t.Errorf("essais = %v, attendu l'entier 2 : deux réservations ont été posées, le refus n'en ajoute aucune", carte["essais"])
+	}
+	if carte["voie"] != voieRepasseurRefuse {
+		t.Errorf("voie = %v, attendu %q : un travail d'effets dont l'essai a couru se retient", carte["voie"], voieRepasseurRefuse)
 	}
 }
 
@@ -282,7 +441,7 @@ func reposeLaVeilleDuRepasseur() {
 	v.enCours, v.dernier, v.avis = false, time.Time{}, ""
 	v.voie = neuve.voie
 	v.placements, v.refus, v.tours = 0, 0, 0
-	v.dernierJob, v.derniersEssais = "", 0
+	v.dernierJob, v.derniersEssais, v.derniersCourues = "", 0, 0
 }
 
 // TestLaCarteDuRepasseurSeLit : la carte rend ses compteurs, et ne date pas une
@@ -295,7 +454,7 @@ func TestLaCarteDuRepasseurSeLit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("la carte du répasseur ne se marshall pas : %v", err)
 	}
-	for _, cle := range []string{"veille_en_marche", "voie", "dernier_placement", "dernier_job", cleEssaisDuRepasseur, "dernier_avis", "placements", "refus", "tours", "pas_de_la_veille", "plafond_par_passe"} {
+	for _, cle := range []string{"veille_en_marche", "voie", "dernier_placement", "dernier_job", cleEssaisDuRepasseur, cleCouruesRepasseur, "dernier_avis", "placements", "refus", "tours", "pas_de_la_veille", "plafond_par_passe"} {
 		if _, present := carte[cle]; !present {
 			t.Errorf("la carte ne rend pas %s : %s", cle, string(brut))
 		}
@@ -343,7 +502,7 @@ func TestLaCarteDuRepasseurAtteintLaRoute(t *testing.T) {
 	if carte["voie"] != voieRepasseurAucune {
 		t.Errorf("voie rendue par la route = %v, attendu %q au repos", carte["voie"], voieRepasseurAucune)
 	}
-	for _, cle := range []string{"veille_en_marche", "dernier_placement", "dernier_job", "essais", "placements", "refus", "tours", "pas_de_la_veille", "plafond_par_passe"} {
+	for _, cle := range []string{"veille_en_marche", "dernier_placement", "dernier_job", "essais", "tentatives_courues", "placements", "refus", "tours", "pas_de_la_veille", "plafond_par_passe"} {
 		if _, presente := carte[cle]; !presente {
 			t.Errorf("la carte du répasseur publiée par la route ne rend pas %s : %s", cle, rendu.Body.String())
 		}

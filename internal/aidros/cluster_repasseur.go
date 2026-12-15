@@ -1,6 +1,7 @@
 package aidros
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
@@ -19,6 +20,7 @@ const (
 
 	cleVeilleRepasseur   = "repasseur"
 	cleEssaisDuRepasseur = "essais"
+	cleCouruesRepasseur  = "tentatives_courues"
 )
 
 type decisionRepasseur struct {
@@ -62,6 +64,16 @@ func essaisDuJob(jobID string) int {
 		}
 	}
 	return essais
+}
+
+func tentativesDejaCourues(jobID string) int {
+	courues := 0
+	for _, ex := range executionsDuJob(jobID) {
+		if strings.TrimSpace(ex.Debut) != "" {
+			courues++
+		}
+	}
+	return courues
 }
 
 func resultatDuJobEncoreIncertain(jobID string) bool {
@@ -125,16 +137,16 @@ func placeLeProchainDuRepasseur() gesteRepasseur {
 	}
 
 	j := plaçables[0]
-	essais := essaisDuJob(j.JobID)
-	if ok, motif := relanceAutorisee(j, essais+1, resultatDuJobEncoreIncertain(j.JobID)); !ok {
-		return gesteRepasseur{JobID: j.JobID, Essais: essais, Motif: motif}
+	courues := tentativesDejaCourues(j.JobID)
+	if ok, motif := relanceAutorisee(j, courues+1, resultatDuJobEncoreIncertain(j.JobID)); !ok {
+		return gesteRepasseur{JobID: j.JobID, Essais: courues, Motif: motif}
 	}
 
 	res, e := placeLeJob(j.JobID)
 	if e != nil {
-		return gesteRepasseur{JobID: j.JobID, Essais: essais, Motif: e.Code + " : " + e.Message}
+		return gesteRepasseur{JobID: j.JobID, Essais: courues, Motif: e.Code + " : " + e.Message}
 	}
-	return gesteRepasseur{JobID: j.JobID, Place: true, Essais: essais + 1, Motif: res.Decision.Motif}
+	return gesteRepasseur{JobID: j.JobID, Place: true, Essais: courues + 1, Motif: res.Decision.Motif}
 }
 
 func passeDuRepasseur() gesteRepasseur {
@@ -143,16 +155,17 @@ func passeDuRepasseur() gesteRepasseur {
 }
 
 type etatVeilleDuRepasseur struct {
-	verrou         sync.Mutex
-	enCours        bool
-	voie           string
-	avis           string
-	dernier        time.Time
-	placements     int
-	refus          int
-	tours          int
-	dernierJob     string
-	derniersEssais int
+	verrou          sync.Mutex
+	enCours         bool
+	voie            string
+	avis            string
+	dernier         time.Time
+	placements      int
+	refus           int
+	tours           int
+	dernierJob      string
+	derniersEssais  int
+	derniersCourues int
 }
 
 func nouvelEtatVeilleDuRepasseur() *etatVeilleDuRepasseur {
@@ -184,7 +197,17 @@ func veilleDuRepasseurUneFois() (string, time.Duration) {
 	v.enCours = false
 	v.tours++
 	v.dernierJob = geste.JobID
-	v.derniersEssais = geste.Essais
+	// La carte rend l'état du MAGASIN après le geste, pas ce que la passe croit :
+	// geste.Essais ne compte qu'une unité, là où le magasin porte les réservations
+	// bien posées. Un relecteur qui remettrait « v.derniersEssais = geste.Essais »
+	// ferait rougir TestLaCarteDistingueReservationEtEssaiCouru (casse C06 du 15/12).
+	if geste.JobID != "" {
+		v.derniersCourues = tentativesDejaCourues(geste.JobID)
+		v.derniersEssais = essaisDuJob(geste.JobID)
+	} else {
+		v.derniersCourues = 0
+		v.derniersEssais = 0
+	}
 	if geste.JobID == "" {
 		v.voie = voieRepasseurRien
 		v.avis = geste.Motif
@@ -237,6 +260,7 @@ func carteVeilleDuRepasseur() map[string]any {
 		"dernier_placement":  dernier,
 		"dernier_job":        v.dernierJob,
 		cleEssaisDuRepasseur: v.derniersEssais,
+		cleCouruesRepasseur:  v.derniersCourues,
 		"dernier_avis":       v.avis,
 		"placements":         v.placements,
 		"refus":              v.refus,
