@@ -89,6 +89,13 @@ jobs:
 
   release:
     needs: macos
+    # Le 14/12, le job macOS n'a jamais recu de runner : « cancelled » apres
+    # 15 min 01 s, runner_name vide, aucune etape jouee. Le job qui publie etait
+    # subordonne a macOS sans reserve : « skipped », et l'etiquette poussee n'a
+    # pas eu de release. Un runner qui n'arrive pas est une panne d'infrastructure,
+    # pas une panne du produit ; une vraie panne de build darwin (resultat
+    # « failure ») continue de bloquer la publication.
+    if: always() && needs.macos.result != 'failure'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -120,7 +127,11 @@ jobs:
           path: dist
       - name: SHA256SUMS
         run: |
-          chmod +x dist/aidros-macos dist/aidros-macos-arm
+          # Tolere par dessein : quand le job macOS n'a pas eu de runner, l'artifact
+          # est absent et « chmod dist/aidros-macos » échouerait sur un fichier qui
+          # n'existe pas, ce qui rougirait la publication pour une panne de runner.
+          # L'absence reste visible : SHA256SUMS ne nommera pas les assets macOS.
+          chmod +x dist/aidros-macos dist/aidros-macos-arm 2>/dev/null || true
           # Tous les assets commencent par « aidros- », zips compris : un seul
           # motif suffit. Ajouter « *.zip » les compterait DEUX fois, et un
           # SHA256SUMS à doublons est exactement ce que `aidros update` vérifie.
