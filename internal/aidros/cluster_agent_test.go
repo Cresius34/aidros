@@ -307,6 +307,25 @@ func TestAgentResteAutonomeQuandLeHubEstInjoignable(t *testing.T) {
 	}
 }
 
+// nommeUnGPUReleve : la face inverse de unGPUReleve. Un poste sans carte relevée
+// rend des rôles de travail SANS « gpu_worker ». Sans ce contrôle, un filet qui
+// compare les rôles de la ligne du registre dépendrait du matériel de la machine
+// qui joue — exactement le rouge propre à un runner, là où une autre machine est
+// verte (le soupçon du CI, 15/12).
+func nommeUnGPUReleve(t *testing.T) {
+	t.Helper()
+	vramMu.Lock()
+	avant, avantAt := vramCache, vramAt
+	vramCache = []map[string]any{}
+	vramAt = time.Now()
+	vramMu.Unlock()
+	t.Cleanup(func() {
+		vramMu.Lock()
+		vramCache, vramAt = avant, avantAt
+		vramMu.Unlock()
+	})
+}
+
 func unGPUReleve(t *testing.T) {
 	t.Helper()
 	vramMu.Lock()

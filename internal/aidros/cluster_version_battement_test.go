@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 )
@@ -30,6 +31,10 @@ import (
 // CE poste (noeudDuJour) et par son propre registre.
 func TestLeBattementLocalRappelleLaVersionDuBinaire(t *testing.T) {
 	testHome(t)
+	// Le poste A un GPU relevé : ses rôles de travail portent « gpu_worker », là
+	// où son inscription ne les en portait pas. Sans ce décalage, l'assertion des
+	// rôles serait satisfaite des deux côtés et muette à la casse.
+	unGPUReleve(t)
 
 	if e := activeRegistre(true); e != nil {
 		t.Fatal(e)
@@ -80,21 +85,27 @@ func TestLeBattementLocalRappelleLaVersionDuBinaire(t *testing.T) {
 		t.Errorf("la première vue a été déplacée par la reprise de la version : %q puis %q", premiere, relu.PremiereVue)
 	}
 
-	// Et la ligne ne doit PAS repartir de l'identité légère du poste : le Hub a
-	// posé l'hôte, les rôles de travail, le port et le système à l'inscription.
-	// Les écrire depuis noeudDuJour() — qui ne les porte pas — les effacerait en
-	// silence, et l'écran du cluster perdrait ses capacités pour gagner un chiffre.
+	// La ligne suit le POSTE, pas le jour de son appairage. Mesuré le 15/12 sur le
+	// poste de Julien : port_interface 18293 au registre alors que le poste écoute
+	// 18090, et système, rôles et version figés à l'inscription. Ces trois-là se
+	// relisent chez soi, à l'heure du battement, par les voies mêmes de
+	// l'inscription (cluster_agent.go:49, :53, :186). Le filet du 15/12 au soir
+	// FIGEAIT le port à sa valeur d'inscription : l'attente est retournée ici, et
+	// c'est le poste qui fait foi.
+	if relu.PortInterface != portInterfaceDeclare() {
+		t.Errorf("le port de la ligne est %d, attendu %d : la ligne du registre est restée figée au port déclaré le jour de l'appairage", relu.PortInterface, portInterfaceDeclare())
+	}
+	if relu.Systeme != systemeDuNoeud() {
+		t.Errorf("le système de la ligne est %q, attendu %q : la ligne du registre est restée figée au système du jour de l'appairage", relu.Systeme, systemeDuNoeud())
+	}
+	if attendu := rolesDeTravailDuNoeud(); !slices.Equal(relu.Roles, attendu) {
+		t.Errorf("la ligne porte les rôles %v, attendu %v : les capacités du poste ne suivent plus le poste", relu.Roles, attendu)
+	}
+	// L'hôte, lui, NE SE RELIT PAS chez soi : le poste ne l'a pas lui-même à
+	// l'inscription (cluster_agent.go:302-313 ne le pose pas). Le réinventer
+	// écraserait ce que le Hub sait. Il reste donc celui de l'inscription.
 	if relu.Hote != inscrit.Hote {
-		t.Errorf("l'hôte de la ligne est %q, attendu %q : la version a été écrite depuis un objet qui ne porte pas l'hôte", relu.Hote, inscrit.Hote)
-	}
-	if relu.PortInterface != inscrit.PortInterface {
-		t.Errorf("le port de la ligne est %d, attendu %d : la version a été écrite depuis un objet qui ne porte pas le port", relu.PortInterface, inscrit.PortInterface)
-	}
-	if relu.Systeme != inscrit.Systeme {
-		t.Errorf("le système de la ligne est %q, attendu %q : la version a été écrite depuis un objet qui ne porte pas le système", relu.Systeme, inscrit.Systeme)
-	}
-	if len(relu.Roles) != len(inscrit.Roles) {
-		t.Errorf("la ligne porte %d rôles de travail, attendu %d : les capacités du poste se sont effacées avec sa version", len(relu.Roles), len(inscrit.Roles))
+		t.Errorf("l'hôte de la ligne est %q, attendu %q : le battement local n'a aucune mesure de l'hôte, il ne doit pas en inventer une", relu.Hote, inscrit.Hote)
 	}
 
 	// Et la carte du registre, celle que l'interface affiche, rend la même.
@@ -117,6 +128,60 @@ func TestLeBattementLocalRappelleLaVersionDuBinaire(t *testing.T) {
 	}
 	if rendu.Registre[0].Version != Version {
 		t.Errorf("la carte rend version = %q, attendu %q : l'écran du cluster ment sur le millésime du poste", rendu.Registre[0].Version, Version)
+	}
+}
+
+// TestLeBattementLocalRetireUnGPUQuiENEstPlus : le symptôme mesuré du poste de
+// Julien, à l'envers du filet d'au-dessus. Le poste s'est inscrit avec
+// « gpu_worker » ; la carte est partie (rebranchée, moteur rendu muet). Sa ligne
+// au registre portait ENCORE le rôle, et le Hub place sur les rôles : il prêtait
+// du travail de GPU à une machine qui n'en avait plus.
+func TestLeBattementLocalRetireUnGPUQuiENEstPlus(t *testing.T) {
+	testHome(t)
+	nommeUnGPUReleve(t)
+
+	if e := activeRegistre(true); e != nil {
+		t.Fatal(e)
+	}
+	identite, err := noeudDuJour()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inscrit, e := enregistreNoeudDuRegistre(ClusterNode{
+		NodeID:             identite.NodeID,
+		NomAffiche:         identite.NomAffiche,
+		Role:               roleAgent,
+		EtatEnregistrement: enregistrementEnregistre,
+		Systeme:            "linux/amd64",
+		Version:            "1.4.2",
+		Roles:              []string{travailHub, travailCPUWorker, travailGPUWorker},
+	})
+	if e != nil {
+		t.Fatalf("l'inscription est refusée : %s — %s", e.Code, e.Message)
+	}
+	if len(inscrit.Roles) != 3 {
+		t.Fatalf("l'inscription a posé %d rôles, attendu 3", len(inscrit.Roles))
+	}
+
+	if _, e := battementLocalDuNoeud(); e != nil {
+		t.Fatalf("le battement local est refusé : %s — %s", e.Code, e.Message)
+	}
+
+	relu, trouve := relitNoeudDuRegistre(identite.NodeID)
+	if !trouve {
+		t.Fatal("le nœud a disparu du registre")
+	}
+	attendu := rolesDeTravailDuNoeud()
+	if !slices.Equal(relu.Roles, attendu) {
+		t.Errorf("la ligne porte les rôles %v, attendu %v : le Hub peut encore prêter un GPU qui n'est plus là", relu.Roles, attendu)
+	}
+	for _, r := range attendu {
+		if r == travailGPUWorker {
+			t.Error("le contrôle est mal posé : le relevé de ce test ne doit aucun GPU")
+		}
+	}
+	if relu.Systeme != systemeDuNoeud() {
+		t.Errorf("le système de la ligne est %q, attendu %q", relu.Systeme, systemeDuNoeud())
 	}
 }
 
