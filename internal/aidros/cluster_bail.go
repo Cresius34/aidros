@@ -235,14 +235,15 @@ func reconcilieLesBaux() bilanBaux {
 
 func carteDesBaux(bilan bilanBaux) map[string]any {
 	return clusterSansSecrets(map[string]any{
-		"baux_total":    bilan.Total,
-		"purges":        bilan.Purges,
-		"expiries":      bilan.Expiries,
-		"perdus":        bilan.Perdus,
-		"en_service":    bilan.EnService,
-		"inconnus":      bilan.Inconnus,
-		"emetteur":      emetteurReconciliateur,
-		"horodatage":    heureDuJob(),
-		"nombre_purges": len(bilan.Purges),
+		"baux_total":       bilan.Total,
+		"purges":           bilan.Purges,
+		"expiries":         bilan.Expiries,
+		"perdus":           bilan.Perdus,
+		"en_service":       bilan.EnService,
+		"inconnus":         bilan.Inconnus,
+		"emetteur":         emetteurReconciliateur,
+		"horodatage":       heureDuJob(),
+		"nombre_purges":    len(bilan.Purges),
+		cleVeilleRepasseur: carteVeilleDuRepasseur(),
 	})
 }

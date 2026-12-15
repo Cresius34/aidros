@@ -383,6 +383,7 @@ func cmdParallelApp() error {
 		}
 	}
 	demarrerVeilleDuBattement()
+	demarrerVeilleDuRepasseur()
 	// Le moteur doit annoncer le port qu'il écoute vraiment : la config porte
 	// PORT, et tout ce qui parle au moteur en local passe par LLMPort().
 	if err := ensureParallelEnginePort(); err != nil {
