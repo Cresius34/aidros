@@ -68,7 +68,19 @@ func sansLesCommentaires(texte string) string {
 
 // 1. La fenetre suit le reglage du poste, sans plancher ni plafond : un poste a
 // grand contexte doit pouvoir afficher un petit pourcentage.
+//
+// Ces quatre filets reglent la configuration et creent des projets : ils ECRIVENT.
+// Ils oubliaient d'isoler leur foyer, et ecrivaient donc dans la racine machine —
+// rouge sous Linux, la ou Windows et macOS passent. Mesure du 15/12 : les quatre
+// rougissaient en 0,00 s sur le runner ubuntu, journal a l'appui
+// (« mkdir /etc/aidros: permission denied »), et passaient avec un foyer isole.
+// La raison n'est pas le coureur : unixHome (sys_platform_unix.go:43-50) rend
+// /etc/aidros sur Linux sans test d'ecriture (« il sera cree »), alors que le
+// repli macOS est isWritableDir + ~/Library (lignes 55-64) et que Windows tombe
+// sur %ProgramData%. Le meme repli etait deja nomme par
+// home_preflight_cresius_test.go:79 (« le repli d'un runner, /etc/aidros »).
 func TestLaFenetreSuitLeContexteDuPoste(t *testing.T) {
+	testHome(t)
 	petite := fenetrePosee(t, "8192")
 	if want := caracteresAttendus(8192); petite != want {
 		t.Fatalf("fenetre 8192 jetons : %d caracteres, attendu %d", petite, want)
@@ -91,6 +103,7 @@ func TestLaFenetreSuitLeContexteDuPoste(t *testing.T) {
 // a demande l'avertissement a la place. Un texte long doit donc etre RANGEI EN
 // TOTALITE — c'est exactement ce que le contrat d'avant refusait.
 func TestLeTexteLongNestPlusTronque(t *testing.T) {
+	testHome(t)
 	projet, err := createProject("Limite de taille")
 	if err != nil {
 		t.Fatalf("créer le projet d'essai : %v", err)
@@ -115,6 +128,7 @@ func TestLeTexteLongNestPlusTronque(t *testing.T) {
 // c'est /api/projects qui la rend. Le nom juge est celui que le JS LIT (lecon du
 // 13/12 : une rubrique se juge par le nom que la vue lui donne).
 func TestLaVueRendLaFenetreALInterface(t *testing.T) {
+	testHome(t)
 	fenetre := fenetrePosee(t, "32768")
 
 	rec := httptest.NewRecorder()
@@ -139,6 +153,7 @@ func TestLaVueRendLaFenetreALInterface(t *testing.T) {
 // c'est le message envoye au modele qui le prouve. Le message doit sortir de
 // l'assemblage SANS coupe.
 func TestLeContexteDuProjetArriveEntierALIA(t *testing.T) {
+	testHome(t)
 	projet, err := createProject("Contexte entier")
 	if err != nil {
 		t.Fatalf("créer le projet d'essai : %v", err)
