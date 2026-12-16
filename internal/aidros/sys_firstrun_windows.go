@@ -369,16 +369,17 @@ func canonPath(p string) string {
 }
 
 // stopProcesses arrête les instances listées, puis laisse le port se libérer :
-// sans cette attente, l'instance qu'on relance trouve :8090 encore occupé et se
-// contente d'ouvrir le navigateur sur une application en train de mourir.
+// sans cette attente, l'instance qu'on relance trouve son port encore occupé et
+// se contente d'ouvrir le navigateur sur une application en train de mourir.
 func stopProcesses(pids []int) {
 	for _, pid := range pids {
 		if p, err := os.FindProcess(pid); err == nil {
 			_ = p.Kill()
 		}
 	}
+	port := portDeLInterfaceEnEntier()
 	for i := 0; i < 40; i++ { // jusqu'à ~4 s
-		if !portBusy(appPort) {
+		if !portBusy(port) {
 			return
 		}
 		time.Sleep(100 * time.Millisecond)

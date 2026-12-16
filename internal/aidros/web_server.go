@@ -22,9 +22,10 @@ import (
 //go:embed ui/index.html ui/semantic-memory.html ui/marked.min.js ui/sw.js ui/manifest.webmanifest ui/katex
 var uiFS embed.FS
 
-// cmdWeb starts the HTTP server on the given port (default 8090).
+// cmdWeb starts the HTTP server on the given port (défaut : celui que lit
+// portDeLInterface, le même réglage que le build portable).
 func cmdWeb(args []string) error {
-	port := 8090
+	port := portDeLInterfaceEnEntier()
 	if len(args) > 0 && args[0] != "" {
 		n, err := strconv.Atoi(args[0])
 		if err != nil {
@@ -47,6 +48,7 @@ func cmdWeb(args []string) error {
 			return err
 		}
 	}
+	noteLePortEcoule(ln.Addr())
 	fmt.Printf("[aidros web] http://%s  (Ctrl-C pour arrêter)\n", addr)
 	if !webKeyConfigured() {
 		fmt.Printf("%s API de pilotage NON protégée (aucune clé). Avant de l'exposer sur internet :\n", yellow("[!]"))
@@ -71,6 +73,7 @@ func cmdWeb(args []string) error {
 	// Surtout PAS de WriteTimeout ici : il couperait les flux SSE du chat, qui
 	// restent ouverts aussi longtemps que l'utilisateur regarde la page.
 	srv := &http.Server{Handler: gzipHandler(mux), ReadHeaderTimeout: 10 * time.Second}
+	armerLesVeillesDuCluster()
 	return srv.Serve(ln)
 }
 
@@ -555,7 +558,10 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if parallelBuild() {
-		html := strings.Replace(string(b), "<title>Aidros</title>", fmt.Sprintf("<title>Aidros %s · %s</title>", displayVersion(), parallelUIPort()), 1)
+		// Le titre nomme le port que CETTE instance écoute, pas le réglage lu à
+		// l'avance : un humain lit le millésime et le port dans cet onglet pour
+		// savoir laquelle de ses copies il a ouverte.
+		html := strings.Replace(string(b), "<title>Aidros</title>", fmt.Sprintf("<title>Aidros %s · %d</title>", displayVersion(), portAfficheDeLInterface()), 1)
 		// Le badge ne répète plus ce que le logo dit déjà. Sous le logo, la ligne
 		// « #ver » affiche le millésime (05-status.js:62, lu sur /api/status) et le
 		// mot-pixel épelette Aidros : le badge y ajoutait une troisieme ligne

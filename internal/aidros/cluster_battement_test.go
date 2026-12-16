@@ -329,9 +329,15 @@ func TestLaCarteDeLaVeilleSeMarshallEtNommeSesChamps(t *testing.T) {
 }
 
 func TestLaVeilleEstBrancheeAuLancement(t *testing.T) {
-	brut, err := os.ReadFile("parallel_profile.go")
+	// Le 16/12, l'appel a déménagé : les trois voies qui tiennent une interface
+	// (l'app du double-clic, « aidros web », le profil portable) passent toutes
+	// par armerLesVeillesDuCluster, définie ici. Ce filet juge toujours la même
+	// chose — la boucle est appelée UNE fois, sync.Once n'est pas contourné.
+	// Que les trois voies appellent bien cette enveloppe, c'est
+	// TestLesVeillesDuClusterAremeesAuxTroisVoies qui l'épelle.
+	brut, err := os.ReadFile("cluster_battement.go")
 	if err != nil {
-		t.Fatalf("relire parallel_profile.go : %v", err)
+		t.Fatalf("relire cluster_battement.go : %v", err)
 	}
 	appels := 0
 	for _, ligne := range strings.Split(string(brut), "\n") {

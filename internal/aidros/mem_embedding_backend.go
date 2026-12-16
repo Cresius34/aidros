@@ -100,7 +100,7 @@ func validateEmbeddingConfig(c embeddingConfig) error {
 	// 18090/18080 demeurent les défauts — mais une copie décalée sur 18094/18084
 	// ne doit plus voir son encodeur refusé pour un chiffre obsolète.
 	if c.Port < 1024 || c.Port > 65535 || c.Port == 8080 || c.Port == 8090 ||
-		strconv.Itoa(c.Port) == parallelUIPort() || strconv.Itoa(c.Port) == parallelEnginePort() || strconv.Itoa(c.Port) == parallelBridgePort() {
+		strconv.Itoa(c.Port) == portDeLInterface() || strconv.Itoa(c.Port) == parallelEnginePort() || strconv.Itoa(c.Port) == parallelBridgePort() {
 		return errors.New("port encodeur invalide ou déjà pris par cette instance (utiliser 18081)")
 	}
 	if c.Threads < 1 || c.Threads > 64 {

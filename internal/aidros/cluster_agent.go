@@ -50,12 +50,14 @@ func systemeDuNoeud() string {
 	return runtime.GOOS + "/" + runtime.GOARCH
 }
 
+// portInterfaceDeclare : le port que CE poste annonce au Hub. C'est l'écouteur
+// de son interface qui fait foi (portAfficheDeLInterface), jamais un réglage
+// lu à l'avance. Deux mesures l'ont dit : le 15/12, la ligne restait figée au
+// port du jour de l'appairage (18293 pour un poste à 18090) ; le 16/12, un
+// poste bâti sur l'autre défaut écoutait 8090 pendant que sa ligne annonçait
+// 18090 — le Hub plaçait des jobs sur une adresse que personne n'écoutait.
 func portInterfaceDeclare() int {
-	n, err := strconv.Atoi(strings.TrimSpace(parallelUIPort()))
-	if err != nil || n <= 0 {
-		return 0
-	}
-	return n
+	return portAfficheDeLInterface()
 }
 
 func urlDuHubEtablie() (string, *ClusterErreur) {

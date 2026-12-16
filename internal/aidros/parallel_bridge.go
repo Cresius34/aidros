@@ -671,7 +671,7 @@ func parallelBridgeWatch(stop <-chan struct{}) {
 // tiers, sans jamais arrêter le tiers (parallèleBuild = on ne tue rien).
 func checkParallelPortFree(port string) error {
 	used := map[string]string{
-		parallelUIPort():     "l'interface de cette instance",
+		portDeLInterface():   "l'interface de cette instance",
 		parallelEnginePort(): "le réglage moteur de cette instance",
 		// Le port réellement servi par le moteur peut différer du réglage (un
 		// preset importé impose PORT dans la config, et c'est lui que le proxy du

@@ -7,7 +7,8 @@
 //	store.go      LA base (bbolt) : configuration, préférences, conversation,
 //	              clés, jetons, interrupteurs — tout l'état non éditable à la main
 //	cli_*         expérience « application » (double-clic : UI + tray + splash)
-//	web_*         serveur HTTP :8090 (UI embarquée via go:embed ui/, auth, prefs)
+//	web_*         serveur HTTP (port de l'interface : 8090 ici, 18090 sur le
+//	              portable, les deux réglables — UI embarquée via go:embed ui/)
 //	chat_*        chat CLI + conversation serveur partagée, compaction, mémoire,
 //	              outils de l'agent (dont accès internet)
 //	llm_*         client llama-server (complétions, endpoint OpenAI, bench, test)

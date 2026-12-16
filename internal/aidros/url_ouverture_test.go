@@ -53,7 +53,7 @@ func TestUrlOuvertureNommeLeProduit(t *testing.T) {
 	// 3. L'hôte et le port viennent du PARAMÈTRE, pas d'un littéral. C'est
 	//    l'adresse que net.Listen reçoit juste à côté, dans cmdParallelApp :
 	//    écrire l'un des deux en dur ici rendait l'URL fausse le jour où l'autre
-	//    bouge. Et 18090 n'est qu'un défaut (parallelUIPortDef), AJEAN_UI_PORT
+	//    bouge. Et 18090 n'est qu'un défaut (portDefautDeLInterface), AJEAN_UI_PORT
 	//    décale.
 	if !strings.Contains(u, "//"+addr+"/") {
 		t.Errorf("l'adresse demandée n'apparaît pas telle quelle : %s", u)

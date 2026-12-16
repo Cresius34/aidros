@@ -550,9 +550,12 @@ func TestLeRepasseurNeContournePasLaValidation(t *testing.T) {
 // TestLaVeilleDuRepasseurEstBrancheeAuLancement : sans appelant, tout
 // cluster_repasseur.go est du code mort — exactement le défaut qu'il répare.
 func TestLaVeilleDuRepasseurEstBrancheeAuLancement(t *testing.T) {
-	brut, err := os.ReadFile("parallel_profile.go")
+	// Le 16/12, l'appel a déménagé dans armerLesVeillesDuCluster (cluster_battement.go),
+	// l'enveloppe que les trois voies armées appellent. Le filet juge toujours la
+	// même chose : la boucle est appelée UNE fois, sync.Once n'est pas contourné.
+	brut, err := os.ReadFile("cluster_battement.go")
 	if err != nil {
-		t.Fatalf("relire parallel_profile.go : %v", err)
+		t.Fatalf("relire cluster_battement.go : %v", err)
 	}
 	appels := 0
 	for _, ligne := range strings.Split(string(brut), "\n") {

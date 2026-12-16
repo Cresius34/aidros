@@ -20,14 +20,20 @@ import (
 	"time"
 )
 
-const appPort = 8090
+// Le port de l'interface n'est plus une constante de ce fichier : il se lit par
+// la même voie que le build portable (portDeLInterface), et le port réellement
+// écouté se note à l'écouteur (noteLePortEcoule).
 
 // cmdApp lance l'UI web, l'ouvre dans le navigateur et fait tourner l'icône de
 // la zone de notification (Windows). Sur une machine vierge, il crée d'abord le
 // dossier de données + config.env pour que l'interface s'ouvre quand même
 // (l'écran d'accueil prendra le relais pour le choix du modèle).
 func cmdApp(args []string) error {
-	url := fmt.Sprintf("http://localhost:%d", appPort)
+	// Le port se lit, il ne s'impose plus : le build classique et le build
+	// portable partagent la même voie (portDeLInterface). Écrire 8090 en dur ici
+	// faisait écouter une instance sur un port et en annoncer un autre au Hub.
+	port := portDeLInterfaceEnEntier()
+	url := fmt.Sprintf("http://localhost:%d", port)
 
 	// Premier lancement : prépare le dossier de données et, sous Windows, propose
 	// explicitement l'installation (voir sys_firstrun_windows.go). Si l'app a été
@@ -36,7 +42,7 @@ func cmdApp(args []string) error {
 		return nil
 	}
 
-	addr := fmt.Sprintf("0.0.0.0:%d", appPort)
+	addr := fmt.Sprintf("0.0.0.0:%d", port)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		// Le port est pris — mais par QUI ? On le demande au lieu de le
@@ -45,7 +51,7 @@ func cmdApp(args []string) error {
 		// l'utilisateur jusqu'à l'icône de la zone de notification (observé en
 		// usage réel le 2026-10-16 : un `python -m http.server` laissé par
 		// l'aperçu d'un IDE ; la fenêtre montrait un listing de dossier).
-		if aidrosAnswersOn(appPort) {
+		if aidrosAnswersOn(port) {
 			// Une autre instance d'Aidros sert déjà. Si sa fenêtre est ouverte, on
 			// la ramène au premier plan : en ouvrir une autre donnait deux
 			// fenêtres AJEAN côte à côte. Sinon on ouvre la sienne. Pas d'icône
@@ -58,14 +64,15 @@ func cmdApp(args []string) error {
 			return openAppWindow(url)
 		}
 		qui := "un autre logiciel"
-		if pid, name := pidOnPort(appPort); pid != 0 {
+		if pid, name := pidOnPort(port); pid != 0 {
 			qui = fmt.Sprintf("%s (PID %d)", name, pid)
 		}
-		fmt.Fprintln(os.Stderr, "Aidros : port", appPort, "déjà utilisé par", qui)
+		fmt.Fprintln(os.Stderr, "Aidros : port", port, "déjà utilisé par", qui)
 		notifyUser("Aidros ne peut pas démarrer",
-			fmt.Sprintf("Le port %d est déjà utilisé par %s.\n\nAidros ne peut pas ouvrir son interface tant que ce processus tourne.\nFerme-le, puis relance Aidros.", appPort, qui))
-		return fmt.Errorf("port %d déjà utilisé par %s", appPort, qui)
+			fmt.Sprintf("Le port %d est déjà utilisé par %s.\n\nAidros ne peut pas ouvrir son interface tant que ce processus tourne.\nFerme-le, puis relance Aidros.", port, qui))
+		return fmt.Errorf("port %d déjà utilisé par %s", port, qui)
 	}
+	noteLePortEcoule(ln.Addr())
 
 	// UN SEUL process propriétaire de la conversation, comme le service ajean-ui
 	// sous Linux : l'app sert l'UI locale elle-même. Deux process qui servent la
@@ -74,6 +81,7 @@ func cmdApp(args []string) error {
 	// worker détaché.
 	appWebMux = newWebMux()
 	go func() { _ = http.Serve(ln, appWebMux) }()
+	armerLesVeillesDuCluster()
 
 	// Relance après mise à jour : l'ancienne fenêtre est encore ouverte et se
 	// reconnecte seule. En rouvrir une donnait deux fenêtres AJEAN côte à côte.

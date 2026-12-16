@@ -344,7 +344,7 @@ const uiOpenQueryParam = "aidros-main"
 // celle que net.Listen reçoit juste à côté. Écrire « 127.0.0.1 » en dur ici
 // rendait l'URL fausse le jour où l'hôte d'écoute bougerait — un fichier qui
 // dit d'aller là où le serveur ne s'est pas posé. Et 18090 n'est qu'un défaut
-// (parallelUIPortDef) : AJEAN_UI_PORT décale, deux installations côte à côte se
+// (portDefautDeLInterface) : AJEAN_UI_PORT décale, deux installations côte à côte se
 // décalent. Écrire 18090 en dur dans un filet l'aurait rendu faux sur une
 // instance décalée — mes scripts de diagnostic connaissent déjà 18090, 18094, 18095.
 func parallelOpenURL(addr string) string {
@@ -356,13 +356,14 @@ func cmdParallelApp() error {
 	// côte à côte (la vivante et une copie de réparation, ou les deux moitiés
 	// d'un pont Aidros↔Aidros sur la même machine) doivent pouvoir démarrer sans
 	// se voler 18090. AJEAN_UI_PORT ou la clé parallel_ui_port décalent.
-	port := parallelUIPort()
+	port := portDeLInterface()
 	addr := "127.0.0.1:" + port
 	url := parallelOpenURL(addr)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return fmt.Errorf("port d’interface %s occupé ; aucun processus arrêté : %w (décaler avec AJEAN_UI_PORT=18094)", port, err)
 	}
+	noteLePortEcoule(ln.Addr())
 	defer ln.Close()
 	defer stopEmbeddingServer()
 	defer parallelServiceAction("stop")
@@ -382,8 +383,7 @@ func cmdParallelApp() error {
 			queueEmbeddingIndex(root, c)
 		}
 	}
-	demarrerVeilleDuBattement()
-	demarrerVeilleDuRepasseur()
+	armerLesVeillesDuCluster()
 	// Le moteur doit annoncer le port qu'il écoute vraiment : la config porte
 	// PORT, et tout ce qui parle au moteur en local passe par LLMPort().
 	if err := ensureParallelEnginePort(); err != nil {

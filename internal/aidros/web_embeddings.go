@@ -210,7 +210,7 @@ func connectParallelChat(ctx context.Context, base, key string) error {
 	// décalée sur 18094 doit être protégée exactement comme l'installation type.
 	enc := readEmbeddingDefaults().Port
 	switch u.Port() {
-	case parallelUIPort(), parallelEnginePort(), parallelBridgePort(), strconv.Itoa(enc):
+	case portDeLInterface(), parallelEnginePort(), parallelBridgePort(), strconv.Itoa(enc):
 		return errors.New("utiliser l'URL d'un autre Aidros ou d'un autre moteur, pas celle de celui-ci")
 	}
 	u.RawQuery, u.Fragment = "", ""

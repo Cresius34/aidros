@@ -137,7 +137,7 @@ func TestParallelBridgeAPIReportsAndToggles(t *testing.T) {
 
 	// Un port qui chevauche l'interface ou le moteur est refusé : trois ports
 	// volants ne doivent pas pouvoir se marcher dessus.
-	for _, p := range []string{parallelUIPort(), parallelEnginePort(), "80", "70000"} {
+	for _, p := range []string{portDeLInterface(), parallelEnginePort(), "80", "70000"} {
 		body, _ := json.Marshal(map[string]any{"port": p})
 		w = httptest.NewRecorder()
 		handleParallelBridge(w, httptest.NewRequest("POST", "http://127.0.0.1/api/bridge", strings.NewReader(string(body))))
@@ -456,12 +456,12 @@ func TestParallelBridgeLendsRemotePreset(t *testing.T) {
 func TestParallelPortsMoveTogether(t *testing.T) {
 	parallelTestHome(t)
 	t.Setenv("AJEAN_ENGINE_PORT", "")
-	if parallelUIPort() != parallelUIPortDef || parallelEnginePort() != parallelEnginePortDef {
-		t.Fatalf("départs déplacés : %s / %s", parallelUIPort(), parallelEnginePort())
+	if portDeLInterface() != portDefautDeLInterface() || parallelEnginePort() != parallelEnginePortDef {
+		t.Fatalf("départs déplacés : %s / %s", portDeLInterface(), parallelEnginePort())
 	}
 	t.Setenv("AJEAN_UI_PORT", "18094")
-	if parallelUIPort() != "18094" {
-		t.Fatalf("AJEAN_UI_PORT ignoré : %s", parallelUIPort())
+	if portDeLInterface() != "18094" {
+		t.Fatalf("AJEAN_UI_PORT ignoré : %s", portDeLInterface())
 	}
 	// Un preset importé de la production ne ramène jamais le moteur à 8080.
 	// Son hôte, lui, est respecté : l'exposition sur le réseau est un réglage
@@ -506,7 +506,7 @@ func TestParallelConnectRefusesOwnBridge(t *testing.T) {
 	t.Cleanup(func() { _ = putStr(bkState, "parallel_engine_port", "") })
 
 	for _, u := range []string{
-		"http://127.0.0.1:" + parallelUIPort() + "/v1",
+		"http://127.0.0.1:" + portDeLInterface() + "/v1",
 		"http://127.0.0.1:" + parallelBridgePort() + "/v1",
 		"http://127.0.0.1:" + parallelEnginePort() + "/v1",
 		"http://127.0.0.1:18081/v1",

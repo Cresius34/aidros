@@ -239,7 +239,8 @@ Moteur (ajean-engine) :
 
 Interface (aidros-ui) :
   ui [start|stop|restart|status]  pilote le service d'interface
-  web [PORT]                    sert l'interface au premier plan (défaut :8090) —
+  web [PORT]                    sert l'interface au premier plan (défaut 8090,
+                                18090 sur le portable ; AIDROS_UI_PORT décale) —
                                 ouvre aussi le tunnel si un jeton est enregistré
   set-web-key [clé]             protéger l'API de pilotage; vide = générer, "" = retirer
 
