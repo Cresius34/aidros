@@ -23,7 +23,7 @@ Huit fronts, tous dans notre code, aucun dans le leur :
 | **Moteur MoE Strata** | `backend_moe_strata.go`, `backend_moe_windows/_linux/_other.go`, `moe_probe.go` (route `/api/moe`), catalogue de modèles **lu dans le moteur** plutôt que recopié à la main |
 | **Mémoire sémantique EmbeddingGemma 2** | `mem_embeddings.go`, `mem_embedding_backend/_media/_settings/_transformers.go`, `embedding_server.py` — un moteur d'embeddings local, sur carte AMD |
 | **Pont Aidros↔Aidros** | `parallel_bridge.go`, `parallel_peer.go`, `parallel_bridge_agent/_control/_files/_pilot.go` — deux instances d'un même réseau local se parlent, chacune garde sa mémoire ; protocole `X-Aidros-*` |
-| **Cluster : registre, ordonnanceur, baux** | `cluster_registre.go`, `cluster_allocation*.go`, `cluster_bail*.go`, `cluster_battement*.go`, `cluster_job_magasin.go`, `cluster_regime.go`, `cluster_vram_moteur.go`, `cluster_vue_materielle.go` (routes `/api/cluster/registry`, `/allocation`, `/leases`, `/node`, `/operations`, `/agent`, `/storage`) — une tâche demande de la VRAM, est placée sur une machine mesurée, **réservée** par un bail à échéance ; chaque relevé porte **le nom de l'outil qui l'a pris**. Le contrat du protocole vit dans `internal/cluster/contracts.go` |
+| **Cluster : registre, ordonnanceur, baux** | `cluster_registre.go`, `cluster_allocation*.go`, `cluster_bail*.go`, `cluster_battement*.go`, `cluster_job_magasin.go`, `cluster_regime.go`, `cluster_vram_moteur.go`, `cluster_vue_materielle.go` (neuf routes, relues dans `web_server.go:197-205` : `/api/cluster/node`, `/storage`, `/operations`, `/registry`, `/agent`, `/allocation`, `/leases`, `/jobs`, `/rapport`) — une tâche demande de la VRAM, est placée sur une machine mesurée, **réservée** par un bail à échéance ; chaque relevé porte **le nom de l'outil qui l'a pris**. Le contrat du protocole vit dans `internal/cluster/contracts.go` |
 | **Déduplication des appels d'outils** | `repeat_exempt.go`, tests `llm_dedup_*` |
 | **Outillage d'installation Windows** | `tools/patch-canal/` — poseur, points de retour, pose du moteur sur carte AMD |
 | **Réglage du seuil de compactage** | `COMPACT_FRAC` (pourcentage) + marge de sécurité |
@@ -98,21 +98,31 @@ est `internal/aidros`). Le 26/11, une campagne a renommé les identifiants du co
 et ce que l'application **écrit**. Ce qui suit garde le nom d'hier, **parce que le
 code le lit sous ce nom** ou parce que le nom appartient à quelqu'un d'autre :
 
-- **vingt et une variables d'environnement sur vingt-trois** se lisent encore
-  seulement sous `AJEAN_…` : `AJEAN_BRIDGE*`, `AJEAN_ENGINE_BIN`,
-  `AJEAN_MODEL_DIRS`, `AJEAN_CHROME`, `AJEAN_DL_CONNS`, `AJEAN_ENGINE_PORT`,
-  `AJEAN_UI_PORT`, `AJEAN_BROWSER`… (mesuré, en littéraux Go : `AJEAN_MODEL_DIRS`
-  6, `AJEAN_DL_CONNS` 4, `AJEAN_CHROME` 1, `AJEAN_ENGINE_BIN` 1 ; leurs jumeaux
-  `AIDROS_MODEL_DIRS`, `AIDROS_CHROME`, `AIDROS_DL_CONNS` comptent **0**
-  occurrence). Ce sont des réglages posés par l'humain sur des postes déjà
-  installés : les renommer sans les admettre, ce serait lui faire perdre un
-  réglage sans qu'il ait rien demandé.
-- **deux seulement** admettent les deux noms, et ce sont les deux qui déplacent la
-  mémoire : `AIDROS_HOME` **et** `AJEAN_HOME` (mesuré : 2 littéraux pour le neuf,
-  50 pour l'ancien, lu en second), `AIDROS_SERVICE` **et** `AJEAN_SERVICE` (2 et
-  7). Le neuf gagne s'il existe. ⚠ Ce sont **deux variables distinctes**, qui
-  peuvent coexister avec des valeurs différentes : ne pas les poser toutes les
-  deux à deux valeurs.
+- **dix-neuf variables d'environnement sur vingt-trois** se lisent encore seulement
+  sous `AJEAN_…` : `AJEAN_BRIDGE*`, `AJEAN_ENGINE_BIN`, `AJEAN_MODEL_DIRS`,
+  `AJEAN_CHROME`, `AJEAN_DL_CONNS`, `AJEAN_ENGINE_PORT`, `AJEAN_BROWSER`,
+  `AJEAN_JEAN_*`… (mesuré ce 16/12, en littéraux Go exacts de la production seule,
+  tests exclus : `AJEAN_MODEL_DIRS` 2, `AJEAN_CHROME` 1, `AJEAN_DL_CONNS` 1,
+  `AJEAN_ENGINE_BIN` 1 ; leurs jumeaux `AIDROS_MODEL_DIRS`, `AIDROS_CHROME`,
+  `AIDROS_DL_CONNS` comptent **0** occurrence). Ces chiffres sont un relevé, pas une
+  loi : leur mesure du 26/11 disait 6 et 4, et le code a depuis garni d'autres voies.
+  Ce sont des réglages posés par l'humain sur des postes déjà installés : les
+  renommer sans les admettre, ce serait lui faire perdre un réglage sans qu'il ait
+  rien demandé.
+- **quatre seulement** admettent les deux noms **à la lecture** (mesuré ce 16/12 en
+  littéraux Go exacts de la production seule) : `AIDROS_HOME` **et** `AJEAN_HOME`,
+  `AIDROS_SERVICE` **et** `AJEAN_SERVICE`, `AIDROS_WORKSPACE` **et**
+  `AJEAN_WORKSPACE` (le dossier où l'agent écrit, garni le 26/11),
+  `AIDROS_UI_PORT` **et** `AJEAN_UI_PORT` (le port de l'interface, garni le 16/12
+  pour que l'entrée officielle et le portable lisent le port **par la même voie**).
+  Les deux dernières s'ajoutent aux deux premières depuis la mesure du 26/11, qui
+  n'en comptait que deux. **Le neuf gagne s'il existe, l'ancien reste lu.** ⚠ Ce sont
+  **deux variables distinctes**, qui peuvent coexister avec des valeurs différentes :
+  ne pas les poser toutes les deux à deux valeurs.
+- **trois noms sont écrits sous les deux formes à la fois**, pour que survive une app
+  rédigée avant la campagne : `AIDROS_APP_ID` / `AIDROS_APP_DATA` /
+  `AIDROS_APP_FILES`, chacun posé **côte à côte** avec son `AJEAN_APP_*`
+  (`apps.go:574-575`, mesuré). Son entrée arrive aussi par `AJEAN_APP_INPUT`.
 - le **service moteur** s'appelle encore `ajean-engine` — c'est le nom que rend
   `serviceName()` quand aucune variable ne le nomme, donc **un poste qui installe
   aujourd'hui écrit encore `ajean-engine.service`** (mesuré : `aidros-engine`
