@@ -1,8 +1,6 @@
 package aidros
 
 import (
-	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -376,35 +374,9 @@ func TestLEnumerationReelleDuMoteurDonneSonArchitecture(t *testing.T) {
 	t.Logf("%d appareil(s) nomment leur architecture depuis %s", nommées, bin)
 }
 
-// cheminDuMoteurMoEAvecOutil : un moteur MoE POSÉ sur ce poste dont l'outil
-// d'énumération vit à côté. Le millésime n'est pas codé — il a changé trois fois
-// depuis novembre (0.1.59, 0.1.67, 0.1.72) : on parcourt l'arbre d'installation.
-// Vide si rien de tel n'est installé, le test qui l'appelle saute au lieu de
-// juger une voie absente.
-func cheminDuMoteurMoEAvecOutil() string {
-	for _, dir := range dataDirs() {
-		racine := filepath.Join(dir, "moe")
-		entrees, err := os.ReadDir(racine)
-		if err != nil {
-			continue
-		}
-		for _, e := range entrees {
-			if !e.IsDir() {
-				continue
-			}
-			atelier := filepath.Join(racine, e.Name())
-			for _, moteur := range []string{
-				filepath.Join(atelier, "engine", "strata.exe"),
-				filepath.Join(atelier, "strata.exe"),
-			} {
-				if isFile(moteur) && sourceDEnumerationDuMoteur(moteur) == fournisseurCarteStrata {
-					return moteur
-				}
-			}
-		}
-	}
-	return ""
-}
+// cheminDuMoteurMoEAvecOutil vit désormais dans web_devices.go : la production
+// a besoin de la même résolution du moteur que le filet ci-dessus, et deux
+// déclarations du même nom dans le même paquet Go ne compilent pas.
 
 func cartesAvecArchitecture(cartes []map[string]any) int {
 	n := 0
@@ -426,5 +398,217 @@ func TestLeNomDuFournisseurDuPiloteSeLitPartout(t *testing.T) {
 	}
 	if strings.Contains(corps, "g[\"driver\"] = pilote") == false {
 		t.Error("donneSonPilote ne pose plus la clé du pilote")
+	}
+}
+
+// sentinelleDeFilet : une cle que le moteur ne peut pas rendre (aucune carte ne
+// s'appelle ainsi). Elle juge si la table a ete RELUE : elle survit quand le
+// cache tient, elle disparait quand il expire. Comparer deux longueurs ne jugeait
+// rien — un cache qui relance le moteur a chaque appel gardait la meme taille.
+const sentinelleDeFilet = "carte-de-filet-inexistante"
+
+// rendsLesArches : la table nom → architecture semée à la main, pour que le filet
+// juge la règle d'appariement sans payer une exécution de strata-device. Le garde
+// de retour rend la table d'avant, comme celui du pilote.
+func rendsLesArches(t *testing.T, table map[string]string) {
+	t.Helper()
+	archesMu.Lock()
+	ancienne, avantAt, avantTrouvees := archesParNom, archesAt, archesTrouvees
+	archesParNom, archesAt, archesTrouvees = table, time.Now(), true
+	archesMu.Unlock()
+	t.Cleanup(func() {
+		archesMu.Lock()
+		archesParNom, archesAt, archesTrouvees = ancienne, avantAt, avantTrouvees
+		archesMu.Unlock()
+	})
+}
+
+// TestLArchitectureDeLaCarteVientDeLEnumeration : la carte nommee par le moteur
+// recoit sa puce, et la source la nomme. Sans le nom du fournisseur, le Hub
+// croirait que la voie d'echantillonnage de la memoire connait la puce.
+func TestLArchitectureDeLaCarteVientDeLEnumeration(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("la voie strata-device ne court que sur Windows")
+	}
+	rendsLesArches(t, map[string]string{"AMD Radeon AI PRO R9700": "gfx1201"})
+
+	carte := map[string]any{"name": "AMD Radeon AI PRO R9700", "provider": fournisseurCarteLlama}
+	donneSonArchitecture(carte)
+	if got, _ := carte["arch"].(string); got != "gfx1201" {
+		t.Errorf("la carte que le moteur nomme ne recoit pas son architecture : %v", carte["arch"])
+	}
+	source, _ := carte["provider"].(string)
+	if !strings.Contains(source, fournisseurCarteStrata) {
+		t.Errorf("l'architecture est posee sans nommer qui l'a lue : provider = %q", source)
+	}
+	if !strings.Contains(source, fournisseurCarteLlama) {
+		t.Errorf("la voie d'echantillonnage est effacee du provider : %q", source)
+	}
+}
+
+// TestUneCarteInconnueDuMoteurNEmpruntePasSonArchitecture : la cle d'appariement
+// est le NOM. Apparier par l'ordre d'enumeration preterait la puce d'une carte a
+// sa voisine — et sur un poste a deux puces differentes, le Hub placerait un job
+// gfx1030 sur une gfx1201.
+func TestUneCarteInconnueDuMoteurNEmpruntePasSonArchitecture(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("la voie strata-device ne court que sur Windows")
+	}
+	rendsLesArches(t, map[string]string{"AMD Radeon AI PRO R9700": "gfx1201"})
+
+	inconnue := map[string]any{"name": "Carte que le moteur ne nomme pas", "provider": fournisseurCarteLlama}
+	donneSonArchitecture(inconnue)
+	if _, posee := inconnue["arch"]; posee {
+		t.Errorf("une carte que le moteur ne nomme pas emprunte l'architecture d'une autre : %v", inconnue["arch"])
+	}
+	source, _ := inconnue["provider"].(string)
+	if strings.Contains(source, fournisseurCarteStrata) {
+		t.Errorf("strata-device est nomme comme source d'une architecture que cette carte n'a pas : %q", source)
+	}
+}
+
+// TestUneArchitectureDejaLueNeSouscritPasALEmprunt : quand la voie d'echantillonnage
+// rend elle-meme la puce (amd-smi, rocm-smi), c'est elle qui fait foi. L'emprunt
+// par le nom ecraserait une mesure directe par une table plus vieille de dix minutes.
+func TestUneArchitectureDejaLueNeSouscritPasALEmprunt(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("la voie strata-device ne court que sur Windows")
+	}
+	rendsLesArches(t, map[string]string{"AMD Radeon AI PRO R9700": "gfx1201"})
+
+	carte := map[string]any{"name": "AMD Radeon AI PRO R9700", "arch": "gfx1201", "provider": fournisseurCarteStrata}
+	donneSonArchitecture(carte)
+	if got, _ := carte["arch"].(string); got != "gfx1201" {
+		t.Errorf("l'architecture mesuree est remplacee : %q", got)
+	}
+
+	// La mesure directe gagne meme quand la table dit autre chose.
+	rendsLesArches(t, map[string]string{"AMD Radeon AI PRO R9700": "gfx1030"})
+	mesuree := map[string]any{"name": "AMD Radeon AI PRO R9700", "arch": "gfx1201"}
+	donneSonArchitecture(mesuree)
+	if got, _ := mesuree["arch"].(string); got != "gfx1201" {
+		t.Errorf("l'architecture mesuree sur la carte a cede devant la table : %q", got)
+	}
+}
+
+// TestLeNomDuFournisseurDeLArchitectureSeLitDansLaFonction : le nom de la source
+// est pose la ou l'architecture est posee, lu dans le corps de la fonction.
+func TestLeNomDuFournisseurDeLArchitectureSeLitDansLaFonction(t *testing.T) {
+	corps := corpsDeFonction(t, "web_devices.go", "donneSonArchitecture")
+	if !strings.Contains(corps, "fournisseurAjoute(g, fournisseurCarteStrata)") {
+		t.Error("donneSonArchitecture pose une architecture sans nommer strata-device : le Hub croirait que la voie memoire la connait")
+	}
+	if !strings.Contains(corps, `g["arch"] = arch`) {
+		t.Error("donneSonArchitecture ne pose plus la cle de l'architecture")
+	}
+	if !strings.Contains(corps, "architecturesWindowsParNom()") {
+		t.Error("donneSonArchitecture ne lit plus la table : l'architecture n'a plus de source")
+	}
+}
+
+// TestLaTableDEnumerationSeLitUneFoisParDixMinutes : la voie coute un moteur
+// lance (vingt secondes de delai au pire) et l'interface relve toutes les trois
+// secondes. Sans cache, chaque onglet ouvert paierait une enumeration. Deux etats
+// se jugent, par une cle que le moteur ne peut pas rendre : une table FRAICHE ne
+// se relit pas, une table EXPIREE se relit. Comparer les longueurs ne jugeait
+// rien — trouver la lecon le 16/12 par la casse C12, pas par la lecture.
+func TestLaTableDEnumerationSeLitUneFoisParDixMinutes(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("la voie strata-device ne court que sur Windows")
+	}
+	archesMu.Lock()
+	ancienne, avantAt, avantTrouvees := archesParNom, archesAt, archesTrouvees
+	archesParNom, archesAt, archesTrouvees = nil, time.Time{}, false
+	archesMu.Unlock()
+	defer func() {
+		archesMu.Lock()
+		archesParNom, archesAt, archesTrouvees = ancienne, avantAt, avantTrouvees
+		archesMu.Unlock()
+	}()
+
+	table := architecturesWindowsParNom()
+	if !archesTrouvees {
+		t.Fatal("la table n'a pas ete lue : archesTrouvees reste faux, chaque releve repaierait l'enumeration")
+	}
+	if table == nil {
+		t.Fatal("la table est nil apres lecture : le cache ne retiendrait pas une absence")
+	}
+	if archesAt.IsZero() {
+		t.Error("l'horodatage du releve n'est pas pose : le cache ne peut pas expirer")
+	}
+
+	// Une table FRAICHE ne se relit pas : la cle sentinelle doit survivre.
+	archesMu.Lock()
+	archesParNom = map[string]string{sentinelleDeFilet: "gfx-sentinelle"}
+	archesAt = time.Now()
+	archesTrouvees = true
+	archesMu.Unlock()
+	recharge := architecturesWindowsParNom()
+	if _, tient := recharge[sentinelleDeFilet]; !tient {
+		t.Error("une table fraiche a ete relue aupres du moteur : chaque releve de l'interface paierait une enumeration")
+	}
+
+	// Une table EXPIREE se relit : la cle sentinelle doit disparaitre. Sans cette
+	// moitie, un cache qui ne rend jamais serait vert pour l'eternelle.
+	archesMu.Lock()
+	archesParNom = map[string]string{sentinelleDeFilet: "gfx-sentinelle"}
+	archesAt = time.Now().Add(-dureeCacheDesArches - time.Minute)
+	archesTrouvees = true
+	archesMu.Unlock()
+	apres := architecturesWindowsParNom()
+	if _, tient := apres[sentinelleDeFilet]; tient {
+		t.Error("une table expiree n'a pas ete relue : l'architecture ne se renouvelle jamais")
+	}
+}
+
+// TestLaVoieDesCartesDemandeLArchitecture : les filets ci-dessus appellent
+// donneSonArchitecture eux-memes. Retirer l'appel du cable ne laisserait donc
+// rougir aucun d'eux, et l'architecture disparaitrait de l'ecran sans qu'un seul
+// filet le dise. Miroir de TestChaqueVoieDemandeLePilote : la DEMANDE se lit la
+// ou elle est ecrite.
+func TestLaVoieDesCartesDemandeLArchitecture(t *testing.T) {
+	corps := corpsDeFonction(t, "web_devices.go", "vulkanVramGPUs")
+	if !strings.Contains(corps, "donneSonArchitecture(g)") {
+		t.Error("vulkanVramGPUs ne demande plus l'architecture : la colonne restera vide et les filets qui appellent la fonction resteront verts")
+	}
+	if strings.Contains(corps, "donneSonPilote(g)") == false {
+		t.Error("vulkanVramGPUs ne demande plus le pilote : la colonne pilote restera vide")
+	}
+	corpsTable := corpsDeFonction(t, "web_devices.go", "architecturesWindowsParNom")
+	if !strings.Contains(corpsTable, "listDevicesCached(") {
+		t.Error("architecturesWindowsParNom ne lit plus l'enumeration du moteur : la table n'a plus de source")
+	}
+	if !strings.Contains(corpsTable, "cheminDuMoteurMoEAvecOutil()") {
+		t.Error("architecturesWindowsParNom ne resout plus le moteur : la table n'a plus rien a lire")
+	}
+}
+
+// TestTouteCarteDeCePosteNommeAussiSonArchitecture : la voie REELLE, jouee sur ce
+// poste. `strata-device --list-devices` rend « AMD Radeon AI PRO R9700 » et
+// « arch gfx1201 » (joue 16/12), et la voie d'echantillonnage nomme la carte du
+// meme nom : l'appariement doit donc aboutir ici, pas seulement sur une fixture.
+func TestTouteCarteDeCePosteNommeAussiSonArchitecture(t *testing.T) {
+	if gpuTelemetryOff() {
+		t.Skip("AJEAN_GPU_TELEMETRY=off : la telemetrie est coupee a la source")
+	}
+	if cheminDuMoteurMoEAvecOutil() == "" {
+		t.Skip("aucun moteur MoE a outil d'enumeration sur cette machine : rien a apparier")
+	}
+	gpus := sampleVramGPUs()
+	if len(gpus) == 0 {
+		t.Skip("aucune carte rendue par les voies praticables de cette machine")
+	}
+	applyWindowsDedicatedUsage(gpus)
+	for _, g := range gpus {
+		donneSonPilote(g)
+		donneSonArchitecture(g)
+	}
+	if cartesAvecArchitecture(gpus) == 0 {
+		noms := make([]string, 0, len(gpus))
+		for _, g := range gpus {
+			nom, _ := g["name"].(string)
+			noms = append(noms, nom)
+		}
+		t.Fatalf("aucune carte de ce poste ne nomme son architecture alors que le moteur la rend : cartes %v", noms)
 	}
 }

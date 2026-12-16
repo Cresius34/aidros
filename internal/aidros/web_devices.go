@@ -489,8 +489,83 @@ func vulkanVramGPUs() []map[string]any {
 	applyWindowsDedicatedUsage(gpus)
 	for _, g := range gpus {
 		donneSonPilote(g)
+		donneSonArchitecture(g)
 	}
 	return gpus
+}
+
+// cheminDuMoteurMoEAvecOutil : un moteur MoE POSÉ sur ce poste dont l'outil
+// d'énumération vit à côté. Le millésime n'est pas codé — il a changé trois fois
+// depuis novembre (0.1.59, 0.1.67, 0.1.72) : on parcourt l'arbre d'installation.
+// Vide si rien de tel n'est installé.
+func cheminDuMoteurMoEAvecOutil() string {
+	for _, dir := range dataDirs() {
+		racine := filepath.Join(dir, "moe")
+		entrees, err := os.ReadDir(racine)
+		if err != nil {
+			continue
+		}
+		for _, e := range entrees {
+			if !e.IsDir() {
+				continue
+			}
+			atelier := filepath.Join(racine, e.Name())
+			for _, moteur := range []string{
+				filepath.Join(atelier, "engine", "strata.exe"),
+				filepath.Join(atelier, "strata.exe"),
+			} {
+				if isFile(moteur) && sourceDEnumerationDuMoteur(moteur) == fournisseurCarteStrata {
+					return moteur
+				}
+			}
+		}
+	}
+	return ""
+}
+
+var (
+	archesMu       sync.Mutex
+	archesParNom   map[string]string
+	archesAt       time.Time
+	archesTrouvees bool
+)
+
+const dureeCacheDesArches = 10 * time.Minute
+
+func architecturesWindowsParNom() map[string]string {
+	archesMu.Lock()
+	defer archesMu.Unlock()
+	if archesTrouvees && time.Since(archesAt) < dureeCacheDesArches {
+		return archesParNom
+	}
+	vus := map[string]string{}
+	if moteur := cheminDuMoteurMoEAvecOutil(); moteur != "" {
+		for _, d := range listDevicesCached(moteur) {
+			nom := strings.TrimSpace(uneChaineDeLaCarte(d, "name"))
+			arch := texteDuReleve(uneChaineDeLaCarte(d, "arch"))
+			if nom != "" && arch != "" {
+				vus[nom] = arch
+			}
+		}
+	}
+	archesParNom, archesAt, archesTrouvees = vus, time.Now(), true
+	return archesParNom
+}
+
+func donneSonArchitecture(g map[string]any) {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	if deja, _ := g["arch"].(string); strings.TrimSpace(deja) != "" {
+		return
+	}
+	nom, _ := g["name"].(string)
+	arch, ok := architecturesWindowsParNom()[strings.TrimSpace(nom)]
+	if !ok || arch == "" {
+		return
+	}
+	g["arch"] = arch
+	fournisseurAjoute(g, fournisseurCarteStrata)
 }
 
 var (
