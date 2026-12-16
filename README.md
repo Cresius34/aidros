@@ -481,6 +481,10 @@ Interface (aidros-ui)
   ui [start|stop|restart|status]  drive the interface service
   web [PORT]                      serve the interface in the foreground (:8090)
   set-web-key [key]               protect the control API
+  # the interface port is configurable (AIDROS_UI_PORT, or the saved setting);
+  #   it defaults to :8090 for the official entry and :18090 for the portable
+  #   build, so a repair copy can run beside a live install. The node always
+  #   reports the port it is actually listening on, not just the setting.
 
 The AI's tools
   chat [system-prompt]          streamed chat in the terminal
