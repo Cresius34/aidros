@@ -558,9 +558,8 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if parallelBuild() {
-		// Le titre nomme le port que CETTE instance écoute, pas le réglage lu à
-		// l'avance : un humain lit le millésime et le port dans cet onglet pour
-		// savoir laquelle de ses copies il a ouverte.
+		// Le titre nomme le port que CETTE instance écoute, pour que l'humain
+		// distingue ses copies ouvertes.
 		html := strings.Replace(string(b), "<title>Aidros</title>", fmt.Sprintf("<title>Aidros %s · %d</title>", displayVersion(), portAfficheDeLInterface()), 1)
 		// Le badge ne répète plus ce que le logo dit déjà. Sous le logo, la ligne
 		// « #ver » affiche le millésime (05-status.js:62, lu sur /api/status) et le

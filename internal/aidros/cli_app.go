@@ -20,18 +20,14 @@ import (
 	"time"
 )
 
-// Le port de l'interface n'est plus une constante de ce fichier : il se lit par
-// la même voie que le build portable (portDeLInterface), et le port réellement
-// écouté se note à l'écouteur (noteLePortEcoule).
+// Le port de l'interface se lit par la voie commune aux deux builds
+// (portDeLInterface) ; le port réellement écouté se note à l'écouteur.
 
 // cmdApp lance l'UI web, l'ouvre dans le navigateur et fait tourner l'icône de
 // la zone de notification (Windows). Sur une machine vierge, il crée d'abord le
 // dossier de données + config.env pour que l'interface s'ouvre quand même
 // (l'écran d'accueil prendra le relais pour le choix du modèle).
 func cmdApp(args []string) error {
-	// Le port se lit, il ne s'impose plus : le build classique et le build
-	// portable partagent la même voie (portDeLInterface). Écrire 8090 en dur ici
-	// faisait écouter une instance sur un port et en annoncer un autre au Hub.
 	port := portDeLInterfaceEnEntier()
 	url := fmt.Sprintf("http://localhost:%d", port)
 

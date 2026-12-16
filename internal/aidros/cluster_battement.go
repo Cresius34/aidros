@@ -243,12 +243,10 @@ func demarrerVeilleDuBattement() {
 // armerLesVeillesDuCluster arme la boucle qui déclare le poste à l'heure et
 // celle qui repasse la file de ses jobs. UNE SEULE fonction, appelée par les
 // trois voies qui tiennent une interface (l'app du double-clic, « aidros web »,
-// le profil portable) : tant que le battement ne s'armait que sur la voie
-// portable, un poste bâti sur l'autre entrée ne disait rien de lui au Hub
-// depuis son démarrage — sa dernière vue datait du jour où un autre build
-// l'avait porté. Chacune des deux boucles est gardée : l'une et l'autre
-// s'endorment sans rien écrire quand le registre est éteint et qu'aucun Hub
-// n'est indiqué, et aucune ne dort jamais moins d'une seconde.
+// le profil portable) : armée sur une seule, un poste bâti sur une autre entrée
+// se tait devant le Hub. Les deux boucles s'endorment sans rien écrire quand le
+// registre est éteint et qu'aucun Hub n'est indiqué, et jamais moins d'une
+// seconde : un intervalle vide tournerait en boucle serrée.
 func armerLesVeillesDuCluster() {
 	demarrerVeilleDuBattement()
 	demarrerVeilleDuRepasseur()

@@ -51,11 +51,9 @@ func systemeDuNoeud() string {
 }
 
 // portInterfaceDeclare : le port que CE poste annonce au Hub. C'est l'écouteur
-// de son interface qui fait foi (portAfficheDeLInterface), jamais un réglage
-// lu à l'avance. Deux mesures l'ont dit : le 15/12, la ligne restait figée au
-// port du jour de l'appairage (18293 pour un poste à 18090) ; le 16/12, un
-// poste bâti sur l'autre défaut écoutait 8090 pendant que sa ligne annonçait
-// 18090 — le Hub plaçait des jobs sur une adresse que personne n'écoutait.
+// de son interface qui fait foi (portAfficheDeLInterface), jamais un réglage lu
+// à l'avance ni la valeur du jour de l'appairage : le Hub place du travail sur
+// l'adresse annoncée.
 func portInterfaceDeclare() int {
 	return portAfficheDeLInterface()
 }

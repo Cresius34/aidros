@@ -35,27 +35,10 @@ func parallelEnginePort() string {
 	return parallelEnginePortDef
 }
 
-// portDeLInterface : le port où l'interface doit s'établir. UNE SEULE voie pour
-// les deux builds — la portable et la classique lisaient chacune son chiffre
-// (18090 réglable pour l'une, 8090 en dur dans le code pour l'autre), et le
-// registre annonçait le réglage de l'une au poste branché sur l'autre.
-//
-// Précédence : $AIDROS_UI_PORT → $AJEAN_UI_PORT → la clé parallel_ui_port →
-// le défaut du build. Les deux orthographes sont DEUX entrées distinctes et
-// coexistent (mesuré le 26/11) ; le neuf gagne, c'est le sens d'une bascule.
-// AJEAN_UI_PORT reste LU car c'est un contrat extérieur : nos lanceurs et les
-// postes posés avant la campagne du 26/11 la connaissent.
-//
-// Le RÉGLAGE s'applique désormais aux deux builds : avant le 16/12, la voie
-// classique écrivait 8090 dans son code et ne consultait ni l'environnement ni
-// la base, donc un poste classique ne pouvait pas se décaler.
-//
-// Les DEUX défauts restent, et ce n'est pas un reste : 8090 est l'empreinte
-// d'une installation de production (validateurEncodeurConfig la réserve pour
-// cette raison), 18090 celle du portable. C'est ce qui laisse une copie de
-// réparation démarrer À CÔTÉ de l'instance vivante sans lui voler son
-// interface — le 15/11, aucune des deux ne s'arrête et le portable refuse de
-// tuer. Réduire les deux à un chiffre unique supprimerait cette capacité.
+// portDeLInterface : le port où l'interface doit s'établir, par une seule voie
+// pour les deux builds. Précédence : $AIDROS_UI_PORT → $AJEAN_UI_PORT → la clé
+// parallel_ui_port → le défaut du build. AJEAN_UI_PORT reste LU : contrat
+// extérieur de nos lanceurs et des postes posés avant la campagne du 26/11.
 func portDeLInterface() string {
 	for _, cle := range []string{"AIDROS_UI_PORT", "AJEAN_UI_PORT"} {
 		if p := strings.TrimSpace(os.Getenv(cle)); p != "" {
@@ -77,10 +60,10 @@ const (
 	portDefautDuClassique = "8090"
 )
 
-// portDefautDeLInterface : le chiffre du build qui tourne. Le portable connaît
-// 18090 (nos lanceurs, le registre, le poste de Bekka, mes scripts de
-// diagnostic), l'entrée officielle 8090 (l'aide « aidros web », l'install
-// Unix, les postes de nos collègues).
+// portDefautDeLInterface : le chiffre du build qui tourne, 18090 pour le
+// portable et 8090 pour l'entrée officielle. Les deux défauts se gardent :
+// c'est ce qui laisse une copie de réparation démarrer à côté de l'instance
+// vivante sans lui voler son interface.
 func portDefautDeLInterface() string {
 	if parallelBuild() {
 		return portDefautDuPortable
@@ -88,10 +71,8 @@ func portDefautDeLInterface() string {
 	return portDefautDuClassique
 }
 
-// portDeLInterfaceEnEntier : le même réglage, en entier, pour les trois voies
-// qui posent une écoute (l'application du double-clic, « aidros web », le
-// profil portable). Un repli sur le défaut, jamais un zéro : un port zéro
-// rendrait une adresse d'écoute qui n'existe pas.
+// portDeLInterfaceEnEntier : le même réglage en entier, pour les trois voies qui
+// posent une écoute. Un repli sur le défaut, jamais un zéro.
 func portDeLInterfaceEnEntier() int {
 	n, err := strconv.Atoi(portDeLInterface())
 	if err != nil || n <= 0 {
@@ -101,12 +82,10 @@ func portDeLInterfaceEnEntier() int {
 }
 
 // portEcoule est le port où l'interface de CE processus s'est réellement posée.
-// Il se note à la seconde où net.Listen répond, jamais à l'avance.
 var portEcoule atomic.Int64
 
-// noteLePortEcoule enregistre l'adresse que net.Listen vient d'accepter. Le
-// port d'un serveur qui a dû se décaler, ou qu'un hôte d'écoute a déplacé,
-// n'est plus le port qu'on lui avait demandé : c'est l'écouteur qui fait foi.
+// noteLePortEcoule enregistre l'adresse que net.Listen vient d'accepter : c'est
+// l'écouteur qui fait foi, pas le port qu'on lui avait demandé.
 func noteLePortEcoule(adresse net.Addr) {
 	if tcp, ok := adresse.(*net.TCPAddr); ok && tcp.Port > 0 {
 		portEcoule.Store(int64(tcp.Port))
@@ -115,12 +94,9 @@ func noteLePortEcoule(adresse net.Addr) {
 
 // portAfficheDeLInterface : le port qu'un tiers doit frapper pour rejoindre
 // CETTE instance. L'écouteur d'abord ; le réglage seulement tant qu'aucune
-// écoute n'a été prise (un test, ou une route qui répond avant le serveur).
-//
-// Ni le registre ni le titre de la page ne doivent nommer le réglage : mesuré
-// le 16/12, un poste écoutait 8090 — le défaut gravé dans son code — pendant
-// que son registre annonçait 18090, le défaut de l'AUTRE build. Deux défauts,
-// deux voies, et le Hub plaçait des jobs sur une adresse que personne n'écoutait.
+// écoute n'a été prise. Ni le registre ni le titre de la page ne nomment le
+// réglage : ils doivent dire où l'on tombe, sinon le Hub place du travail sur
+// une adresse que personne n'écoute.
 func portAfficheDeLInterface() int {
 	if n := portEcoule.Load(); n > 0 {
 		return int(n)

@@ -54,10 +54,9 @@ const (
 	aidrosAutoExcerpt     = 400 // longueur gardée de chaque côté d'un échange consigné
 	aidrosPromoteRecalls  = 3   // rappels (sur jeanPromoteDays jours distincts) avant de suggérer le profil
 	jeanPromoteDays       = 2
-	// aidrosContextPrefix : la TÊTE du message système qui porte le profil du mode.
-	// Marqueur structurel (comparé par HasPrefix) ET PERSISTÉ : le message est écrit
-	// dans le fil de la conversation, puis archivé. D'où la paire, comme pour
-	// aidrosDirName au-dessus : écrire le neuf, LIRE les deux (porteLeBlocMemoire).
+	// aidrosContextPrefix : la TÊTE du message système qui porte le profil du
+	// mode. Marqueur structurel (comparé par HasPrefix) ET PERSISTÉ dans les fils
+	// archivés : d'où la paire, écrire le neuf, LIRE les deux.
 	aidrosContextPrefix    = "Aidros memory"
 	jeanContextPrefixAvant = "Jean memory"
 )
@@ -287,8 +286,8 @@ func aidrosContextMessage() Message {
 	return Message{Role: "system", Content: strings.TrimRight(b.String(), "\n")}
 }
 
-// porteLeBlocMemoire : le message système est-il LE bloc mémoire du mode ? Les deux
-// têtes se lisent, le marqueur étant persisté dans les fils archivés.
+// porteLeBlocMemoire : le message système est-il LE bloc mémoire du mode ? Les
+// deux têtes se lisent, le marqueur étant persisté dans les fils archivés.
 func porteLeBlocMemoire(s string) bool {
 	return strings.HasPrefix(s, aidrosContextPrefix) || strings.HasPrefix(s, jeanContextPrefixAvant)
 }
