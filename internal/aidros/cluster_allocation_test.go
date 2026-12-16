@@ -3,6 +3,7 @@ package aidros
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func noeuudAvecVRAM(id string, vramLibres []*int, latence *int) NodeHeartbeat {
@@ -39,7 +40,7 @@ func TestLePlusRicheGagne(t *testing.T) {
 	pauvre := noeuudAvecVRAM("pauvre", []*int{intPtr(2048)}, intPtr(5))
 	riche := noeuudAvecVRAM("riche", []*int{intPtr(12000)}, intPtr(5))
 
-	d := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{pauvre, riche})
+	d := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{pauvre, riche}, aucuneMemoireRetenue())
 	if !allocationAcceptee(d) {
 		t.Fatalf("refus alors qu'un nœud est riche : %s — %s", d.Refus, d.AvisRefus)
 	}
@@ -63,7 +64,7 @@ func TestLeNudSansMesureJamaisChoisi(t *testing.T) {
 	aveugle := noeuudAvecVRAM("aveugle", []*int{nil}, intPtr(1))
 	riche := noeuudAvecVRAM("riche", []*int{intPtr(8000)}, intPtr(900))
 
-	d := decideAllocation(jobDemandeVRAM(2048), []NodeHeartbeat{aveugle, riche})
+	d := decideAllocation(jobDemandeVRAM(2048), []NodeHeartbeat{aveugle, riche}, aucuneMemoireRetenue())
 	if !allocationAcceptee(d) {
 		t.Fatalf("refus : %s", d.Refus)
 	}
@@ -77,7 +78,7 @@ func TestLeNudSansMesureJamaisChoisi(t *testing.T) {
 func TestLaMargeInterditLePlacementJuste(t *testing.T) {
 	tropJuste := noeuudAvecVRAM("juste", []*int{intPtr(5000)}, nil)
 
-	d := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{tropJuste})
+	d := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{tropJuste}, aucuneMemoireRetenue())
 	if allocationAcceptee(d) {
 		t.Fatal("placé malgré une marge insuffisante (904 libres < 1 024 de marge)")
 	}
@@ -107,7 +108,7 @@ func TestLaMargeEstPlateALaValeurDemandee(t *testing.T) {
 	// Le plafond est aussi ce qui rend la fraction inoffensive en VRAM : 5 % de
 	// 8192 valent 410 Mio, toujours sous 1024.
 	for _, besoin := range []int{0, 1, 512, 2048, 4096, moeMaxReserveMiB} {
-		d := decideAllocation(jobDemandeVRAM(besoin), []NodeHeartbeat{noeuudAvecVRAM("n", []*int{intPtr(besoin + 1024)}, nil)})
+		d := decideAllocation(jobDemandeVRAM(besoin), []NodeHeartbeat{noeuudAvecVRAM("n", []*int{intPtr(besoin + 1024)}, nil)}, aucuneMemoireRetenue())
 		if !allocationAcceptee(d) {
 			t.Errorf("refus pour un besoin de %d avec %d libres : la marge ne doit pas exiger plus de 1024 au-delà du besoin — %s", besoin, besoin+1024, d.AvisRefus)
 		}
@@ -122,7 +123,7 @@ func TestLaMargeNeBridePlusUnGrosBesoinEnRAM(t *testing.T) {
 	ram := NodeHeartbeat{SchemaVersion: schemaVersion, NodeID: "serveur", Sante: santeAgentVivant, RamLibreMiB: intPtr(66560)}
 	job := ClusterJob{JobID: "job-ram-grosse", Etat: jobEnFile, Requirements: map[string]int{cleExigenceRamMib: 65536}}
 
-	d := decideAllocation(job, []NodeHeartbeat{ram})
+	d := decideAllocation(job, []NodeHeartbeat{ram}, aucuneMemoireRetenue())
 	if !allocationAcceptee(d) {
 		t.Fatalf("refusé alors qu'il reste 1024 Mio après réservation : %s — %s", d.Refus, d.AvisRefus)
 	}
@@ -132,7 +133,7 @@ func TestLaMargeNeBridePlusUnGrosBesoinEnRAM(t *testing.T) {
 
 	// Et la garde tient : 512 Mio seulement au-delà du besoin, sous la marge.
 	juste := NodeHeartbeat{SchemaVersion: schemaVersion, NodeID: "juste", Sante: santeAgentVivant, RamLibreMiB: intPtr(66048)}
-	d2 := decideAllocation(job, []NodeHeartbeat{juste})
+	d2 := decideAllocation(job, []NodeHeartbeat{juste}, aucuneMemoireRetenue())
 	if allocationAcceptee(d2) {
 		t.Error("placé avec 512 Mio de reste, sous la marge de 1024 : la garde est partie avec la fraction")
 	}
@@ -146,7 +147,7 @@ func TestLaMargeNeBridePlusUnGrosBesoinEnRAM(t *testing.T) {
 func TestReservationAuDessusDuPlafondRefuseeAVantLesCandidats(t *testing.T) {
 	riche := noeuudAvecVRAM("riche", []*int{intPtr(30000)}, nil)
 
-	d := decideAllocation(jobDemandeVRAM(moeMaxReserveMiB+1), []NodeHeartbeat{riche})
+	d := decideAllocation(jobDemandeVRAM(moeMaxReserveMiB+1), []NodeHeartbeat{riche}, aucuneMemoireRetenue())
 	if allocationAcceptee(d) {
 		t.Fatal("placé alors que la réservation dépasse le plafond du moteur")
 	}
@@ -157,7 +158,7 @@ func TestReservationAuDessusDuPlafondRefuseeAVantLesCandidats(t *testing.T) {
 
 // TestAucunCandidatSeDit : pas de nœud, pas de placement, et le motif est nommé.
 func TestAucunCandidatSeDit(t *testing.T) {
-	d := decideAllocation(jobDemandeVRAM(1024), nil)
+	d := decideAllocation(jobDemandeVRAM(1024), nil, aucuneMemoireRetenue())
 	if allocationAcceptee(d) {
 		t.Fatal("placé sans aucun candidat")
 	}
@@ -172,7 +173,7 @@ func TestJobSansExigenceSePlacePartout(t *testing.T) {
 	a := noeuudAvecVRAM("a", []*int{intPtr(3000)}, nil)
 	b := noeuudAvecVRAM("b", []*int{intPtr(9000)}, nil)
 
-	d := decideAllocation(ClusterJob{JobID: "job-libre", Etat: jobEnFile}, []NodeHeartbeat{a, b})
+	d := decideAllocation(ClusterJob{JobID: "job-libre", Etat: jobEnFile}, []NodeHeartbeat{a, b}, aucuneMemoireRetenue())
 	if !allocationAcceptee(d) {
 		t.Fatalf("un job sans exigence est refusé : %s — %s", d.Refus, d.AvisRefus)
 	}
@@ -187,7 +188,7 @@ func TestALegaliteLePlusProcheGagne(t *testing.T) {
 	loin := noeuudAvecVRAM("loin", []*int{intPtr(8000)}, intPtr(120))
 	pres := noeuudAvecVRAM("pres", []*int{intPtr(8000)}, intPtr(3))
 
-	d := decideAllocation(jobDemandeVRAM(2048), []NodeHeartbeat{loin, pres})
+	d := decideAllocation(jobDemandeVRAM(2048), []NodeHeartbeat{loin, pres}, aucuneMemoireRetenue())
 	if !allocationAcceptee(d) {
 		t.Fatalf("refus : %s", d.Refus)
 	}
@@ -197,7 +198,7 @@ func TestALegaliteLePlusProcheGagne(t *testing.T) {
 
 	// Sans latence rendue, il ne gagne pas contre un nœud qui en rend une basse.
 	muet := noeuudAvecVRAM("muet", []*int{intPtr(8000)}, nil)
-	d2 := decideAllocation(jobDemandeVRAM(2048), []NodeHeartbeat{muet, pres})
+	d2 := decideAllocation(jobDemandeVRAM(2048), []NodeHeartbeat{muet, pres}, aucuneMemoireRetenue())
 	if allocationAcceptee(d2) && d2.Noeud == "muet" {
 		t.Error("un nœud sans latence mesurée a été préféré à un nœud à 3 ms : l'absence ne vaut pas zéro")
 	}
@@ -210,7 +211,7 @@ func TestExigenceRAMSeplaceEtLabsenceRefuse(t *testing.T) {
 	sansRAM := NodeHeartbeat{SchemaVersion: schemaVersion, NodeID: "sans", Sante: santeAgentVivant}
 	job := ClusterJob{JobID: "job-ram", Etat: jobEnFile, Requirements: map[string]int{cleExigenceRamMib: 4096}}
 
-	d := decideAllocation(job, []NodeHeartbeat{sansRAM, avecRAM})
+	d := decideAllocation(job, []NodeHeartbeat{sansRAM, avecRAM}, aucuneMemoireRetenue())
 	if !allocationAcceptee(d) {
 		t.Fatalf("refus : %s — %s", d.Refus, d.AvisRefus)
 	}
@@ -221,7 +222,7 @@ func TestExigenceRAMSeplaceEtLabsenceRefuse(t *testing.T) {
 		t.Errorf("RAM réservée = %d, attendu 4096", d.RamReservee)
 	}
 
-	d2 := decideAllocation(job, []NodeHeartbeat{sansRAM})
+	d2 := decideAllocation(job, []NodeHeartbeat{sansRAM}, aucuneMemoireRetenue())
 	if allocationAcceptee(d2) {
 		t.Fatal("placé sur un nœud qui ne rend pas sa RAM libre")
 	}
@@ -238,7 +239,7 @@ func TestExigenceRAMSeplaceEtLabsenceRefuse(t *testing.T) {
 func TestLeNudAveugleSeDitAveuglePasInsuffisant(t *testing.T) {
 	aveugle := noeuudAvecVRAM("aveugle", []*int{nil, nil}, nil)
 
-	d := decideAllocation(jobDemandeVRAM(2048), []NodeHeartbeat{aveugle})
+	d := decideAllocation(jobDemandeVRAM(2048), []NodeHeartbeat{aveugle}, aucuneMemoireRetenue())
 	if allocationAcceptee(d) {
 		t.Fatal("placé sur un nœud sans aucune VRAM mesurée")
 	}
@@ -253,11 +254,256 @@ func TestLeNudAveugleSeDitAveuglePasInsuffisant(t *testing.T) {
 func TestLaCarteLaPlusLibreEstCelleQuiEstLiee(t *testing.T) {
 	multi := noeuudAvecVRAM("multi", []*int{intPtr(9000), intPtr(20000), intPtr(2000)}, nil)
 
-	d := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{multi})
+	d := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{multi}, aucuneMemoireRetenue())
 	if !allocationAcceptee(d) {
 		t.Fatalf("refus : %s", d.Refus)
 	}
 	if d.Carte != "carte-b" {
 		t.Errorf("carte liée = %q, attendu « carte-b » (celle avec 20 000 libres, et non la première éligible carte-a)", d.Carte)
+	}
+}
+
+// bailDeTest : une réservation en cours, posée à la main. L'échéance se relève
+// dans le futur, sinon le placeur ne la compterait pas — et un filet vert sur un
+// bail que la déduction ignore ne prouverait rien.
+func bailDeTest(id, noeud, carte, jobID string, vram, ram int, expireDans time.Duration) ResourceReservation {
+	maintenant := time.Now().UTC()
+	return ResourceReservation{
+		SchemaVersion:   schemaVersion,
+		ReservationID:   id,
+		NodeID:          noeud,
+		GpuID:           carte,
+		JobID:           jobID,
+		Politique:       "reserver_avant_execution",
+		VramReserveeMiB: vram,
+		RamReserveeMiB:  ram,
+		AccordeeLe:      maintenant.Format(time.RFC3339),
+		ExpireLe:        maintenant.Add(expireDans).Format(time.RFC3339),
+	}
+}
+
+// TestLaMemoireRetenueNeRetientPasLesBauxMorts : le pli des baux. Un bail expiré
+// ne compte plus (sa mémoire est rendue), un bail vivant compte, et le job qu'on
+// place ne se compte pas lui-même. Sans l'exclusion, replacer un job déjà réservé
+// le pénaliserait de sa propre réservation.
+func TestLaMemoireRetenueNeRetientPasLesBauxMorts(t *testing.T) {
+	// Le bail « sans-échéance-lisible » porte une échéance qu'on ne peut pas
+	// relire : elle n'est pas une expiration, elle RETIENT. Le placeur ne libère
+	// rien d'autorité — c'est le réconciliateur qui instruit une échéance folle.
+	sansEcheance := bailDeTest("sans-echeance-lisible", "n1", "n1-carte", "job-c", 1000, 0, time.Hour)
+	sansEcheance.ExpireLe = "pas-une-date"
+	baux := []ResourceReservation{
+		bailDeTest("vivant", "n1", "n1-carte", "job-a", 4096, 1024, time.Hour),
+		bailDeTest("mort", "n1", "n1-carte", "job-b", 2048, 512, -time.Hour),
+		sansEcheance,
+		bailDeTest("autre-noeud", "n2", "n2-carte", "job-d", 800, 0, time.Hour),
+	}
+
+	tous := memoireRetenueParmiLesBaux(baux, "")
+	if got := tous.vramRetenueSurLaCarte("n1", "n1-carte"); got != 5096 {
+		t.Errorf("VRAM retenue sur n1/n1-carte = %d, attendu 5096 (vivant 4096 + sans-échéance 1000 ; le bail expiré de 2048 est rendu)", got)
+	}
+	if got := tous.ramRetenueSurLeNoeud("n1"); got != 1024 {
+		t.Errorf("RAM retenue sur n1 = %d, attendu 1024 (les 512 du bail expiré sont rendus)", got)
+	}
+	if got := tous.vramRetenueSurLeNoeud("n2"); got != 800 {
+		t.Errorf("VRAM retenue sur n2 = %d, attendu 800", got)
+	}
+	if tous.nombre != 3 {
+		t.Errorf("baux comptés = %d, attendu 3 : le bail expiré ne retient rien", tous.nombre)
+	}
+
+	// La même matière, en excluant le job qu'on place : sa propre réservation
+	// (4096) ne doit pas se retourner contre lui.
+	hors := memoireRetenueParmiLesBaux(baux, "job-a")
+	if got := hors.vramRetenueSurLaCarte("n1", "n1-carte"); got != 1000 {
+		t.Errorf("VRAM retenue hors job-a = %d, attendu 1000 (5096 moins les 4096 du job qu'on place)", got)
+	}
+	if hors.nombre != 2 {
+		t.Errorf("baux comptés hors job-a = %d, attendu 2", hors.nombre)
+	}
+}
+
+// TestLaVRAMDejaRetenueFermeLaCarte : LE geste de la mission 07 (l.685-686,
+// « VRAM disponible » ET « VRAM réservée »). La carte annonce 12 000 libres ; le
+// job demande 4 096 et la marge 1 024, donc elle gagne sans déduction. Avec 8 000
+// déjà retenus sur CETTE carte, il ne reste que 3 904 : sous la marge, la carte
+// est fermée. Sans soustraction, ce filet reste vert et le Hub réserve deux fois
+// la même mémoire.
+func TestLaVRAMDejaRetenueFermeLaCarte(t *testing.T) {
+	hb := noeuudAvecVRAM("n1", []*int{intPtr(12000)}, nil)
+	baux := []ResourceReservation{bailDeTest("vivant", "n1", "carte-a", "job-dautre", 8000, 0, time.Hour)}
+
+	sans := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{hb}, aucuneMemoireRetenue())
+	if !allocationAcceptee(sans) {
+		t.Fatalf("refus sans bail : %s — %s", sans.Refus, sans.AvisRefus)
+	}
+
+	avec := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{hb}, memoireRetenueParmiLesBaux(baux, ""))
+	if allocationAcceptee(avec) {
+		t.Errorf("placé alors que 8 000 Mio sont déjà retenus sur la seule carte : motif %s", avec.Motif)
+	}
+	if avec.Refus != "vram_insuffisante" {
+		t.Errorf("refus = %q, attendu vram_insuffisante (la carte est mesurée, c'est la place qui manque)", avec.Refus)
+	}
+}
+
+// TestLaReservationSeLitSurLaCarteEtPasSurLaVoisine : la déduction se compte
+// PAR CARTE, dans les deux sens. Un bail pris sur carte-a ne doit pas affamer
+// carte-b ; un bail pris sur carte-b ne doit pas affamer carte-a. Sans le second
+// sens, une déduction comptée sur tout le nœud passerait : elle ferme la carte
+// pauvre pour la même raison et le premier sens reste vert.
+func TestLaReservationSeLitSurLaCarteEtPasSurLaVoisine(t *testing.T) {
+	multi := noeuudAvecVRAM("multi", []*int{intPtr(9000), intPtr(20000)}, nil)
+
+	surLaPauvre := []ResourceReservation{bailDeTest("sur-a", "multi", "carte-a", "job-dautre", 8000, 0, time.Hour)}
+	d := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{multi}, memoireRetenueParmiLesBaux(surLaPauvre, ""))
+	if !allocationAcceptee(d) {
+		t.Fatalf("refus : %s — %s", d.Refus, d.AvisRefus)
+	}
+	if d.Carte != "carte-b" {
+		t.Errorf("carte liée = %q, attendu « carte-b » : carte-a n'a plus que 1 000 libres après déduction, sous la marge de 1 024", d.Carte)
+	}
+
+	surLaRiche := []ResourceReservation{bailDeTest("sur-b", "multi", "carte-b", "job-dautre", 15000, 0, time.Hour)}
+	renverse := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{multi}, memoireRetenueParmiLesBaux(surLaRiche, ""))
+	if !allocationAcceptee(renverse) {
+		t.Errorf("refus alors que carte-a est libre de bail : %s — %s", renverse.Refus, renverse.AvisRefus)
+	} else if renverse.Carte != "carte-a" {
+		t.Errorf("carte liée = %q, attendu « carte-a » : la déduction a été comptée sur tout le nœud, pas sur carte-b, et la carte pauvre est morte pour rien", renverse.Carte)
+	}
+}
+
+// TestLaRAMDejaRetenueFermeLeNoeud : la même déduction côté RAM. Le nœud annonce
+// 8 192 libres, le job demande 7 000, la marge 1 024 : ça passe sans bail. Avec
+// 1 000 déjà retenus, il ne reste que 192 : le nœud est fermé.
+func TestLaRAMDejaRetenueFermeLeNoeud(t *testing.T) {
+	ramLibre := 8192
+	hb := NodeHeartbeat{
+		SchemaVersion: schemaVersion,
+		NodeID:        "n1",
+		Sante:         santeAgentVivant,
+		RamLibreMiB:   &ramLibre,
+	}
+	job := ClusterJob{JobID: "job-ram", Etat: jobEnFile, Requirements: map[string]int{cleExigenceRamMib: 7000}}
+	baux := []ResourceReservation{bailDeTest("vivant", "n1", "", "job-dautre", 0, 1000, time.Hour)}
+
+	sans := decideAllocation(job, []NodeHeartbeat{hb}, aucuneMemoireRetenue())
+	if !allocationAcceptee(sans) {
+		t.Fatalf("refus sans bail : %s", sans.Refus)
+	}
+
+	avec := decideAllocation(job, []NodeHeartbeat{hb}, memoireRetenueParmiLesBaux(baux, ""))
+	if allocationAcceptee(avec) {
+		t.Errorf("placé alors que 1 000 Mio de RAM sont déjà retenus : motif %s", avec.Motif)
+	}
+	if avec.Refus != "ram_insuffisante" {
+		t.Errorf("refus = %q, attendu ram_insuffisante", avec.Refus)
+	}
+}
+
+// TestLeMotifNommeLaMemoireDejaRetenue : le Hub doit pouvoir dire POURQUOI il a
+// choisi, pas seulement QUOI. Un motif qui garde sa forme d'avant la déduction
+// laisserait croire que la place annoncée sort du seul battement.
+func TestLeMotifNommeLaMemoireDejaRetenue(t *testing.T) {
+	hb := noeuudAvecVRAM("n1", []*int{intPtr(12000)}, nil)
+	baux := []ResourceReservation{bailDeTest("vivant", "n1", "carte-a", "job-dautre", 3000, 0, time.Hour)}
+
+	avec := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{hb}, memoireRetenueParmiLesBaux(baux, ""))
+	if !allocationAcceptee(avec) {
+		t.Fatalf("refus : %s", avec.Refus)
+	}
+	if !strings.Contains(avec.Motif, "déduction faite de 3000 Mio déjà retenus") {
+		t.Errorf("le motif ne nomme pas la mémoire déjà retenue : %s", avec.Motif)
+	}
+
+	sans := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{hb}, aucuneMemoireRetenue())
+	if strings.Contains(sans.Motif, "déduction") {
+		t.Errorf("le motif parle de déduction alors que rien n'est retenu : %s", sans.Motif)
+	}
+}
+
+// TestLePlaceurDepuisLeMagasinNeRepartPasDeuxFoisSurLaMemeCarte : la voie réelle,
+// magasin compris. Deux jobs qui se ressemblent, une carte qui n'en contient
+// qu'un. Sans la déduction lue au magasin, le second se greffe sur la même carte.
+// C'est le fait qui avait forcé le plafond d'UN placement par passe (mesure du
+// 15/12) ; ici la passe complète, répasseur, est bornée à un par tour — le filet
+// porte donc la voie du placeur, pas la politique de la veille.
+func TestLePlaceurDepuisLeMagasinNeRepartPasDeuxFoisSurLaMemeCarte(t *testing.T) {
+	testHome(t)
+	if err := activeRegistre(true); err != nil {
+		t.Fatalf("allumer le registre : %v", err)
+	}
+	noeudVivantEtBattu(t, "placeur-riche", []*int{intPtr(6000)}, nil)
+
+	premier := jobEnFileAvecPriorite(t, "aaa-premier", 0, 4096)
+	if _, e := placeLeJob(premier); e != nil {
+		t.Fatalf("placer le premier : %s", e.Code)
+	}
+
+	deuxieme := jobEnFileAvecPriorite(t, "bbb-deuxieme", 0, 4096)
+	if _, e := placeLeJob(deuxieme); e == nil {
+		t.Errorf("le second job placé sur une carte qui n'en tient qu'un (6 000 libres, 4 096 réservés + 4 096 demandés + 1 024 de marge) : le placeur n'a pas déduit la réservation du premier")
+	} else if e.Code != "vram_insuffisante" {
+		t.Errorf("refus = %q, attendu vram_insuffisante : la carte est mesurée, c'est la place qui manque depuis le magasin", e.Code)
+	}
+
+	if n := len(listeDesBaux()); n != 1 {
+		t.Errorf("%d baux au magasin, attendu 1", n)
+	}
+}
+
+// TestLeReplatDunJobDejaReserveNeSePenalisePasLuiMeme : la mémoire du job qu'on
+// place ne compte pas contre lui. Sa réservation est déjà au magasin ; si elle
+// entrait dans la déduction, un job replacé se trouverait privé de sa propre VRAM.
+func TestLeReplatDunJobDejaReserveNeSePenalisePasLuiMeme(t *testing.T) {
+	hb := noeuudAvecVRAM("n1", []*int{intPtr(6000)}, nil)
+	baux := []ResourceReservation{bailDeTest("sa-propre-resa", "n1", "carte-a", "job-1", 4096, 0, time.Hour)}
+	job := jobDemandeVRAM(4096)
+
+	avecLui := decideAllocation(job, []NodeHeartbeat{hb}, memoireRetenueParmiLesBaux(baux, job.JobID))
+	if !allocationAcceptee(avecLui) {
+		t.Errorf("refus alors que la seule réservation est la sienne : %s — %s", avecLui.Refus, avecLui.AvisRefus)
+	}
+
+	sansLui := decideAllocation(job, []NodeHeartbeat{hb}, memoireRetenueParmiLesBaux(baux, "personne-dautre"))
+	if allocationAcceptee(sansLui) {
+		t.Error("placé alors que 4 096 sont retenus par un autre : l'exclusion ne doit pas être un blanc-seing")
+	}
+}
+
+// TestLeNoeudLePlusLibreApresReservationGagneSansExigence : un job qui n'exige
+// aucune ressource se classe quand même sur la place RESTANTE, pas sur la place
+// annoncée. Le nœud A annonce 20 000 libres mais en a 19 000 de retenus ; le nœud
+// B en annonce 9 000, rien de retenu. Sans la déduction au niveau du nœud, A
+// gagne sur son annonce et s'enterre ; avec, B gagne.
+func TestLeNoeudLePlusLibreApresReservationGagneSansExigence(t *testing.T) {
+	proche := noeuudAvecVRAM("a-annonce-riche", []*int{intPtr(20000)}, intPtr(5))
+	lointain := noeuudAvecVRAM("b-reellement-libre", []*int{intPtr(9000)}, intPtr(5))
+	baux := []ResourceReservation{bailDeTest("sur-a", "a-annonce-riche", "a-annonce-riche-carte0", "job-dautre", 19000, 0, time.Hour)}
+
+	d := decideAllocation(ClusterJob{JobID: "job-sans-exigence", Etat: jobEnFile},
+		[]NodeHeartbeat{proche, lointain}, memoireRetenueParmiLesBaux(baux, ""))
+	if !allocationAcceptee(d) {
+		t.Fatalf("refus : %s — %s", d.Refus, d.AvisRefus)
+	}
+	if d.Noeud != "b-reellement-libre" {
+		t.Errorf("placé sur %q, attendu « b-reellement-libre » : A n'a plus que 1 000 libres une fois ses baux déduits, contre 9 000 à B", d.Noeud)
+	}
+
+	sansBail := decideAllocation(ClusterJob{JobID: "job-sans-exigence", Etat: jobEnFile},
+		[]NodeHeartbeat{proche, lointain}, aucuneMemoireRetenue())
+	if sansBail.Noeud != "a-annonce-riche" {
+		t.Errorf("sans bail, placé sur %q, attendu « a-annonce-riche » : la matière de ce filet est jouée dans les deux sens", sansBail.Noeud)
+	}
+}
+
+// TestLePlaceurAppelleBienLeDecisif : le placeur du magasin passe par la
+// déduction. Sans ce filet, retirer memoireRetenueHorsDe de placeLeJob laisse
+// toute la logique en place et donc tous les filets ci-dessus verts.
+func TestLePlaceurAppelleBienLeDecisif(t *testing.T) {
+	source := sourceFichierGo(t, "cluster_allocation_geste.go")
+	if !strings.Contains(source, "decideAllocationDepuisLeMagasin(") {
+		t.Error("le placeur n'appelle plus la voie qui lit le magasin : il rendrait une décision sans déduction, et la carte se réserverait deux fois")
 	}
 }

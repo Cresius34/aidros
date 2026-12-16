@@ -3,6 +3,8 @@ package aidros
 import (
 	"sort"
 	"strconv"
+	"strings"
+	"time"
 )
 
 const (
@@ -27,11 +29,77 @@ func margeVRAMDeSecurite() int {
 	return allocationMargeSecuriteMiB
 }
 
+type memoireRetenue struct {
+	vramParCarte map[string]int
+	vramParNoeud map[string]int
+	ramParNoeud  map[string]int
+	nombre       int
+}
+
+func cleDeLaCarteDuNoeud(noeud, carte string) string {
+	return noeud + "\x00" + carte
+}
+
+func bailRetientSesRessources(r ResourceReservation) bool {
+	echeance, err := time.Parse(time.RFC3339, r.ExpireLe)
+	if err != nil {
+		return true
+	}
+	return echeance.After(time.Now().UTC())
+}
+
+func memoireRetenueParmiLesBaux(baux []ResourceReservation, excepterJobID string) memoireRetenue {
+	retenues := aucuneMemoireRetenue()
+	for _, r := range baux {
+		if excepterJobID != "" && r.JobID == excepterJobID {
+			continue
+		}
+		if !bailRetientSesRessources(r) {
+			continue
+		}
+		retenues.nombre++
+		retenues.ramParNoeud[r.NodeID] += r.RamReserveeMiB
+		retenues.vramParNoeud[r.NodeID] += r.VramReserveeMiB
+		if strings.TrimSpace(r.GpuID) != "" {
+			retenues.vramParCarte[cleDeLaCarteDuNoeud(r.NodeID, r.GpuID)] += r.VramReserveeMiB
+		}
+	}
+	return retenues
+}
+
+func memoireRetenueHorsDe(excepterJobID string) memoireRetenue {
+	return memoireRetenueParmiLesBaux(listeDesBaux(), excepterJobID)
+}
+
+func aucuneMemoireRetenue() memoireRetenue {
+	return memoireRetenue{
+		vramParCarte: map[string]int{},
+		vramParNoeud: map[string]int{},
+		ramParNoeud:  map[string]int{},
+	}
+}
+
+func (m memoireRetenue) vramRetenueSurLaCarte(noeud, carte string) int {
+	return m.vramParCarte[cleDeLaCarteDuNoeud(noeud, carte)]
+}
+
+func (m memoireRetenue) vramRetenueSurLeNoeud(noeud string) int {
+	return m.vramParNoeud[noeud]
+}
+
+func (m memoireRetenue) ramRetenueSurLeNoeud(noeud string) int {
+	return m.ramParNoeud[noeud]
+}
+
 func vramExigeeDuJob(j ClusterJob) int { return j.Requirements[cleExigenceVramMib] }
 
 func ramExigeeDuJob(j ClusterJob) int { return j.Requirements[cleExigenceRamMib] }
 
-func decideAllocation(job ClusterJob, candidats []NodeHeartbeat) decisionAllocation {
+func decideAllocationDepuisLeMagasin(job ClusterJob, candidats []NodeHeartbeat) decisionAllocation {
+	return decideAllocation(job, candidats, memoireRetenueHorsDe(job.JobID))
+}
+
+func decideAllocation(job ClusterJob, candidats []NodeHeartbeat, retenues memoireRetenue) decisionAllocation {
 	if len(candidats) == 0 {
 		return decisionAllocation{Refus: "aucun_candidat", AvisRefus: "aucun nœud ne s'est présenté avec une mesure : on ne place rien sur une machine qu'on n'a pas vue"}
 	}
@@ -43,12 +111,13 @@ func decideAllocation(job ClusterJob, candidats []NodeHeartbeat) decisionAllocat
 	}
 
 	type retenu struct {
-		hb        NodeHeartbeat
-		carte     string
-		place     int
-		marge     int
-		latence   int
-		latenceVu bool
+		hb          NodeHeartbeat
+		carte       string
+		place       int
+		marge       int
+		dejaRetenue int
+		latence     int
+		latenceVu   bool
 	}
 	eligibles := make([]retenu, 0, len(candidats))
 
@@ -58,7 +127,7 @@ func decideAllocation(job ClusterJob, candidats []NodeHeartbeat) decisionAllocat
 	for _, hb := range candidats {
 		if vramBesoin > 0 {
 			marge := margeVRAMDeSecurite()
-			carte, place, mesure := meilleureCarteDuBattement(hb, vramBesoin, marge)
+			carte, place, mesure := meilleureCarteDuBattement(hb, vramBesoin, marge, retenues)
 			if !mesure {
 				continue
 			}
@@ -67,7 +136,7 @@ func decideAllocation(job ClusterJob, candidats []NodeHeartbeat) decisionAllocat
 				continue
 			}
 			lat, vu := latenceDuBattement(hb)
-			eligibles = append(eligibles, retenu{hb: hb, carte: carte, place: place, marge: marge, latence: lat, latenceVu: vu})
+			eligibles = append(eligibles, retenu{hb: hb, carte: carte, place: place, marge: marge, dejaRetenue: retenues.vramRetenueSurLaCarte(hb.NodeID, carte), latence: lat, latenceVu: vu})
 			continue
 		}
 		if ramBesoin > 0 {
@@ -75,16 +144,16 @@ func decideAllocation(job ClusterJob, candidats []NodeHeartbeat) decisionAllocat
 				uneAbsenceRam = true
 				continue
 			}
-			if *hb.RamLibreMiB-ramBesoin < margeVRAMDeSecurite() {
+			if *hb.RamLibreMiB-ramBesoin-retenues.ramRetenueSurLeNoeud(hb.NodeID) < margeVRAMDeSecurite() {
 				continue
 			}
 		}
 		lat, vu := latenceDuBattement(hb)
 		place := 0
 		if libre, _, mesure := vramLibreMinDuBattement(hb); mesure {
-			place = libre
+			place = libre - retenues.vramRetenueSurLeNoeud(hb.NodeID)
 		}
-		eligibles = append(eligibles, retenu{hb: hb, carte: "", place: place, marge: 0, latence: lat, latenceVu: vu})
+		eligibles = append(eligibles, retenu{hb: hb, carte: "", place: place, marge: 0, dejaRetenue: retenues.vramRetenueSurLeNoeud(hb.NodeID), latence: lat, latenceVu: vu})
 	}
 
 	if len(eligibles) == 0 {
@@ -121,7 +190,7 @@ func decideAllocation(job ClusterJob, candidats []NodeHeartbeat) decisionAllocat
 	})
 
 	gagne := eligibles[0]
-	motif := nommeMotifAllocation(gagne.place, gagne.marge, gagne.latence, gagne.latenceVu, vramBesoin, ramBesoin, len(eligibles))
+	motif := nommeMotifAllocation(gagne.place, gagne.marge, gagne.dejaRetenue, gagne.latence, gagne.latenceVu, vramBesoin, ramBesoin, len(eligibles))
 	return decisionAllocation{
 		Noeud:        gagne.hb.NodeID,
 		Carte:        gagne.carte,
@@ -131,14 +200,14 @@ func decideAllocation(job ClusterJob, candidats []NodeHeartbeat) decisionAllocat
 	}
 }
 
-func meilleureCarteDuBattement(hb NodeHeartbeat, besoin, marge int) (carte string, place int, mesure bool) {
+func meilleureCarteDuBattement(hb NodeHeartbeat, besoin, marge int, retenues memoireRetenue) (carte string, place int, mesure bool) {
 	meilleurePlace := -1
 	for _, g := range hb.Gpu {
 		if g.VramLibreMiB == nil {
 			continue
 		}
 		mesure = true
-		place := *g.VramLibreMiB - besoin
+		place := *g.VramLibreMiB - besoin - retenues.vramRetenueSurLaCarte(hb.NodeID, g.GpuID)
 		if place < marge {
 			continue
 		}
@@ -163,9 +232,13 @@ func latenceDuBattement(hb NodeHeartbeat) (int, bool) {
 	return *hb.LatenceMs, true
 }
 
-func nommeMotifAllocation(place, marge, latence int, latenceVue bool, vramBesoin, ramBesoin, candidats int) string {
+func nommeMotifAllocation(place, marge, dejaRetenue, latence int, latenceVue bool, vramBesoin, ramBesoin, candidats int) string {
 	if vramBesoin > 0 {
-		s := "nœud retenu : il laisse " + strconv.Itoa(place) + " Mio de VRAM après réservation (" + strconv.Itoa(vramBesoin) + ") et marge de sécurité (" + strconv.Itoa(marge) + ")"
+		s := "nœud retenu : il laisse " + strconv.Itoa(place) + " Mio de VRAM après réservation (" + strconv.Itoa(vramBesoin) + ")"
+		if dejaRetenue > 0 {
+			s += ", déduction faite de " + strconv.Itoa(dejaRetenue) + " Mio déjà retenus"
+		}
+		s += " et marge de sécurité (" + strconv.Itoa(marge) + ")"
 		if latenceVue {
 			s += ", latence réseau " + strconv.Itoa(latence) + " ms"
 		}

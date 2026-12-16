@@ -97,7 +97,7 @@ func placeLeJob(jobID string) (resultatPlacement, *ClusterErreur) {
 		return resultatPlacement{}, e
 	}
 
-	decision := decideAllocation(j, candidatsDuRegistre())
+	decision := decideAllocationDepuisLeMagasin(j, candidatsDuRegistre())
 	if !allocationAcceptee(decision) {
 		return resultatPlacement{}, &ClusterErreur{Code: decision.Refus, Message: decision.AvisRefus, Champ: "candidats", Remediable: true}
 	}

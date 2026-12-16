@@ -111,10 +111,12 @@ func TestUnJobDejaReserveNeRecoitPasDeSecondeReservation(t *testing.T) {
 	}
 }
 
-// TestUnSeulPlacementParPasse : le plafond de la passe. LA RAISON EST UNE MESURE,
-// pas une préférence : meilleureCarteDuBattement (cluster_allocation.go:134-157)
-// lit la VRAM libre MESURÉE du battement et ne déduit aucune réservation déjà
-// consentie. Deux placements dans la même passeraient donc sur la même mémoire.
+// TestUnSeulPlacementParPasse : le plafond de la passe. La VRAM du battement se
+// déduit désormais des réservations en cours (memoireRetenueParmiLesBaux,
+// cluster_allocation.go), donc deux placements d'une même passe ne se partagent
+// plus la même mémoire. Le plafond tient pour une autre raison, celle du débit :
+// une passe pose UN job, la file avance à son tour suivant, et le nombre de
+// tentatives d'un job reste borné par la politique de relance du cahier (l.625).
 func TestUnSeulPlacementParPasse(t *testing.T) {
 	testHome(t)
 	if err := activeRegistre(true); err != nil {
@@ -130,7 +132,7 @@ func TestUnSeulPlacementParPasse(t *testing.T) {
 		t.Fatalf("la passe n'a rien placé : %s", geste.Motif)
 	}
 	if n := len(listeDesBaux()); n != 1 {
-		t.Errorf("%d baux après UNE passe, attendu 1 : sans plafond, la passe réserve la carte plusieurs fois sur une VRAM qui ne se déduit pas", n)
+		t.Errorf("%d baux après UNE passe, attendu 1 : la passe est bornée à un placement par tour", n)
 	}
 	if n := len(jobsEnFileSansReservation()); n != 2 {
 		t.Errorf("%d jobs plaçables restent en file, attendu 2 : la passe en a vidé %d", n, 3-n)
@@ -406,11 +408,11 @@ func TestLeRepasseurSansJobEnFileLeDit(t *testing.T) {
 
 // TestLaGardeDePlafondSeProuveParSoustraction : la constante du plafond commande
 // le geste. Sa valeur est le seul endroit qui borne la passe — retirer la borne
-// laisse les trois jobs se réserver sur une VRAM qui ne se déduit pas.
+// laisse la passe placer toute la file d'un coup.
 func TestLaGardeDePlafondSeProuveParSoustraction(t *testing.T) {
 	testHome(t)
 	if repasseurPlafondParPasse != 1 {
-		t.Errorf("repasseurPlafondParPasse = %d, attendu 1 : la VRAM du battement ne se déduit pas d'une passe à l'autre (cluster_allocation.go:134-157), deux placements dans la même passe se partageraient la même mémoire", repasseurPlafondParPasse)
+		t.Errorf("repasseurPlafondParPasse = %d, attendu 1 : une passe pose un job, la file avance à son tour suivant", repasseurPlafondParPasse)
 	}
 	if repasseurVeillePas <= 0 || repasseurReveilPlancher <= 0 {
 		t.Errorf("les durées de la veille ne sont pas positives : pas %v, plancher %v", repasseurVeillePas, repasseurReveilPlancher)
