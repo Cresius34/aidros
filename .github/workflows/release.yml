@@ -121,10 +121,16 @@ jobs:
             GOOS=$os GOARCH=$arch CGO_ENABLED=0 \
               go build -trimpath -ldflags="$ldflags" -o "dist/$name" ./cmd/aidros
           done
-      - uses: actions/download-artifact@v4
+      # L'artifact « macos » n'existe que si le job macOS a recu un runner et l'a mene
+      # au bout. Sans lui, cette etape rougit et emporte la publication. La tolerer
+      # laisse vivre la release pour Linux et Windows ; l'absence reste visible et non
+      # inventee, SHA256SUMS ne nommera pas les assets macOS.
+      - name: recuperer les binaires macOS
+        uses: actions/download-artifact@v4
         with:
           name: macos
           path: dist
+        continue-on-error: true
       - name: SHA256SUMS
         run: |
           # Tolere par dessein : quand le job macOS n'a pas eu de runner, l'artifact
