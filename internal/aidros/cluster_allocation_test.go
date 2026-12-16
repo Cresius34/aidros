@@ -375,6 +375,34 @@ func TestLaReservationSeLitSurLaCarteEtPasSurLaVoisine(t *testing.T) {
 	}
 }
 
+// TestLaCarteSansMesureNeFermePasLaCarteMesuree : un poste à deux cartes n'en
+// mesure pas toujours les deux — la puce graphique du processeur peut rester
+// sans mesure à côté du GPU de calcul. La carte sans mesure doit être écartée du
+// choix sans fermer le nœud : « lecture_vram_absente » est le refus d'un nœud
+// qui n'en mesure AUCUNE, pas de celui qui en a une sous la main. Les deux sens
+// de l'énumération sont joués, sinon un « première venue » lie la carte muette
+// quand elle est annoncée en premier et passe quand elle est annoncée après.
+func TestLaCarteSansMesureNeFermePasLaCarteMesuree(t *testing.T) {
+	muetteAvant := noeuudAvecVRAM("mixte", []*int{nil, intPtr(12000)}, nil)
+
+	d := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{muetteAvant}, aucuneMemoireRetenue())
+	if !allocationAcceptee(d) {
+		t.Fatalf("refus %s — %s : une carte sans mesure à côté d'une carte mesurée ne doit pas fermer le nœud", d.Refus, d.AvisRefus)
+	}
+	if d.Carte != "carte-b" {
+		t.Errorf("carte liée = %q, attendu « carte-b » : la réservation est posée sur la carte qui ne rend aucune mesure", d.Carte)
+	}
+
+	muetteApres := noeuudAvecVRAM("mixte", []*int{intPtr(12000), nil}, nil)
+
+	renverse := decideAllocation(jobDemandeVRAM(4096), []NodeHeartbeat{muetteApres}, aucuneMemoireRetenue())
+	if !allocationAcceptee(renverse) {
+		t.Errorf("refus %s — %s : la carte sans mesure annoncée en second a fermé le nœud", renverse.Refus, renverse.AvisRefus)
+	} else if renverse.Carte != "carte-a" {
+		t.Errorf("carte liée = %q, attendu « carte-a »", renverse.Carte)
+	}
+}
+
 // TestLaRAMDejaRetenueFermeLeNoeud : la même déduction côté RAM. Le nœud annonce
 // 8 192 libres, le job demande 7 000, la marge 1 024 : ça passe sans bail. Avec
 // 1 000 déjà retenus, il ne reste que 192 : le nœud est fermé.
