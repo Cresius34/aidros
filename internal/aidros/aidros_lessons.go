@@ -65,7 +65,7 @@ func parseAidrosLessons(s string) []aidrosLessonT {
 
 func renderAidrosLessons(ls []aidrosLessonT) string {
 	var b strings.Builder
-	b.WriteString("# Leçons de Jean\n\n")
+	b.WriteString("# Leçons de " + nomDeLAssistant + "\n\n")
 	for _, l := range ls {
 		fmt.Fprintf(&b, "- [lecon-%d] %s\n", l.N, l.Text)
 	}

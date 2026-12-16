@@ -38,7 +38,7 @@ func terminalSystemPrompt(caps Caps) string {
 	if caps.Web {
 		where = "running on this machine, in fast mode"
 	}
-	b.WriteString("You are Jean, the assistant of Aidros, " + where + ".")
+	b.WriteString("You are " + nomDeLAssistant + ", the assistant of Aidros, " + where + ".")
 	if caps.Agent {
 		cwd := agentWorkspace()
 		b.WriteString(fmt.Sprintf("\n\nWorking directory: %s (%s/%s). The shell is %s: use its syntax. Relative paths in bash, write and edit resolve in the working directory.\n",
@@ -685,7 +685,7 @@ func (s *chatSession) transcript() string {
 			b.WriteString("## Vous\n\n" + msgText(m) + "\n\n")
 		case "assistant":
 			if strings.TrimSpace(msgText(m)) != "" {
-				b.WriteString("## Jean\n\n" + msgText(m) + "\n\n")
+				b.WriteString("## " + nomDeLAssistant + "\n\n" + msgText(m) + "\n\n")
 			}
 		}
 	}

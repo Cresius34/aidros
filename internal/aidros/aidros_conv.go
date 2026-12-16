@@ -140,7 +140,7 @@ func (c *Conversation) OpenAidros() error {
 	c.mu.Lock()
 	c.ID = aidrosConvID
 	c.Mode = aidrosModeVal
-	c.ActiveTitle = "Jean"
+	c.ActiveTitle = nomDeLAssistant
 	c.mu.Unlock()
 	c.persist()
 	return nil
@@ -162,7 +162,7 @@ func (c *Conversation) ClearAidrosContext() error {
 	c.mu.Lock()
 	if !convIDAdmis(c.ID) {
 		c.mu.Unlock()
-		return fmt.Errorf("la conversation Jean n'est pas ouverte")
+		return fmt.Errorf("la conversation %s n'est pas ouverte", nomDeLAssistant)
 	}
 	if c.Generating && c.runningTaskID == "" {
 		c.mu.Unlock()
@@ -225,11 +225,11 @@ func (c *Conversation) AidrosPost(text string) {
 		break
 	}
 	aidrosMu.Lock()
-	_ = aidrosAppendLocked("message", "Jean (de lui-même) : "+clipRunes(text, aidrosAutoExcerpt))
+	_ = aidrosAppendLocked("message", nomDeLAssistant+" (de lui-même) : "+clipRunes(text, aidrosAutoExcerpt))
 	aidrosMu.Unlock()
 	// Corps générique : la notification transite par Apple/Google.
 	if hasPushSubs() {
-		go sendPushToAll("Jean", "Jean t'a envoyé un message")
+		go sendPushToAll(nomDeLAssistant, nomDeLAssistant+" t'a envoyé un message")
 	}
 }
 
@@ -238,7 +238,7 @@ func (c *Conversation) AidrosPost(text string) {
 func jeanPostToArchive(text string) error {
 	a, ok := loadArchive(aidrosConvID)
 	if !ok {
-		a = &convArchive{ID: aidrosConvID, Project: aidrosTaskSlug, Title: "Jean", Mode: aidrosModeVal}
+		a = &convArchive{ID: aidrosConvID, Project: aidrosTaskSlug, Title: nomDeLAssistant, Mode: aidrosModeVal}
 	}
 	now := time.Now().UnixMilli()
 	a.Messages = append(a.Messages, Message{Role: "assistant", Content: text})

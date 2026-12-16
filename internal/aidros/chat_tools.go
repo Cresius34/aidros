@@ -18,6 +18,9 @@ const (
 	toolDefaultTimeout = 30
 	toolMaxTimeout     = 300
 	toolMaxOutput      = 8000 // characters of stdout/stderr returned to the model
+	// L'assistant porte le nom de l'application : le modèle recopie la casse du
+	// préambule quand il se présente.
+	nomDeLAssistant = "Aidros"
 )
 
 // baseSystemPrompt is the always-on system preamble. Structured like pi's
@@ -44,11 +47,9 @@ func baseSystemPrompt(caps Caps) string {
 	// sur-raisonner les modèles à reasoning (Qwen3) : ils émettent leur <think>
 	// puis le token de fin SANS appeler d'outil (~25-45 % de tours « morts »
 	// mesurés). Une version courte et directe ramène ça à 0 %. NE PAS regonfler.
-	// L'assistant s'appelle « Jean » ; « AJEAN » est l'APP dans laquelle il tourne
-	//. Le modèle recopie la casse d'ici quand il se
-	// présente, d'où « Jean » et « AJEAN » écrits tels quels. Éviter « real tools »,
+	// Le modèle recopie la casse d'ici quand il se présente. Éviter « real tools »,
 	// qui sonnait bizarre à l'oral (« je fonctionne avec de vrais outils »).
-	b.WriteString("You are Jean, the assistant inside Aidros, an AI app that runs on this machine. You can act on it directly through your tools.")
+	b.WriteString("You are " + nomDeLAssistant + ", the assistant inside Aidros, an AI app that runs on this machine. You can act on it directly through your tools.")
 	if memProactive(caps.Mem) {
 		b.WriteString(" You evolve with every conversation: you actively maintain a persistent memory so nothing useful is lost between sessions.")
 	}

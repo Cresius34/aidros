@@ -567,7 +567,7 @@ func aidrosFilesIndexOnce(ctx context.Context, budget int) (int, error) {
 	aidrosFiles.Lock()
 	if !jeanFilesLoadLocked() {
 		aidrosFiles.Unlock()
-		return 0, errors.New("mémoire de Jean illisible (verrouillée)")
+		return 0, errors.New(nomDeLAssistant + " est verrouillé, sa mémoire est illisible pour l'instant")
 	}
 	aidrosFilesWalk(root, func(path string, d fs.DirEntry) {
 		info, err := d.Info()

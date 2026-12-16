@@ -90,7 +90,7 @@ func aidrosCarryNote(old []Message) string {
 	}
 	note := jeanCarryMark + "User: " + user
 	if answer != "" {
-		note += " | Jean: " + answer
+		note += " | " + nomDeLAssistant + ": " + answer
 	}
 	return note + "]\n"
 }

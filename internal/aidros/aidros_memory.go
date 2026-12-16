@@ -54,7 +54,12 @@ const (
 	aidrosAutoExcerpt     = 400 // longueur gardée de chaque côté d'un échange consigné
 	aidrosPromoteRecalls  = 3   // rappels (sur jeanPromoteDays jours distincts) avant de suggérer le profil
 	jeanPromoteDays       = 2
-	aidrosContextPrefix   = "Jean memory"
+	// aidrosContextPrefix : la TÊTE du message système qui porte le profil du mode.
+	// Marqueur structurel (comparé par HasPrefix) ET PERSISTÉ : le message est écrit
+	// dans le fil de la conversation, puis archivé. D'où la paire, comme pour
+	// aidrosDirName au-dessus : écrire le neuf, LIRE les deux (porteLeBlocMemoire).
+	aidrosContextPrefix    = "Aidros memory"
+	jeanContextPrefixAvant = "Jean memory"
 )
 
 var (
@@ -142,7 +147,7 @@ func parseAidrosProfile(s string) []aidrosFact {
 
 func renderAidrosProfile(facts []aidrosFact) string {
 	var b strings.Builder
-	b.WriteString("# Profil Jean\n\n")
+	b.WriteString("# Profil " + nomDeLAssistant + "\n\n")
 	for _, f := range facts {
 		b.WriteString("- " + f.Key + ": " + f.Value + "\n")
 	}
@@ -282,9 +287,15 @@ func aidrosContextMessage() Message {
 	return Message{Role: "system", Content: strings.TrimRight(b.String(), "\n")}
 }
 
+// porteLeBlocMemoire : le message système est-il LE bloc mémoire du mode ? Les deux
+// têtes se lisent, le marqueur étant persisté dans les fils archivés.
+func porteLeBlocMemoire(s string) bool {
+	return strings.HasPrefix(s, aidrosContextPrefix) || strings.HasPrefix(s, jeanContextPrefixAvant)
+}
+
 func hasAidrosContext(msgs []Message) bool {
 	for _, m := range msgs {
-		if s, ok := m.Content.(string); ok && m.Role == "system" && strings.HasPrefix(s, aidrosContextPrefix) {
+		if s, ok := m.Content.(string); ok && m.Role == "system" && porteLeBlocMemoire(s) {
 			return true
 		}
 	}
@@ -338,7 +349,7 @@ func aidrosLogExchange(user, answer string) {
 	}
 	text := "Utilisateur : " + user
 	if answer != "" {
-		text += "\nJean : " + answer
+		text += "\n" + nomDeLAssistant + " : " + answer
 	}
 	aidrosMu.Lock()
 	defer aidrosMu.Unlock()
@@ -756,7 +767,7 @@ func aidrosToolLabel(name string, args map[string]any) string {
 // Courtes à dessein (voir baseSystemPrompt) : un petit modèle doit les suivre.
 func aidrosPromptSection() string {
 	return "\nYou are the user's personal assistant and you remember everything.\n" +
-		"Memory (the \"Jean memory\" block is always in front of you):\n" +
+		"Memory (the \"" + aidrosContextPrefix + "\" block is always in front of you):\n" +
 		"- Profile: lasting facts about the user (name, family, dates, preferences, habits, places, projects). Save each new one at once with aidros_remember, without asking. Only what they said or confirmed: never your guess, a nickname you assumed, or a secret (passwords, keys, tokens live in the fiche of the service, the profile at most points to it).\n" +
 		"- Fiches: procedures and long things to keep in full. When a request matches one, aidros_read it first and follow it. Name a fiche after the real thing.\n" +
 		"- Journal: every exchange is logged. When the user refers to the past or to something you don't recognize, aidros_search before answering; never say you don't know before searching.\n" +

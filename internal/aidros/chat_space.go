@@ -131,9 +131,9 @@ func spaceExempt(path string) bool {
 
 func spaceRefusal(ctx context.Context, d string) string {
 	if isAidrosSpace(ctx) {
-		return fmt.Sprintf("[refusé] %s appartient aux projets Aidros, pas au mode Jean. Travaille dans ton propre espace (%s, scripts dans %s).", d, aidrosWorkspace(), aidrosScriptsDir())
+		return fmt.Sprintf("[refusé] %s appartient aux projets Aidros, pas à ce mode. Travaille dans ton propre espace (%s, scripts dans %s).", d, aidrosWorkspace(), aidrosScriptsDir())
 	}
-	return fmt.Sprintf("[refusé] %s appartient au mode Jean, pas à ce projet.", d)
+	return fmt.Sprintf("[refusé] %s appartient au mode %s, pas à ce projet.", d, nomDeLAssistant)
 }
 
 // guardSpacePath refuse un chemin (déjà résolu) situé dans l'autre espace.

@@ -59,7 +59,7 @@ func handleTasks(w http.ResponseWriter, r *http.Request) {
 	// Projets, pour le sélecteur « mémoire du projet » du formulaire de tâche.
 	// « Jean » en tête : les tâches du mode Jean (mémoire de Jean, compte-rendu
 	// posté dans sa conversation).
-	projects := []map[string]any{{"slug": aidrosTaskSlug, "name": "Jean"}}
+	projects := []map[string]any{{"slug": aidrosTaskSlug, "name": nomDeLAssistant}}
 	for _, p := range listProjects() {
 		projects = append(projects, map[string]any{"slug": p.Slug, "name": p.Name})
 	}

@@ -443,7 +443,7 @@ func isProjectSystem(m Message) bool {
 		strings.HasPrefix(s, projectContextPrefix) ||
 		strings.HasPrefix(s, memIndexPrefix) ||
 		strings.HasPrefix(s, trackerIndexPrefix) ||
-		strings.HasPrefix(s, aidrosContextPrefix)
+		porteLeBlocMemoire(s)
 }
 
 // prependToFirstUser place ctx en tête du premier message user de msgs (modifié en
@@ -1834,7 +1834,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				// erreur trompeuse (« fichier manquant », « commande vide »). On le dit
 				// tel quel au modèle, pour qu'il renvoie un appel complet.
 				if isAidrosReflecting(ctx) && !aidrosReflectAllowed(tc.Function.Name) && (isAidrosSleepCtx(ctx) || !aidrosReflectScriptWrite(ctx, tc.Function.Name, args)) && !aidrosReflectReadFile(ctx, tc.Function.Name, args) {
-					result = "[erreur] pendant une révision de la mémoire, seul l'outil jean (mémoire) est permis"
+					result = "[erreur] pendant une révision de la mémoire, seuls les outils aidros_* (mémoire) sont permis"
 					cb(StreamEvent{ToolUsed: fillToolResult(&ToolUsedEvent{Name: tc.Function.Name, Desc: desc, Label: label, Done: true, ArgToks: flushArgToks()}, result)})
 					toolMsg := Message{Role: "tool", ToolCallID: tc.ID, Content: result}
 					messages = append(messages, toolMsg)

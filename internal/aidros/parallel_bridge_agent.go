@@ -297,7 +297,7 @@ func bridgeAgentTurn(w http.ResponseWriter, r *http.Request) {
 	if onAidros {
 		sendJSON(w, http.StatusConflict, map[string]any{
 			"ok": false,
-			"error": "la conversation « Jean » est active sur ce poste : le canal n'y entre pas (c'est le journal de la " +
+			"error": "la conversation « " + nomDeLAssistant + " » est active sur ce poste : le canal n'y entre pas (c'est le journal de la " +
 				"mémoire). Basculer l'interface sur une conversation de projet pour parler au voisin.",
 		})
 		return

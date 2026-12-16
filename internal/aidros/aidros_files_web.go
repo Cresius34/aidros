@@ -58,13 +58,13 @@ func sousPrefixeDossierMode(p string) (string, bool) {
 	return strings.CutPrefix(p, jeanWSPrefixAvant)
 }
 
-var errAidrosFilesOut = errors.New("en dehors du dossier de Jean")
+var errAidrosFilesOut = errors.New("en dehors du dossier de " + nomDeLAssistant)
 
 // jeanFilesDir : le dossier de Jean, créé au besoin.
 func jeanFilesDir() (string, error) {
 	root := aidrosFilesRoot()
 	if root == "" {
-		return "", errors.New("dossier de Jean introuvable")
+		return "", errors.New("dossier de " + nomDeLAssistant + " introuvable")
 	}
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return "", err

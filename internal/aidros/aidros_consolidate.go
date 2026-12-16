@@ -616,7 +616,7 @@ func handleAidrosSleep(w http.ResponseWriter, r *http.Request) {
 			}
 			aidrosReflect.mu.Unlock()
 			if running {
-				sendJSON(w, 409, map[string]any{"ok": false, "error": "Jean est déjà en train de réfléchir ou de dormir"})
+				sendJSON(w, 409, map[string]any{"ok": false, "error": nomDeLAssistant + " est déjà en train de réfléchir ou de dormir"})
 				return
 			}
 			fmt.Fprintf(os.Stderr, "[aidros] sommeil lancé à la main\n")

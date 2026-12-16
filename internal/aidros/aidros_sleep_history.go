@@ -7,6 +7,7 @@ package aidros
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -214,7 +215,7 @@ func jeanSleepRestore(id string) error {
 	busy := aidrosReflect.cancel != nil
 	aidrosReflect.mu.Unlock()
 	if busy {
-		return fmt.Errorf("Jean est en train de réfléchir ou de dormir, réessayer dans un moment")
+		return errors.New(nomDeLAssistant + " est en train de réfléchir ou de dormir, réessayer dans un moment")
 	}
 	aidrosSnapMemory()
 	aidrosSleepSaveMeta(aidrosLastSnapID, "restauration", "ok", "Copie prise avant de revenir à l'état du "+aidrosSleepLoadMeta(id).whenText())

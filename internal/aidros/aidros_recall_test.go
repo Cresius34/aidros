@@ -87,7 +87,7 @@ func TestAidrosCarryNote(t *testing.T) {
 		{Role: "assistant", Content: "C'est dans la fiche maison : 4512."},
 	}
 	note := aidrosCarryNote(old)
-	if !strings.Contains(note, "User: rappelle-moi le code du portail") || !strings.Contains(note, "Jean: C'est dans la fiche maison") {
+	if !strings.Contains(note, "User: rappelle-moi le code du portail") || !strings.Contains(note, nomDeLAssistant+": C'est dans la fiche maison") {
 		t.Fatalf("reprise : %q", note)
 	}
 	msg := "[mardi 2026-10-21 08:00 (Paris)] " + note + "et du coup ?"
