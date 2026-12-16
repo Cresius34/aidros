@@ -499,6 +499,11 @@ Interface (aidros-ui)
   ui [start|stop|restart|status]  piloter le service d'interface
   web [PORT]                      servir l'interface au premier plan (:8090)
   set-web-key [clé]               protéger l'API de pilotage
+  # le port de l'interface est réglable (AIDROS_UI_PORT, ou le réglage enregistré) ;
+  #   il vaut :8090 par défaut pour l'entrée officielle et :18090 pour le build
+  #   portable, afin qu'une copie de réparation tourne à côté d'une installation en
+  #   service. Le nœud déclare toujours le port qu'il écoute réellement, pas
+  #   seulement le réglage.
 
 Les outils de l'IA
   chat [consigne]                 discussion en terminal, en flux
