@@ -11,6 +11,8 @@ const (
 	allocationMargeSecuriteMiB = 1024
 	cleExigenceVramMib         = "vram_reservee_mib"
 	cleExigenceRamMib          = "ram_reservee_mib"
+	cleExigenceVramCourte      = "vram_mib"
+	cleExigenceRamCourte       = "ram_mib"
 )
 
 type decisionAllocation struct {
@@ -91,9 +93,51 @@ func (m memoireRetenue) ramRetenueSurLeNoeud(noeud string) int {
 	return m.ramParNoeud[noeud]
 }
 
-func vramExigeeDuJob(j ClusterJob) int { return j.Requirements[cleExigenceVramMib] }
+func exigenceDuJob(j ClusterJob, cleDuDepot, cleToleree string) int {
+	if valeur, presente := j.Requirements[cleDuDepot]; presente {
+		return valeur
+	}
+	return j.Requirements[cleToleree]
+}
 
-func ramExigeeDuJob(j ClusterJob) int { return j.Requirements[cleExigenceRamMib] }
+func vramExigeeDuJob(j ClusterJob) int {
+	return exigenceDuJob(j, cleExigenceVramMib, cleExigenceVramCourte)
+}
+
+func ramExigeeDuJob(j ClusterJob) int {
+	return exigenceDuJob(j, cleExigenceRamMib, cleExigenceRamCourte)
+}
+
+func clesExigenceConnues() []string {
+	return []string{cleExigenceRamCourte, cleExigenceRamMib, cleExigenceVramCourte, cleExigenceVramMib}
+}
+
+func cleExigenceEstConnue(cle string) bool {
+	for _, connue := range clesExigenceConnues() {
+		if cle == connue {
+			return true
+		}
+	}
+	return false
+}
+
+func listeDesClesExigence() string {
+	return strings.Join(clesExigenceConnues(), " | ")
+}
+
+func cleExigenceInconnueDuJob(j ClusterJob) (string, int, bool) {
+	cles := make([]string, 0, len(j.Requirements))
+	for cle := range j.Requirements {
+		if !cleExigenceEstConnue(cle) {
+			cles = append(cles, cle)
+		}
+	}
+	if len(cles) == 0 {
+		return "", 0, false
+	}
+	sort.Strings(cles)
+	return cles[0], j.Requirements[cles[0]], true
+}
 
 func decideAllocationDepuisLeMagasin(job ClusterJob, candidats []NodeHeartbeat) decisionAllocation {
 	return decideAllocation(job, candidats, memoireRetenueHorsDe(job.JobID))

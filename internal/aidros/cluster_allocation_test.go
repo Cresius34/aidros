@@ -1,6 +1,7 @@
 package aidros
 
 import (
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -505,5 +506,164 @@ func TestLePlaceurAppelleBienLeDecisif(t *testing.T) {
 	source := sourceFichierGo(t, "cluster_allocation_geste.go")
 	if !strings.Contains(source, "decideAllocationDepuisLeMagasin(") {
 		t.Error("le placeur n'appelle plus la voie qui lit le magasin : il rendrait une décision sans déduction, et la carte se réserverait deux fois")
+	}
+}
+
+// TestLeNomCourtDeLaVRAMEstTolereALecture : la mesure du 16/12 sur le service.
+// Neuf jobs portaient requirements.vram_mib, le placeur ne lisait que
+// vram_reservee_mib : la demande était déclarée « aucune ressource exigée », le
+// motif du 13/12 le disait noir sur blanc, et les baux posés ce matin portent
+// vram_reservee_mib: 0 sur une carte vide. Le nom court se tolère à la lecture,
+// le nom du dépôt reste celui qui s'écrit.
+func TestLeNomCourtDeLaVRAMEstTolereALecture(t *testing.T) {
+	riche := noeuudAvecVRAM("riche", []*int{intPtr(12000)}, intPtr(5))
+	job := ClusterJob{JobID: "job-nom-court", Etat: jobEnFile, Requirements: map[string]int{cleExigenceVramCourte: 2048}}
+
+	d := decideAllocation(job, []NodeHeartbeat{riche}, aucuneMemoireRetenue())
+	if !allocationAcceptee(d) {
+		t.Fatalf("refus : %s — %s", d.Refus, d.AvisRefus)
+	}
+	if d.VramReservee != 2048 {
+		t.Errorf("VRAM réservée = %d, attendu 2048 : le nom court n'a pas été lu, le job partirait sans rien retenir", d.VramReservee)
+	}
+	if !strings.Contains(d.Motif, "(2048)") {
+		t.Errorf("le motif ne nomme pas l'exigence lue (%q) : il dirait encore « aucune ressource exigée »", d.Motif)
+	}
+	if d.Carte == "" {
+		t.Error("aucune carte retenue alors que la VRAM est exigée")
+	}
+}
+
+// TestLeNomCourtDeLaRAMSeTolereAussi : le nom court de la RAM suit le même sort.
+// Sans cette moitié, la VRAM seule serait tolérée et la demande resterait muette
+// sur sa seconde exigence.
+func TestLeNomCourtDeLaRAMSeTolereAussi(t *testing.T) {
+	avecRAM := NodeHeartbeat{SchemaVersion: schemaVersion, NodeID: "avec-ram", Sante: santeAgentVivant, RamLibreMiB: intPtr(16384)}
+	job := ClusterJob{JobID: "job-ram-courte", Etat: jobEnFile, Requirements: map[string]int{cleExigenceRamCourte: 4096}}
+
+	d := decideAllocation(job, []NodeHeartbeat{avecRAM}, aucuneMemoireRetenue())
+	if !allocationAcceptee(d) {
+		t.Fatalf("refus : %s — %s", d.Refus, d.AvisRefus)
+	}
+	if d.RamReservee != 4096 {
+		t.Errorf("RAM réservée = %d, attendu 4096", d.RamReservee)
+	}
+}
+
+// TestLeNomDuDepotGagneQuandLesDeuxSontLa : les deux noms sur le même job, avec
+// des valeurs différentes. Le nom du dépôt commande ; le nom toléré ne se
+// substitue pas, il ne sert que lorsque le premier est absent.
+func TestLeNomDuDepotGagneQuandLesDeuxSontLa(t *testing.T) {
+	riche := noeuudAvecVRAM("riche", []*int{intPtr(12000)}, intPtr(5))
+	job := ClusterJob{JobID: "job-deux-noms", Etat: jobEnFile, Requirements: map[string]int{
+		cleExigenceVramMib:    3072,
+		cleExigenceVramCourte: 2048,
+	}}
+
+	d := decideAllocation(job, []NodeHeartbeat{riche}, aucuneMemoireRetenue())
+	if !allocationAcceptee(d) {
+		t.Fatalf("refus : %s — %s", d.Refus, d.AvisRefus)
+	}
+	if d.VramReservee != 3072 {
+		t.Errorf("VRAM réservée = %d, attendu 3072 : le nom toléré a écrasé celui du dépôt", d.VramReservee)
+	}
+}
+
+// TestUneExigenceInconnueSeRefuseEtSeNomme : une clé d'exigence que le placeur ne
+// lit pas n'est pas un silence, c'est une demande qu'on n'a pas comprise. Le
+// magasin refuse déjà une nature de relance inconnue (codeJobNatureInconnue) ;
+// l'exigence inconnue se refuse de la même façon, en nommant le champ.
+func TestUneExigenceInconnueSeRefuseEtSeNomme(t *testing.T) {
+	if e := validationDuJob(jobDemandeVRAM(2048)); e != nil && e.Code != codeJobSansOperation {
+		t.Errorf("le nom du dépôt se refuse pour un autre motif : %s — %s", e.Code, e.Message)
+	}
+
+	avecNomCourt := jobDeTest("job-nom-court-valide", "agent.relever_ressources")
+	avecNomCourt.Requirements = map[string]int{cleExigenceVramCourte: 2048}
+	if e := validationDuJob(avecNomCourt); e != nil {
+		t.Errorf("le nom toléré se refuse : %s — %s", e.Code, e.Message)
+	}
+
+	inconnu := jobDeTest("job-exigence-bidon", "agent.relever_ressources")
+	inconnu.Requirements = map[string]int{"vram_gb": 4}
+	e := validationDuJob(inconnu)
+	if e == nil {
+		t.Fatal("une exigence que le placeur ne lit pas est passée sans refus")
+	}
+	if e.Code != codeJobExigenceInconnue {
+		t.Errorf("code = %q, attendu %q", e.Code, codeJobExigenceInconnue)
+	}
+	if e.Champ != "requirements.vram_gb" {
+		t.Errorf("champ refusé = %q, attendu « requirements.vram_gb »", e.Champ)
+	}
+	if !e.Remediable {
+		t.Error("le refus ne se dit pas remédiable : l'agent peut renommer son job")
+	}
+	for _, attendue := range []string{cleExigenceVramMib, cleExigenceRamMib, cleExigenceVramCourte, cleExigenceRamCourte} {
+		if !strings.Contains(e.Attendu, attendue) {
+			t.Errorf("le refus ne nomme pas la clé %q parmi ce qu'il attend : %q", attendue, e.Attendu)
+		}
+	}
+}
+
+// TestLaListeDesClesExigenceEstStableEtComplete : le message d'attente se lit
+// dans une liste triée, pas dans une map Go dont l'ordre est un tirage. Sans
+// cela, le même refus écrit une liste différente d'une passe à l'autre. La
+// stabilité est le garde ; les quatre clés sont la portée de la tolérance.
+func TestLaListeDesClesExigenceEstStableEtComplete(t *testing.T) {
+	lues := clesExigenceConnues()
+	if len(lues) != 4 {
+		t.Fatalf("%d clés connues, attendu 4 : %v", len(lues), lues)
+	}
+	if !sort.StringsAreSorted(lues) {
+		t.Errorf("les clés ne sont pas triées (%v) : le message d'attente se tirerait au sort", lues)
+	}
+	vues := map[string]bool{}
+	for _, cle := range lues {
+		if vues[cle] {
+			t.Errorf("la clé %q est nommée deux fois : le message d'attente répéterait la même clé", cle)
+		}
+		vues[cle] = true
+	}
+	if !cleExigenceEstConnue(cleExigenceVramCourte) || cleExigenceEstConnue("gpu") {
+		t.Error("la liste des clés connues ne juge pas ce qu'elle nomme")
+	}
+}
+
+// TestLeNomCourtDuVoisinPlaceEtReserveSaVRAM : le bout en bout qui manquait à la
+// mesure du 16/12. Un job écrit comme ceux du service (nom court, 2 048 Mio)
+// traverse le répasseur, placeLeJob, le décisif et le magasin : le bail doit
+// nommer 2 048 Mio et la carte qui les porte. Avant la tolérance, ce même job
+// obtenait un bail à 0 Mio sur une carte vide, exactement ce que la ligne du
+// nœud rendait ce matin.
+func TestLeNomCourtDuVoisinPlaceEtReserveSaVRAM(t *testing.T) {
+	testHome(t)
+	if err := activeRegistre(true); err != nil {
+		t.Fatalf("allumer le registre : %v", err)
+	}
+	noeudVivantEtBattu(t, "voisin-riche", []*int{intPtr(12000)}, nil)
+
+	j := jobNeuf("tester", "demande-nom-court", "idem-nom-court")
+	j.JobID = identifiantDuJob("job")
+	j.TimeoutS = 600
+	j.Requirements = map[string]int{cleExigenceVramCourte: 2048}
+	j.Etat = jobEnFile
+	if e := ecrireLeJob(j); e != nil {
+		t.Fatalf("écrire le job au nom court : %s", e.Code)
+	}
+
+	geste := passeDuRepasseur()
+	if !geste.Place {
+		t.Fatalf("la passe n'a pas placé le job au nom court : %s — %+v", geste.Motif, geste)
+	}
+	baux := listeDesBaux()
+	if len(baux) != 1 {
+		t.Fatalf("%d baux après la passe, attendu 1", len(baux))
+	}
+	if baux[0].VramReserveeMiB != 2048 {
+		t.Errorf("le bail retient %d Mio, attendu 2048 : la demande au nom court est repartie sans retenir rien", baux[0].VramReserveeMiB)
+	}
+	if baux[0].GpuID == "" {
+		t.Error("le bail ne nomme aucune carte : la réservation ne dit pas où elle retient la mémoire")
 	}
 }

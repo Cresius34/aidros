@@ -37,6 +37,7 @@ const (
 	codeJobEmpreinteRien     = "empreinte_sans_objet"
 	codeJobReglageRefuse     = "job_reglage_refuse"
 	codeJobNatureInconnue    = "job_nature_de_relance_inconnue"
+	codeJobExigenceInconnue  = "job_exigence_inconnue"
 	defautTimeoutDuJob       = 600
 	defautEssaisIdempotente  = 3
 	defautEssaisEffets       = 1
@@ -181,6 +182,9 @@ func validationDuJob(j ClusterJob) *ClusterErreur {
 	}
 	if j.Etat != "" && !etatDuJobConnu(j.Etat) {
 		return &ClusterErreur{Code: codeJobEtatInconnu, Message: "cet état n'est pas du protocole Aidros", Recu: j.Etat, Attendu: listeDesEtatsDuJob(), Champ: "etat", Remediable: true}
+	}
+	if cle, quantite, inconnue := cleExigenceInconnueDuJob(j); inconnue {
+		return &ClusterErreur{Code: codeJobExigenceInconnue, Message: "cette exigence ne dit rien au placeur : il ne sait pas quoi en retenir", Recu: cle + "=" + strconv.Itoa(quantite), Attendu: listeDesClesExigence(), Champ: "requirements." + cle, Remediable: true}
 	}
 	if j.Retry != nil {
 		if nature := strings.TrimSpace(j.Retry[cleNature]); nature != "" && !natureDeRelanceConnue(nature) {
