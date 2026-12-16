@@ -170,14 +170,17 @@ func adlAMDHotspotTempC() (temp int, ok bool) {
 	infos := make([]adlAdapterInfo, numAdapters)
 	adlProcAdapterInfo.Call(uintptr(unsafe.Pointer(&infos[0])), uintptr(int(unsafe.Sizeof(adlAdapterInfo{}))*int(numAdapters)))
 
-	var amdIdx int32 = -1
+	candidats := make([]candidatAdl, 0, len(infos))
 	for i := range infos {
-		if infos[i].Exist != 0 && infos[i].VendorID == adlVendorAMD {
-			amdIdx = infos[i].AdapterIndex
-			break
-		}
+		candidats = append(candidats, candidatAdl{
+			index:      infos[i].AdapterIndex,
+			vendeurAMD: infos[i].VendorID == adlVendorAMD,
+			present:    infos[i].Present != 0,
+			existe:     infos[i].Exist != 0,
+		})
 	}
-	if amdIdx < 0 {
+	amdIdx, choisi := choixDeLAdaptateurAMD(candidats)
+	if !choisi {
 		return 0, false
 	}
 
