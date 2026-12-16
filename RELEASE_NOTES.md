@@ -1,76 +1,80 @@
-# Aidros `2.3.3` — le prompt initial s'affiche en pourcentage, le hub repasse la file, et la release ne dépend plus d'un runner fantôme
+# Aidros `2.3.4` — la carte du nœud reçoit son architecture et son pilote, le placeur déduit la mémoire déjà retenue, et le poste redit son identité à chaque battement
 
 ## Vue d'ensemble
 
-**Sept commits au-dessus de `v2.3.2`**, 28 fichiers, **+1 634 / −44**, comptes relus sur `v2.3.2..HEAD` au moment de publier, champ par champ. **Le code tient 15 fichiers** de production (**+400 / −32**) et **4 fichiers de test entièrement neufs** (**+1 149 / −0**, **27 filets**) ; 7 fichiers pour le millésime, 1 pour le CI, 1 pour l'interface régénérée. **Vingt-sept filets** ajoutés : 13 pour le dispatch, 8 pour le pourcentage, 3 pour le battement, 3 pour la relance.
+**Neuf commits au-dessus de `v2.3.3`**, 21 fichiers, **+1 249 / −126**, comptes relus sur `v2.3.3..HEAD` au moment de publier, champ par champ. **Le code tient 6 fichiers** de production (**+288 / −39**) et **7 fichiers de test** (**+952 / −78**, **25 fonctions de test ajoutées**) ; 7 fichiers pour le millésime, 1 pour `BUILD.json`, 4 `.syso` régénérés.
 
-**Pourquoi le cran du bout, et ce qui m'oblige à le dire.** Le millésime est `Majeur.fonction.correction`. `internal/cluster/contracts.go` est **absent du diff** — il n'est dans aucun des 28 fichiers — donc **zéro** champ retiré, **zéro** renommé, **zéro** migration au démarrage, et `web_server.go` absent du diff pareil : **zéro route HTTP neuve**. J'ai ajouté **une clé** dans une réponse qui existait déjà (`/api/projects`), pas une route. Rien de neuf n'est publié au réseau.
+**Pourquoi le cran du bout, mesuré et non déclaré.** `internal/cluster/contracts.go` est **absent du diff** : zéro champ de contrat ajouté, renommé ou retiré, zéro migration au démarrage. `internal/aidros/web_server.go` est **absent** : zéro route HTTP neuve. `internal/aidros/ui/index.html` et `ui/src/i18n.json` sont **absents** : **zéro clé d'affichage neuve**, dans les sept langues — contrairement à la 2.3.3, où ce critère ne tenait pas (trois clés neuves). `go.mod` est **absent** : la 2.3.4 est bâtie par `go1.27.5` comme la 2.3.3, même compilateur, même outilchain.
 
-⚠ **Comme à la 2.3.2, le critère « aucune clé d'interface neuve » ne tient pas, mesuré :** **trois clés sont neuves**, écrites dans les **sept** langues (`projects.pct_contexte`, `task.catchup_label`, `task.catchup_sub`), et verify-i18n rend **1 692 clés × 7 langues à 100 %**. Je garde le cran du bout sur ce qui est plus lourd que l'affichage : **le contrat du réseau est inchangé et rien de neuf n'est publié au réseau.**
+**Ce que cette révision change pour celui qui regarde l'écran** : la carte matérielle du nœud nomme enfin **l'architecture de sa carte graphique** (`gfx1201`) et ses **cinq fournisseurs de mesures** sur la même ligne, et le registre du hub ne garde plus la version, le port et les rôles d'un poste **figés au jour de son appairage**.
 
-## Le prompt initial s'affiche en pourcentage du contexte, sans troncature
+## La carte reçoit son architecture par son nom, lue chez `strata-device`
 
-La description d'un projet est injectée à **chaque nouvelle conversation**. Elle était **coupée** à une limite calculée sur le contexte, **en silence** : l'interface ne disait nulle part qu'il existait une limite, ni où elle passait. Elle est désormais rendue **en totalité**, et l'interface dit à l'humain **quelle fraction du contexte elle occupe** : vert sous 10 %, jaune de 10 à 25 %, orange de 25 à 50 %, rouge au-delà.
+**La découverte est dans mon propre filet.** La voie `strata-device` — celle qui lit la ligne `arch gfx…` rendue par l'outil d'énumération d'un moteur MoE posé sur le poste — **était au dépôt depuis le 11/12 et son fichier de test la jouait déjà** (`arch gfx1201` PASS). **Ce qui manquait, c'est que le câblage ne la demandait pas.** Ma page du 11/12 portait deux lignes qui se contredisaient depuis cinq jours : « seule voie qui connaisse l'architecture d'une AMD sous Windows » et, plus bas, « `"architecture":""` et c'est juste ». Le filet d'ensemble écrivait « aucune carte ne nomme son architecture (voie d'énumération hors service) » **et passait au vert**.
 
-**Le texte est averti, pas coupé : l'avertissement se lit, la coupe ne se lit pas.** Le dépôt raisonne en **jetons**, la limite se posait en **caractères** : le facteur de conversion est **celui que le dépôt applique déjà** à `chat_compact.go` pour plafonner une transcription avant de la résumer, pas un chiffre inventé.
+⭐ **Un vert qui annonce son propre trou dans un `t.Logf` est un TODO déguisé en succès** : il comptait dans mes « filets verts ». Garde : relire les `t.Logf` des filets qui passent.
 
-La fenêtre de description devient **1,5 fois plus large** (420 → 630, bornée à 92 % de l'affichage), pour **sa seule variante multiligne** : les confirmations et les prompts courts gardent la largeur d'avant. Jaune et orange **n'existent pas** dans le thème (monochrome) : posés en littéral, **un par thème**. **Les huit couleurs ont leur contraste mesuré**, au-dessus du seuil 4,5 sur les deux fonds (clair 4,95 / 5,66 / 5,69 / 5,30 — sombre 8,64 / 9,21 / 7,17 / 7,21).
+**Ce qui est écrit** : `donneSonArchitecture` et `architecturesWindowsParNom` dans `web_devices.go`, **calque exact** de `donneSonPilote` posé le 11/12 pour le pilote, cache nommé `dureeCacheDesArches` comme `devCacheTTL` du même fichier. **Trois décisions, chacune gardée** :
 
-## Le hub repasse la file de ses jobs — la dernière pièce de la mission 06
+- **l'appariement se fait par le NOM de la carte, jamais par l'ordre** — sinon le hub poserait un job `gfx1030` sur une `gfx1201` ;
+- **une mesure directe ne cède devant une table plus vieille** — une architecture lue chez le moteur passe devant une table statique ;
+- **une absence se garde** — sans quoi chaque énumération relancerait le moteur toutes les trois secondes.
 
-Neuf jobs « en file » qui **n'ont jamais bougé** : le magasin les rangeait, personne ne les redemandait. **260 lignes, 13 filets.** Le dispatch **appelle** le placeur qui existait déjà — il n'invente pas l'ordonnancement. **Une place par passe**, réveil **à minima une seconde**, et la carte de la veille nomme **la voie qu'il a prise** (`aucune`, `place`, `rien`, `refuse`) : un dispatch muet serait un dispatch qu'on ne peut pas accuser.
+⭐ **Le banc a trouvé ce que ma relecture ne voyait pas** : mon filet de cache comparait des **longueurs**, donc la casse « le cache ne tient jamais » restait **verte** — une table relue à l'identique a la même taille. Réparé par **une clé que le moteur ne peut pas rendre** : elle survit si le cache tient, disparaît s'il expire. Et **le dépôt avait déjà écrit cette recette le 11/12 pour le pilote** : je n'avais pas relu le filet jumeau.
 
-## La relance au démarrage devient un réglage par tâche
+## Le placeur du hub déduit la mémoire déjà retenue, et nomme ce qu'il ne comprend pas
 
-Une tâche d'avant-garde dont l'heure est passée **pendant qu'Aidros était éteint** se voyait refusée la relance. Elle redevient **réglable**, en **négation** : une tâche d'avant **garde** la relance. Le nom de la clé l'a décidé — `no_catchup`, calqué sur `no_mem` et `no_web` : **en affirmation, tout le poste l'aurait perdue.**
+Deux tranches du placeur, lisible l'une et l'autre :
 
-## Le nœud rappelle la version de SON IMAGE
+- **`9bd5e0b` — la mémoire déjà retenue par les baux en cours est déduite de la capacité disponible.** Un placeur qui regardait la VRAM libre brute voyait une carte libre alors que le hub y avait déjà posé des réservations.
+- **`d30f0de` — le nom court de l'exigence se tolère, une exigence inconnue se refuse.** `requirements.vram_mib` et `target.carte` se lisent sous leur nom court comme sous leur nom long ; une exigence que le placeur ne sait pas interpréter **fait un refus nommé**, elle ne devient pas un zéro silencieux. **Une donnée matérielle indisponible ne se transforme pas en zéro** : un job dont l'exigence est illisible qui serait placé « faute de contrainte » serait placé n'importe où.
 
-Le registre du hub annonçait `1.4.2` à un poste qui tourne `2.3.2`, **et le hub lit ce champ pour placer des jobs**. La cause, relue dans le code : `Version` est publié **seulement à l'inscription**, le battement du registre ne touche que `DerniereVue`, et `NodeHeartbeat` n'a **aucun champ Version** — le réparer par le battement **reçu** serait un changement de **protocole**.
+## Le répasseur ne compte plus une réservation sans démarrage comme une tentative
 
-**Le remède trouvé sans protocole : le geste est LOCAL.** Le poste qui battement **chez lui** ressaisit sa version depuis la ligne **relue**. La forme n'est pas inventée : le registre se corrige déjà ainsi pour `SchemaVersion` et `ProtocoleMajeur` à l'inscription. Trois filets, dont **un vert d'avance qui ferme la porte du Hub** : le PATCH ne porte pas de version, l'inventée écraserait celle d'un poste qu'il ne peut pas connaître.
+Neuf jobs « en file » qui n'avaient jamais bougé. **Le compteur des tentatives comptait les réservations bien posées**, y compris celles qui n'avaient jamais démarré : trois jobs sur neuf avaient brûlé leur seul essai autorisé **en réservation expirée, sans exécution**, et se voyaient refuser toute nouvelle passe. Un job qui n'a jamais tourné n'a pas échoué.
 
-⚠ **Ce que ça ne répare pas, à trancher : la ligne de la 2.3.2 établit QUATRE champs gelés à l'inscription** — je ne ressaisis que `Version`. Restent `Systeme`, `Roles`, et **`port_interface: 18293` alors que le poste écoute 18090 et 18190** (mesuré, aucun écouteur à 18293).
+La passe ne regarde qu'**une place par passe** et s'arrête à la tête de file : les six jobs jamais réservés restent derrière un job qui ne peut plus être placé. La carte de la veille nomme la voie prise (`aucune`, `place`, `rien`, `refuse`) — un dispatch muet serait un dispatch qu'on ne peut pas accuser.
 
-## La release ne dépend plus d'un runner fantôme
+## Le poste redit son identité à chaque battement, pas seulement sa version
 
-**La 2.3.2 n'a toujours pas de release** (`releases/tags/v2.3.2` → 404, la dernière publiée reste `v2.3.1`). La cause, lue dans le fichier : le job qui publie portait **`needs: macos` sans réserve**, et le job macOS **n'a jamais reçu de runner** — « cancelled » après 15 min, aucune étape jouée. Le job de publication est né « skipped ». **La course CI du MÊME sha est verte** : elle joue les mêmes builds Linux et Windows et n'a jamais eu à attendre macOS.
+Le registre du hub annonçait `1.4.2` à un poste qui tourne `2.3.2`, **et le hub lit ces champs pour placer le travail** : un poste qui a perdu son GPU se voyait encore prêter du travail de GPU. Cause relue : `Version`, `Systeme`, `Roles` et `PortInterface` étaient écrits **une seule fois, à l'inscription**, et le battement ne touchait que `DerniereVue`.
 
-Le correctif rend la subordination **conditionnelle** : `if: always() && needs.macos.result != 'failure'`. **Un runner qui n'arrive pas est une panne d'infrastructure, pas une panne du produit** ; une **vraie** panne de build darwin continue de bloquer la publication — **le correctif n'absout rien**. Et le `chmod` de l'artifact macOS absent se tolère, **sans quoi le correctif récolterait plus loin** : l'absence reste **visible**, `SHA256SUMS` ne nommera pas les assets macOS.
+**Le remède est local, pas protocole** : le poste qui battement **chez lui** ressaisit ces champs depuis les mêmes voies que l'inscription, relus à l'heure du battement. La forme n'est pas inventée — le registre se corrige déjà ainsi pour `SchemaVersion` et `ProtocoleMajeur`. **La ligne du hub reçoit sa PROPRE ligne, jamais celle d'un nœud distant** : le battement reçu (`NodeHeartbeat`) ne porte aucun de ces champs, et les inventiver écraserait ce qu'un poste distant a déclaré. ⚠ **Ce que ça ne répare pas : les quatre champs gelés sont quatre, `084c8e7` en ressaisit un** ; les trois autres restent à trancher, et c'est du protocole.
 
-## Le poids de l'executable, mesuré au lieu de raconté
+## Deux corrections de tenue
 
-| millésime | compilateur | octets (portable) |
-|---|---|---|
-| 2.3.2 | go1.27.5 | 19 782 144 |
-| **2.3.3** | go1.27.5 | **19 800 064 (+17 920)** |
-
-**L'écart entre les deux cibles est de 512 o, remesuré** — il se trouve égal à celui de la 2.3.2, mais il a été **remesuré et non recopié** : la règle de la fiche d'avant est qu'un écart de deux cibles **ne se poursuit pas**.
-
-## Le millésime et les épinglages
-
-Sept écritures, **+8 / −8**, la forme du bump précédent au chiffre près : la constante Go, les deux chaînes lisibles, les **deux versions fixes** des deux cibles, les quatre `.syso` régénérés en chemin complet **avec `-icon=`** (tailles inchangées 28 968 et 29 008 o, relus dans leurs octets UTF-16 : `2.3.3` **deux fois chacun**, `2.3.2` **zéro fois**).
-
-⚠ **La tranche du millésime a été manquée DEUX FOIS avant de réussir**, et les deux causes sont des coquilles que j'avais déjà écrites : un `\"` dans une ligne `-Command` **déplace la frontière des arguments** — le motif n'arrive jamais à la fonction, qui compte `Patch2=2` sur un fichier **qui n'a pas été touché** ; l'atelier s'est retrouvé **incohérent** (chaînes à 2.3.3, `Patch` à 2), état que `goversioninfo` aurait refusé. Puis l'outil d'édition a retrouvé le passage « aux espaces près » et a converti **le fichier entier en CRLF** : 37 lignes retirées / 37 ajoutées pour trois valeurs. **La voie qui a marché : repartir des OCTETS du blob, remplacer sur les octets, réécrire en octets** — aucun encodage en jeu, taille identique au blob, fins de ligne mêlées conservées.
-
-**Aucun épinglage de moteur n'a bougé**, relus AU FICHIER : `strataVersion = 0.1.72`, manifeste `0.2.24 / 0.1.72 / 0.1.72`, `commit 70ac2f24…`, `LLAMA_CPP_VERSION = b12257`. **Seul le millésime du produit monte** ; le compilateur ne bouge pas, la 2.3.2 et la 2.3.3 sont bâties par `go1.27.5`.
+- **Le garde d'arrêt attend que le job du moteur soit rangé, pas juste annulé** — l'annulation laissait le fils en vie pendant l'arrêt.
+- **Le CI rouge, c'étaient mes filets** : quatre tests écrivaient dans **la racine machine** et non dans le répertoire de l'essai. Le rouge #83/#84 de la 2.3.3, jamais attribué, n'a pas repassé.
 
 ## Preuves, jouées et non relues
 
-Sous **go1.27.5 au vrai niveau de langage** : `gofmt` muet · `go vet ./...` muet **Windows et linux/amd64** · **`staticcheck` : zéro avertissement** — et **c'est la commande du CI dans son propre outil** (`go run honnef.co/go/tools/cmd/staticcheck@latest ./...`), pas mon vieil exécutable `go\bin` qui rendait un rouge **accusant son millésime** : **la crainte du 14/12 « le bump rougit la CI » est CLOSE** · **suite complète zéro FAIL, zéro panic** (`ok 162,406 s`) · **suite REJOUÉE sous Linux par Docker** (`golang:1.27.5`, dépôt exporté par `git archive`) : **CODE=0, 0 FAIL, 0 panic** · `verify-i18n` **1 692 clés × 7 langues 100 %** · `node --check` muet sur les trois JS touchés · **douze cibles LF pur sans BOM**, relues à l'octet · **zéro commentaire ajouté dans le code de production** (six ajoutés, trois retirés, solde +3 : la documentation de la fonction neuve, la pratique du dépôt) · **les six gardes du millésime vertes et jouées**, leurs six lignes `=== RUN ===` relues avant de conclure.
+Sur la tête `4699591`, **rejouées avant d'écrire cette fiche** : `gofmt` muet · `go vet ./...` muet **windows/amd64 ET GOOS=linux/amd64** · `go build` muet **GOOS=linux/arm64** · **`staticcheck` MUET par la commande du CI elle-même** (`go run honnef.co/go/tools/cmd/staticcheck@latest ./...`) — la règle « zéro avertissement » de `ci.yml` est vérifiée, pas supposée · **verify-i18n : toutes les langues ont exactement les clés du français** (aucune clé d'interface n'est ajoutée ici) · **suite complète `ok 198,037 s`, 0 FAIL, 0 panic** · **la course CI #90 sur `4699591` est VERTE**, relue dans le JSON de l'API par son `head_sha` et non d'après le numéro de course.
 
-**La preuve par les octets, dans le neuf :** `ask-pct` ×12, `projects.pct_contexte` ×8, `no_catchup` ×5, `task.catchup_label` ×8, `la version de ce poste` ×1, et les sept noms de la voie du dispatch ×1 à ×3 — **tous ×0 dans le binaire 2.3.2 en service**. **`limitePromptInitial` ×0 dans le neuf : la troncature est partie, prouvée par l'absence.**
+**La preuve par les octets, dans le neuf :** `strata-device` ×3, `donneSonArchitecture` ×1, `memoireRetenu` ×5, `tentatives_courues` ×1, `ask-pct` ×12, `go1.27.5` ×2, **`vcs.revision=4699591…` ×2 et `vcs.modified=false`**. Deux contrôles négatifs nommés : `arch gfx` ×0 dans le binaire et `go1.26` ×1 (une dépendance, pas le compilateur) — **un `×0` sur une chaîne de voie ne mesure pas son existence** ; la preuve d'une fonctionnalité est la donnée qu'elle rend, pas sa chaîne.
 
-**Douze contre-épreuves, toutes rouges pour leur motif** — mais **deux avaient d'abord rendu VERT sur un geste juste** : `ask-pct` satisfait par `ask-pct-x` (la sous-chaîne nue), et `.ask-pct.jaune{` satisfait par **la variante sombre d'à côté**. Réparées par **l'ancre** et par **le compte** : l'élément du gabarit est **lu dans le gabarit puis compté dans le JS**, attendu **2** (le rendre, le masquer). ⭐ **Un motif qui ne dit pas OÙ il se trouve ne prouve rien ; un nom qui vit à deux endroits se juge en le comptant, jamais en le cherchant une fois.**
+**Les 25 filets ajoutés, comptés par le motif `func Test` dans les seules lignes AJOUTÉES du diff**, fichier par fichier : `cluster_allocation_test.go` 15, `cluster_pilote_et_architecture_test.go` 7, `cluster_repasseur_test.go` 2, `cluster_version_battement_test.go` 1. Trois fichiers nomment des ajouts **sans fonction neuve** (des cas dans des fonctions existantes) : les compter comme filets neufs serait un compte inventé.
 
-⚠ **`darwin` bloque toujours sur `systray` : on ne dit pas « testé macOS ».**
+**Commentaires de code, mesurées par commit et non en moyenne** : mes quatre commits de la séance ajoutent **4 lignes de commentaire dans le code de production** — la documentation de la fonction neuve `cheminDuMoteurMoEAvecOutil`, déplacée depuis son test ; **0** pour le placeur et pour le nom court. **19 lignes viennent de `084c8e7` et 4 de `d9c5654`**, les tranches du 15/12 : elles sont nommées ici au lieu de m'être attribuées ou d'être effacées. Dans les tests, 226 lignes — la pratique du dépôt.
+
+## Ce que le poste fait vraiment tourner, relu à l'écran
+
+**L'exécutable du poste, relu dans ses octets** : `aidros-2.3.4.exe`, 19 813 376 o, sha `E3FF57A81597…`, FileVer et ProdVer `2.3.4`, **`vcs.revision=4699591…` ×2 et `vcs.modified=false`**.
+
+⚠ **La règle de l'étiquette, relue avant d'écrire et non appliquée de mémoire — et ma première phrase dessus était fausse.** L'étiquette va sur le **commit de cette fiche**, pas sur la tête du millésime : `v2.3.3` désigne `aea9136` « Fiche de la 2.3.3 » et non `1874dc5` « Monter le millésime à 2.3.3 », relu au `git show v2.3.3`. **L'exécutable posé nommera donc `4699591`, un cran derrière l'étiquette, exactement comme aux 2.3.0, 2.3.1, 2.3.2 et 2.3.3** — j'avais écrit « la première fois sur cinq releases » : **faux, retiré.**
+
+⭐ **Ce qui tient, et qui est plus utile que ma phrase annulée** : le commit de fiche n'ajoute **aucun fichier `.go`** — `BUILD.json`, `RELEASE_NOTES.md`, `docs/notes-de-version-2.3.3.md` — donc **le code Go du commit étiqueté est octet pour octet celui de `4699591`**, la tête que la suite complète a jouée en `ok 198,037 s` et que le poste fait tourner. **La chaîne est relue chez le dépôt, pas supposée** : `572dd0d` « Fiche de la 2.3.2 » a archivé `docs/notes-de-version-2.3.1.md`, `aea9136` a archivé `docs/notes-de-version-2.3.2.md` — relus au `git log --diff-filter=A`. **Cette fiche fait de même : `docs/notes-de-version-2.3.3.md`**, reposé par les octets du blob `4699591:RELEASE_NOTES.md` (sha de blob `dc51922…`, 11 923 o, 0 CR) et non recopié à la main. **Le sha de l'actif publié se lira après la publication, à la clé `sha256_de_l_actif_publie`.**
+
+**Relu à l'écran, et pas seulement à la route** : `/api/status` rend `2.3.4`, `warn` vide ; la ligne du nœud rend `architecture: "gfx1201"`, `version: 2.3.4`, `port_interface: 18090` — **le faux `18293` est parti à la ré-inscription : « gelé à l'inscription » ne voulait pas dire « figé pour toujours »**. La carte du nœud rend, mot pour mot :
+
+> `gpu-0 · AMD Radeon AI PRO R9700 · 30313/32624 Mio · fournisseur : llama-list-devices+compteurs-windows+pilote-wmi+strata-device · architecture gfx1201 · pilote 32.0.32029.2010 · charge 89 %`
+
+**Les cinq fournisseurs de la tranche du 11/12 sont nommés sur la même ligne.** Aucun geste de code n'a été nécessaire après le commit du millésime : **la bascule de l'exécutable était le seul interrupteur.**
 
 ## Ce qui reste ouvert
 
-1. **La bascule du binaire neuf, à ta main — c'est le fait le plus lourd de cette révision.** Mesuré, pas supposé : la **page servie** rend `ask-pct` ×0, `projects.pct_contexte` ×0, `contexte_caracteres` ×0, `ask-box.wide` ×0, parce que le porteur est le 2.3.2 d'hier. **Rien de cette révision n'est à l'écran**, et le correctif du battement ne le sera qu'après la bascule.
-2. **La ligne du nœud annonce toujours `1.4.2`**, mesuré ce soir sur les **deux** lignes du registre. Son périmètre est de **quatre champs gelés à l'inscription**, pas un, dont le **port 18293 sans écouteur**. Le réparer par le battement reçu = **protocole**, donc à toi.
-3. **La cause du rouge CI #83 n'est pas lue.** L'étape est nommée (`Run go test ./...`), **pas le test** : les annotations ne rendent que « Process completed with exit code 1 », et les journaux bruts exigent les **droits d'administrateur** (403). La suite est **verte ici sous Windows ET sous Linux**, et le candidat nommé — `TestBridgeDeclaresItselfOnlyAcrossTheCanal`, celui qui a paniqué une fois le 14/12 — **passe 20 fois de suite sous Linux**. **La course a été relancée une fois, à la main, pas en boucle** (`201 Created`, `attempt=2`).
-4. **La 2.3.2 est toujours sans release.** Le correctif de cette révision rend la relance de la course #23 jouable ; rejouer ou publier à la main, à toi.
-5. **Publier les ouvriers au réseau** — changement de protocole, donc à toi. La vue locale est faite, le hub ne voit rien.
-6. **La mission 07 se présente à toi pour validation** : une mission terminée n'est pas une mission acceptée.
-7. **`staticcheck` peut rougir au prochain bump** : la règle du dépôt est zéro avertissement, et rien ne garantit que 1.28 n'apporte pas de règle neuve.
+1. **La capacité du placeur, à trancher — la boucle des neuf jobs a changé de cause, pas de sort.** Le motif du refus est passé de « la tentative 2 dépasse le plafond de 1 essais » (**politique**) à « `vram_insuffisante` : la VRAM libre, moins la réservation et la marge de sécurité, ne suffit » (**capacité**). L'arithmétique mesurée : **2 224 Mio libres − 0 retenu − 1 024 de marge = 1 200 < 2 048** demandés par le job de tête. La carte est tenue par le moteur en service (30 400 Mio des 32 624) : **la garde fait son travail.** Six jobs à 1 024 Mio attendent **derrière** ce job de tête et ne sont jamais regardés, la passe s'arrêtant à `plaçables[0]`. Les trois voies — la marge de 1 024 Mio (ordre du 10/12), le moteur qui libère la carte, ou une passe qui regarde au-delà de la tête de file — appartiennent à l'humain.
+2. **La réconciliation est un POST explicite, pas la veille** : neuf jobs séquestrés sept heures à `réservé` sur des baux expirés ont été rendus à la file par `POST /api/cluster/leases?reconcilier=1` (9 baux → 0).
+3. **`v2.3.2` est toujours sans release** ; l'étiquette `v2.3.2` est en ligne, la publication non.
+4. **Publier les ouvriers au réseau** est un changement de protocole, donc à l'humain. La vue locale est faite, le hub ne voit rien.
+5. **La mission 07 se présente pour validation** : une mission terminée n'est pas une mission acceptée.
+6. **`darwin` bloque toujours sur `systray` : on ne dit pas « testé macOS ».**
