@@ -22,11 +22,17 @@ func TestParallelDeliveryServesMemoryControlsAndRevision(t *testing.T) {
 			t.Errorf("interface embarquée incomplète : %s absent", marker)
 		}
 	}
+	// Le lien du dépôt est désormais servi par les DEUX entrées (ordre du
+	// 17/12/2026) : ce qui distingue le point d'entrée normal n'est plus
+	// l'absence de la ligne, c'est l'absence du <title> nominatif.
 	BuildFlavor = ""
 	w = httptest.NewRecorder()
 	handleIndex(w, httptest.NewRequest("GET", "http://127.0.0.1/", nil))
-	if strings.Contains(w.Body.String(), uiBadgeMarker) {
-		t.Error("badge du patch affiché dans le point d'entrée normal")
+	if !strings.Contains(w.Body.String(), uiBadgeMarker) {
+		t.Error("le lien du dépôt manque dans le point d'entrée normal")
+	}
+	if strings.Contains(w.Body.String(), "<title>Aidros "+displayVersion()+" · ") {
+		t.Error("le point d'entrée normal porte le titre nominatif du build portable")
 	}
 }
 

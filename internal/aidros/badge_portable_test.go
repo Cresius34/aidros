@@ -118,12 +118,15 @@ func TestBadgePortableSansDoublon(t *testing.T) {
 		t.Errorf("le millésime a disparu du <title> : %s", body[:200])
 	}
 
-	// 5. Le point d'entrée normal ne connaît toujours pas ce badge.
+	// 5. Le lien est servi AUSSI dans le point d'entrée normal, depuis l'ordre du
+	// 17/12/2026 (voie « a ») : la demande de l'humain nommait exactement son
+	// absence côté installateur. Ce qui reste propre au build portable n'est plus
+	// le lien, c'est le <title> nominatif — exigé au test 4 ci-dessus.
 	BuildFlavor = ""
 	w = httptest.NewRecorder()
 	handleIndex(w, httptest.NewRequest("GET", "http://127.0.0.1/", nil))
-	if strings.Contains(w.Body.String(), uiBadgeMarker) {
-		t.Error("badge du patch affiché dans le point d'entrée normal")
+	if !strings.Contains(w.Body.String(), uiBadgeMarker) {
+		t.Error("le lien du dépôt manque dans le point d'entrée normal : l'installateur n'affiche toujours pas la ligne")
 	}
 }
 
@@ -237,12 +240,14 @@ func TestBadgePortableLieLeDepot(t *testing.T) {
 		t.Errorf("le badge porte encore l'interface ou le dossier, retirés sur ordre : %s", badge)
 	}
 
-	// 5b. Le point d'entrée normal ne connaît toujours pas ce badge.
+	// 5b. Le lien est servi AUSSI dans le point d'entrée normal (voie « a » du
+	// 17/12/2026) : le point d'entrée normal n'est plus étranger à cette ligne,
+	// il n'en est plus la seule exception.
 	BuildFlavor = ""
 	w = httptest.NewRecorder()
 	handleIndex(w, httptest.NewRequest("GET", "http://127.0.0.1/", nil))
-	if strings.Contains(w.Body.String(), uiBadgeMarker) {
-		t.Error("badge du patch affiché dans le point d'entrée normal")
+	if !strings.Contains(w.Body.String(), uiBadgeMarker) {
+		t.Error("le lien du dépôt manque dans le point d'entrée normal")
 	}
 }
 

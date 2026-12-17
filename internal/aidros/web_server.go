@@ -565,58 +565,54 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
+	html := string(b)
+	// Le titre nomme le port que CETTE instance écoute, pour que l'humain
+	// distingue ses copies ouvertes : deux portables de même millésime sur la
+	// même machine ne se distinguent qu par leur interface.
 	if parallelBuild() {
-		// Le titre nomme le port que CETTE instance écoute, pour que l'humain
-		// distingue ses copies ouvertes.
-		html := strings.Replace(string(b), "<title>Aidros</title>", fmt.Sprintf("<title>Aidros %s · %d</title>", displayVersion(), portAfficheDeLInterface()), 1)
-		// Le badge ne répète plus ce que le logo dit déjà. Sous le logo, la ligne
-		// « #ver » affiche le millésime (05-status.js:62, lu sur /api/status) et le
-		// mot-pixel épelette Aidros : le badge y ajoutait une troisieme ligne
-		// disant « Aidros » puis « 1.0.0 » — le nom et le millesime deux fois, a
-		// deux tailles, a trois pixels du logo.
-		//
-		// Il porte desormais ce que LUI SEUL sait : sur quelle interface ce binaire
-		// ecoute, et ou sont SES donnees. Deux instances portables sur la meme
-		// machine se distinguent par leur dossier, pas par leur millesime — c'est la
-		// signature de ce build, et elle n'apparait nulle part ailleurs a l'ecran.
-		//
-		// La balise garde son style : uiBadgeMarker est <div id="memory-test-build"
-		// style=, et le garde de livraison lit cette signature, pas le mot.
-		//
-		// Le lien du dépôt y entre le 22/11, sur la demande de l'humain qui montrait
-		// cette ligne du doigt. Il est bâti depuis updateRepo (sys_update.go:54), la
-		// SOURCE UNIQUE de l'emplacement amont — déjà utilisée pour la mise à jour.
-		// Écrire « https://github.com/Cresius34/aidros » en dur ici ferait deux
-		// vérités : un jour l'une suivrait l'autre pas, et le 404 de /api/update nous
-		// a déjà appris ce que coûte une URL de dépôt périmée dans le marbre d'un exe.
-		//
-		// Le libellé n'est PAS ici : il porte data-i18n, donc le moteur de traduction
-		// le remplace à chaque changement de langue. Le texte écrit dans le HTML est
-		// l'ANGLAIS, la langue par défaut (00b-i18n.js:20, currentLang replie sur en).
-		//
-		// ⭐ Le port et le dossier d'installation en SORTENT le 22/11, sur ordre de
-		// l'humain après avoir vu le lien : « ne garde que le dépôt github ici, pas ce
-		// qui précède ». Je les avais ajoutés la veille comme signature de l'instance,
-		// l'humain les retire — c'est son écran. Ce qui est vérifié pour que rien ne
-		// soit PERDU pour autant, et non seulement effacé :
-		//   · le PORT est dans le <title> de la page (« Aidros 1.0.0 · 18090 », ligne
-		//     567 ci-dessus) — donc dans l'onglet du navigateur, où l'on regarde ;
-		//   · le DOSSIER est dans « Emplacements », section du même panneau, remplie
-		//     depuis /api/paths qui rend home, database, exe, installed et sept autres
-		//     (05-status.js:207) ;
-		//   · et l'URL d'ouverture du navigateur porte le port (parallelOpenURL).
-		// Le badge ne devient donc pas un endroit où une information meurt : il devient
-		// une ligne qui ne dit qu'une chose.
-		//
-		// word-break:break-all tombe avec le chemin : c'était pour le dé, pas pour un
-		// libellé de trois mots.
-		badge := fmt.Sprintf(`<div id="memory-test-build" style="font-size:11px;line-height:1.4;padding:4px 0"><a href="https://github.com/%s" target="_blank" rel="noopener" data-i18n="sidebar.repo_link">GitHub repo here</a></div>`,
-			updateRepo)
-		b = []byte(strings.Replace(html, `<div id="memory-test-build" hidden></div>`, badge, 1))
+		html = strings.Replace(html, "<title>Aidros</title>", fmt.Sprintf("<title>Aidros %s · %d</title>", displayVersion(), portAfficheDeLInterface()), 1)
 	}
+	// La ligne sous le logo porte le lien du dépôt, dans les DEUX builds, depuis
+	// l'ordre du 17/12/2026 : « la version installateur n affiche pas l hyperlien
+	// Depot GitHub ici alors que la version portable oui ». Le lien n était pas
+	// casse, il etait ne sous une condition de millesime, et l installateur
+	// servait le gabarit tel quel, son <div hidden> restant cache.
+	//
+	// Le libelle n est PAS ecrit ici : il porte data-i18n, donc le moteur de
+	// traduction le remplace a chaque changement de langue. Le texte pose dans le
+	// HTML est l ANGLAIS, la langue par defaut (00b-i18n.js, currentLang replie
+	// sur « en ») : ecrire du francais ici ferait clignoter le libelle.
+	//
+	// ⚠ Le port et le dossier d installation n y entrent PAS, retires le 22/11 sur
+	// l ordre de l humain qui montrait cette ligne : « ne garde que le depot github
+	// ici, pas ce qui precede ». Rien n est perdu pour autant, et c est verifie
+	// ailleurs : le PORT dans le <title> ci-dessus et dans l URL d ouverture
+	// (parallelOpenURL), le DOSSIER dans « Emplacements » depuis /api/paths. Le
+	// badge ne devient pas l endroit ou une information meurt.
+	b = []byte(strings.Replace(html, `<div id="memory-test-build" hidden></div>`, badgeDuDepot(), 1))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store, max-age=0")
 	w.Write(b)
+}
+
+// badgeDuDepot est la ligne sous le logo : un seul lien, vers NOTRE dépôt.
+//
+// L'URL vient de updateRepo (sys_update.go), la SOURCE UNIQUE de l'emplacement
+// amont — déjà utilisée pour la mise à jour. L'écrire en dur ici ferait DEUX
+// vérités sur l'emplacement du dépôt : un jour l'une suivrait l'autre pas, et
+// le 404 de /api/update a déjà appris ce que coûte une adresse de dépôt périmée
+// dans le marbre d'un exe.
+//
+// target=_blank sans rel=noopener laisserait la page du dépôt tenir la main sur
+// la fenêtre qui l'a ouverte ; le gabarit fait déjà ainsi pour son autre lien
+// externe (index.tmpl.html).
+//
+// Le style est porté par la balise : uiBadgeMarker est <div id="...-build"
+// style=, et les filets lisent cette SIGNATURE, pas le mot — le mot nu
+// (« Aidros ») vit aussi dans le <title>, le manifeste PWA et les libellés.
+func badgeDuDepot() string {
+	return `<div id="memory-test-build" style="font-size:11px;line-height:1.4;padding:4px 0"><a href="https://github.com/` + updateRepo +
+		`" target="_blank" rel="noopener" data-i18n="sidebar.repo_link">GitHub repo here</a></div>`
 }
 
 func sendJSON(w http.ResponseWriter, code int, v any) {
