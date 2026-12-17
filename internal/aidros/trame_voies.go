@@ -21,23 +21,23 @@ import (
 // exécution, et le moteur le dit — il ne fait pas semblant de l'avoir joué.
 
 const (
-	cleNoeudMoteur     = "consigne"
-	cleNoeudModele     = "modele"
-	cleNoeudTemperature = "temperature"
-	cleNoeudBoite      = "boite"
-	cleNoeudDePuiseur  = "depuis"
-	cleNoeudHote       = "hote"
-	cleNoeudPort       = "port"
-	cleNoeudChemin     = "chemin"
-	cleNoeudJeton      = "jeton"
-	cleNoeudFlux       = "flux"
-	cleNoeudNoeudID    = "noeud"
-	cleNoeudOperation  = "operation"
-	cleNoeudDelai      = "secondes"
+	cleNoeudMoteur       = "consigne"
+	cleNoeudModele       = "modele"
+	cleNoeudTemperature  = "temperature"
+	cleNoeudBoite        = "boite"
+	cleNoeudDePuiseur    = "depuis"
+	cleNoeudHote         = "hote"
+	cleNoeudPort         = "port"
+	cleNoeudChemin       = "chemin"
+	cleNoeudJeton        = "jeton"
+	cleNoeudFlux         = "flux"
+	cleNoeudNoeudID      = "noeud"
+	cleNoeudOperation    = "operation"
+	cleNoeudDelai        = "secondes"
 	cleNoeudDestinataire = "a"
-	cleNoeudSujet      = "sujet"
-	cleNoeudServeur    = "serveur"
-	cleNoeudDossier    = "dossier"
+	cleNoeudSujet        = "sujet"
+	cleNoeudServeur      = "serveur"
+	cleNoeudDossier      = "dossier"
 
 	plafondCorpsVoie = 4 << 20
 	defautPortComfy  = 8188
@@ -61,6 +61,20 @@ func PoserLAppelDuMoteurDeLaTrame(voie appelDuMoteur) {
 		return
 	}
 	trame.EnregistrerTypeNoeud(typeNoeudDuMoteur(), jouerLeMoteur)
+}
+
+// assemblerLesTrames pose le registre des nœuds et l'état réel des voies. Elle est
+// idempotente : le registre est écrit par clé, donc une seconde passe ne duplique
+// aucun type. Les voie posées sont celles du poste à cet instant — un nœud dont la
+// voie n'est pas là reste annoncé, sans exécutant.
+func assemblerLesTrames() {
+	trame.EnregistrerLesTypesDeBase()
+	trame.EnregistrerLesTypesDeLaLogique()
+	EnregistrerLesTypesDeComfy()
+	EnregistrerLeTypeDesAidros()
+	EnregistrerLesTypesDeLaBoiteMail()
+	PoserLesVoiesDeLaBoiteMail(laVoieIMAP, laVoieSMTP)
+	PoserLAppelDuMoteurDeLaTrame(moteurDeLaTrame)
 }
 
 func typeNoeudDuMoteur() trame.TypeNoeud {

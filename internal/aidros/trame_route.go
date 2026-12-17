@@ -46,16 +46,16 @@ func handleTrames(w http.ResponseWriter, r *http.Request) {
 		rendu := make([]map[string]any, 0, len(lu))
 		for _, t := range lu {
 			rendu = append(rendu, map[string]any{
-				cleRenduTrameID:    t.ID,
-				"nom":              t.Nom,
-				"version":          t.Version,
-				"budget_etapes":    t.BudgetEtapes,
-				"noeuds":           len(t.Noeuds),
-				"liens":            len(t.Liens),
-				"declencheur":      t.Declencheur.Type,
-				"empreinte":        t.Empreinte(),
-				"passes":           len(passesDeLaTrame(t.ID)),
-				"mis_a_jour_le":    t.MisAJourLe,
+				cleRenduTrameID: t.ID,
+				"nom":           t.Nom,
+				"version":       t.Version,
+				"budget_etapes": t.BudgetEtapes,
+				"noeuds":        len(t.Noeuds),
+				"liens":         len(t.Liens),
+				"declencheur":   t.Declencheur.Type,
+				"empreinte":     t.Empreinte(),
+				"passes":        len(passesDeLaTrame(t.ID)),
+				"mis_a_jour_le": t.MisAJourLe,
 			})
 		}
 		sendJSON(w, http.StatusOK, map[string]any{cleRenduTrames: rendu, "trames_total": len(rendu)})
@@ -92,21 +92,21 @@ func handleTrameTypes(w http.ResponseWriter, r *http.Request) {
 	rendu := make([]map[string]any, 0, len(envoyes))
 	for _, tp := range envoyes {
 		rendu = append(rendu, map[string]any{
-			"type":               tp.Type,
-			"intitule":           tp.Intitule,
-			"description":        tp.Description,
-			"entrees":            tp.Entrees,
-			"sorties":            tp.Sorties,
-			"reglages":           tp.Reglages,
-			"effet":              tp.Effet,
-			"assurance":          tp.Assurance,
-			"avis":               tp.Avis,
+			"type":                 tp.Type,
+			"intitule":             tp.Intitule,
+			"description":          tp.Description,
+			"entrees":              tp.Entrees,
+			"sorties":              tp.Sorties,
+			"reglages":             tp.Reglages,
+			"effet":                tp.Effet,
+			"assurance":            tp.Assurance,
+			"avis":                 tp.Avis,
 			"jouable_sur_ce_poste": trame.TypeEstExecutable(tp.Type),
 		})
 	}
 	sendJSON(w, http.StatusOK, map[string]any{
-		cleRenduTypes:      rendu,
-		"types_total":      len(rendu),
+		cleRenduTypes:        rendu,
+		"types_total":        len(rendu),
 		cleRenduDeclencheurs: trame.DeclencheursDisponibles(),
 	})
 }
@@ -120,8 +120,8 @@ func handleTrameTisse(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var demande struct {
-		TrameID   string `json:"trame_id"`
-		Entree    any    `json:"entree"`
+		TrameID     string `json:"trame_id"`
+		Entree      any    `json:"entree"`
 		Idempotence string `json:"idempotence"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, plafondCorpsTrame)).Decode(&demande); err != nil {
@@ -149,14 +149,14 @@ func handleTrameTisse(w http.ResponseWriter, r *http.Request) {
 		envoye = http.StatusUnprocessableEntity
 	}
 	sendJSON(w, envoye, map[string]any{
-		cleRenduPasseID:  x.ID,
-		cleRenduTrameID:  x.TrameID,
-		cleRenduEtat :     x.Etat,
+		cleRenduPasseID:   x.ID,
+		cleRenduTrameID:   x.TrameID,
+		cleRenduEtat:      x.Etat,
 		cleRenduEmpreinte: x.Empreinte,
-		cleRenduResultat : x.Resultat,
-		"etapes":         x.Etapes,
-		"journal":        x.Journal,
-		"erreur":         x.Erreur,
+		cleRenduResultat:  x.Resultat,
+		"etapes":          x.Etapes,
+		"journal":         x.Journal,
+		"erreur":          x.Erreur,
 	})
 }
 
@@ -173,7 +173,7 @@ func handleTramePasses(w http.ResponseWriter, r *http.Request) {
 		rendu = append(rendu, map[string]any{
 			cleRenduPasseID: x.ID,
 			cleRenduTrameID: x.TrameID,
-			cleRenduEtat :    x.Etat,
+			cleRenduEtat:    x.Etat,
 			"debut_le":      x.DebutLe,
 			"fin_le":        x.FinLe,
 			"etapes":        len(x.Etapes),

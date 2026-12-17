@@ -123,17 +123,6 @@ func ecrireLaPasse(x *trame.Execution) *ClusterErreur {
 	return nil
 }
 
-func passeDuMagasin(passeID string) (*trame.Execution, bool) {
-	var x trame.Execution
-	if strings.TrimSpace(passeID) == "" {
-		return nil, false
-	}
-	if !getJSON(bkTramePasses, cleDeLaPasse(passeID), &x) {
-		return nil, false
-	}
-	return &x, true
-}
-
 // passesDeLaTrame rend les passes d'une procédure, de la plus récente à la plus
 // ancienne. L'horodatage RFC3339 se trie alphabétiquement, c'est ce que fait déjà
 // le tri des événements du job.
@@ -234,8 +223,8 @@ func poserLeReglage(nom, valeur string) *ClusterErreur {
 	return nil
 }
 
-// trameResembleCeQuiEstRange dit si une trame porte déjà la même empreinte au
-// magasin : la route de création doit pouvoir dire « déjà connu » sans rejouer.
+// tisserLaTrameDuMagasin rejoue sans retisser : la meme demande, reconnue par son
+// empreinte, rend la passe deja rangee plutot qu'une execution de plus.
 func tisserLaTrameDuMagasin(t *trame.Trame, entree any) *trame.Execution {
 	empreinte := trame.EmpreinteDeLaDemande(t, entree)
 	if deja, ok := trameParEmpreinte(empreinte); ok {
@@ -252,12 +241,4 @@ func tisserLaTrameDuMagasin(t *trame.Trame, entree any) *trame.Execution {
 		_ = attacherLEmpreinteDeLaTrame(empreinte, t.ID)
 	}
 	return x
-}
-
-func trameRessembleCeQuiEstRange(t *trame.Trame) bool {
-	ex, ok := trameDuMagasin(t.ID)
-	if !ok {
-		return false
-	}
-	return ex.Empreinte() == t.Empreinte()
 }

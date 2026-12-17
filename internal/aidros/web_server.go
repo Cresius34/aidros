@@ -97,6 +97,9 @@ func newWebMux() *http.ServeMux {
 		// Recherche par le sens : rattrape l'indexation du journal (si activée).
 		aidrosEmbedKick()
 	})
+	// Le registre des nœuds tissés se pose ici, et nulle part ailleurs : la carte,
+	// l'éditeur à nœuds et l'outil du chat lisent tous cette seule liste.
+	assemblerLesTrames()
 	// Pré-chauffe les serveurs MCP en tâche de fond : sinon le handshake (plusieurs
 	// secondes pour un serveur lancé via npx) est payé par le premier message.
 	MCPPrewarm()
@@ -203,6 +206,11 @@ func newWebMux() *http.ServeMux {
 	api("/api/cluster/leases", handleClusterBaux)
 	api("/api/cluster/jobs", handleClusterJobs)
 	api("/api/cluster/rapport", handleClusterRapport)
+	api("/api/trames", handleTrames)
+	api("/api/trame/types", handleTrameTypes)
+	api("/api/trame/tisser", handleTrameTisse)
+	api("/api/trame/passes", handleTramePasses)
+	api("/api/trame/reglages", handleTrameReglages)
 	api("/api/config", handleConfigEnv)
 	api("/api/engine/cmdline", handleEngineCmdline) // commande llama-server du dernier lancement (#108)
 	api("/api/model/layers", handleModelLayers)     // nombre de couches du modèle (#43)
