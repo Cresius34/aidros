@@ -55,7 +55,7 @@ func homeRoot() string {
 	return os.TempDir()
 }
 
-// defaultAjeanHome est la racine des données quand $AJEAN_HOME est absent.
+// defaultAidrosHome est la racine des données quand $AJEAN_HOME est absent.
 //
 // Elle s'appelle « Aidros » depuis le renommage du 21/11 (ordre de l'humain :
 // « il cherche le mauvais dossier, fais-lui chercher un dossier Aidros »).
@@ -64,20 +64,44 @@ func homeRoot() string {
 // contrat : une machine installée avant le renommé a sa mémoire sous
 // <ProgramData>\ajean. Repartir sur un Aidros vide, c'est l'application qui
 // s'ouvre SANS MÉMOIRE et sans se plaindre — un dossier créé par la machine ne
-// s'appelle pas « installation vide » tout seul. Donc : Aidros s'il existe,
-// sinon ajean s'il existe, sinon Aidros (il sera créé).
+// s'appelle pas « installation vide » tout seul.
 //
-// Le cas « les deux existent » est tranché en faveur d'Aidros : le renommage
-// d'un old en Aidros est LE geste de bascule, et il doit être suffisant pour
-// compter, sans avoir à supprimer l'ancien le même jour.
+// Le build portable pose la MÊME arborescence un cran plus bas, à côté de son
+// exécutable : <ProgramData>\Aidros\data (parallelHome). Les deux racines ne se
+// distinguent donc pas à leur présence — mesuré le 17/12/2026, elles existent
+// les deux sur le même poste — mais à ce qu'elles PORTENT : la base, sous son
+// nom d'aujourd'hui ou sous celui d'hier. Un <Aidros> posé vide par le poseur
+// ne doit pas voler sa mémoire au <Aidros>\data qui la porte : c'est la même
+// forme de faux vide que ci-dessus, à un étage près.
+//
+// Donc : la racine qui porte la base, sinon le sous-dossier « data » qui la
+// porte, sinon <ajean> s'il existe, sinon <Aidros> (il sera créé). Le cas
+// « les deux existent » reste tranché en faveur d'Aidros quand chacun porte sa
+// propre base : le renommage d'un old en Aidros est LE geste de bascule, et il
+// doit suffire seul.
 func defaultAidrosHome() string {
-	nouveau := filepath.Join(homeRoot(), "Aidros")
-	if !isDir(nouveau) {
+	racine := filepath.Join(homeRoot(), "Aidros")
+	if porteLaBaseDeDonnees(racine) {
+		return racine
+	}
+	if sous := filepath.Join(racine, sousDossierDonnees); porteLaBaseDeDonnees(sous) {
+		return sous
+	}
+	if !isDir(racine) {
 		if ancien := filepath.Join(homeRoot(), "ajean"); isDir(ancien) {
 			return ancien
 		}
 	}
-	return nouveau
+	return racine
+}
+
+// porteLaBaseDeDonnees dit si un dossier est une racine de données : il y porte
+// la base, sous son nom d'aujourd'hui ou sous celui d'hier — les deux noms,
+// comme dbPath(). Marqueur choisi parce qu'il est ce qu'une installation écrit
+// en premier et ce qu'une racine voisine ne peut pas avoir par hasard.
+func porteLaBaseDeDonnees(dossier string) bool {
+	return isFile(filepath.Join(dossier, nomBase)) ||
+		isFile(filepath.Join(dossier, nomBaseAvant))
 }
 
 // defaultEditor is used by `aidros edit` when $EDITOR is unset.

@@ -172,8 +172,10 @@ func displayVersion() string {
 	return Version
 }
 
-func parallelBuild() bool                   { return BuildFlavor == "embedding-test" }
-func parallelHome(executable string) string { return filepath.Join(filepath.Dir(executable), "data") }
+func parallelBuild() bool { return BuildFlavor == "embedding-test" }
+func parallelHome(executable string) string {
+	return filepath.Join(filepath.Dir(executable), sousDossierDonnees)
+}
 
 // parallelHomeLabel est MORTHE le 22/11, et retirée avec, pas seulement son
 // affichage. Ajoutée la veille pour que le badge nomme l'installation (le port

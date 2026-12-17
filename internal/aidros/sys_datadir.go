@@ -5,6 +5,12 @@ import (
 	"runtime"
 )
 
+// sousDossierDonnees est le sous-dossier où le build portable range la MÊME
+// arborescence que l'installateur, à côté de son exécutable (parallelHome).
+// Nommé ici, et non écrit en littéral à chaque endroit : le poseur doit pouvoir
+// reconnaître cette racine sans connaître le millésime du binaire qui l'a posée.
+const sousDossierDonnees = "data"
+
 // sys_datadir.go — création du dossier de données, identique sur les trois
 // plateformes. Avant, chaque installateur (Linux, macOS, Windows, plus le
 // premier lancement de l'app) créait ses dossiers et écrivait son propre
