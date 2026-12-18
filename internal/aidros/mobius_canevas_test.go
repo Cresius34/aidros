@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -339,6 +340,81 @@ func TestLeCanevasRefuseUneTrameInconnue(t *testing.T) {
 	}
 	if refus.Code != "trame_inconnue" {
 		t.Errorf("code = %q, attendu trame_inconnue", refus.Code)
+	}
+}
+
+// TestLaPageNeNommeAucuneFonctionMorte : la page satellite est écrite à la main
+// et non assemblée, donc aucun maillon de la chaîne générée ne la regarde, et
+// `node --check` ne voit pas un `onclick` qui appelle une fonction absente : la
+// syntaxe est bonne, l'appel échoue à l'exécution, sans message. Leçon du 23/11
+// jouée sur la page du tchat (loadRemote survit à la suppression de son fichier,
+// le tableau mourait sur ReferenceError) : ici c'est le bouton « Ranger la
+// trame » qui appelait ranger() alors que la fonction s'appelle rangerTrame().
+//
+// Le jugement porte sur TOUS les segments d'un attribut d'événement, pas sur son
+// premier : le menu contextuel écrit « rangerTrame();dessinerScene();fermerMenu()
+// », et ne lire que le premier segment laisserait passer un défaut au troisième.
+// La clé du filet est le NOM de la fonction absente, jamais un mot du message.
+func TestLaPageNeNommeAucuneFonctionMorte(t *testing.T) {
+	page := lireLaPageDeLOrchestrateur(t)
+
+	definies := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?m)^\s*(?:async\s+)?function\s+([A-Za-z_$][\w$]*)`).FindAllStringSubmatch(page, -1) {
+		definies[m[1]] = true
+	}
+	if len(definies) < 60 {
+		t.Fatalf("seulement %d fonctions trouvées dans la page : le filet ne peut plus juger les appels", len(definies))
+	}
+
+	// Un gestionnaire d'événement, sous ses deux formes : l'attribut du balisage
+	// et la chaîne construite par le JS du menu contextuel.
+	gestionnaires := regexp.MustCompile(`on(?:click|input|change|submit|keydown|keyup|wheel|mousedown|mousemove|mouseup|contextmenu)\s*=\s*"([^"]*)"`)
+	appel := regexp.MustCompile(`^return\s+`)
+	nommer := regexp.MustCompile(`^([A-Za-z_$][\w$]*)\s*\(`)
+
+	vus := 0
+	for _, g := range gestionnaires.FindAllStringSubmatch(page, -1) {
+		for _, segment := range strings.Split(g[1], ";") {
+			segment = strings.TrimSpace(segment)
+			segment = appel.ReplaceAllString(segment, "")
+			m := nommer.FindStringSubmatch(segment)
+			if m == nil {
+				continue
+			}
+			vus++
+			if !definies[m[1]] {
+				t.Errorf("bouton mort : %q est appelé par %q, aucune fonction de ce nom dans la page", m[1], segment)
+			}
+		}
+	}
+	if vus < 30 {
+		t.Errorf("seulement %d appels jugés sur %d fonctions définies : le filet ne regarde plus la page", vus, len(definies))
+	}
+}
+
+// TestLaPageDemarreSansCle : le serveur ouvre l'API quand aucune clé n'est
+// posée (requireWebAuth, web_auth.go : « if hash == "" { next(w, r) } »). Exiger
+// la clé AVANT le premier appel fermait la page d'un poste sans clé : le registre
+// des types n'arrivait pas, la palette restait vide, et l'humain lisait une
+// invite à ranger une clé que le serveur ne demande pas. La clé se tolère à
+// l'ouverture et se nomme à l'échec 401, là où le serveur l'a vraiment exigée.
+func TestLaPageDemarreSansCle(t *testing.T) {
+	page := lireLaPageDeLOrchestrateur(t)
+
+	demarrer := regexp.MustCompile(`(?s)function\s+demarrer\(\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+	if demarrer == nil {
+		t.Fatal("la fonction demarrer est introuvable : le filet ne peut plus juger l'ouverture de la page")
+	}
+	if strings.Contains(demarrer[1], "return") {
+		t.Errorf("demarrer retourne avant d'appeler le serveur : %s", strings.TrimSpace(demarrer[1]))
+	}
+	if !strings.Contains(demarrer[1], "chargerRegistre()") || !strings.Contains(demarrer[1], "chargerListes()") {
+		t.Error("demarrer ne charge plus le registre et les listes : la page s'ouvrirait sans types ni procédures")
+	}
+
+	// La clé garde sa place : c'est le 401 qui la nomme, pas l'absence locale.
+	if !strings.Contains(page, "e.statut===401?tr('msg_cle')") {
+		t.Error("le 401 ne nomme plus la clé : l'humain lirait un message technique là où le serveur demande une clé")
 	}
 }
 

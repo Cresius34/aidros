@@ -203,7 +203,7 @@ dialog .filet{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;bo
       <button onclick="zoom(1.2)" title="Zoom avant">+</button>
       <button onclick="zoom(1/1.2)" title="Zoom arriere">-</button>
       <button onclick="recadrer()" title="Recadrer sur la trame">◎</button>
-      <button onclick="ranger()" title="Ranger la trame">▦</button>
+      <button onclick="rangerTrame();dessinerScene()" title="Ranger la trame">▦</button>
       <button onclick="basculerMini()" title="Mini-carte">▭</button>
       <button onclick="pleinsEcran()" title="Plein ecran">⤢</button>
     </div>
@@ -1274,12 +1274,11 @@ function rangerLaCle(){
   demarrer();
 }
 function demarrer(){
-  if(!cle()){etat(tr('msg_cle'),'err');return}
   Promise.all([chargerRegistre(),chargerListes()]).then(function(){
     etatPage.dejaCharge=true;
     etat(etatPage.types.length+' nœuds · '+etatPage.trames.length+' procédures','ok');
     dessinerScene();dessinerPanneau();
-  }).catch(function(e){etat(e.message,'err')});
+  }).catch(function(e){etat(e.statut===401?tr('msg_cle'):e.message,'err')});
 }
 function recharger(){demarrer()}
 function zoom(k){
