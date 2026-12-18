@@ -76,7 +76,7 @@ a{color:var(--accent)}
 .noem .pastille{font-size:9.5px;color:var(--dim);border:1px solid var(--bord);border-radius:99px;padding:1px 6px;white-space:nowrap}
 .noem .pastille.assure{color:var(--vert);border-color:var(--vert)}
 .noem .pastille.annonce{color:var(--ambre);border-color:var(--ambre)}
-.boutons-noem{position:absolute;right:6px;top:-13px;display:none;gap:2px;background:var(--carte2);border:1px solid var(--bord);border-radius:7px;padding:2px;z-index:3}
+.boutons-noem{position:absolute;right:6px;top:-32px;display:none;gap:2px;background:var(--carte2);border:1px solid var(--bord);border-radius:7px;padding:2px;z-index:3}
 .noem:hover .boutons-noem,.noem.choisi .boutons-noem{display:flex}
 .boutons-noem button{width:24px;height:22px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--dim)}
 .boutons-noem button:hover{background:var(--fond);color:var(--texte)}
@@ -271,7 +271,7 @@ fr: {
  "msg_enregistre": "procédure rangée",
  "msg_joue": "passe terminée",
  "msg_cle": "la clé Aidros manque : la ranger dans la barre du haut",
- "brouillon_repris": "la procédure non rangée a été reprise",
+ "brouillon_repris": "le travail non enregistré a été repris",
  "vide_trames": "aucune procédure rangée",
  "vide_taches": "aucune tâche",
  "vide_passes": "aucune passe jouée",
@@ -336,7 +336,7 @@ en: {
  "msg_enregistre": "procedure saved",
  "msg_joue": "run finished",
  "msg_cle": "the Aidros key is missing: save it in the top bar",
- "brouillon_repris": "the unsaved procedure was restored",
+ "brouillon_repris": "unsaved work was restored",
  "vide_trames": "no procedure saved",
  "vide_taches": "no task",
  "vide_passes": "no run yet",
@@ -401,7 +401,7 @@ es: {
  "msg_enregistre": "procedimiento guardado",
  "msg_joue": "ejecución terminada",
  "msg_cle": "falta la clave Aidros: guárdala en la barra superior",
- "brouillon_repris": "el procedimiento sin guardar se recuperó",
+ "brouillon_repris": "el trabajo sin guardar se recuperó",
  "vide_trames": "ningún procedimiento guardado",
  "vide_taches": "ninguna tarea",
  "vide_passes": "ninguna ejecución",
@@ -466,7 +466,7 @@ de: {
  "msg_enregistre": "Ablauf gesichert",
  "msg_joue": "Lauf beendet",
  "msg_cle": "der Aidros-Schlüssel fehlt: oben in der Leiste sichern",
- "brouillon_repris": "der nicht gespeicherte Ablauf wurde wiederhergestellt",
+ "brouillon_repris": "die nicht gespeicherte Arbeit wurde wiederhergestellt",
  "vide_trames": "kein Ablauf gesichert",
  "vide_taches": "keine Aufgabe",
  "vide_passes": "kein Lauf",
@@ -531,7 +531,7 @@ it: {
  "msg_enregistre": "procedura salvata",
  "msg_joue": "esecuzione finita",
  "msg_cle": "manca la chiave Aidros: salvarla nella barra in alto",
- "brouillon_repris": "la procedura non salvata è stata ripristinata",
+ "brouillon_repris": "il lavoro non salvato è stato ripristinato",
  "vide_trames": "nessuna procedura salvata",
  "vide_taches": "nessuna attività",
  "vide_passes": "nessuna esecuzione",
@@ -596,7 +596,7 @@ nl: {
  "msg_enregistre": "procedure opgeslagen",
  "msg_joue": "uitvoering beëindigd",
  "msg_cle": "de Aidros-sleutel ontbreekt: opslaan in de balk bovenaan",
- "brouillon_repris": "de niet-opgeslagen procedure is hersteld",
+ "brouillon_repris": "niet-opgeslagen werk is hersteld",
  "vide_trames": "geen procedure opgeslagen",
  "vide_taches": "geen taak",
  "vide_passes": "geen uitvoering",
@@ -661,7 +661,7 @@ pt: {
  "msg_enregistre": "procedimento guardado",
  "msg_joue": "execução concluída",
  "msg_cle": "falta a chave Aidros: guardá-la na barra superior",
- "brouillon_repris": "o procedimento não guardado foi recuperado",
+ "brouillon_repris": "o trabalho não guardado foi recuperado",
  "vide_trames": "nenhum procedimento guardado",
  "vide_taches": "nenhuma tarefa",
  "vide_passes": "nenhuma execução",
@@ -1131,7 +1131,7 @@ function reglerBooleen(id,nom,bose){
   n.reglages[nom]=!n.reglages[nom];
   bose.className='bascule'+(n.reglages[nom]?' on':'');
 }
-function basculeDesactive(ev,id){ev&&ev.stopPropagation();basculeDesactive2(id,null,id)}
+function basculeDesactive(ev,id){ev&&ev.stopPropagation();basculeDesactive2(id,null)}
 function basculeDesactive2(id,bose){
   var n=noeudParId(id);if(!n)return;
   n.desactive=!n.desactive;
@@ -1296,6 +1296,7 @@ function sauverTrame(){
     liens:t.liens||[]};
   return api('/api/trames',corps).then(function(d){
     t.id=d.trame_id||t.id;t.version=d.version||t.version;
+    oublierBrouillon();
     etat(tr('msg_enregistre'),'ok');
     return chargerListes();
   });
@@ -1311,7 +1312,7 @@ function demarrer(){
   var reprise=reprendre();
   Promise.all([chargerRegistre(),chargerListes()]).then(function(){
     etatPage.dejaCharge=true;
-    if(reprise){recadrer();dessinerScene();dessinerPanneau();etat(tr('brouillon_repris'),'ok')}
+    if(reprise){recadrer();dessinerScene();dessinerPanneau();toast(tr('brouillon_repris'))}
     else etat(etatPage.types.length+' nœuds · '+etatPage.trames.length+' procédures','ok');
     dessinerScene();dessinerPanneau();
   }).catch(function(e){etat(e.statut===401?tr('msg_cle'):e.message,'err')});
@@ -1406,7 +1407,7 @@ function brancherLesGestes(){
   function coord(ev){var r=scene.getBoundingClientRect();return {x:ev.clientX-r.left,y:ev.clientY-r.top}}
   scene.addEventListener('pointerdown',function(ev){
     var cible=ev.target;
-    if(cible.closest&&cible.closest('.boutons-scene, .ajout, #palette, #mini-carte, #mini-titre, .note')){geste=null;fermerMenu();return}
+    if(cible.closest&&cible.closest('.boutons-scene, .boutons-noem, .ajout, #palette, #mini-carte, #mini-titre, .note')){geste=null;fermerMenu();return}
     if(cible.closest&&cible.closest('.menu')){geste=null;return}
     fermerMenu();
     if(cible.classList.contains('broche')&&cible.classList.contains('sortie')){

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -562,6 +563,61 @@ func TestLesBoutonsDuNoemNeSontPasTronques(t *testing.T) {
 	if !strings.Contains(affichage[1], ":hover") {
 		t.Errorf("le survol ne montre plus les boutons (%s) : rien ne les fait apparaître", affichage[1])
 	}
+
+	// Les boutons se montrent AU-DESSUS du nœud, avec un écart visible : posés trop
+	// bas, ils chevauchent le haut de la carte et l'humain les juge « trop bas ».
+	// La hauteur de la boîte se relit TOUTE dans les règles — bouton, rembourrage,
+	// bordure : additionner un habillage codé en dur rendrait la mesure fausse le
+	// jour où le rembourrage changerait, et un écart faux accuse un code juste.
+	bouton := regexp.MustCompile(`(?m)^\.boutons-noem button\{[^}]*?height:\s*(\d+)px`).FindStringSubmatch(page)
+	if bouton == nil {
+		t.Fatal("la hauteur des boutons du nœud est introuvable : le filet ne peut plus juger leur hauteur")
+	}
+	hauteur := nombreDe(bouton[1])
+	if m := regexp.MustCompile(`(?m)^\.boutons-noem\{[^}]*?padding:\s*(\d+)px`).FindStringSubmatch(page); m != nil {
+		hauteur += 2 * nombreDe(m[1]) // les deux bords du rembourrage
+	}
+	if m := regexp.MustCompile(`(?m)^\.boutons-noem\{[^}]*?border:\s*(\d+)px`).FindStringSubmatch(page); m != nil {
+		hauteur += 2 * nombreDe(m[1]) // les deux bordures
+	}
+	haut := regexp.MustCompile(`(?m)^\.boutons-noem\{[^}]*?top:\s*-(\d+)px`).FindStringSubmatch(page)
+	if haut == nil {
+		t.Fatal("le haut des boutons du nœud est introuvable (top négatif) : ils ne se poseraient plus au-dessus de la carte")
+	}
+	if ecart := nombreDe(haut[1]) - hauteur; ecart < 3 {
+		t.Errorf("les boutons du nœud ne dégagent le haut de la carte que de %d px (top:-%d, boîte de %d) : ils collent au nœud, l'humain les juge trop bas", ecart, nombreDe(haut[1]), hauteur)
+	}
+
+	// Un appui sur un bouton ne doit pas devenir un geste de la scène : sinon la
+	// capture du pointeur sur #scene détourne le clic et le bouton ne part jamais.
+	// La voie lue est la liste des clics qui ne sont pas des gestes. La liste se
+	// juge par ce qu'ELLE contient, pas par l'ordre de ses termes : les ranger
+	// autrement garde le code juste, et un filet qui exigerait mon ordre rougirait
+	// sur un tri. Deux termes nommés, pour que la garde ne se satisfasse pas d'un seul.
+	gardeDesGestes := ""
+	for _, liste := range regexp.MustCompile(`closest\('([^']+)'\)`).FindAllStringSubmatch(page, -1) {
+		if strings.Contains(liste[1], ".boutons-scene") {
+			gardeDesGestes = liste[1]
+		}
+	}
+	if gardeDesGestes == "" {
+		t.Fatal("la liste des clics qui ne sont pas des gestes est introuvable : le filet ne peut plus juger les boutons")
+	}
+	if !strings.Contains(gardeDesGestes, ".boutons-noem") {
+		t.Errorf("un appui sur un bouton du nœud n'est pas écarté du geste de la scène (%s) : setPointerCapture sur #scene avalerait son clic, le bouton serait affiché et mort", gardeDesGestes)
+	}
+
+	// Le bouton « désactiver » passe l'absence comme second argument, et RIEN après :
+	// une chaîne en troisième position rend `bose` vrai, le code touche .className sur
+	// cette chaîne sans effet, et le nœud ne se redessine pas. Le clic ne partait déjà
+	// pas ; le geste réparé, ce troisième argument eût été le second bouton mort.
+	corps := regexp.MustCompile(`(?s)function\s+basculeDesactive\([^)]*\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+	if corps == nil {
+		t.Fatal("basculeDesactive est introuvable : le filet ne peut plus juger le bouton")
+	}
+	if !strings.Contains(corps[1], "basculeDesactive2(id,null)") || strings.Contains(corps[1], "basculeDesactive2(id,null,") {
+		t.Errorf("basculeDesactive ne passe plus (id,null) seul : un argument de plus est pris pour le commutateur du panneau, et le nœud ne se redessine pas — %s", strings.TrimSpace(corps[1]))
+	}
 }
 
 // TestLaTrameNonRangeeSurviveAuChangementOnglet : l'ordre des onglets décharge la
@@ -643,6 +699,28 @@ func TestLaTrameNonRangeeSurviveAuChangementOnglet(t *testing.T) {
 		if cle[1] == voisine {
 			t.Errorf("CLE_BROUILLON = %q, la clé de %s : le brouillon écraserait un réglage de la page", cle[1], voisine)
 		}
+	}
+
+	// L'annonce de la reprise est TEMPORAIRE, pas la barre d'état du haut. Écrite
+	// dans `etat`, elle y restait : l'humain relisait « la procédure non rangée a été
+	// reprise » à CHAQUE ouverture tant que sa saisie n'était pas enregistrée, et le
+	// prenait pour un texte étrange. La page a une aide pour ce qui passe : `toast`,
+	// qui s'efface. La forme d'APPEL est exigée — un commentaire qui nomme `toast` ne
+	// la satisfait pas (la leçon des filets qui acceptent un commentaire).
+	if !regexp.MustCompile(`toast\(tr\('brouillon_repris'\)\)`).MatchString(page) {
+		t.Error("la reprise ne s'annonce plus par le message qui s'efface : l'annonce resterait collée à la barre du haut et se relirait à chaque ouverture")
+	}
+
+	// Enregistrer la procédure écarte le brouillon. Le juge, lu avant d'écrire :
+	// `rangerTrame` est purement géométrique (il replace les nœuds, n'écrit nulle
+	// part), et `sauverTrame` n'effaçait rien — donc une saisie enregistrée gardait
+	// son brouillon vivant, et l'annonce revenait à l'ouverture suivante.
+	sauver := regexp.MustCompile(`(?s)function\s+sauverTrame\(\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+	if sauver == nil {
+		t.Fatal("sauverTrame est introuvable : le filet ne peut plus juger la fin du brouillon")
+	}
+	if !strings.Contains(sauver[1], "oublierBrouillon()") {
+		t.Errorf("sauverTrame n'écarte pas le brouillon : une procédure enregistrée garderait sa saisie en réserve, et son annonce reviendrait à chaque ouverture — %s", strings.TrimSpace(sauver[1]))
 	}
 
 	// Le mot de la reprise se lit dans les sept langues de la page, sinon l'humain
@@ -817,6 +895,24 @@ func TestLaCleDesPassesDeLaPageDansLesSeptLangues(t *testing.T) {
 
 	t.Logf("lbl_etapes traduite dans les %d langues de la page", len(languesDuDictionnaire))
 }
+
+// nombreDe lit un entier CSS relevé par une expression régulière. Le motif a déjà
+// filtré les chiffres ; si le texte n'en est pas, le filet le dit plutôt que de
+// poursuivre avec un zéro : une hauteur lue 0 rendrait un écart énorme et le
+// jugement passerait à côté (leçon du 11/12, un t.Logf sur un *int rendu « mesuré »).
+// nombreDe lit un entier CSS relevé par une expression régulière. Le motif a déjà
+// filtré les chiffres ; si le texte n'en est pas, le filet le dit au lieu de
+// poursuivre avec un zéro : une hauteur lue 0 rendrait un écart énorme, et le
+// jugement passerait à côté (leçon du 11/12, un t.Logf sur un *int rendu « mesuré »).
+func nombreDe(texte string) int {
+	n, erreur := strconv.Atoi(texte)
+	if erreur != nil {
+		panic("le texte relevé n'est pas un entier : " + texte)
+	}
+	return n
+}
+
+// blocsDeTRDeLaPage découpe la table TR de la page satellite en ses blocs de
 
 // blocsDeTRDeLaPage découpe la table TR de la page satellite en ses blocs de
 // langue. La page écrit un objet littéral par langue, ouvert par son code à deux
