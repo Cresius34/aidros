@@ -104,9 +104,8 @@ func EnregistrerLesTypesDeBase() {
 }
 
 // jouerEntree rend l'entrée de la passe. Une liste se rend en UN MESSAGE PAR
-// ÉLÉMENT : c'est là que la boucle de n8n (Loop Over Items) devient gratuite,
-// sans nœud de boucle dédié — le moteur applique déjà chaque nœud à chaque
-// message qui lui arrive.
+// ÉLÉMENT : parcourir une liste ne demande aucun nœud de boucle dédié, le moteur
+// applique déjà chaque nœud à chaque message qui lui arrive.
 func jouerEntree(ctx *Contexte, _ map[string]any, recus []Message) ([]Message, *TrameErreur) {
 	if ctx != nil && ctx.Entree != nil {
 		if lu, ok := ctx.Entree.([]any); ok {

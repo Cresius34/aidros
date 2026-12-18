@@ -12,8 +12,8 @@ import (
 	"github.com/cresius34/aidros/internal/trame"
 )
 
-// Filet de l'Orchestrateur Mobius (ordre de Julien du 17/12 : l'onglet du
-// simili-n8n prend LA PLACE de « Mémoire sémantique » dans la barre d'onglets).
+// Filet de l'Orchestrateur Mobius (ordre de Julien du 17/12 : l'orchestrateur
+// prend LA PLACE de « Mémoire sémantique » dans la barre d'onglets).
 //
 // Deux choses sont jugées ici, et les deux étaient ouvertes :
 //

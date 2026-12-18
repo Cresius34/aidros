@@ -83,7 +83,7 @@ func TestIdentiteRefusentRoleEtEtatInconnus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, role := range []string{"", "worker-n8n", "HUB", "agent ", "distributeur"} {
+	for _, role := range []string{"", "worker-relais", "HUB", "agent ", "distributeur"} {
 		_, e := enregistreNoeud(role, enregistrementEnregistre)
 		if e == nil {
 			t.Errorf("le rôle %q est accepté : la liste des rôles n'est pas fermée", role)

@@ -5,10 +5,8 @@ import (
 	"strings"
 )
 
-// Les nœuds de logique sont les équivalents des nœuds de tri, filtre, compte et
-// rassemblement de n8n (Sort, Filter, RemoveDuplicates, Limit, Summarize,
-// Aggregate, Merge, Split Out Items). Ils tissent sans sortir du poste : ni
-// réseau, ni moteur, ni disque.
+// Les nœuds de logique trient, filtrent, dénombrent et rassemblent ce qui circule
+// dans la trame. Ils tissent sans sortir du poste : ni réseau, ni moteur, ni disque.
 //
 // Ils sont VoirLaListe pour la plupart : trier, dénombrer, regrouper ne se peut pas
 // message par message. Un nœud qui ne voit qu'un message ne peut pas savoir qu'il

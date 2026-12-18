@@ -6,7 +6,7 @@
 // clic ouvrait un onglet de navigateur, et au deuxième on se retrouvait avec deux
 // Aidros ouverts, l'un à jour de la clé d'accès, l'autre pas.
 //
-// L'ordre du 17/12 : l'onglet du simili-n8n prend LA PLACE de « Mémoire sémantique »
+// L'ordre du 17/12 : l'orchestrateur prend LA PLACE de « Mémoire sémantique »
 // dans cette barre, sous le nom d'« Orchestrateur Mobius ». La mémoire ne disparaît
 // pas : son lien du menu latéral ouvre la MÊME page dans le MÊME calque, sans
 // fenêtre du navigateur. Le calque n'est donc plus « le calque de la mémoire »,

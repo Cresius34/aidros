@@ -132,8 +132,8 @@ func Tisser(t *Trame, entree any, opts *Options) *Execution {
 			rendus, erreurNoeud = voie(ctxDe(opts, entree), fondus, recus)
 			jouees++
 		} else {
-			// Un nœud s'applique à chaque message qui arrive : c'est là que la boucle
-			// de n8n (Loop Over Items) devient gratuite, sans nœud de boucle dédié.
+			// Un nœud s'applique à chaque message qui arrive : parcourir une liste ne
+			// demande aucun nœud de boucle dédié.
 			for _, msg := range recus {
 				if jouees >= x.BudgetEtapes {
 					etape.MessagesRecus = len(recus)

@@ -134,7 +134,7 @@ func TestInscriptionRefuseCeQuiEstVide(t *testing.T) {
 func TestInscriptionRefuseUnRoleInconnu(t *testing.T) {
 	testHome(t)
 
-	for _, role := range []string{"worker-n8n", "HUB", "agent ", "distributeur"} {
+	for _, role := range []string{"worker-relais", "HUB", "agent ", "distributeur"} {
 		if _, e := enregistreNoeudDuRegistre(noeudDeTest("noeud-trois", role)); e == nil || e.Code != "role_inconnu" {
 			t.Errorf("le rôle d'identité %q est accepté par le registre", role)
 		}

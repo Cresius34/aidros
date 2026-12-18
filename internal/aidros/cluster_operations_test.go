@@ -39,7 +39,7 @@ func TestAucuneCommandeShellArbitraire(t *testing.T) {
 		"echo sk-abc123 > /tmp/cle",
 		"cat secrets.env | grep KEY",
 		"git status && git push",
-		"node n8n.js",
+		"npm run dev",
 		"C:\\tools\\go\\bin\\go.exe build ./...",
 		"agent.demarrer_moteur; rm -rf /",
 		"$(reboot)",

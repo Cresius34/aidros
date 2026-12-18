@@ -331,7 +331,7 @@ func EnregistrerLesTypesDeLaBoiteMail() {
 		Type:        "mail_lit",
 		Categorie:   trame.CategorieMonde,
 		Intitule:    "Lire la boîte mail",
-		Description: "Relit les messages d'une boîte IMAP. Un message rendu par message lu : la boucle de n8n devient gratuite.",
+		Description: "Relit les messages d'une boîte IMAP. Un message rendu par message lu : parcourir la liste ne demande aucun nœud de boucle.",
 		Entrees:     []string{"entree"},
 		Sorties:     []string{"sortie"},
 		Effet:       true,
