@@ -1,6 +1,9 @@
 package aidros
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -125,5 +128,116 @@ func TestLAssemblageRemplitLeRegistre(t *testing.T) {
 		if trame.TypeEstExecutable(annonce) {
 			t.Errorf("le nœud %q passe pour jouable alors qu'aucune voie ne lui est posée : la carte promettrait un nœud qui ne tourne pas", annonce)
 		}
+	}
+}
+
+// TestLInventaireDesBriquesNommeSesConnecteurs joue la demande du 18/12 : « créer
+// un inventaire de briques avec leurs connecteurs, liaisons de déclencheur/action ».
+// L'inventaire n'est pas un document à part : c'est le registre, et il était déjà
+// à moitié écrit (type, intitulé, description, entrées, sorties, réglages, effet,
+// assurance). Deux pièces manquaient, mesurées sur le poste par
+// GET /api/trame/types : la CATEGORIE — la page les inventait dans son propre
+// tableau, donc une brique ajoutée au registre sortait sous « autre » sans que
+// personne le sache — et « voit_la_liste », au contrat et servi au moteur par
+// metier.go, mais rendu par aucune voie.
+func TestLInventaireDesBriquesNommeSesConnecteurs(t *testing.T) {
+	assemblerLesTrames()
+
+	lu := trame.TypesDuRegistre()
+	if len(lu) < 21 {
+		t.Fatalf("le registre rend %d types, attendu au moins 21 : un poseur ne tourne pas", len(lu))
+	}
+
+	categories := map[string]int{}
+	for _, tp := range lu {
+		switch tp.Categorie {
+		case trame.CategorieDeclencheur, trame.CategorieBase, trame.CategorieLogique, trame.CategorieMonde:
+			categories[tp.Categorie]++
+		case trame.CategorieAutre, "":
+			t.Errorf("la brique %q tombe en « %s » : toute brique du registre doit être nommée par une catégorie, sinon la palette la range ailleurs sans le dire", tp.Type, tp.Categorie)
+		default:
+			t.Errorf("la brique %q porte la catégorie inconnue %q", tp.Type, tp.Categorie)
+		}
+
+		if strings.TrimSpace(tp.Intitule) == "" {
+			t.Errorf("la brique %q n'a pas d'intitulé : un inventaire sans noms ne se lit pas", tp.Type)
+		}
+		if strings.TrimSpace(tp.Description) == "" {
+			t.Errorf("la brique %q n'a pas de description", tp.Type)
+		}
+
+		// Les connecteurs. EnregistrerTypeNoeud remplace une liste de ports nue
+		// par le port unique (« entree », « sortie ») : donc toute brique du
+		// registre a au moins un port nommé des deux côtés, et « entree » elle-
+		// même en déclare un. Une brique sans port d'entrée ne pourrait rien
+		// recevoir ; sans sortie, son rendu n'atteindrait personne — c'est la
+		// règle de la machine à états du dépôt, ce qui n'est pas écrit ne se
+		// joue pas (distribuer).
+		if len(tp.Entrees) == 0 {
+			t.Errorf("la brique %q ne déclare aucune entrée : posée dans une trame, aucun lien ne pourrait y aboutir", tp.Type)
+		}
+		if len(tp.Sorties) == 0 {
+			t.Errorf("la brique %q ne déclare aucune sortie : son rendu n'atteindrait personne", tp.Type)
+		}
+		for _, p := range tp.Entrees {
+			if strings.TrimSpace(p) == "" {
+				t.Errorf("la brique %q déclare une entrée vide", tp.Type)
+			}
+		}
+		for _, p := range tp.Sorties {
+			if strings.TrimSpace(p) == "" {
+				t.Errorf("la brique %q déclare une sortie vide", tp.Type)
+			}
+		}
+	}
+
+	// Les quatre catégories sont peuplées : une catégorie vide ne se voit pas
+	// dans un total, la palette afficherait trois boutons et une brique de moins.
+	for _, c := range []string{trame.CategorieDeclencheur, trame.CategorieBase, trame.CategorieLogique, trame.CategorieMonde} {
+		if categories[c] == 0 {
+			t.Errorf("aucune brique ne se range en « %s »", c)
+		}
+	}
+	if categories[trame.CategorieDeclencheur] != 1 {
+		t.Errorf("le canevas ne se déclenche que par « entree » : %d briques catégorisées en déclencheur", categories[trame.CategorieDeclencheur])
+	}
+
+	// La route est la bouche de l'inventaire : une pièce au contrat que nulle voie
+	// ne rend reste invisible à la page et à l'outil du chat.
+	rendu := httptest.NewRecorder()
+	handleTrameTypes(rendu, httptest.NewRequest(http.MethodGet, "/api/trame/types", nil))
+	if rendu.Code != http.StatusOK {
+		t.Fatalf("GET /api/trame/types : %d — %s", rendu.Code, rendu.Body.String())
+	}
+	var vues map[string]any
+	if err := json.Unmarshal(rendu.Body.Bytes(), &vues); err != nil {
+		t.Fatalf("relire le registre : %v", err)
+	}
+	envoyes := listeSousCle(t, vues, "types")
+	if len(envoyes) < 21 {
+		t.Fatalf("la route rend %d briques, attendu au moins 21", len(envoyes))
+	}
+	for _, e := range envoyes {
+		obj, ok := e.(map[string]any)
+		if !ok {
+			t.Fatalf("une brique rendue n'est pas un objet : %T", e)
+		}
+		if c, ok := obj["categorie"].(string); !ok || strings.TrimSpace(c) == "" {
+			t.Errorf("la brique %v est rendue sans catégorie : la page devrait l'inventer", obj["type"])
+		}
+		for _, cle := range []string{"entrees", "sorties", "reglages", "effet", "voit_la_liste", "assurance", "jouable_sur_ce_poste"} {
+			if _, ok := obj[cle]; !ok {
+				t.Errorf("la brique %v est rendue sans %q : l'inventaire a un trou", obj["type"], cle)
+			}
+		}
+	}
+
+	// La page ne doit plus inventer sa propre liste : c'est le registre qui range.
+	page := lireLaPageDeLOrchestrateur(t)
+	if strings.Contains(page, "var CATS=[") {
+		t.Error("la page redéclare son tableau de catégories : une brique ajoutée au registre sortirait sous « autre » sans que personne le sache")
+	}
+	if !strings.Contains(page, "tp.categorie") {
+		t.Error("la page ne lit plus tp.categorie : elle ne se nourrirait pas de l'inventaire du registre")
 	}
 }

@@ -14,6 +14,7 @@ import (
 func EnregistrerLesTypesDeBase() {
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "entree",
+		Categorie:   CategorieDeclencheur,
 		Intitule:    "Entrée",
 		Description: "Le premier message de la passe : ce que l'appelant a donné. Sans ce nœud, la trame attend une entrée que personne ne pose.",
 		Entrees:     nil,
@@ -23,6 +24,7 @@ func EnregistrerLesTypesDeBase() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "transformer",
+		Categorie:   CategorieBase,
 		Intitule:    "Transformer",
 		Description: "Applie un modèle à ce qui arrive, par le moteur qu'Aidros pilote déjà. La voie s'injecte depuis le paquet du moteur : le paquet trame n'appelle rien lui-même.",
 		Entrees:     []string{entreeUnique},
@@ -38,6 +40,7 @@ func EnregistrerLesTypesDeBase() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "texte",
+		Categorie:   CategorieBase,
 		Intitule:    "Texte",
 		Description: "Un message écrit à la main dans la trame. Utile pour poser une consigne fixe en tête d'une boucle.",
 		Entrees:     []string{entreeUnique},
@@ -50,6 +53,7 @@ func EnregistrerLesTypesDeBase() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "attendre",
+		Categorie:   CategorieBase,
 		Intitule:    "Attendre",
 		Description: "Coupe une boucle et laisse passer le message. Un cycle sans ce nœud est refusé à la validation : la trame tournerait sans fin.",
 		Entrees:     []string{entreeUnique},
@@ -62,6 +66,7 @@ func EnregistrerLesTypesDeBase() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "condition",
+		Categorie:   CategorieBase,
 		Intitule:    "Condition",
 		Description: "Ne laisse passer le message que s'il contient ce qu'on cherche. C'est le tri d'une boîte mail sans écrire de code.",
 		Entrees:     []string{entreeUnique},
@@ -75,6 +80,7 @@ func EnregistrerLesTypesDeBase() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "sortie",
+		Categorie:   CategorieBase,
 		Intitule:    "Sortie",
 		Description: "Le rendu de la passe : ce que l'appelant reçoit. Le dernier nœud joué rend la sortie, ce nœud le dit explicitement.",
 		Entrees:     []string{entreeUnique},
@@ -84,6 +90,7 @@ func EnregistrerLesTypesDeBase() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "publier",
+		Categorie:   CategorieBase,
 		Intitule:    "Publier",
 		Description: "Écrit une ligne au journal de la passe. Nœud à effet : il laisse une trace que la trame relit après coup.",
 		Entrees:     []string{entreeUnique},

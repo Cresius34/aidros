@@ -80,6 +80,7 @@ func assemblerLesTrames() {
 func typeNoeudDuMoteur() trame.TypeNoeud {
 	return trame.TypeNoeud{
 		Type:        "moteur",
+		Categorie:   trame.CategorieMonde,
 		Intitule:    "Moteur local",
 		Description: "Applique un modèle au message, par le moteur qu'Aidros pilote déjà, sur le port que le poste écoute.",
 		Entrees:     []string{"entree"},
@@ -131,6 +132,7 @@ func jouerLeMoteur(_ *trame.Contexte, reglages map[string]any, recus []trame.Mes
 func EnregistrerLesTypesDeComfy() {
 	trame.EnregistrerTypeNoeud(trame.TypeNoeud{
 		Type:        "comfy_image",
+		Categorie:   trame.CategorieMonde,
 		Intitule:    "Image ComfyUI",
 		Description: "Lance un flux ComfyUI et rend le chemin de l'image produite. ComfyUI tourne à côté, sur son propre port.",
 		Entrees:     []string{"entree"},
@@ -148,6 +150,7 @@ func EnregistrerLesTypesDeComfy() {
 
 	trame.EnregistrerTypeNoeud(trame.TypeNoeud{
 		Type:        "comfy_infos",
+		Categorie:   trame.CategorieMonde,
 		Intitule:    "Capacités ComfyUI",
 		Description: "Lit ce que le ComfyUI du poste sait faire : modèles, nœuds, périphérique. Nœud sans effet.",
 		Entrees:     []string{"entree"},
@@ -259,6 +262,7 @@ func appliquerLEntreeDuFlux(corps []byte, texte string) []byte {
 func EnregistrerLeTypeDesAidros() {
 	trame.EnregistrerTypeNoeud(trame.TypeNoeud{
 		Type:        "aidros_voisin",
+		Categorie:   trame.CategorieMonde,
 		Intitule:    "Un autre Aidros",
 		Description: "Envoie une demande à un Aidros du réseau, par son interface. Le voisin répond avec son propre moteur et sa propre mémoire.",
 		Entrees:     []string{"entree"},
@@ -325,6 +329,7 @@ func jouerLeVoisin(ctx *trame.Contexte, reglages map[string]any, recus []trame.M
 func EnregistrerLesTypesDeLaBoiteMail() {
 	trame.EnregistrerTypeNoeud(trame.TypeNoeud{
 		Type:        "mail_lit",
+		Categorie:   trame.CategorieMonde,
 		Intitule:    "Lire la boîte mail",
 		Description: "Relit les messages d'une boîte IMAP. Un message rendu par message lu : la boucle de n8n devient gratuite.",
 		Entrees:     []string{"entree"},
@@ -342,6 +347,7 @@ func EnregistrerLesTypesDeLaBoiteMail() {
 
 	trame.EnregistrerTypeNoeud(trame.TypeNoeud{
 		Type:        "mail_ecrit",
+		Categorie:   trame.CategorieMonde,
 		Intitule:    "Écrire un mail",
 		Description: "Envoie un message par SMTP. Nœud à effet : il laisse une trace hors d'Aidros.",
 		Entrees:     []string{"entree"},

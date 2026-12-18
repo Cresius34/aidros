@@ -142,12 +142,14 @@ func handleTrameTypes(w http.ResponseWriter, r *http.Request) {
 	for _, tp := range envoyes {
 		rendu = append(rendu, map[string]any{
 			"type":                 tp.Type,
+			"categorie":            tp.Categorie,
 			"intitule":             tp.Intitule,
 			"description":          tp.Description,
 			"entrees":              tp.Entrees,
 			"sorties":              tp.Sorties,
 			"reglages":             tp.Reglages,
 			"effet":                tp.Effet,
+			"voit_la_liste":        tp.VoirLaListe,
 			"assurance":            tp.Assurance,
 			"avis":                 tp.Avis,
 			"jouable_sur_ce_poste": trame.TypeEstExecutable(tp.Type),

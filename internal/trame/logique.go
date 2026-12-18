@@ -21,6 +21,7 @@ import (
 func EnregistrerLesTypesDeLaLogique() {
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "trier",
+		Categorie:   CategorieLogique,
 		Intitule:    "Trier les messages",
 		Description: "Range les messages qui arrivent, par un champ, par leur longueur, ou par leur texte. Un tri ne se peut pas message par message : il voit la liste entière.",
 		Entrees:     []string{entreeUnique},
@@ -37,6 +38,7 @@ func EnregistrerLesTypesDeLaLogique() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "filtrer",
+		Categorie:   CategorieLogique,
 		Intitule:    "Filtrer et dédupliquer",
 		Description: "Écarte les doublons et borne le nombre de messages. L'écarté sort par le port « rejetes », il ne disparaît pas : une trame peut le compter.",
 		Entrees:     []string{entreeUnique},
@@ -53,6 +55,7 @@ func EnregistrerLesTypesDeLaLogique() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "compter",
+		Categorie:   CategorieLogique,
 		Intitule:    "Compter et résumer",
 		Description: "Dénombre les messages, tous ensemble ou groupés par un champ. Rend un message par groupe : le nombre, le premier et le dernier texte vus.",
 		Entrees:     []string{entreeUnique},
@@ -67,6 +70,7 @@ func EnregistrerLesTypesDeLaLogique() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "recueillir",
+		Categorie:   CategorieLogique,
 		Intitule:    "Rassembler en un message",
 		Description: "Met les messages arriv dans un seul message : une liste, un texte joint, ou leur nombre. C'est la sortie d'une boucle qu'on veut rendre en une fois.",
 		Entrees:     []string{entreeUnique},
@@ -81,6 +85,7 @@ func EnregistrerLesTypesDeLaLogique() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "separer",
+		Categorie:   CategorieLogique,
 		Intitule:    "Séparer une liste",
 		Description: "Rend un message par élément de la liste que porte le message. C'est là qu'une réponse de modèle en JSON devient une boucle.",
 		Entrees:     []string{entreeUnique},
@@ -94,6 +99,7 @@ func EnregistrerLesTypesDeLaLogique() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "ecrire_champ",
+		Categorie:   CategorieLogique,
 		Intitule:    "Écrire un champ",
 		Description: "Pose ou remplace un champ dans chaque message, en gardant les autres. Un message qui n'était pas une liste le devient.",
 		Entrees:     []string{entreeUnique},
@@ -107,6 +113,7 @@ func EnregistrerLesTypesDeLaLogique() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "limiter",
+		Categorie:   CategorieLogique,
 		Intitule:    "Limiter la file",
 		Description: "Rend au plus ce nombre de messages, les autres sortent par le port « rejetes ». C'est le garde-fou d'une trame qui lit une boîte mail pleine.",
 		Entrees:     []string{entreeUnique},
@@ -120,6 +127,7 @@ func EnregistrerLesTypesDeLaLogique() {
 
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "attendre_jusqu_a",
+		Categorie:   CategorieLogique,
 		Intitule:    "Attendre un nombre de messages",
 		Description: "Ne rend la liste que quand elle est assez longue, sinon rend rien. C'est la porte d'une trame qui attend le lot complet.",
 		Entrees:     []string{entreeUnique},

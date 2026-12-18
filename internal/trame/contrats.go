@@ -107,6 +107,22 @@ const (
 	ConstruitNonTeste    = "construit_non_teste"
 )
 
+// Categories du registre : le rôle d'une brique dans une procédure. La palette de
+// l'éditeur à nœuds les range dans cet ordre, et l'humain les nomme dans les sept
+// langues (cat_declencheur, cat_base, cat_logique, cat_monde, cat_autre).
+//
+// Elles sont au registre, pas à l'interface : avant, la page les inventait dans
+// son propre tableau, donc une brique ajoutée au registre sortait sous « autre »
+// sans que personne le sache, et un autre client du registre (la carte, l'outil
+// du chat) ne les voyait pas du tout.
+const (
+	CategorieDeclencheur = "declencheur"
+	CategorieBase        = "base"
+	CategorieLogique     = "logique"
+	CategorieMonde       = "monde"
+	CategorieAutre       = "autre"
+)
+
 // TypeNoeud est une entrée du registre : ce que le nœud sait faire, ce qu'on lui
 // donne, ce qu'il rend, et s'il laisse une trace hors de la trame.
 //
@@ -116,6 +132,7 @@ const (
 // n'en voit qu'un. Il compte une étape, pas une par message.
 type TypeNoeud struct {
 	Type        string    `json:"type"`
+	Categorie   string    `json:"categorie"`
 	Intitule    string    `json:"intitule"`
 	Description string    `json:"description"`
 	Entrees     []string  `json:"entrees"`

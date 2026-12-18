@@ -1202,32 +1202,30 @@ function basculerPalette(){
   p.classList.toggle('ouvert');
   if(p.classList.contains('ouvert')){dessinerPalette();var b=$('bus');if(b)b.focus()}
 }
-var CATS=[['declencheur',['entree']],['base',['texte','transformer','attendre','condition','sortie','publier']],['logique',['trier','filtrer','compter','recueillir','separer','ecrire_champ','limiter','attendre_jusqu_a']],['monde',['moteur','comfy_image','comfy_infos','aidros_voisin','mail_lit','mail_ecrit']]];
-function categorieDe(type){
-  for(var i=0;i<CATS.length;i++)if(CATS[i][1].indexOf(type)>=0)return CATS[i][0];
-  return 'autre';
+var ORDRE_CATS=['declencheur','base','logique','monde','autre'];
+function categorieDe(tp){
+  var c=tp?tp.categorie:'';
+  return ORDRE_CATS.indexOf(c)>=0?c:'autre';
 }
 function dessinerPalette(){
   var hote=$('types');if(!hote)return;
   var qc=$('cats');
   var mots=(etatPage.cherche||'').toLowerCase();
   if(!qc.dataset.pos){
-    var tous=['declencheur','base','logique','monde','autre'];
-    qc.innerHTML=tous.map(function(c){return '<button data-c="'+c+'" class="'+(etatPage.cat===c?'on':'')+'" onclick="choisirCat(\''+c+'\')">'+h(tr('cat_'+c))+'</button>'}).join('');
+    qc.innerHTML=ORDRE_CATS.map(function(c){return '<button data-c="'+c+'" class="'+(etatPage.cat===c?'on':'')+'" onclick="choisirCat(\''+c+'\')">'+h(tr('cat_'+c))+'</button>'}).join('');
     qc.dataset.pos='1';
   }
   var groupes={};
   etatPage.types.forEach(function(tp){
     var mot=(tp.intitule+' '+tp.type+' '+tp.description).toLowerCase();
     if(mots&&mot.indexOf(mots)<0)return;
-    var c=categorieDe(tp.type);
+    var c=categorieDe(tp);
     if(etatPage.cat&&etatPage.cat!==c)return;
     if(!groupes[c])groupes[c]=[];
     groupes[c].push(tp);
   });
   hote.replaceChildren();
-  var ordre=['declencheur','base','logique','monde','autre'];
-  ordre.forEach(function(c){
+  ORDRE_CATS.forEach(function(c){
     var liste=groupes[c];if(!liste||!liste.length)return;
     var t=document.createElement('div');t.className='groupe';t.textContent=tr('cat_'+c);hote.append(t);
     liste.forEach(function(tp){
