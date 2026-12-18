@@ -418,6 +418,102 @@ func TestLaPageDemarreSansCle(t *testing.T) {
 	}
 }
 
+// TestLeBoutonAjouterNeDependPasDuneTrameOuverte : le « + » créait un nœud dans
+// etatPage.trame, qui vaut null tant qu'aucune procédure n'est rangée ni ouverte.
+// Sur un poste neuf — le premier que voit l'humain — le premier clic sur « + »
+// levait donc une exception, sans rien afficher : la palette se fermait, aucun
+// nœud n'apparaissait. Leçon du 22/11 rejouée (un symbole présent n'est pas une
+// voie ouverte) : ici la voie existait, elle menait à une valeur absente.
+//
+// Le garde-fou est jugé sur la DÉCLARATION avec sa valeur, et la trame vide
+// appelée par son nom : une garde qui invente un littéral ne peuplerait pas les
+// champs que sauverTrame exige (schema_version, declencheur).
+func TestLeBoutonAjouterNeDependPasDuneTrameOuverte(t *testing.T) {
+	page := lireLaPageDeLOrchestrateur(t)
+
+	corps := regexp.MustCompile(`(?s)function\s+ajouterNoeud\([^)]*\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+	if corps == nil {
+		t.Fatal("ajouterNoeud est introuvable : le filet ne peut plus juger le bouton « + »")
+	}
+	if !strings.Contains(corps[1], "if(!etatPage.trame)etatPage.trame=trameVide();") {
+		t.Errorf("ajouterNoeud ne se garde pas d'une trame absente : un poste neuf lève à son premier clic — %s", strings.TrimSpace(corps[1]))
+	}
+	if !strings.Contains(page, "function trameVide()") {
+		t.Error("trameVide n'est plus définie : la garde du « + » n'aurait rien à poser")
+	}
+
+	// Le garde-fou des gestes, lui, ne se juge pas sur un mot : il doit précéder
+	// la capture du pointeur, sinon il ne sert à rien (voir le filet d'après).
+	if n := strings.Count(page, "geste=null"); n < 4 {
+		t.Errorf("« geste=null » apparaît %d fois : les controles de la scene ne sont plus gardes du panoramique", n)
+	}
+}
+
+// TestLesControlesDeLaSceneGardentLeurClic : brancherLesGestes appelle
+// scene.setPointerCapture sur tout appui qui n'est pas un nœud. La capture
+// redirige le « click » vers la scène : le onclick d'AUCUN contrôle posé dans la
+// scène ne se joue — ni le « + », ni zoom, ni recadrer, ni ranger, ni mini-carte.
+// Le symptôme vu par l'humain : « le bouton + ne permet pas de créer de nœud ».
+//
+// Le filet exige donc que le garde-fou vienne AVANT le premier
+// setPointerCapture : un garde-fou écrit après la capture ne garde rien. Il nomme
+// la classe du bouton, pas un mot du message.
+func TestLesControlesDeLaSceneGardentLeurClic(t *testing.T) {
+	page := lireLaPageDeLOrchestrateur(t)
+
+	geste := regexp.MustCompile(`(?s)function\s+brancherLesGestes\(\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+	if geste == nil {
+		t.Fatal("brancherLesGestes est introuvable : le filet ne peut plus juger les gestes de la scène")
+	}
+	corps := geste[1]
+
+	// Les garde-fous se cherchent par leur FORME, pas par le contenu de leur liste :
+	// un préfixe qui nomme « .ajout » ferait sonner « garde-fou disparu » dès que
+	// .ajout quitte la liste, et le contrôle au nom du bouton ne serait atteignable
+	// depuis aucune casse (mesuré 18/12 : C4 rougissait sur l'autre message).
+	// .boutons-scene est l'ancre : c'est la barre des boutons de la scène, celle que
+	// la capture du pointeur tue. Les autres garde-fous (la note, le menu) n'ont pas
+	// à précéder la capture, ils ne sont pas sous elle.
+	gardes := regexp.MustCompile(`if\(cible\.closest&&cible\.closest\('([^']*)'\)\)\{geste=null;`).FindAllStringSubmatch(corps, -1)
+	capture := strings.Index(corps, "scene.setPointerCapture")
+	if capture < 0 {
+		t.Fatal("scene.setPointerCapture est introuvable : le filet ne sait plus où se joue la capture")
+	}
+	ouGarde, liste := -1, ""
+	for _, g := range gardes {
+		if strings.Contains(g[1], ".boutons-scene") {
+			ouGarde = strings.Index(corps, g[0])
+			liste = g[1]
+			break
+		}
+	}
+	if ouGarde < 0 {
+		t.Fatal("le garde-fou des contrôles de la scène a disparu : la capture du pointeur mangerait leur clic")
+	}
+	if ouGarde > capture {
+		t.Errorf("le garde-fou vient après la capture du pointeur (%d > %d) : les boutons de la scène ne répondraient plus", ouGarde, capture)
+	}
+	for _, nom := range []string{".boutons-scene", ".ajout", "#palette", "#mini-carte"} {
+		if !strings.Contains(liste, nom) {
+			t.Errorf("%s n'est plus gardé : son clic partirait dans le panoramique de la scène", nom)
+		}
+	}
+
+	// La place du bouton se juge ici : il était à droite, dans l'emprise de la
+	// mini-carte (right:14, bottom:14, 196×126). Les sept langues du message
+	// disaient « en bas à gauche » ; c'est le CSS qui mentait, pas le texte.
+	regle := regexp.MustCompile(`(?m)^\.ajout\{([^}]*)\}`).FindStringSubmatch(page)
+	if regle == nil {
+		t.Fatal("la règle CSS de .ajout est introuvable : le filet ne peut plus juger sa place")
+	}
+	if strings.Contains(regle[1], "right:") {
+		t.Errorf(".ajout est ancré à droite : il retomberait sur la mini-carte — %s", regle[1])
+	}
+	if !strings.Contains(regle[1], "left:") {
+		t.Errorf(".ajout n'est plus ancré à gauche, là où les sept langues du message le placent — %s", regle[1])
+	}
+}
+
 // TestLaListeResteUneListeSansIdentifiant : le GET sans trame_id doit rester la
 // liste. Le branchement du détail se décide sur un paramètre, et s'il mangeait le
 // chemin sans paramètre, la colonne de gauche de la page serait vide.

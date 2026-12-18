@@ -89,9 +89,9 @@ a{color:var(--accent)}
 .note textarea{width:100%;min-height:78px;background:transparent;border:0;resize:vertical;color:#F5D9A8;font-size:12px;padding:0}
 :root[data-theme="light"] .note textarea{color:#6B4E12}
 
-.ajout{position:absolute;right:16px;bottom:16px;width:38px;height:38px;border-radius:99px;background:var(--accent);color:#fff;font-size:20px;line-height:38px;text-align:center;box-shadow:var(--ombre);z-index:20}
+.ajout{position:absolute;left:16px;bottom:16px;width:38px;height:38px;border-radius:99px;background:var(--accent);color:#fff;font-size:20px;line-height:38px;text-align:center;box-shadow:var(--ombre);z-index:20}
 .ajout:hover{transform:scale(1.06)}
-#palette{position:absolute;left:16px;bottom:16px;width:392px;max-height:min(560px,72vh);background:var(--carte);border:1px solid var(--bord2);border-radius:12px;box-shadow:var(--ombre);display:none;flex-direction:column;z-index:25;overflow:hidden}
+#palette{position:absolute;left:16px;bottom:64px;width:392px;max-height:min(560px,72vh);background:var(--carte);border:1px solid var(--bord2);border-radius:12px;box-shadow:var(--ombre);display:none;flex-direction:column;z-index:25;overflow:hidden}
 #palette.ouvert{display:flex}
 .recherche{display:flex;align-items:center;gap:8px;padding:10px;border-bottom:1px solid var(--bord)}
 .recherche input{flex:1}
@@ -766,6 +766,7 @@ function unIdLibre(){
 }
 function ajouterNoeud(type,x,y){
   var tp=noeudDuType(type);if(!tp)return null;
+  if(!etatPage.trame)etatPage.trame=trameVide();
   var n={id:unIdLibre(),type:type,intitule:'',position:{x:Math.round(x),y:Math.round(y)},reglages:{}};
   for(var i=0;i<(tp.reglages||[]).length;i++){
     var r=tp.reglages[i];
@@ -1346,8 +1347,10 @@ function brancherLesGestes(){
   var geste=null,attendu=false;
   function coord(ev){var r=scene.getBoundingClientRect();return {x:ev.clientX-r.left,y:ev.clientY-r.top}}
   scene.addEventListener('pointerdown',function(ev){
-    fermerMenu();
     var cible=ev.target;
+    if(cible.closest&&cible.closest('.boutons-scene, .ajout, #palette, #mini-carte, #mini-titre, .note')){geste=null;fermerMenu();return}
+    if(cible.closest&&cible.closest('.menu')){geste=null;return}
+    fermerMenu();
     if(cible.classList.contains('broche')&&cible.classList.contains('sortie')){
       geste={genre:'cable',de:cible.dataset.noeud,sortie:cible.dataset.sortie,chemin:null};
       var p=document.createElementNS('http://www.w3.org/2000/svg','path');
