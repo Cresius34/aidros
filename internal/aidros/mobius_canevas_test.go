@@ -514,6 +514,56 @@ func TestLesControlesDeLaSceneGardentLeurClic(t *testing.T) {
 	}
 }
 
+// TestLesBoutonsDuNoemNeSontPasTronques : la carte d'un nœud ne doit pas rogner
+// ce qui se dessine hors de sa boîte. Les boutons se posent à top:-13px, les
+// broches d'entrée à left:-6px et celles de sortie à left:(largeur-5)px : les
+// trois débordent la carte, et une règle overflow:hidden sur .noem les coupe
+// chacun à moitié (mesuré 18/12, capture de l'humain : « une partie du visuel
+// est tronquée, les boutons qui apparaissent quand on survole »).
+//
+// Le clipsage ne disparaît pas pour autant : la pastille d'assurance porte
+// white-space:nowrap et déborderait la carte. Il descend sur .noem .barre, la
+// rangée qui la porte. Le filet juge donc les DEUX règles, une qui interdit et
+// une qui exige : retirer l'une ou l'autre rougit.
+//
+// La barre se montre aussi quand le nœud EST choisi, pas seulement au survol :
+// sans le sélecteur .noem.choisi, le survol est le seul accès, et un nœud choisi
+// puis survolé par hasard perd ses boutons dès que le pointeur le quitte.
+func TestLesBoutonsDuNoemNeSontPasTronques(t *testing.T) {
+	page := lireLaPageDeLOrchestrateur(t)
+
+	regleDe := func(declaree string) string {
+		m := regexp.MustCompile(`(?m)^\Q` + declaree + `\E\{([^}]*)\}`).FindStringSubmatch(page)
+		if m == nil {
+			t.Fatalf("la règle CSS de %s est introuvable : le filet ne peut plus juger la carte", declaree)
+		}
+		return m[1]
+	}
+
+	if carte := regleDe(".noem"); strings.Contains(carte, "overflow:hidden") {
+		t.Errorf(".noem clipse sa propre boîte : les boutons (top:-13px) et les broches (left:-6px) seraient tronqués — %s", carte)
+	}
+	if barre := regleDe(".noem .barre"); !strings.Contains(barre, "overflow:hidden") {
+		t.Errorf(".noem .barre ne clippe plus : la pastille nowrap déborderait la carte — %s", barre)
+	}
+
+	boutons := regleDe(".boutons-noem")
+	if !regexp.MustCompile(`z-index:\s*\d+`).MatchString(boutons) {
+		t.Errorf(".boutons-noem n'a plus de z-index : la première broche du nœud, posée en haut, passerait sur ses boutons — %s", boutons)
+	}
+
+	affichage := regexp.MustCompile(`(?m)^(\.noem[^{]*)\{display:flex\}`).FindStringSubmatch(page)
+	if affichage == nil {
+		t.Fatal("la règle qui rend les boutons visibles est introuvable : le filet ne peut plus juger leur accès")
+	}
+	if !strings.Contains(affichage[1], ".noem.choisi") {
+		t.Errorf("les boutons ne se montrent qu'au survol (%s) : un nœud choisi n'y aurait plus accès", affichage[1])
+	}
+	if !strings.Contains(affichage[1], ":hover") {
+		t.Errorf("le survol ne montre plus les boutons (%s) : rien ne les fait apparaître", affichage[1])
+	}
+}
+
 // TestLaListeResteUneListeSansIdentifiant : le GET sans trame_id doit rester la
 // liste. Le branchement du détail se décide sur un paramètre, et s'il mangeait le
 // chemin sans paramètre, la colonne de gauche de la page serait vide.
