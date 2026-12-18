@@ -17,7 +17,7 @@ func TestParallelDeliveryServesMemoryControlsAndRevision(t *testing.T) {
 		t.Fatalf("page non servie sans cache : %d %v", w.Code, w.Header())
 	}
 	body := w.Body.String()
-	for _, marker := range []string{displayVersion(), uiBadgeMarker, uiBadgeLabel, `id="tabs"`, `id="tab-memory"`, `id="mem-frame"`, `id="moe-windows-options"`, `id="moe-backend"`, `id="moe-verify"`, "function moeVerify"} {
+	for _, marker := range []string{displayVersion(), uiBadgeMarker, uiBadgeLabel, `id="tabs"`, `id="tab-mobius"`, `id="satellite-frame"`, `id="moe-windows-options"`, `id="moe-backend"`, `id="moe-verify"`, "function moeVerify"} {
 		if !strings.Contains(body, marker) {
 			t.Errorf("interface embarquée incomplète : %s absent", marker)
 		}

@@ -1,4 +1,4 @@
-// 26-onglets.js — la barre d'onglets : Conversation / Mémoire sémantique.
+// 26-onglets.js — la barre d'onglets : Conversation / Orchestrateur Mobius.
 //
 // L'ordre de l'humain (23/11) : « une barre horizontale qui fasse office d'onglet
 // pour basculer d'une interface à l'autre SANS OUVRIR DE NOUVELLE PAGE du
@@ -6,22 +6,22 @@
 // clic ouvrait un onglet de navigateur, et au deuxième on se retrouvait avec deux
 // Aidros ouverts, l'un à jour de la clé d'accès, l'autre pas.
 //
+// L'ordre du 17/12 : l'onglet du simili-n8n prend LA PLACE de « Mémoire sémantique »
+// dans cette barre, sous le nom d'« Orchestrateur Mobius ». La mémoire ne disparaît
+// pas : son lien du menu latéral ouvre la MÊME page dans le MÊME calque, sans
+// fenêtre du navigateur. Le calque n'est donc plus « le calque de la mémoire »,
+// c'est un calque de PAGE SATELLITE, et l'URL qu'il montre est un paramètre.
+//
 // ⚠️ CE QUE LE MOT « ONGLET » NE VEUT PAS DIRE ICI. Ces boutons ne basculent pas
-// deux <div> qu'on montre et cache : la page de mémoire sémantique est une AUTRE
-// PAGE, servie par une autre route (`/semantic-memory`, web_server.go:140 →
-// handleEmbeddingPage), avec son propre <style> qui redéfinit body, h1 et button,
-// et ses propres fonctions globales — `load`, `api`, `search`, `saveConfig`,
-// `pickers` — des noms GLOBAUX, donc en concurrence avec ceux de cette app.
-// ⚠ L'exemple que ce commentaire donnait ici (« 07b-memory.js a son `load` ») est mort
-// le 23/11 au soir : le panneau de réglages mémoire de l'accueil est sorti au profit de
-// l'onglet, et son fichier avec. Mesuré après coup : plus aucun JS de l'app ne définit
-// `function load(`. La séparation par iframe reste la bonne raison — c'est la PAGE SERVIE
-// qui porte ces globaux (relu dans son <script> : `api`, `load`, `search`, `saveConfig`,
-// `pickers`) — mais un commentaire qui cite un fichier disparu ment à celui qui le lit.
-// Les recopier dans cette
-// page, c'était les faire se marcher dessus, et repeindre le fil avec le CSS de
-// l'autre. L'iframe est ce qui garde la séparation SANS dupliquer le code : la page
-// servie reste la seule copie, ici comme ailleurs.
+// deux <div> qu'on montre et cache : la page affichée est une AUTRE PAGE, servie par
+// une autre route (`/orchestrateur`, `/semantic-memory`), avec son propre <style>
+// qui redéfinit body, h1 et button, et ses propres fonctions GLOBALES — la page de
+// mémoire définit `load`, `api`, `search`, `saveConfig`, `pickers` ; l'orchestrateur
+// définit `api`, `tr`, `dessinerScene`, `etat`. Les recopier dans cette page, c'est
+// les faire se marcher dessus, et repeindre le fil avec le CSS de l'autre. L'iframe
+// est ce qui garde la séparation SANS dupliquer le code : la page servie reste la
+// seule copie, ici comme ailleurs. C'est aussi pour ça qu'UN SEUL calque suffit à
+// deux pages : la frontière est l'iframe, pas le nombre de calques.
 //
 // ⚠️ L'IFRAME NE SE DÉCIDE PAS TOUJOURS. Le voile de repli ci-dessous n'est pas un
 // ornement : une iframe refuse de se peindre si la réponse nommée porte
@@ -30,55 +30,39 @@
 // l'air d'un bug de l'app, pas d'une règle du serveur. Alors on relit les en-têtes
 // AVANT de poser l'iframe, et ce qu'on apprend là décide du calque ou de la fenêtre.
 
-var TAB_MEMORY_URL = '/semantic-memory';
+var TAB_MOBIUS_URL = '/orchestrateur';
+var TAB_MEMOIRE_URL = '/semantic-memory';
 var tabActif = 'chat';
-var tabMemoirePret = false;   // l'iframe est posée et acceptée par le serveur
-var tabMemoireInterdit = false; // le serveur refuse d'être encadré : on l'a mesuré
+var tabUrlCourante = TAB_MOBIUS_URL; // la page que le calque montre, ou doit montrer
+var tabCalquePret = false;    // l'iframe est posée et acceptée par le serveur
+var tabCalqueInterdit = false; // le serveur refuse d'être encadré : on l'a mesuré
 
 // setTabsVisible : la barre ne se montre que si elle a quelque chose à offrir.
 //
-// Le lien de la mémoire est dans #mem-block, un `gated-group` : le verrouillage de
-// la mémoire le masque (voir setAgentGate, 06-settings.js:391 — et non 05-status.js,
-// que ce commentaire nommait à tort ; mesuré : zéro occurrence de « gated » dans
-// 05-status.js). Poser une barre avec un seul onglet, c'est offrir un bouton mort
-// à l'humain. Donc : on la montre quand la mémoire existe, on la retire quand elle
-// disparaît, et si l'onglet mémoire était ouvert au moment où elle s'éteint, on
-// revient à la conversation — sinon on resterait sur un calque dont la porte vient
-// d'être condamnée.
+// Jusqu'au 17/12 sa source était l'EXISTENCE de la mémoire : le lien de `#mem-block`
+// dans le DOM, ou `config.enabled` lu dans `/api/embeddings`. Un seul onglet, c'était
+// un bouton mort offert à l'humain sur un poste sans mémoire.
 //
-// ⚠️ LE LIEN SEUL NE SUFFIT PAS, et c'est le défaut que Julien a vu le 23/11 au
-// soir : « tu vois une barre d'onglet là-dessus, en haut à l'horizontale ? » — il ne
-// la voyait pas, et il ne POUVAIT pas la voir. `#mem-block` vit dans `#mem-modal`
-// (index.tmpl.html:984, une `modal-ov` en `display:none` que seul openMemHub ouvre,
-// 18-projects.js:206). Le lien n'existe donc dans le DOM QUE quand la modale
-// Mémoire est ouverte. Une barre dont l'existence dépend d'une modale fermée est
-// invisible jusqu'au jour où l'humain ouvre cette modale — et l'ordre qu'il a donné
-// était de pouvoir basculer entre les sections. La barre doit être là AVANT.
-//
-// ⚠️ La source de vérité n'est donc plus le DOM, c'est le SERVEUR : `tabMemoireDispo`,
-// lu dans `/api/embeddings` → `config.enabled` (mesuré : répond en 10 ms,
-// `{"config":{"enabled":true,…}}`). Le lien reste écouté par l'observateur, donc si
-// la mémoire se verrouille et que le lien part, `tabMemoireDispo` retombe et la
-// barre aussi. Un `enabled: true` qui n'offre aucun chemin utilisable montrerait une
-// barre vide : c'est le risque de ce geste, il est pris sciemment, l'API est ce que
-// l'app a de mieux comme avis sur la mémoire.
-var tabMemoireDispo = false;
-
+// Depuis, l'onglet est Mobius, et Mobius ne se verrouille pas avec la mémoire : sa
+// route est enregistrée au même titre que `/semantic-memory`. Garder la condition
+// d'avant aurait fait pire qu'inutile : sur un poste sans mémoire, AUCUNE barre, donc
+// plus aucun moyen d'atteindre l'orchestrateur depuis l'app. La barre est donc là
+// dès qu'une conversation existe. Le lien de la mémoire reste écouté (tabVeilleLeLien)
+// pour une autre raison : il n'arrive dans le DOM qu'avec la modale Mémoire.
 function setTabsVisible() {
 	var barre = document.getElementById('tabs');
-	var lien = document.querySelector('#mem-block a[href="/semantic-memory"]');
-	var visible = !!lien || tabMemoireDispo;
 	if (!barre) return;
-	if (barre.hidden !== !visible) barre.hidden = !visible;
-	if (!visible && tabActif === 'memory') goTab('chat');
+	if (barre.hidden) barre.hidden = false;
 	updateTabButtons();
 }
 
 // goTab est le seul chemin qui change l'onglet affiché. Appelé par les deux
-// boutons, par le lien de la modale Mémoire, et par setTabsVisible.
+// boutons, par le lien de la modale Mémoire, et par les raccourcis clavier.
 function goTab(onglet) {
-	if (onglet === 'memory') {
-		openMemoryTab();
+	if (onglet === 'mobius') {
+		ouvrirCalque(TAB_MOBIUS_URL);
+	} else if (onglet === 'memoire') {
+		ouvrirCalque(TAB_MEMOIRE_URL);
 	} else {
 		closeTab();
 	}
@@ -87,17 +71,19 @@ function goTab(onglet) {
 
 function updateTabButtons() {
 	var chat = document.getElementById('tab-chat');
-	var memoire = document.getElementById('tab-memory');
+	var mobius = document.getElementById('tab-mobius');
 	var etre = function (el, actif) {
 		if (!el) return;
 		if (el.classList.contains('is-on') !== actif) el.classList.toggle('is-on', actif);
 		var courant = actif ? 'page' : 'false';
 		if (el.getAttribute('aria-current') !== courant) el.setAttribute('aria-current', courant);
 	};
-	etre(chat, tabActif === 'chat');
-	etre(memoire, tabActif === 'memory');
+	var dansCalque = tabActif === 'calque';
+	etre(chat, !dansCalque);
+	// Le bouton de la barre ne s'allume que pour SA page : la mémoire ouverte dans
+	// le calque ne doit pas se faire passer pour Mobius.
+	etre(mobius, dansCalque && tabUrlCourante === TAB_MOBIUS_URL);
 	// Recharger et « ouvrir ailleurs » ne se conçoivent que sur un calque.
-	var dansCalque = tabActif === 'memory';
 	var rel = document.getElementById('tab-reload');
 	var pop = document.getElementById('tab-pop');
 	if (rel && rel.hidden !== !dansCalque) rel.hidden = !dansCalque;
@@ -105,25 +91,27 @@ function updateTabButtons() {
 }
 
 // tabEnCadreRelu : ce que le serveur permet, lu dans ses en-têtes. Résolu UNE fois
-// et gardé — c'est une question au serveur, pas un état qui change tout seul.
-var tabEnCadreRelu = null;
+// PAR URL et gardé — c'est une question au serveur, pas un état qui change seul.
+// La clé est l'URL parce que deux pages satellites n'ont aucune raison de partager
+// un avis : une route peut être protégée là où l'autre ne l'est pas.
+var tabEnCadreRelu = {};
 
-async function tabEnCadrePermis() {
-	if (tabEnCadreRelu !== null) return tabEnCadreRelu;
+async function tabEnCadrePermis(url) {
+	if (Object.prototype.hasOwnProperty.call(tabEnCadreRelu, url)) return tabEnCadreRelu[url];
 	var permis = true;
 	try {
 		var ctrl = new AbortController();
 		var delai = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 4000);
-		var res = await fetch(TAB_MEMORY_URL, { method: 'HEAD', cache: 'no-store', signal: ctrl.signal });
+		var res = await fetch(url, { method: 'HEAD', cache: 'no-store', signal: ctrl.signal });
 		clearTimeout(delai);
 		// ⚠️ Le CODE, pas seulement les en-tetes. Defaut trouve en montant
-		// l'eprouvette : l'iframe y pointait /semantic-memory, que son petit
-		// serveur ne connait pas — reponse 404, aucun X-Frame-Options, donc ma
-		// regle disait « permis », l'iframe se chargeait sur la page d'erreur,
-		// son onload se declenchait, et l'humain voyait un `404: Not Found` tout
-		// nu dans un calque que l'app croyait READY. Un calque qui affiche une
-		// erreur et que le code tient pour reussi est le pire des deux : le
-		// repli, lui, aurait propose la fenetre du navigateur.
+		// l'eprouvette : l'iframe pointait une route que le petit serveur ne
+		// connait pas — reponse 404, aucun X-Frame-Options, donc la regle disait
+		// « permis », l'iframe se chargeait sur la page d'erreur, son onload se
+		// declenchait, et l'humain voyait un `404: Not Found` tout nu dans un
+		// calque que l'app croyait READY. Un calque qui affiche une erreur et que
+		// le code tient pour reussi est le pire des deux : le repli, lui, aurait
+		// propose la fenetre du navigateur.
 		//
 		// 405 (et 501) EXCEPTES : c'est la METHODE qui plait pas au serveur, pas
 		// la page. Refuser la, ce serait condamner l'onglet sur un serveur qui
@@ -156,33 +144,46 @@ async function tabEnCadrePermis() {
 		// On tente, et le voile de repli reste sous l'iframe pour l'échec réel.
 		permis = true;
 	}
-	tabEnCadreRelu = permis;
+	tabEnCadreRelu[url] = permis;
 	return permis;
 }
 
-async function openMemoryTab() {
-	tabActif = 'memory';
-	var calque = document.getElementById('mem-tab');
+// ouvrirCalque montre la page satellite demandée. `tabUrlCourante` se pose AVANT
+// toute sortie : si le serveur refuse l'encadrement, le bouton « ouvrir ailleurs »
+// du repli doit proposer LA page que l'humain demandait, pas celle du clic d'avant.
+async function ouvrirCalque(url) {
+	tabActif = 'calque';
+	tabUrlCourante = url;
+	var calque = document.getElementById('satellite-tab');
 	var repli = document.getElementById('mem-tab-off');
 	if (calque) calque.hidden = false;
 	if (repli) repli.hidden = true;
-	if (tabMemoirePret) return;
-	if (!(await tabEnCadrePermis())) {
-		tabMemoireInterdit = true;
-		tabMemoirePret = false;
+	if (tabCalquePret && cadreDuCalque() && cadreDuCalque().getAttribute('data-charge') === url) return;
+	if (!(await tabEnCadrePermis(url))) {
+		tabCalqueInterdit = true;
+		tabCalquePret = false;
 		if (repli) repli.hidden = false;
-		var cadre = document.getElementById('mem-frame');
-		if (cadre) cadre.src = 'about:blank';
+		var cadre = cadreDuCalque();
+		if (cadre) {
+			cadre.onload = null;
+			cadre.onerror = null;
+			cadre.src = 'about:blank';
+		}
 		return;
 	}
-	tabInstaller();
+	tabInstaller(url);
+}
+
+function cadreDuCalque() {
+	return document.getElementById('satellite-frame');
 }
 
 // tabInstaller pose l'iframe et sa charge. La charge ne se fait qu'ici, jamais à
 // l'ouverture de la barre : la page de mémoire appelle /api/embeddings et relance
 // un sondage de deux secondes (son `setInterval(load, 2000)`), plus les sélecteurs
-// de chemins. La charger d'office, ce serait payer un encodeur et un aller-retour
-// par ouverture d'Aidros, y compris pour l'humain qui ne regarde jamais la mémoire.
+// de chemins ; l'orchestrateur interroge son registre de nœuds et la liste des
+// trames. Les charger d'office, ce serait payer un aller-retour par ouverture
+// d'Aidros, y compris pour l'humain qui ne regarde jamais cette page.
 //
 // ⚠️ Le DELAI de garde ci-dessous n'est pas un ornement de plus : le refus d'un
 // `X-Frame-Options` est SILENCIEUX. Ni `onload`, ni `onerror`, ni exception — le
@@ -196,13 +197,13 @@ async function openMemoryTab() {
 var tabGardeDelaiMs = 8000;
 var tabGarde = null;
 
-function tabInstaller() {
-	var cadre = document.getElementById('mem-frame');
+function tabInstaller(url) {
+	var cadre = cadreDuCalque();
 	var repli = document.getElementById('mem-tab-off');
 	if (!cadre) return;
 	cadre.onload = function () {
-		tabMemoirePret = true;
-		tabMemoireInterdit = false;
+		tabCalquePret = true;
+		tabCalqueInterdit = false;
 		if (tabGarde) { clearTimeout(tabGarde); tabGarde = null; }
 		if (repli) repli.hidden = true;
 	};
@@ -212,9 +213,14 @@ function tabInstaller() {
 	if (tabGarde) clearTimeout(tabGarde);
 	tabGarde = setTimeout(function () {
 		tabGarde = null;
-		if (!tabMemoirePret && repli) repli.hidden = false;
+		if (!tabCalquePret && repli) repli.hidden = false;
 	}, tabGardeDelaiMs);
-	cadre.src = TAB_MEMORY_URL;
+	// `data-charge` n'est pas un ornement : ouvrirCalque doit pouvoir dire si le
+	// cadre montre DÉJÀ l'URL demandée. Sans ça, ressortir de la conversation pour
+	// revenir à Mobius rechargerait la page et perdrait le canevas en cours.
+	cadre.setAttribute('data-charge', url);
+	cadre.title = url === TAB_MOBIUS_URL ? 'Orchestrateur Mobius' : 'Mémoire sémantique';
+	cadre.src = url;
 }
 
 // closeTab rend la main ET décharge l'iframe.
@@ -234,29 +240,30 @@ function tabInstaller() {
 // ⚠️ `about:blank` est le geste, pas le retrait de l'élément. Naviguer l'iframe
 // détruit son document, sa fenêtre globale et donc sa minuterie ; l'élément vide
 // ne pèse rien. RETIRER l'élément aurait été un piège : `tabInstaller()` fait
-// `getElementById('mem-frame')` et `return` s'il est absent — il aurait fallu le
-// recréer, et un oubli ici ouvrait un calque vide. `reloadTab` (au bas de ce
-// fichier) fait déjà exactement ce déchargement, pour la même raison.
+// `getElementById('satellite-frame')` et `return` s'il est absent — il aurait
+// fallu le recréer, et un oubli ici ouvrait un calque vide. `reloadTab` (au bas de
+// ce fichier) fait déjà exactement ce déchargement, pour la même raison.
 //
-// ⚠️ `tabMemoirePret` TOMBE À FAUX, il faut le remettre à faux ici. Sans ça,
-// `openMemoryTab()` retombe sur son `if (tabMemoirePret) return` et rouvre un
+// ⚠️ `tabCalquePret` TOMBE À FAUX, il faut le remettre à faux ici. Sans ça,
+// `ouvrirCalque()` retombe sur son `if (tabCalquePret …) return` et rouvre un
 // calque que le code tient pour prêt alors qu'il vient d'être vidé — le pire des
 // deux. `tabEnCadreRelu`, lui, est GARDÉ : c'est une question au serveur, pas un
-// état qui change tout seul (voir son commentaire en tête de fichier).
+// état qui change tout seul (voir son commentaire plus haut).
 //
 // ⚠️ Le `onload` posé par `tabInstaller` se déclenche AUSSI sur `about:blank` :
-// il écrirait `tabMemoirePret = true` sur la décharge, et effacerait juste après
+// il écrirait `tabCalquePret = true` sur la décharge, et effacerait juste après
 // la remise à faux du paragraphe ci-dessus. D'où les deux handlers coupés
 // AVANT de changer la source.
 function closeTab() {
 	tabActif = 'chat';
-	var calque = document.getElementById('mem-tab');
+	var calque = document.getElementById('satellite-tab');
 	if (calque) calque.hidden = true;
-	tabMemoirePret = false;
-	var cadre = document.getElementById('mem-frame');
+	tabCalquePret = false;
+	var cadre = cadreDuCalque();
 	if (cadre) {
 		cadre.onload = null;
 		cadre.onerror = null;
+		cadre.removeAttribute('data-charge');
 		cadre.src = 'about:blank';
 	}
 }
@@ -265,29 +272,29 @@ function closeTab() {
 // `cadre.src = cadre.src` est tenu pour une source INCHANGÉE par le navigateur, qui
 // ne recharge rien du tout. D'où about:blank d'abord, qui est bien un changement.
 function reloadTab() {
-	var cadre = document.getElementById('mem-frame');
+	var cadre = cadreDuCalque();
 	if (!cadre) return;
-	tabMemoirePret = false;
+	tabCalquePret = false;
+	cadre.removeAttribute('data-charge');
 	cadre.src = 'about:blank';
-	setTimeout(function () { cadre.src = TAB_MEMORY_URL; }, 60);
+	setTimeout(function () { tabInstaller(tabUrlCourante); }, 60);
 }
 
 // popTab : la sortie de secours, et le chemin d'origine.
 function popTab() {
-	window.open(TAB_MEMORY_URL, '_blank', 'noopener');
+	window.open(tabUrlCourante, '_blank', 'noopener');
 }
 
 // Le lien de la modale Mémoire devient un bouton d'onglet.
 //
 // ⚠ On ne REMPLACE PAS le lien, on lui prend son clic : le HTML de la modale reste
 // la source de la vérité sur « est-ce que la mémoire sémantique existe pour ce
-// projet », et un seul endroit du gabarit en parle. Le garde logo_marque_test.go
-// relit d'ailleurs cette page servie ; ne pas dupliquer le libellé, c'est ne pas
-// avoir à le maintenir deux fois.
+// projet », et un seul endroit du gabarit en parle. Ne pas dupliquer le libellé,
+// c'est ne pas avoir à le maintenir deux fois.
 //
 // ⚠️ `href` RESTE, `target` S'EN VA. Le lien garde son adresse : un clic du milieu
 // ou Ctrl+clic ouvre toujours une vraie fenêtre du navigateur, ce que l'humain
-// attend d'un lien, et le clic normal va à l'onglet. Un `href="javascript:void(0)"`
+// attend d'un lien, et le clic normal va au calque. Un `href="javascript:void(0)"`
 // aurait volé ce geste et rendu l'élément méconnaissable pour un lecteur d'écran.
 //
 // ⚠️ `target="_blank"` DOIT PARTIR, sinon le preventDefault ne sert à rien sur les
@@ -302,7 +309,7 @@ function tabRaccorderLeLien() {
 	lien.addEventListener('click', function (ev) {
 		if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
 		ev.preventDefault();
-		goTab('memory');
+		goTab('memoire');
 	});
 }
 
@@ -314,23 +321,20 @@ var tabObserveur = null;
 
 function tabVeilleLeLien() {
 	if (typeof MutationObserver === 'undefined') {
-		// Pas d'observateur (vieux moteur) : on se contente de l'état du moment.
 		setTabsVisible();
 		return;
 	}
 	if (tabObserveur) return;
-	var racine = document.getElementById('mem-modal') || document.body;
 	tabObserveur = new MutationObserver(function () {
 		var lien = document.querySelector('#mem-block a[href="/semantic-memory"]');
 		if (lien && lien.dataset.onglet !== '1') tabRaccorderLeLien();
-		setTabsVisible();
 	});
-	tabObserveur.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+	tabObserveur.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
 	tabRaccorderLeLien();
 	setTabsVisible();
 }
 
-// Raccourcis clavier : Alt+1 la conversation, Alt+2 la mémoire. ⚠ Alt et non
+// Raccourcis clavier : Alt+1 la conversation, Alt+2 l'orchestrateur. ⚠ Alt et non
 // Ctrl/Command : sur macOS, Command+1…9 sont pris par les onglets du NAVIGATEUR
 // (Ctrl sur Windows/Chrome, même effet). Un raccourci qui lutte contre le
 // navigateur n'est jamais tenu par l'humain. Alt est libre ici, et Alt+1/2 sont
@@ -338,40 +342,14 @@ function tabVeilleLeLien() {
 function tabRaccourcis(ev) {
 	if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
 	if (ev.key === '1') { ev.preventDefault(); goTab('chat'); }
-	else if (ev.key === '2') { ev.preventDefault(); goTab('memory'); }
-}
-
-// tabRelireLaMemoire : demande au serveur si la mémoire sémantique est de service.
-//
-// ⚠ UNE SEULE FOIS, pas de sonde : c'est un avis, pas un état qui bouge tout seul.
-// Un appel raté (réseau court, serveur qui redémarre) ne DOIT PAS griser la barre
-// que l'observateur aurait déjà levée : on ne touche à `tabMemoireDispo` que si la
-// réponse est lisible, et `setTabsVisible` reste appelé quoi qu'il arrive pour ne
-// pas laisser la barre dans un état qu'on n'aurait pas recalculé.
-async function tabRelireLaMemoire() {
-	try {
-		var ctrl = new AbortController();
-		var delai = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 4000);
-		var r = await fetch('/api/embeddings', { cache: 'no-store', signal: ctrl.signal });
-		clearTimeout(delai);
-		if (!r.ok) return;
-		var j = await r.json();
-		tabMemoireDispo = !!(j && j.config && j.config.enabled);
-	} catch (e) {
-		// Silent : l'observateur et le lien restent le second chemin, et une panne
-		// de lecture n'est pas une interdiction (même règle qu'en tête de fichier
-		// pour le HEAD d'en-cadrement).
-	}
-	setTabsVisible();
+	else if (ev.key === '2') { ev.preventDefault(); goTab('mobius'); }
 }
 
 function initOnglets() {
 	tabVeilleLeLien();
-	tabRelireLaMemoire();
 	document.addEventListener('keydown', tabRaccourcis);
 	// La langue peut changer sans recharger (setLang réapplique applyI18n) : les
-	// libellés des onglets portent data-i18n, donc applyI18n les relit seul. Rien
-	// de plus à faire ici — c'est pour ça que je ne traduis pas à la main.
+	// libellés des onglets portent data-i18n, donc applyI18n les relit seul.
 }
 
 if (document.readyState === 'loading') {

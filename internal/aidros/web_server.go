@@ -19,7 +19,7 @@ import (
 )
 
 //go:generate go run ../../tools/assemble-ui ui
-//go:embed ui/index.html ui/semantic-memory.html ui/marked.min.js ui/sw.js ui/manifest.webmanifest ui/katex
+//go:embed ui/index.html ui/semantic-memory.html ui/orchestrateur.html ui/marked.min.js ui/sw.js ui/manifest.webmanifest ui/katex
 var uiFS embed.FS
 
 // cmdWeb starts the HTTP server on the given port (défaut : celui que lit
@@ -144,6 +144,7 @@ func newWebMux() *http.ServeMux {
 	mux.Handle("/v1/messages/count_tokens", anthropicHandler())
 
 	mux.HandleFunc("/semantic-memory", handleEmbeddingPage)
+	mux.HandleFunc("/orchestrateur", handleOrchestrateurPage)
 	mux.HandleFunc("/marked.min.js", func(w http.ResponseWriter, r *http.Request) {
 		b, _ := uiFS.ReadFile("ui/marked.min.js")
 		w.Header().Set("Content-Type", "application/javascript")

@@ -541,7 +541,7 @@
        enfant en flux leur aurait pris 36 px à chaque tour. -->
   <nav id="tabs" class="tabs" hidden aria-label="Onglets" data-i18n="tabs.titre" data-i18n-attr="aria-label">
     <button id="tab-chat" class="tab is-on" onclick="goTab('chat')" data-i18n="tabs.chat">Conversation</button>
-    <button id="tab-memory" class="tab" onclick="goTab('memory')" data-i18n="tabs.memory">Mémoire sémantique</button>
+    <button id="tab-mobius" class="tab" onclick="goTab('mobius')" data-i18n="tabs.mobius">Orchestrateur Mobius</button>
     <span class="tabs-sp"></span>
     <button id="tab-reload" class="tab tab-side" onclick="reloadTab()" hidden title="Recharger" aria-label="Recharger" data-i18n-attr="title" data-i18n="tabs.reload"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button>
     <button id="tab-pop" class="tab tab-side" onclick="popTab()" hidden title="Ouvrir dans une fenêtre" aria-label="Ouvrir dans une fenêtre" data-i18n-attr="title" data-i18n="tabs.pop"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
@@ -570,8 +570,8 @@
        deux `api` qui se marchent dessus, et un CSS qui repeignait le fil. L'iframe
        garde la séparation, et la page servie reste LA SOURCE : une seule copie du
        code, ici comme dans l'onglet. -->
-  <div id="mem-tab" class="mem-tab" hidden>
-    <iframe id="mem-frame" class="mem-frame" title="Mémoire sémantique"></iframe>
+  <div id="satellite-tab" class="mem-tab" hidden>
+    <iframe id="satellite-frame" class="mem-frame" title="Page satellite"></iframe>
     <div id="mem-tab-off" class="mem-tab-off" hidden>
       <p id="mem-tab-off-txt" data-i18n="tabs.off_blocked">Le serveur refuse d'être affiché dans un onglet de cette page. Ouvre-la dans une fenêtre du navigateur.</p>
       <button class="primary" onclick="popTab()" data-i18n="tabs.pop">Ouvrir dans une fenêtre du navigateur</button>

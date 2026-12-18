@@ -42,6 +42,10 @@ func codeHTTPDuRefusDeLaTrame(e *ClusterErreur) int {
 func handleTrames(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
+		if id := strings.TrimSpace(r.URL.Query().Get(cleRenduTrameID)); id != "" {
+			trameDuCanevas(w, id)
+			return
+		}
 		lu := listeDesTrames()
 		rendu := make([]map[string]any, 0, len(lu))
 		for _, t := range lu {
@@ -78,6 +82,51 @@ func handleTrames(w http.ResponseWriter, r *http.Request) {
 	default:
 		sendJSON(w, http.StatusMethodNotAllowed, ClusterErreur{Code: "methode_refusee", Message: "les trames se lisent par un GET et se tissent par un POST", Recu: r.Method, Attendu: "GET ou POST", Champ: "(méthode)", Remediable: true})
 	}
+}
+
+func trameDuCanevas(w http.ResponseWriter, trameID string) {
+	t, ok := trameDuMagasin(trameID)
+	if !ok {
+		sendJSON(w, http.StatusNotFound, ClusterErreur{Code: "trame_inconnue", Message: "aucune trame rangée sous cet identifiant", Recu: trameID, Attendu: "un identifiant de la liste des trames", Champ: cleRenduTrameID, Remediable: true})
+		return
+	}
+	refus := ""
+	if e := t.ValiderTrame(); e != nil {
+		refus = e.Error()
+	}
+	sendJSON(w, http.StatusOK, map[string]any{
+		cleRenduTrameID:    t.ID,
+		"nom":              t.Nom,
+		"description":      t.Description,
+		"version":          t.Version,
+		"schema_version":   t.SchemaVersion,
+		"declencheur":      t.Declencheur,
+		"budget_etapes":    t.BudgetEtapes,
+		"noeuds":           t.Noeuds,
+		"liens":            t.Liens,
+		"empreinte":        t.Empreinte(),
+		"mis_a_jour_le":    t.MisAJourLe,
+		"passe_valider":    refus == "",
+		"refus_de_valider": refus,
+	})
+}
+
+// handleOrchestrateurPage sert la page du canevas. Elle est écrite à la main sous
+// ui/ et non assemblée avec le reste de l'interface : ses styles et ses fonctions
+// vivent dans l'iframe, pas dans l'app (voir 26-onglets.js).
+func handleOrchestrateurPage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	b, err := uiFS.ReadFile("ui/orchestrateur.html")
+	if err != nil {
+		http.Error(w, "Page indisponible", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(b)
 }
 
 // handleTrameTypes rend le registre : ce que chaque nœud sait faire, ce qu'on lui

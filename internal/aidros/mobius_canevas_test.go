@@ -1,0 +1,367 @@
+package aidros
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/cresius34/aidros/internal/trame"
+)
+
+// Filet de l'Orchestrateur Mobius (ordre de Julien du 17/12 : l'onglet du
+// simili-n8n prend LA PLACE de « Mémoire sémantique » dans la barre d'onglets).
+//
+// Deux choses sont jugées ici, et les deux étaient ouvertes :
+//
+//  1. La page. Elle est écrite à la main sous ui/ et non assemblée, donc aucun
+//     maillon de la chaîne générée ne la regarde. Sans ce filet, un //go:embed
+//     oublié la servirait en 404 dans le calque, et l'humain verrait un rectangle
+//     vide que le JS tient pour prêt (le 404 lu dans 26-onglets.js est exactement
+//     ce piège, mesuré chez le fabricant des onglets).
+//
+//  2. Le GET du canevas. Sans lui, une trame rangée ne se relit pas : le GET de
+//     la liste ne rend que des longueurs (« noeuds: 4 »), donc enregistrer marchait
+//     et rouvrir perdait tout. Un aller-retour complet est le seul contrôle qui
+//     distingue « la route répond » de « la page peut montrer la procédure ».
+//
+// Les filets d'avant qui nommaient l'état d'avant (`id="tab-memory"`,
+// `id="mem-frame"`) ont été retournés dans parallel_delivery_test.go : l'ordre du
+// 17/12 lève l'interdiction, la garder aurait fait rougir le code JUSTE.
+
+const cheminDesTrames = "/api/trames"
+
+// lireLaPageDeLOrchestrateur relit la page satellite sur le disque. Ce fichier n'est PAS généré
+// (tools/assemble-ui ne le connait pas, mesuré : « semantic-memory » ×0 dans son
+// main.go), donc le disque EST le servi, contrairement à ui/index.html.
+func lireLaPageDeLOrchestrateur(t *testing.T) string {
+	t.Helper()
+	brut, err := os.ReadFile("ui/orchestrateur.html")
+	if err != nil {
+		t.Fatalf("relire ui/orchestrateur.html : %v", err)
+	}
+	return string(brut)
+}
+
+func TestLaPageDeLOrchestrateurEstEmbarqueeEtServie(t *testing.T) {
+	page := lireLaPageDeLOrchestrateur(t)
+
+	table, err := os.ReadFile("web_server.go")
+	if err != nil {
+		t.Fatalf("relire web_server.go : %v", err)
+	}
+	source := string(table)
+
+	// Embarquée : une page sous ui/ que //go:embed ne nomme pas n'est pas dans le
+	// binaire, et uiFS.ReadFile la cherche quand même → 500 muet.
+	ligneEmbed := ""
+	for _, l := range strings.Split(source, "\n") {
+		if strings.Contains(l, "//go:embed ui/index.html") {
+			ligneEmbed = strings.TrimSpace(l)
+			break
+		}
+	}
+	if ligneEmbed == "" {
+		t.Fatal("la directive //go:embed de ui/ est introuvable : le filet ne peut plus juger l'embarquement")
+	}
+	if !strings.Contains(ligneEmbed, "ui/orchestrateur.html") {
+		t.Errorf("ui/orchestrateur.html n'est pas embarqué : la page serait absente du binaire (%s)", ligneEmbed)
+	}
+
+	// Routée : un handler sans appelant est du code mort que le linker emporte.
+	// Non commentée, exigée telle quelle : un commentaire qui nomme la route la
+	// nomme aussi, et un filet qui lit le source par son nom est satisfait par un
+	// commentaire (leçon du dépôt, rejouée ici par la contre-épreuve C2).
+	ligneRoute := ""
+	for _, l := range strings.Split(source, "\n") {
+		if strings.Contains(l, `"/orchestrateur"`) && !strings.HasPrefix(strings.TrimSpace(l), "//") {
+			ligneRoute = strings.TrimSpace(l)
+		}
+	}
+	if ligneRoute == "" {
+		t.Fatal(`la route "/orchestrateur" n'est pas déclarée par une ligne jouée : le calque de la barre d'onglets afficherait un 404`)
+	}
+	if !strings.Contains(ligneRoute, "handleOrchestrateurPage") {
+		t.Errorf("%s ne pointe pas sur handleOrchestrateurPage", ligneRoute)
+	}
+
+	// Servie : la route seule ne prouve pas la réponse.
+	rendu := httptest.NewRecorder()
+	handleOrchestrateurPage(rendu, httptest.NewRequest(http.MethodGet, "/orchestrateur", nil))
+	if rendu.Code != http.StatusOK {
+		t.Fatalf("GET /orchestrateur : %d, attendu 200", rendu.Code)
+	}
+	if ct := rendu.Header().Get("Content-Type"); !strings.Contains(ct, "text/html") {
+		t.Errorf("Content-Type = %q, attendu du HTML", ct)
+	}
+	if !strings.Contains(rendu.Body.String(), page[:200]) {
+		t.Error("la réponse n'est pas la page relue sur le disque")
+	}
+
+	// La méthode : HEAD sert au test d'encadrement de l'iframe (tabEnCadrePermis).
+	// Le refuser condamnerait l'onglet sur un serveur qui sert très bien la page.
+	rendu = httptest.NewRecorder()
+	handleOrchestrateurPage(rendu, httptest.NewRequest(http.MethodHead, "/orchestrateur", nil))
+	if rendu.Code != http.StatusOK {
+		t.Errorf("HEAD /orchestrateur : %d, attendu 200 — le test d'encadrement de l'iframe lirait un refus", rendu.Code)
+	}
+}
+
+// TestLesOngletsPortentLOrchestrateur juge le GÉNÉRÉ : c'est ui/index.html qui
+// part au navigateur, et la leçon du 12/12 est qu'une clé ou un JS non régénéré
+// reste hors du binaire tout en étant juste dans ui/src.
+func TestLesOngletsPortentLOrchestrateur(t *testing.T) {
+	servi, err := os.ReadFile("ui/index.html")
+	if err != nil {
+		t.Fatalf("relire le servi ui/index.html : %v", err)
+	}
+	texte := string(servi)
+
+	for _, voulu := range []string{`id="tab-mobius"`, `id="satellite-frame"`, `id="satellite-tab"`, "Orchestrateur Mobius", "/orchestrateur"} {
+		if n := strings.Count(texte, voulu); n == 0 {
+			t.Errorf("%q absent du servi : la barre d'onglets ne montrerait pas l'orchestrateur", voulu)
+		}
+	}
+
+	// L'état d'avant ne survit pas : « Mémoire sémantique » a quitté la BARRE (le
+	// lien du menu latéral et la carte, eux, sont gardés — ordre du 17/12).
+	for _, interdit := range []string{`id="tab-memory"`, `id="mem-frame"`, "tabs.memory", "tabMemoirePret", "tabRelireLaMemoire", "TAB_MEMORY_URL"} {
+		if n := strings.Count(texte, interdit); n > 0 {
+			t.Errorf("%q survit %d fois dans le servi : l'onglet a changé de place, le code d'avant aussi — régénérer (go run ../../tools/assemble-ui ui)", interdit, n)
+		}
+	}
+
+	// Le lien de la mémoire reste le chemin d'entrée de la mémoire : le retirer
+	// aurait volé la page à l'humain en même temps que l'onglet. La DÉCLARATION
+	// complète avec sa valeur, et non le nom seul : renommer l'aide des deux côtés
+	// laisse le JS marcher et la sous-chaîne survivre (contre-épreuve C9), alors
+	// que ce qui doit tenir est l'URL que l'onglet ouvre.
+	for _, garde := range []string{`href="/semantic-memory"`, "goTab('memoire')", "var TAB_MEMOIRE_URL = '/semantic-memory'", "var TAB_MOBIUS_URL = '/orchestrateur'"} {
+		if n := strings.Count(texte, garde); n == 0 {
+			t.Errorf("%q absent du servi : la mémoire n'aurait plus de porte depuis l'app", garde)
+		}
+	}
+}
+
+// TestLaCleDeLOrchestrateurDansLesSeptLangues : la clé de l'onglet est traduite ou
+// absente, jamais laissée en toutes lettres à l'écran. Le dictionnaire est relu par
+// ses blocs, et non par des bornes au doigt : la leçon du 21/11 est qu'arrêter la
+// lecture à la fin du fichier fait courir le bloc « fr » jusqu'au bout, donc une clé
+// absente du français passait en croyant l'anglais.
+func TestLaCleDeLOrchestrateurDansLesSeptLangues(t *testing.T) {
+	i18n := sourceJs(t, "00a-i18n-data.js")
+	blocs := blocsDeLangue(t, i18n)
+
+	var absentes, vides []string
+	for _, langue := range languesDuDictionnaire {
+		bloc, ok := blocs[langue]
+		if !ok {
+			absentes = append(absentes, langue+" (bloc introuvable)")
+			continue
+		}
+		valeur, trouvee := valeurDeCle(bloc, "tabs.mobius")
+		if !trouvee {
+			absentes = append(absentes, langue)
+			continue
+		}
+		if strings.TrimSpace(valeur) == "" {
+			vides = append(vides, langue)
+		}
+	}
+	if len(absentes) > 0 {
+		t.Errorf("tabs.mobius absente de %d langue(s) sur %d : %v — l'onglet afficherait la clé", len(absentes), len(languesDuDictionnaire), absentes)
+	}
+	if len(vides) > 0 {
+		t.Errorf("tabs.mobius vide dans %v : l'onglet n'aurait plus de titre", vides)
+	}
+
+	// La clé d'avant ne traîne pas : une clé que plus personne n'invoque reste
+	// comptée dans les totaux que d'autres filets vérifient.
+	for _, langue := range languesDuDictionnaire {
+		if valeur, trouvee := valeurDeCle(blocs[langue], "tabs.memory"); trouvee {
+			t.Errorf("tabs.memory survit en %s (%q) : l'onglet a changé de nom, la clé aussi", langue, valeur)
+		}
+	}
+
+	t.Logf("tabs.mobius traduite dans les %d langues", len(languesDuDictionnaire))
+}
+
+// listeSousCle rend la liste d'une clé, et rend t.Error au lieu de paniquer si la
+// clé n'est pas une liste : un filet qui panique ne nomme pas ce qui cloche.
+func listeSousCle(t *testing.T, lu map[string]any, cle string) []any {
+	t.Helper()
+	v, ok := lu[cle].([]any)
+	if !ok {
+		t.Errorf("%v sous %q, attendu une liste", lu[cle], cle)
+		return nil
+	}
+	return v
+}
+
+// trameDuCanevasDeTest : l'aller-retour a besoin d'une trame QUE ValiderTrame
+// accepte. Deux nœuds du registre et un lien de leurs extrémités nommées : le
+// registre refuse une extrémité qu'il ne connaît pas (codeSortieInconnue), donc le
+// corps se construit avec les noms du dépôt (« sortie », « entree »), pas les miens.
+func trameDuCanevasDeTest(id string) *trame.Trame {
+	return &trame.Trame{
+		SchemaVersion: trame.SchemaVersion,
+		ID:            id,
+		Nom:           "canevas " + id,
+		Declencheur:   trame.Declencheur{Type: "manuel"},
+		Noeuds: []trame.Noeud{
+			{ID: "e", Type: "entree", Intitule: "Départ", Position: trame.Position{X: 120, Y: 80}},
+			{ID: "s", Type: "sortie", Intitule: "Fin", Position: trame.Position{X: 460, Y: 240}},
+		},
+		Liens: []trame.Lien{{De: "e", Sortie: "sortie", Vers: "s", Entree: "entree"}},
+	}
+}
+
+func deposerLaTrame(t *testing.T, id string) {
+	t.Helper()
+	assemblerLesTrames()
+	if e := ecrireLaTrame(trameDuCanevasDeTest(id)); e != nil {
+		t.Fatalf("ranger la trame de test : %+v", e)
+	}
+}
+
+// TestLeCanevasRelitLesNoeudsEtLesLiens est le filet du GET : la séance du 17/12
+// mesurait qu'aucune route ne rend les nœuds ni les liens, donc la page pouvait
+// enregistrer une procédure sans jamais la revoir.
+func TestLeCanevasRelitLesNoeudsEtLesLiens(t *testing.T) {
+	testHome(t)
+	deposerLaTrame(t, "canevas-aller-retour")
+
+	rendu := httptest.NewRecorder()
+	handleTrames(rendu, httptest.NewRequest(http.MethodGet, cheminDesTrames+"?trame_id=canevas-aller-retour", nil))
+	if rendu.Code != http.StatusOK {
+		t.Fatalf("GET du canevas : %d — %s", rendu.Code, rendu.Body.String())
+	}
+
+	var lu map[string]any
+	if err := json.Unmarshal(rendu.Body.Bytes(), &lu); err != nil {
+		t.Fatalf("relire le rendu : %v", err)
+	}
+
+	noeuds, ok := lu["noeuds"].([]any)
+	if !ok || len(noeuds) != 2 {
+		t.Fatalf("noeuds = %v, attendu 2 nœuds rendus en liste", lu["noeuds"])
+	}
+	if n := len(listeSousCle(t, lu, "liens")); n != 1 {
+		t.Errorf("liens = %d, attendu 1", n)
+	}
+
+	premier, ok := noeuds[0].(map[string]any)
+	if !ok {
+		t.Fatalf("le nœud rendu n'est pas un objet : %T", noeuds[0])
+	}
+	position, ok := premier["position"].(map[string]any)
+	if !ok {
+		t.Fatalf("position absente du nœud : le canevas perdrait la place des nœuds (%v)", premier)
+	}
+	if position["x"] != float64(120) || position["y"] != float64(80) {
+		t.Errorf("position relue = %v, attendu x=120 y=80", position)
+	}
+	if premier["intitule"] != "Départ" {
+		t.Errorf("intitule relu = %v, attendu « Départ »", premier["intitule"])
+	}
+
+	if valide, ok := lu["passe_valider"].(bool); !ok || !valide {
+		t.Errorf("passe_valider = %v, attendu true sur une trame du registre", lu["passe_valider"])
+	}
+	if refus, ok := lu["refus_de_valider"].(string); !ok || refus != "" {
+		t.Errorf("refus_de_valider = %v, attendu vide", lu["refus_de_valider"])
+	}
+}
+
+// TestLeCanevasNommeLeRefusDeValider tient deux choses que le premier jet ignorait.
+//
+// D'abord le CODE : un refus renvoyé en 422 aurait empêché d'OUVRIR la procédure,
+// alors que le canevas doit la montrer et dire ce qui cloche — une trame rangée avant
+// un changement de registre serait devenue illisible.
+//
+// Ensuite la FORME : un error marshalle en {}, donc « refus_de_valider": {} » aurait
+// été lu comme un motif par la page et comme rien par l'humain. Le motif se nomme en
+// toutes lettres, comme le POST du même fichier le fait déjà (sendJSON(..., *e)).
+func TestLeCanevasNommeLeRefusDeValider(t *testing.T) {
+	testHome(t)
+	assemblerLesTrames()
+
+	// Écrite par putJSON et non par ecrireLaTrame : le magasin refuse lui-même une
+	// trame invalide, il faudrait donc la tricher deux fois. Là, elle est rangée
+	// telle qu'elle se relira sur un poste dont le registre a bougé.
+	abimee := trameDuCanevasDeTest("canevas-abime")
+	abimee.Noeuds = []trame.Noeud{{ID: "f", Type: "type-qui-nexiste-plus", Position: trame.Position{X: 10, Y: 10}}}
+	if err := putJSON(bkTrames, cleDeLaTrame(abimee.ID), abimee); err != nil {
+		t.Fatalf("ranger la trame abîmée : %v", err)
+	}
+
+	rendu := httptest.NewRecorder()
+	handleTrames(rendu, httptest.NewRequest(http.MethodGet, cheminDesTrames+"?trame_id=canevas-abime", nil))
+	if rendu.Code != http.StatusOK {
+		t.Fatalf("GET d'une trame invalide : %d, attendu 200 — le canevas doit pouvoir l'ouvrir (%s)", rendu.Code, rendu.Body.String())
+	}
+
+	var lu map[string]any
+	if err := json.Unmarshal(rendu.Body.Bytes(), &lu); err != nil {
+		t.Fatalf("relire le rendu : %v", err)
+	}
+	if valide, ok := lu["passe_valider"].(bool); !ok || valide {
+		t.Errorf("passe_valider = %v, attendu false sur un type absent du registre", lu["passe_valider"])
+	}
+	refus, ok := lu["refus_de_valider"].(string)
+	if !ok {
+		t.Fatalf("refus_de_valider = %#v, attendu une phrase lisible : un error marshalle en {} et la page n'a rien à afficher", lu["refus_de_valider"])
+	}
+	if strings.TrimSpace(refus) == "" {
+		t.Error("refus_de_valider vide alors que passe_valider est false : le défaut serait muet")
+	}
+	if n := len(listeSousCle(t, lu, "noeuds")); n != 1 {
+		t.Errorf("noeuds = %d sur une trame invalide, attendu 1 : le refus ne doit pas effacer la procédure", n)
+	}
+}
+
+// TestLeCanevasRefuseUneTrameInconnue : un identifiant qui n'est pas dans la liste
+// se nomme, il ne rend pas une procédure vide que la page peindrait en canevas neuf.
+func TestLeCanevasRefuseUneTrameInconnue(t *testing.T) {
+	testHome(t)
+	assemblerLesTrames()
+
+	rendu := httptest.NewRecorder()
+	handleTrames(rendu, httptest.NewRequest(http.MethodGet, cheminDesTrames+"?trame_id=introuvable", nil))
+	if rendu.Code != http.StatusNotFound {
+		t.Fatalf("GET d'une trame absente : %d, attendu 404", rendu.Code)
+	}
+	var refus ClusterErreur
+	if err := json.Unmarshal(rendu.Body.Bytes(), &refus); err != nil {
+		t.Fatalf("relire le refus : %v — %s", err, rendu.Body.String())
+	}
+	if refus.Code != "trame_inconnue" {
+		t.Errorf("code = %q, attendu trame_inconnue", refus.Code)
+	}
+}
+
+// TestLaListeResteUneListeSansIdentifiant : le GET sans trame_id doit rester la
+// liste. Le branchement du détail se décide sur un paramètre, et s'il mangeait le
+// chemin sans paramètre, la colonne de gauche de la page serait vide.
+func TestLaListeResteUneListeSansIdentifiant(t *testing.T) {
+	testHome(t)
+	deposerLaTrame(t, "canevas-liste")
+
+	rendu := httptest.NewRecorder()
+	handleTrames(rendu, httptest.NewRequest(http.MethodGet, cheminDesTrames, nil))
+	if rendu.Code != http.StatusOK {
+		t.Fatalf("GET de la liste : %d — %s", rendu.Code, rendu.Body.String())
+	}
+	var lu map[string]any
+	if err := json.Unmarshal(rendu.Body.Bytes(), &lu); err != nil {
+		t.Fatalf("relire la liste : %v", err)
+	}
+	if n, ok := lu["trames_total"].(float64); !ok || n < 1 {
+		t.Errorf("trames_total = %v, attendu au moins 1", lu["trames_total"])
+	}
+	if _, ok := lu["noeuds"]; ok {
+		t.Error("la liste rend « noeuds » en détail : la liste doit rester une liste")
+	}
+}

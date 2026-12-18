@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aidros · Orchestrateur Mobius</title>
+<style>
+/* Orchestrateur Mobius : la procédure se dessine. Page satellite servie par
+   /orchestrateur, hors du gabarit de l'interface : elle n'est pas générée, son
+   dictionnaire de langues est EN DUR en sept blocs, dans son <script>. */
+:root{
+  --fond:#0F0F11; --carte:#1B1B20; --carte2:#232329; --bord:#33333C; --bord2:#4A4A57;
+  --texte:#ECECF1; --dim:#9A9AAB; --accent:#EA4B99; --vert:#31C48D; --rouge:#F04438;
+  --ambre:#F79009; --maille:#26262E; --ombre:0 8px 28px rgba(0,0,0,.45);
+  --rayon:10px; --taille:13px;
+}
+:root[data-theme="light"]{
+  --fond:#F7F7F9; --carte:#FFFFFF; --carte2:#F1F1F4; --bord:#DCDCE3; --bord2:#C2C2CE;
+  --texte:#1A1A22; --dim:#5C5C6E; --maille:#E4E4EA; --ombre:0 6px 20px rgba(20,20,40,.12);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--texte);font:var(--taille)/1.5 system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--texte);background:var(--fond);border:1px solid var(--bord);border-radius:7px;padding:6px 8px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+a{color:var(--accent)}
+.en-tete{display:flex;align-items:center;gap:10px;padding:0 12px;height:52px;border-bottom:1px solid var(--bord);background:var(--carte);position:relative;z-index:30}
+.marque{display:flex;align-items:center;gap:8px;font-weight:650;letter-spacing:.2px;white-space:nowrap}
+.marque svg{width:22px;height:22px;color:var(--accent)}
+.etiq{font-size:11px;color:var(--dim);border:1px solid var(--bord);border-radius:99px;padding:2px 8px;white-space:nowrap}
+.pousse{flex:1}
+.btn{border:1px solid var(--bord);border-radius:8px;padding:7px 12px;background:var(--carte2);white-space:nowrap}
+.btn:hover{border-color:var(--bord2)}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+.btn.joue{background:var(--vert);border-color:var(--vert);color:#082018;font-weight:650}
+.btn.joue:disabled{opacity:.5;cursor:default}
+.champ-cle{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
+.champ-cle input{width:132px}
+#etat{font-size:11px;color:var(--dim);max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#etat.err{color:var(--rouge)}
+#etat.ok{color:var(--vert)}
+
+.cadre{display:flex;height:calc(100% - 52px);position:relative}
+.col{display:flex;flex-direction:column;border-right:1px solid var(--bord);background:var(--carte);flex:0 0 auto}
+#gauche{width:250px}
+#droite{width:352px;border-right:0;border-left:1px solid var(--bord)}
+.tete-col{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--bord);font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--dim)}
+.tete-col .pousse{flex:1}
+.corp-col{overflow:auto;flex:1;padding:6px}
+.item{display:block;width:100%;text-align:left;padding:8px 9px;border-radius:8px;border:1px solid transparent}
+.item:hover{background:var(--carte2)}
+.item.on{background:var(--carte2);border-color:var(--bord2)}
+.item b{display:block;font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item small{display:block;color:var(--dim);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.puce{display:inline-block;width:7px;height:7px;border-radius:99px;margin-right:6px;vertical-align:1px}
+.puce.ok{background:var(--vert)} .puce.non{background:var(--rouge)} .puce.att{background:var(--ambre)}
+.vide-col{color:var(--dim);padding:14px 10px;font-size:12px}
+
+#scene{flex:1;position:relative;overflow:hidden;background:
+  radial-gradient(var(--maille) 1.4px,transparent 1.4px) 0 0/22px 22px,var(--fond)}
+#deplacement{position:absolute;left:0;top:0;width:0;height:0}
+#cables{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.cable{fill:none;stroke:var(--bord2);stroke-width:2.5}
+.cable.actif{stroke:var(--vert)}
+.cable.choisi{stroke:var(--accent)}
+.port{stroke:var(--fond);stroke-width:2}
+.etiq-port{font-size:9.5px;fill:var(--dim)}
+.noem{position:absolute;left:0;top:0;width:224px;background:var(--carte);border:1px solid var(--bord);border-radius:var(--rayon);box-shadow:var(--ombre);cursor:grab;user-select:none;overflow:hidden;transform:translate3d(0,0,0)}
+.noem.choisi{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--ombre)}
+.noem.eteint{opacity:.45}
+.noem .barre{display:flex;align-items:center;gap:8px;padding:9px 10px}
+.noem .tete{width:26px;height:26px;border-radius:7px;background:var(--carte2);display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:13px}
+.noem .nom{flex:1;font-weight:620;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.noem .sous{display:block;font-weight:400;font-size:10.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.noem .pastille{font-size:9.5px;color:var(--dim);border:1px solid var(--bord);border-radius:99px;padding:1px 6px;white-space:nowrap}
+.noem .pastille.assure{color:var(--vert);border-color:var(--vert)}
+.noem .pastille.annonce{color:var(--ambre);border-color:var(--ambre)}
+.boutons-noem{position:absolute;right:6px;top:-13px;display:none;gap:2px;background:var(--carte2);border:1px solid var(--bord);border-radius:7px;padding:2px}
+.noem:hover .boutons-noem{display:flex}
+.boutons-noem button{width:24px;height:22px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--dim)}
+.boutons-noem button:hover{background:var(--fond);color:var(--texte)}
+.boutons-noem button.rouge:hover{color:var(--rouge)}
+.broche{position:absolute;width:11px;height:11px;border-radius:99px;background:var(--carte2);border:2px solid var(--bord2)}
+.broche.sortie{cursor:crosshair}
+.broche:hover{border-color:var(--accent);background:var(--accent)}
+.note{position:absolute;width:190px;min-height:96px;background:#2A2117;border:1px solid #4A3B22;border-radius:var(--rayon);padding:8px;box-shadow:var(--ombre);cursor:grab}
+:root[data-theme="light"] .note{background:#FFF7E6;border-color:#F0DCA8}
+.note textarea{width:100%;min-height:78px;background:transparent;border:0;resize:vertical;color:#F5D9A8;font-size:12px;padding:0}
+:root[data-theme="light"] .note textarea{color:#6B4E12}
+
+.ajout{position:absolute;right:16px;bottom:16px;width:38px;height:38px;border-radius:99px;background:var(--accent);color:#fff;font-size:20px;line-height:38px;text-align:center;box-shadow:var(--ombre);z-index:20}
+.ajout:hover{transform:scale(1.06)}
+#palette{position:absolute;left:16px;bottom:16px;width:392px;max-height:min(560px,72vh);background:var(--carte);border:1px solid var(--bord2);border-radius:12px;box-shadow:var(--ombre);display:none;flex-direction:column;z-index:25;overflow:hidden}
+#palette.ouvert{display:flex}
+.recherche{display:flex;align-items:center;gap:8px;padding:10px;border-bottom:1px solid var(--bord)}
+.recherche input{flex:1}
+.cat{display:flex;gap:4px;padding:8px 10px 0;flex-wrap:wrap}
+.cat button{font-size:11px;border:1px solid var(--bord);border-radius:99px;padding:4px 10px;color:var(--dim)}
+.cat button.on{border-color:var(--accent);color:var(--accent)}
+#types{overflow:auto;padding:8px 10px 12px}
+.type{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:8px;border-radius:8px;border:1px solid transparent}
+.type:hover{background:var(--carte2)}
+.type .tete{width:26px;height:26px;border-radius:7px;background:var(--carte2);display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:13px}
+.type b{display:block;font-size:12.5px}
+.type small{display:block;color:var(--dim);font-size:11px}
+.type .eclair{color:var(--ambre)}
+.groupe{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--dim);padding:10px 8px 4px}
+
+.onglets{display:flex;border-bottom:1px solid var(--bord);padding:0 8px;gap:2px}
+.onglet{padding:9px 12px;font-size:12px;border-bottom:2px solid transparent;color:var(--dim)}
+.onglet.on{color:var(--texte);border-bottom-color:var(--accent)}
+.reg{padding:10px;border-bottom:1px solid var(--bord)}
+.reg label{display:block;font-size:11.5px;font-weight:600;margin-bottom:3px}
+.reg .aide{font-size:11px;color:var(--dim);margin:3px 0 0}
+.reg input,.reg select,.reg textarea{width:100%}
+.reg .defaut{font-size:10.5px;color:var(--dim)}
+.requis{color:var(--accent)}
+.ligne{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12px}
+.ligne label{flex:1}
+.bascule{position:relative;width:34px;height:19px;border-radius:99px;background:var(--bord);flex:0 0 auto}
+.bascule.on{background:var(--vert)}
+.bascule i{position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:99px;background:#fff;transition:left .12s}
+.bascule.on i{left:17px}
+.menu{position:absolute;background:var(--carte);border:1px solid var(--bord2);border-radius:9px;box-shadow:var(--ombre);padding:4px;z-index:40;min-width:196px;display:none}
+.menu.ouvert{display:block}
+.menu button{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:6px;font-size:12.5px}
+.menu button:hover{background:var(--carte2)}
+.menu hr{border:0;border-top:1px solid var(--bord);margin:4px 0}
+#info{padding:10px;font-size:11.5px;color:var(--dim);overflow:auto}
+#info b{color:var(--texte)}
+#info .ligne-info{display:flex;gap:8px;padding:3px 0}
+#info .ligne-info span:first-child{flex:0 0 118px;color:var(--dim)}
+.passe{padding:8px 9px;border-bottom:1px solid var(--bord);font-size:11.5px}
+.passe b{font-size:12px}
+#toast{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:var(--carte2);border:1px solid var(--bord2);border-radius:99px;padding:9px 18px;box-shadow:var(--ombre);display:none;z-index:45;max-width:70vw}
+.trainee{position:fixed;z-index:50;pointer-events:none;font-size:12px;background:var(--carte2);border:1px solid var(--accent);border-radius:7px;padding:5px 10px;display:none}
+@media(max-width:1100px){#gauche{display:none}}
+@media(max-width:860px){#droite{position:absolute;right:0;top:0;bottom:0;z-index:22}}
+
+/* Le panoramique et le zoom se posent sur UNE couche : #deplacement porte un
+   seul transform, donc aucun nœud ne recalcule sa mise en page pendant un geste. */
+#deplacement{transform-origin:0 0}
+#deplacement.en-geste{will-change:transform}
+.noem.en-geste{will-change:transform;z-index:12}
+#scene.pleins-ecran .col{display:none}
+#scene.pleins-ecran{position:absolute;left:0;top:0;right:0;bottom:0}
+
+#mini-carte{position:absolute;right:14px;bottom:14px;width:196px;height:126px;background:var(--carte);border:1px solid var(--bord);border-radius:9px;box-shadow:var(--ombre);z-index:18;cursor:crosshair}
+#mini-carte.replie{display:none}
+.boutons-scene{position:absolute;right:14px;bottom:150px;display:flex;gap:4px;z-index:18;background:var(--carte);border:1px solid var(--bord);border-radius:8px;padding:3px}
+.boutons-scene button{width:26px;height:24px;border-radius:5px;color:var(--dim);font-size:13px}
+.boutons-scene button:hover{background:var(--carte2);color:var(--texte)}
+
+#panneau .groupe-reg{content-visibility:auto;contain-intrinsic-size:0 220px}
+dialog{border:1px solid var(--bord2);border-radius:12px;background:var(--carte);color:var(--texte);padding:0;box-shadow:var(--ombre);max-width:min(520px,92vw)}
+dialog::backdrop{background:rgba(6,6,10,.62)}
+dialog .corps{padding:16px}
+dialog .filet{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--bord)}
+#mini-titre{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.7px;padding:8px 10px;border-bottom:1px solid var(--bord)}
+</style>
+</head>
+<body>
+<div class="en-tete">
+  <span class="marque"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><circle cx="4.6" cy="7" r="2.1"/><circle cx="19.4" cy="7" r="2.1"/><circle cx="4.6" cy="17" r="2.1"/><circle cx="19.4" cy="17" r="2.1"/><path d="M6.5 8.2 9.6 10.6M17.5 8.2 14.4 10.6M6.5 15.8 9.6 13.4M17.5 15.8 14.4 13.4"/></svg><span data-tr="marque">Aidros · Orchestrateur Mobius</span></span>
+  <span class="etiq" data-tr="etiquette">Procédures</span>
+  <span class="pousse"></span>
+  <span class="champ-cle"><label data-tr="cle_label">Clé Aidros<input id="webkey" type="password" autocomplete="off" data-tr-ph="cle_aide" placeholder="coller la clé"></label><button class="btn" onclick="rangerLaCle()" data-tr="ranger">Ranger</button></span>
+  <select id="pgLang" title="Langue" aria-label="Langue"></select>
+  <button class="btn" onclick="nouvelleTrame()" data-tr="nouvelle">Nouvelle</button>
+  <button class="btn" onclick="sauverTrame()" data-tr="enregistrer">Enregistrer</button>
+  <button class="btn joue" id="cExec" onclick="executer()" data-tr="executer">Exécuter le workflow</button>
+  <span id="etat"></span>
+</div>
+
+<div class="cadre">
+  <div class="col" id="gauche">
+    <div class="tete-col"><span data-tr="col_trames">Procédures</span><span class="pousse"></span><button class="btn" onclick="recharger()" title="Recharger" data-tr-attr-title="recharger">↻</button></div>
+    <div class="corp-col" id="listeTrames"></div>
+    <div class="tete-col"><span data-tr="col_taches">Tâches</span></div>
+    <div class="corp-col" id="listeTaches" style="max-height:32%"></div>
+  </div>
+
+  <div id="scene">
+    <div id="deplacement">
+      <svg id="cables" width="4000" height="2600"></svg>
+      <div id="noeuds"></div>
+    </div>
+    <div class="vide-col" id="sceneVide" data-tr="scene_vide">Pose un premier nœud : le bouton « + » en bas à gauche de la scène.</div>
+    <button class="ajout" id="btnAjout" onclick="basculerPalette()" title="Ajouter un nœud" data-tr-attr-title="ajouter">+</button>
+
+    <div id="palette">
+      <div class="recherche"><input id="bus" type="search" data-tr-ph="bus_aide" placeholder="chercher un nœud" oninput="dessinerPalette()"><button class="btn" onclick="basculerPalette()" data-tr="fermer">Fermer</button></div>
+      <div class="cat" id="cats"></div>
+      <div id="types"></div>
+    </div>
+
+    <div class="menu" id="menu"></div>
+    <div id="toast"></div>
+    <div id="mini-titre" hidden></div>
+    <canvas id="mini-carte" width="196" height="126"></canvas>
+    <div class="boutons-scene">
+      <button onclick="zoom(1.2)" title="Zoom avant">+</button>
+      <button onclick="zoom(1/1.2)" title="Zoom arriere">-</button>
+      <button onclick="recadrer()" title="Recadrer sur la trame">◎</button>
+      <button onclick="ranger()" title="Ranger la trame">▦</button>
+      <button onclick="basculerMini()" title="Mini-carte">▭</button>
+      <button onclick="pleinsEcran()" title="Plein ecran">⤢</button>
+    </div>
+  </div>
+
+  <div class="col" id="droite">
+    <div class="onglets">
+      <button class="onglet on" id="ongRegl" onclick="choisirOnglet('regl')" data-tr="ong_regl">Paramètres</button>
+      <button class="onglet" id="ongAv" onclick="choisirOnglet('av')" data-tr="ong_av">Réglages</button>
+      <button class="onglet" id="ongPas" onclick="choisirOnglet('pas')" data-tr="ong_passes">Passes</button>
+    </div>
+    <div id="panneau"></div>
+    <div id="info"></div>
+  </div>
+</div>
+
+<div class="trainee" id="fantome"></div>
+
+<script>
+var TR = {
+fr: {
+ "titre": "Aidros · Orchestrateur Mobius",
+ "marque": "Aidros · Orchestrateur Mobius",
+ "etiquette": "Procédures",
+ "cle_label": "Clé Aidros",
+ "cle_aide": "coller la clé",
+ "ranger": "Ranger",
+ "nouvelle": "Nouvelle",
+ "enregistrer": "Enregistrer",
+ "executer": "Exécuter le workflow",
+ "recharger": "Recharger",
+ "fermer": "Fermer",
+ "ajouter": "Ajouter un nœud",
+ "col_trames": "Procédures",
+ "col_taches": "Tâches",
+ "scene_vide": "Pose un premier nœud avec le bouton « + » en bas à gauche.",
+ "bus_aide": "chercher un nœud",
+ "ong_regl": "Paramètres",
+ "ong_av": "Réglages",
+ "ong_passes": "Passes",
+ "cat_declencheur": "Déclencheur",
+ "cat_base": "Fondations",
+ "cat_logique": "Logique",
+ "cat_monde": "Dehors",
+ "cat_autre": "Autres",
+ "assure": "joué ici",
+ "annonce": "annoncé",
+ "effet": "laisse une trace",
+ "jouable": "jouable sur ce poste",
+ "nom_procedure": "Nom de la procédure",
+ "declencheur": "Déclencheur",
+ "budget": "Budget d'étapes",
+ "description": "Description",
+ "entree_test": "Entrée d'essai",
+ "exc_noeud": "Exécuter le nœud",
+ "desactiver": "Désactiver",
+ "supprimer": "Supprimer",
+ "ouvrir": "Ouvrir le nœud",
+ "renommer": "Renommer",
+ "dupliquer": "Dupliquer",
+ "ranger_trame": "Ranger la procédure",
+ "note": "Note",
+ "msg_sans_nom": "la procédure doit porter un nom",
+ "msg_sans_noeud": "une procédure sans nœud ne tisse rien",
+ "msg_enregistre": "procédure rangée",
+ "msg_joue": "passe terminée",
+ "msg_cle": "la clé Aidros manque : la ranger dans la barre du haut",
+ "vide_trames": "aucune procédure rangée",
+ "vide_taches": "aucune tâche",
+ "vide_passes": "aucune passe jouée",
+ "annuler": "Annuler",
+ "ok": "D'accord",
+ "lbl_duree": "durée",
+ "lbl_recus": "reçus",
+ "lbl_rendus": "rendus",
+ "lbl_resultat": "résultat",
+ "lbl_erreur": "erreur",
+ "lbl_etat": "état",
+ "lbl_prochain": "prochain passage",
+ "lbl_dernier": "dernier passage",
+ "secret_averti": "un secret ne s'affiche jamais : donne son nom, la valeur se range à part",
+ "taches_lancer": "Lancer"
+},
+en: {
+ "titre": "Aidros · Mobius Orchestrator",
+ "marque": "Aidros · Mobius Orchestrator",
+ "etiquette": "Procedures",
+ "cle_label": "Aidros key",
+ "cle_aide": "paste the key",
+ "ranger": "Save",
+ "nouvelle": "New",
+ "enregistrer": "Save",
+ "executer": "Run workflow",
+ "recharger": "Reload",
+ "fermer": "Close",
+ "ajouter": "Add a node",
+ "col_trames": "Procedures",
+ "col_taches": "Tasks",
+ "scene_vide": "Add a first node with the « + » button at the bottom left.",
+ "bus_aide": "search a node",
+ "ong_regl": "Parameters",
+ "ong_av": "Settings",
+ "ong_passes": "Runs",
+ "cat_declencheur": "Trigger",
+ "cat_base": "Foundations",
+ "cat_logique": "Logic",
+ "cat_monde": "Outside",
+ "cat_autre": "Others",
+ "assure": "runs here",
+ "annonce": "announced",
+ "effet": "leaves a trace",
+ "jouable": "runnable on this machine",
+ "nom_procedure": "Procedure name",
+ "declencheur": "Trigger",
+ "budget": "Step budget",
+ "description": "Description",
+ "entree_test": "Test input",
+ "exc_noeud": "Execute node",
+ "desactiver": "Deactivate",
+ "supprimer": "Delete",
+ "ouvrir": "Open node",
+ "renommer": "Rename",
+ "dupliquer": "Duplicate",
+ "ranger_trame": "Tidy up procedure",
+ "note": "Note",
+ "msg_sans_nom": "the procedure needs a name",
+ "msg_sans_noeud": "a procedure without a node weaves nothing",
+ "msg_enregistre": "procedure saved",
+ "msg_joue": "run finished",
+ "msg_cle": "the Aidros key is missing: save it in the top bar",
+ "vide_trames": "no procedure saved",
+ "vide_taches": "no task",
+ "vide_passes": "no run yet",
+ "annuler": "Cancel",
+ "ok": "OK",
+ "lbl_duree": "duration",
+ "lbl_recus": "received",
+ "lbl_rendus": "returned",
+ "lbl_resultat": "result",
+ "lbl_erreur": "error",
+ "lbl_etat": "state",
+ "lbl_prochain": "next run",
+ "lbl_dernier": "last run",
+ "secret_averti": "a secret is never shown: give its name, the value is stored apart",
+ "taches_lancer": "Run"
+},
+es: {
+ "titre": "Aidros · Orquestador Mobius",
+ "marque": "Aidros · Orquestador Mobius",
+ "etiquette": "Procedimientos",
+ "cle_label": "Clave Aidros",
+ "cle_aide": "pegar la clave",
+ "ranger": "Guardar",
+ "nouvelle": "Nuevo",
+ "enregistrer": "Guardar",
+ "executer": "Ejecutar flujo",
+ "recharger": "Recargar",
+ "fermer": "Cerrar",
+ "ajouter": "Añadir un nodo",
+ "col_trames": "Procedimientos",
+ "col_taches": "Tareas",
+ "scene_vide": "Coloca un primer nodo con el botón « + » abajo a la izquierda.",
+ "bus_aide": "buscar un nodo",
+ "ong_regl": "Parámetros",
+ "ong_av": "Ajustes",
+ "ong_passes": "Ejecuciones",
+ "cat_declencheur": "Disparador",
+ "cat_base": "Cimientos",
+ "cat_logique": "Lógica",
+ "cat_monde": "Exterior",
+ "cat_autre": "Otros",
+ "assure": "se ejecuta aquí",
+ "annonce": "anunciado",
+ "effet": "deja huella",
+ "jouable": "ejecutable en este equipo",
+ "nom_procedure": "Nombre del procedimiento",
+ "declencheur": "Disparador",
+ "budget": "Presupuesto de pasos",
+ "description": "Descripción",
+ "entree_test": "Entrada de prueba",
+ "exc_noeud": "Ejecutar nodo",
+ "desactiver": "Desactivar",
+ "supprimer": "Eliminar",
+ "ouvrir": "Abrir nodo",
+ "renommer": "Renombrar",
+ "dupliquer": "Duplicar",
+ "ranger_trame": "Ordenar procedimiento",
+ "note": "Nota",
+ "msg_sans_nom": "el procedimiento necesita un nombre",
+ "msg_sans_noeud": "un procedimiento sin nodo no teje nada",
+ "msg_enregistre": "procedimiento guardado",
+ "msg_joue": "ejecución terminada",
+ "msg_cle": "falta la clave Aidros: guárdala en la barra superior",
+ "vide_trames": "ningún procedimiento guardado",
+ "vide_taches": "ninguna tarea",
+ "vide_passes": "ninguna ejecución",
+ "annuler": "Cancelar",
+ "ok": "De acuerdo",
+ "lbl_duree": "duración",
+ "lbl_recus": "recibidos",
+ "lbl_rendus": "devueltos",
+ "lbl_resultat": "resultado",
+ "lbl_erreur": "error",
+ "lbl_etat": "estado",
+ "lbl_prochain": "próxima ejecución",
+ "lbl_dernier": "última ejecución",
+ "secret_averti": "un secreto nunca se muestra: da su nombre, el valor se guarda aparte",
+ "taches_lancer": "Ejecutar"
+},
+de: {
+ "titre": "Aidros · Mobius-Orchestrator",
+ "marque": "Aidros · Mobius-Orchestrator",
+ "etiquette": "Abläufe",
+ "cle_label": "Aidros-Schlüssel",
+ "cle_aide": "Schlüssel einfügen",
+ "ranger": "Sichern",
+ "nouvelle": "Neu",
+ "enregistrer": "Speichern",
+ "executer": "Ablauf ausführen",
+ "recharger": "Neu laden",
+ "fermer": "Schließen",
+ "ajouter": "Knoten hinzufügen",
+ "col_trames": "Abläufe",
+ "col_taches": "Aufgaben",
+ "scene_vide": "Setze mit « + » unten links den ersten Knoten.",
+ "bus_aide": "Knoten suchen",
+ "ong_regl": "Parameter",
+ "ong_av": "Einstellungen",
+ "ong_passes": "Läufe",
+ "cat_declencheur": "Auslöser",
+ "cat_base": "Grundlagen",
+ "cat_logique": "Logik",
+ "cat_monde": "Außen",
+ "cat_autre": "Andere",
+ "assure": "läuft hier",
+ "annonce": "angekündigt",
+ "effet": "hinterlässt eine Spur",
+ "jouable": "auf diesem Rechner spielbar",
+ "nom_procedure": "Name des Ablaufs",
+ "declencheur": "Auslöser",
+ "budget": "Schrittbudget",
+ "description": "Beschreibung",
+ "entree_test": "Testeingabe",
+ "exc_noeud": "Knoten ausführen",
+ "desactiver": "Deaktivieren",
+ "supprimer": "Löschen",
+ "ouvrir": "Knoten öffnen",
+ "renommer": "Umbenennen",
+ "dupliquer": "Duplizieren",
+ "ranger_trame": "Ablauf aufräumen",
+ "note": "Notiz",
+ "msg_sans_nom": "der Ablauf braucht einen Namen",
+ "msg_sans_noeud": "ein Ablauf ohne Knoten webt nichts",
+ "msg_enregistre": "Ablauf gesichert",
+ "msg_joue": "Lauf beendet",
+ "msg_cle": "der Aidros-Schlüssel fehlt: oben in der Leiste sichern",
+ "vide_trames": "kein Ablauf gesichert",
+ "vide_taches": "keine Aufgabe",
+ "vide_passes": "kein Lauf",
+ "annuler": "Abbrechen",
+ "ok": "Okay",
+ "lbl_duree": "Dauer",
+ "lbl_recus": "erhalten",
+ "lbl_rendus": "zurückgegeben",
+ "lbl_resultat": "Ergebnis",
+ "lbl_erreur": "Fehler",
+ "lbl_etat": "Zustand",
+ "lbl_prochain": "nächster Lauf",
+ "lbl_dernier": "letzter Lauf",
+ "secret_averti": "ein Geheimnis wird nie gezeigt: gib seinen Namen, der Wert getrennt sichern",
+ "taches_lancer": "Starten"
+},
+it: {
+ "titre": "Aidros · Orchestratore Mobius",
+ "marque": "Aidros · Orchestratore Mobius",
+ "etiquette": "Procedure",
+ "cle_label": "Chiave Aidros",
+ "cle_aide": "incolla la chiave",
+ "ranger": "Salva",
+ "nouvelle": "Nuovo",
+ "enregistrer": "Salvare",
+ "executer": "Esegui flusso",
+ "recharger": "Ricarica",
+ "fermer": "Chiudi",
+ "ajouter": "Aggiungi un nodo",
+ "col_trames": "Procedure",
+ "col_taches": "Attività",
+ "scene_vide": "Posa un primo nodo con il pulsante « + » in basso a sinistra.",
+ "bus_aide": "cercare un nodo",
+ "ong_regl": "Parametri",
+ "ong_av": "Impostazioni",
+ "ong_passes": "Esecuzioni",
+ "cat_declencheur": "Attivatore",
+ "cat_base": "Fondamenta",
+ "cat_logique": "Logica",
+ "cat_monde": "Esterno",
+ "cat_autre": "Altri",
+ "assure": "eseguito qui",
+ "annonce": "annunciato",
+ "effet": "lascia una traccia",
+ "jouable": "eseguibile su questo computer",
+ "nom_procedure": "Nome della procedura",
+ "declencheur": "Attivatore",
+ "budget": "Budget di passi",
+ "description": "Descrizione",
+ "entree_test": "Input di prova",
+ "exc_noeud": "Esegui nodo",
+ "desactiver": "Disattiva",
+ "supprimer": "Elimina",
+ "ouvrir": "Apri nodo",
+ "renommer": "Rinomina",
+ "dupliquer": "Duplica",
+ "ranger_trame": "Ordina procedura",
+ "note": "Nota",
+ "msg_sans_nom": "la procedura ha bisogno di un nome",
+ "msg_sans_noeud": "una procedura senza nodo non tesse nulla",
+ "msg_enregistre": "procedura salvata",
+ "msg_joue": "esecuzione finita",
+ "msg_cle": "manca la chiave Aidros: salvarla nella barra in alto",
+ "vide_trames": "nessuna procedura salvata",
+ "vide_taches": "nessuna attività",
+ "vide_passes": "nessuna esecuzione",
+ "annuler": "Annulla",
+ "ok": "Va bene",
+ "lbl_duree": "durata",
+ "lbl_recus": "ricevuti",
+ "lbl_rendus": "restituiti",
+ "lbl_resultat": "risultato",
+ "lbl_erreur": "errore",
+ "lbl_etat": "stato",
+ "lbl_prochain": "prossima esecuzione",
+ "lbl_dernier": "ultima esecuzione",
+ "secret_averti": "un segreto non si mostra mai: dai il suo nome, il valore si salva a parte",
+ "taches_lancer": "Avvia"
+},
+nl: {
+ "titre": "Aidros · Mobius-orkestrator",
+ "marque": "Aidros · Mobius-orkestrator",
+ "etiquette": "Procedures",
+ "cle_label": "Aidros-sleutel",
+ "cle_aide": "sleutel plakken",
+ "ranger": "Opslaan",
+ "nouvelle": "Nieuw",
+ "enregistrer": "Opslaan",
+ "executer": "Uitvoeren",
+ "recharger": "Herladen",
+ "fermer": "Sluiten",
+ "ajouter": "Knoop toevoegen",
+ "col_trames": "Procedures",
+ "col_taches": "Taken",
+ "scene_vide": "Zet een eerste knoop met de knop « + » linksonder.",
+ "bus_aide": "zoek een knoop",
+ "ong_regl": "Parameters",
+ "ong_av": "Instellingen",
+ "ong_passes": "Uitvoeringen",
+ "cat_declencheur": "Trigger",
+ "cat_base": "Funderingen",
+ "cat_logique": "Logica",
+ "cat_monde": "Buiten",
+ "cat_autre": "Andere",
+ "assure": "draait hier",
+ "annonce": "aangekondigd",
+ "effet": "laat een spoor",
+ "jouable": "speelbaar op deze machine",
+ "nom_procedure": "Naam van de procedure",
+ "declencheur": "Trigger",
+ "budget": "Stappenbudget",
+ "description": "Beschrijving",
+ "entree_test": "Testinvoer",
+ "exc_noeud": "Knoop uitvoeren",
+ "desactiver": "Uitschakelen",
+ "supprimer": "Verwijderen",
+ "ouvrir": "Knoop openen",
+ "renommer": "Hernoemen",
+ "dupliquer": "Dupliceren",
+ "ranger_trame": "Procedure opschonen",
+ "note": "Notitie",
+ "msg_sans_nom": "de procedure heeft een naam nodig",
+ "msg_sans_noeud": "een procedure zonder knoop weeft niets",
+ "msg_enregistre": "procedure opgeslagen",
+ "msg_joue": "uitvoering beëindigd",
+ "msg_cle": "de Aidros-sleutel ontbreekt: opslaan in de balk bovenaan",
+ "vide_trames": "geen procedure opgeslagen",
+ "vide_taches": "geen taak",
+ "vide_passes": "geen uitvoering",
+ "annuler": "Annuleren",
+ "ok": "Oké",
+ "lbl_duree": "duur",
+ "lbl_recus": "ontvangen",
+ "lbl_rendus": "teruggegeven",
+ "lbl_resultat": "resultaat",
+ "lbl_erreur": "fout",
+ "lbl_etat": "toestand",
+ "lbl_prochain": "volgende run",
+ "lbl_dernier": "laatste run",
+ "secret_averti": "een geheim verschijnt nooit: geef de naam, de waarde apart opslaan",
+ "taches_lancer": "Starten"
+},
+pt: {
+ "titre": "Aidros · Orquestrador Mobius",
+ "marque": "Aidros · Orquestrador Mobius",
+ "etiquette": "Procedimentos",
+ "cle_label": "Chave Aidros",
+ "cle_aide": "colar a chave",
+ "ranger": "Guardar",
+ "nouvelle": "Novo",
+ "enregistrer": "Guardar",
+ "executer": "Executar fluxo",
+ "recharger": "Recarregar",
+ "fermer": "Fechar",
+ "ajouter": "Adicionar um nó",
+ "col_trames": "Procedimentos",
+ "col_taches": "Tarefas",
+ "scene_vide": "Coloque um primeiro nó no botão « + » no canto inferior esquerdo.",
+ "bus_aide": "procurar um nó",
+ "ong_regl": "Parâmetros",
+ "ong_av": "Definições",
+ "ong_passes": "Execuções",
+ "cat_declencheur": "Gatilho",
+ "cat_base": "Alicerces",
+ "cat_logique": "Lógica",
+ "cat_monde": "Externo",
+ "cat_autre": "Outros",
+ "assure": "executado aqui",
+ "annonce": "anunciado",
+ "effet": "deixa um rastro",
+ "jouable": "executável neste computador",
+ "nom_procedure": "Nome do procedimento",
+ "declencheur": "Gatilho",
+ "budget": "Orçamento de passos",
+ "description": "Descrição",
+ "entree_test": "Entrada de teste",
+ "exc_noeud": "Executar nó",
+ "desactiver": "Desativar",
+ "supprimer": "Eliminar",
+ "ouvrir": "Abrir nó",
+ "renommer": "Renomear",
+ "dupliquer": "Duplicar",
+ "ranger_trame": "Organizar procedimento",
+ "note": "Nota",
+ "msg_sans_nom": "o procedimento precisa de um nome",
+ "msg_sans_noeud": "um procedimento sem nó não tece nada",
+ "msg_enregistre": "procedimento guardado",
+ "msg_joue": "execução concluída",
+ "msg_cle": "falta a chave Aidros: guardá-la na barra superior",
+ "vide_trames": "nenhum procedimento guardado",
+ "vide_taches": "nenhuma tarefa",
+ "vide_passes": "nenhuma execução",
+ "annuler": "Cancelar",
+ "ok": "Certo",
+ "lbl_duree": "duração",
+ "lbl_recus": "recebidos",
+ "lbl_rendus": "devolvidos",
+ "lbl_resultat": "resultado",
+ "lbl_erreur": "erro",
+ "lbl_etat": "estado",
+ "lbl_prochain": "próxima execução",
+ "lbl_dernier": "última execução",
+ "secret_averti": "um segredo nunca aparece: dê o nome, o valor guarda-se à parte",
+ "taches_lancer": "Iniciar"
+}
+};
+var CLE_LANGUE = 'aidros-lang', CLE_THEME = 'aidros-theme', CLE_API = 'aidros-api-key';
+var LANGUES = {fr:'Français', en:'English', es:'Español', de:'Deutsch', it:'Italiano', nl:'Nederlands', pt:'Português'};
+var ETATS = {achevee:'ok', echouee:'rouge', budget_epuise:'rouge', annulee:'ambre', en_cours:'ambre', en_preparation:'ambre', deja_connu:'ambre'};
+var ETATS_MOT = {achevee:'achevée', echouee:'échouée', budget_epuise:'budget épuisé', annulee:'annulée', en_cours:'en cours', en_preparation:'en préparation', deja_connu:'déjà connue'};
+function $(id){return document.getElementById(id)}
+function langueCourante(){try{var l=localStorage.getItem(CLE_LANGUE);if(l&&LANGUES[l]&&TR[l])return l}catch(e){}return 'fr'}
+function themeSombre(){try{return (localStorage.getItem(CLE_THEME)||'dark')!=='light'}catch(e){return true}}
+function tr(cle){var d=TR[langueCourante()];if(d&&Object.prototype.hasOwnProperty.call(d,cle))return d[cle];if(TR.fr[cle]!==undefined)return TR.fr[cle];return cle}
+function appliqueLangue(){
+  var r=document.documentElement;
+  r.setAttribute('lang',langueCourante());
+  document.title=tr('titre');
+  r.setAttribute('data-theme',themeSombre()?'dark':'light');
+  var mots=document.querySelectorAll('[data-tr]');
+  for(var i=0;i<mots.length;i++)mots[i].textContent=tr(mots[i].getAttribute('data-tr'));
+  var ph=document.querySelectorAll('[data-tr-ph]');
+  for(var i=0;i<ph.length;i++)ph[i].setAttribute('placeholder',tr(ph[i].getAttribute('data-tr-ph')));
+  var ti=document.querySelectorAll('[data-tr-attr-title]');
+  for(var i=0;i<ti.length;i++)ti[i].setAttribute('title',tr(ti[i].getAttribute('data-tr-attr-title')));
+  var se=$('pgLang');if(se&&!se.options.length)for(var code in LANGUES){var o=document.createElement('option');o.value=code;o.textContent=LANGUES[code];se.append(o)}
+  if(se)se.value=langueCourante();
+  dessinerScene();dessinerPanneau();dessinerListes();
+}
+function cle(){try{return localStorage.getItem(CLE_API)||''}catch(e){return ''}}
+async function api(chemin,corps){
+  var entetes={};var j=cle();if(j)entetes.Authorization='Bearer '+j;
+  var opt={headers:entetes};
+  if(corps!==undefined){opt.method='POST';entetes['Content-Type']='application/json';opt.body=JSON.stringify(corps)}
+  var r=await fetch(chemin,opt);
+  var texte=await r.text();
+  var donnee=null;
+  if(texte){try{donnee=JSON.parse(texte)}catch(e){donnee=null}}
+  if(!r.ok){
+    var motif=(donnee&&(donnee.message||donnee.code))||(texte?texte.slice(0,140):('HTTP '+r.status));
+    var err=new Error(motif);err.donnee=donnee;err.statut=r.status;throw err;
+  }
+  return donnee;
+}
+function etat(p,t){var e=$('etat');e.textContent=p;e.className=t||''}
+var minuteur=null;
+function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(minuteur);minuteur=setTimeout(function(){t.style.display='none'},6000)}
+function h(m){return String(m).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function nomCourt(m){var s=String(m||'');return s.length>34?s.slice(0,33)+'…':s}
+
+var etatPage={types:[],declencheurs:[],trames:[],taches:[],trame:null,passe:null,choix:null,regle:'',cherche:'',cat:'',vue:{x:60,y:40,k:1},mini:true,plein:false,dejaCharge:false};
+var elements={};
+
+async function chargerRegistre(){
+  var d=await api('/api/trame/types');
+  etatPage.types=d.types||[];
+  etatPage.declencheurs=d.declencheurs||[];
+}
+async function chargerListes(){
+  var d=await api('/api/trames');
+  etatPage.trames=d.trames||[];
+  var t=await api('/api/tasks');
+  etatPage.taches=(t&&t.tasks)?t.tasks:[];
+  dessinerListes();
+}
+function trameDuId(id){
+  for(var i=0;i<etatPage.trames.length;i++)if(etatPage.trames[i].trame_id===id)return etatPage.trames[i];
+  return null;
+}
+async function ouvrirTrame(id){
+  var d=await api('/api/trames?trame_id='+encodeURIComponent(id));
+  etatPage.trame={schema_version:d.schema_version||1,id:d.id||d.trame_id,nom:d.nom||'',description:d.description||'',version:d.version||0,
+    declencheur:d.declencheur||{type:'manuel'},budget_etapes:d.budget_etapes||0,
+    noeuds:(d.noeuds||[]).map(function(n){return {id:n.id,type:n.type,intitule:n.intitule||'',position:{x:(n.position&&n.position.x)||0,y:(n.position&&n.position.y)||0},reglages:n.reglages||{}}}),
+    liens:(d.liens||[]).map(function(l){return {de:l.de,sortie:l.sortie||'',vers:l.vers,entree:l.entree||''}})};
+  etatPage.choix=null;etatPage.passe=null;
+  recadrer();
+}
+function trameVide(){
+  return {schema_version:1,id:'',nom:'',description:'',version:0,declencheur:{type:'manuel'},budget_etapes:0,noeuds:[],liens:[]};
+}
+function nouvelleTrame(){
+  etatPage.trame=trameVide();etatPage.choix=null;etatPage.passe=null;etatPage.regle='';
+  etat('');recadrer();
+}
+function noeudDuType(type){
+  for(var i=0;i<etatPage.types.length;i++)if(etatPage.types[i].type===type)return etatPage.types[i];
+  return null;
+}
+function noeudParId(id){
+  if(!etatPage.trame)return null;
+  for(var i=0;i<etatPage.trame.noeuds.length;i++)if(etatPage.trame.noeuds[i].id===id)return etatPage.trame.noeuds[i];
+  return null;
+}
+function cableParId(id){
+  if(!etatPage.trame)return null;
+  for(var i=0;i<etatPage.trame.liens.length;i++)if(etatPage.trame.liens[i]===id)return etatPage.trame.liens[i];
+  return null;
+}
+var rang=0;
+function unIdLibre(){
+  rang++;
+  for(;;){var id='n'+rang;if(!noeudParId(id))return id}
+}
+function ajouterNoeud(type,x,y){
+  var tp=noeudDuType(type);if(!tp)return null;
+  var n={id:unIdLibre(),type:type,intitule:'',position:{x:Math.round(x),y:Math.round(y)},reglages:{}};
+  for(var i=0;i<(tp.reglages||[]).length;i++){
+    var r=tp.reglages[i];
+    if(r.defaut!==undefined&&r.defaut!==null&&r.defaut!=='')n.reglages[r.nom]=r.defaut;
+  }
+  etatPage.trame.noeuds.push(n);
+  var chaine=chaineDentree(type);
+  if(chaine){
+    var avant=chaineDentree(n.type);
+    if(avant)etatPage.trame.liens.push({de:chaine,sortie:'sortie',vers:n.id,entree:'entree'});
+  }
+  etatPage.choix=n.id;
+  return n;
+}
+function chaineDentree(type){
+  var sansSortant=[];
+  for(var i=0;i<etatPage.trame.noeuds.length;i++){
+    var n=etatPage.trame.noeuds[i];
+    if(n.id===type)continue;
+    var aSortant=false;
+    for(var j=0;j<etatPage.trame.liens.length;j++)if(etatPage.trame.liens[j].de===n.id){aSortant=true;break}
+    if(!aSortant)sansSortant.push(n.id);
+  }
+  for(var i=0;i<sansSortant.length;i++){
+    var n=noeudParId(sansSortant[i]);
+    var tp=n&&noeudDuType(n.type);
+    if(tp&&(tp.entrees||[]).length===0)return n.id;
+  }
+  return sansSortant.length?sansSortant[sansSortant.length-1]:null;
+}
+function retirerNoeud(id){
+  if(!etatPage.trame)return;
+  etatPage.trame.noeuds=etatPage.trame.noeuds.filter(function(n){return n.id!==id});
+  etatPage.trame.liens=etatPage.trame.liens.filter(function(l){return l.de!==id&&l.vers!==id});
+  if(etatPage.choix===id)etatPage.choix=null;
+}
+function dupliquerNoeud(id){
+  var n=noeudParId(id);if(!n)return;
+  var neuf=ajouterNoeud(n.type,n.position.x+40,n.position.y+40);
+  if(neuf){neuf.intitule=n.intitule;neuf.reglages=JSON.parse(JSON.stringify(n.reglages||{}))}
+}
+function rangerTrame(){
+  if(!etatPage.trame)return;
+  var ordre=ordreDeJeu();
+  for(var i=0;i<ordre.length;i++){
+    var n=noeudParId(ordre[i]);
+    if(n){n.position.x=60+(i%4)*280;n.position.y=60+Math.floor(i/4)*150}
+  }
+  for(var i=0;i<etatPage.trame.noeuds.length;i++){
+    var n=etatPage.trame.noeuds[i];
+    if(ordre.indexOf(n.id)<0){n.position.x=60;n.position.y=60+ordre.length*150}
+  }
+  recadrer();
+}
+function ordreDeJeu(){
+  if(!etatPage.trame)return [];
+  var entree=etatPage.trame.noeuds.filter(function(n){return n.type==='entree'});
+  var vus={},lu=[];
+  var file=entree.map(function(n){return n.id});
+  var reste=etatPage.trame.noeuds.map(function(n){return n.id}).filter(function(id){return file.indexOf(id)<0});
+  while(file.length){
+    var id=file.shift();
+    if(vus[id])continue;vus[id]=true;lu.push(id);
+    etatPage.trame.liens.forEach(function(l){if(l.de===id&&!vus[l.vers])file.push(l.vers)});
+  }
+  return lu.concat(reste.filter(function(id){return !vus[id]}));
+}
+var LARGEUR_NOEM=224, TETE_NOEM=46, PAS_PORT=17;
+function hauteurNoem(tp){
+  var n=1;
+  if(tp){n=Math.max(1,(tp.entrees||[]).length,(tp.sorties||[]).length)}
+  return TETE_NOEM+n*PAS_PORT+6;
+}
+function portsDe(tp,cote){
+  if(!tp)return [];
+  return cote==='sortie'?(tp.sorties||[]):(tp.entrees||[]);
+}
+function portPosition(n,cote,rangPort){
+  var tp=noeudDuType(n.type);
+  var y=n.position.y+TETE_NOEM+8+rangPort*PAS_PORT;
+  return {x:cote==='sortie'?n.position.x+LARGEUR_NOEM:n.position.x,y:y};
+}
+function rangDuPort(tp,cote,nom){
+  var liste=portsDe(tp,cote);
+  for(var i=0;i<liste.length;i++)if(liste[i]===nom)return i;
+  return 0;
+}
+function indexDesCables(){
+  var idx={};
+  if(!etatPage.trame)return idx;
+  for(var i=0;i<etatPage.trame.liens.length;i++){
+    var l=etatPage.trame.liens[i];
+    [l.de,l.vers].forEach(function(id){if(!idx[id])idx[id]=[];idx[id].push(l)});
+  }
+  return idx;
+}
+function cheminDuCable(l){
+  var a=noeudParId(l.de),b=noeudParId(l.vers);
+  if(!a||!b)return '';
+  var ta=noeudDuType(a.type),tb=noeudDuType(b.type);
+  var pa=portPosition(a,'sortie',rangDuPort(ta,'sortie',l.sortie||'sortie'));
+  var pb=portPosition(b,'entree',rangDuPort(tb,'entree',l.entree||'entree'));
+  var d=Math.max(48,Math.abs(pb.x-pa.x)*0.42);
+  return 'M'+pa.x+','+pa.y+' C'+(pa.x+d)+','+pa.y+' '+(pb.x-d)+','+pb.y+' '+pb.x+','+pb.y;
+}
+function appliquerLaVue(){
+  var v=etatPage.vue;
+  $('deplacement').style.transform='translate3d('+v.x+'px,'+v.y+'px,0) scale('+v.k+')';
+  dessinerMini();
+}
+function dessinerScene(){
+  var hote=$('noeuds');if(!hote)return;
+  hote.replaceChildren();elements={};
+  var t=etatPage.trame;
+  $('sceneVide').style.display=(t&&t.noeuds.length)?'none':'block';
+  if(!t){$('cables').replaceChildren();return}
+  var svg=$('cables');svg.replaceChildren();
+  for(var i=0;i<t.liens.length;i++){
+    var l=t.liens[i];
+    var p=document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('class','cable'+(etatPage.passe&&cableActif(l)?' actif':''));
+    p.setAttribute('d',cheminDuCable(l));
+    p.dataset.de=l.de;p.dataset.vers=l.vers;
+    svg.append(p);
+  }
+  for(var i=0;i<t.noeuds.length;i++){
+    var n=t.noeuds[i];
+    hote.append(elementDuNoem(n));
+  }
+  dessinerMini();
+}
+function cableActif(l){
+  if(!etatPage.passe||!etatPage.passe.etapes)return false;
+  var joue={};
+  for(var i=0;i<etatPage.passe.etapes.length;i++)joue[etatPage.passe.etapes[i].noeud]=true;
+  return !!(joue[l.de]&&joue[l.vers]);
+}
+function elementDuNoem(n){
+  var tp=noeudDuType(n.type);
+  var e=document.createElement('div');
+  e.className='noem'+(etatPage.choix===n.id?' choisi':'')+(n.desactive?' eteint':'');
+  e.style.transform='translate3d('+n.position.x+'px,'+n.position.y+'px,0)';
+  e.style.height=hauteurNoem(tp)+'px';
+  e.dataset.id=n.id;
+  var pastille='';
+  if(tp){pastille=tp.assurance==='assure'?'assure':'annonce'}
+  e.innerHTML='<div class="barre"><span class="tete">'+h(glyphe(n.type))+'</span><span class="nom">'+h(n.intitule||(tp?tp.intitule:n.type))+'<span class="sous">'+h(n.type)+'</span></span>'+(pastille?'<span class="pastille '+pastille+'">'+h(tr(pastille==='assure'?'assure':'annonce'))+'</span>':'')+'</div>'
+    +'<div class="boutons-noem">'
+    +'<button onclick="executerUnNoeud(\''+n.id+'\')" title="'+h(tr('exc_noeud'))+'">▶</button>'
+    +'<button onclick="basculeDesactive(event,\''+n.id+'\')" title="'+h(tr('desactiver'))+'">⏻</button>'
+    +'<button class="rouge" onclick="retirerEtPeindre(event,\''+n.id+'\')" title="'+h(tr('supprimer'))+'">✕</button>'
+    +'<button onclick="menuDuNoem(event,\''+n.id+'\')" title="⋮">⋮</button>'
+    +'</div>';
+  var tpb=noeudDuType(n.type);
+  (tpb?(tpb.entrees||[]):[]).forEach(function(pt,i){
+    var b=document.createElement('span');b.className='broche entree';
+    b.style.left='-6px';b.style.top=(TETE_NOEM+2+i*PAS_PORT)+'px';
+    b.title=pt;e.append(b);
+  });
+  (tpb?(tpb.sorties||[]):[]).forEach(function(pt,i){
+    var b=document.createElement('span');b.className='broche sortie';
+    b.style.left=(LARGEUR_NOEM-5)+'px';b.style.top=(TETE_NOEM+2+i*PAS_PORT)+'px';
+    b.title=pt;b.dataset.noeud=n.id;b.dataset.sortie=pt;
+    e.append(b);
+  });
+  elements[n.id]=e;
+  return e;
+}
+function glyphe(type){
+  var g={entree:'▶',sortie:'⏏',texte:'T',transformer:'✦',moteur:'✦',attendre:'⏱',condition:'⑃',publier:'✎',trier:'↕',filtrer:'⧩',compter:'#',recueillir:'⊕',separer:'⋔',ecrire_champ:'⌨',limiter:'⤓',attendre_jusqu_a:'⏳',comfy_image:'◐',comfy_infos:'◉',aidros_voisin:'⛓',mail_lit:'✉',mail_ecrit:'✉'};
+  return g[type]||'◇';
+}
+function dessinerListes(){
+  var hote=$('listeTrames');
+  if(hote){
+    hote.replaceChildren();
+    if(!etatPage.trames.length){var v=document.createElement('div');v.className='vide-col';v.textContent=tr('vide_trames');hote.append(v)}
+    etatPage.trames.forEach(function(t){
+      var b=document.createElement('button');b.className='item'+(etatPage.trame&&etatPage.trame.id===t.trame_id?' on':'');
+      var puce=ETATS.achevee;
+      b.innerHTML='<b>'+h(nomCourt(t.nom))+'</b><small>'+t.noeuds+' nœuds · '+t.passes+' passes</small>';
+      b.onclick=function(){ouvrirTrame(t.trame_id)};
+      b.oncontextmenu=function(ev){ev.preventDefault();menuDeLaTrame(ev,t.trame_id)};
+      hote.append(b);
+    });
+  }
+  var ht=$('listeTaches');
+  if(ht){
+    ht.replaceChildren();
+    if(!etatPage.taches.length){var v2=document.createElement('div');v2.className='vide-col';v2.textContent=tr('vide_taches');ht.append(v2)}
+    etatPage.taches.forEach(function(tk){
+      var b=document.createElement('div');b.className='item';
+      b.innerHTML='<b><span class="puce '+(tk.enabled?'ok':'att')+'"></span>'+h(nomCourt(tk.name))+'</b><small>'+h(tk.schedule||'')+' · '+h(tr('lbl_dernier'))+' '+h(heure(tk.last_run))+'</small>';
+      ht.append(b);
+    });
+  }
+}
+function heure(ms){
+  if(!ms)return '—';
+  var d=new Date(ms);
+  return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+}
+function choisirOnglet(q){etatPage.regle=q;dessinerPanneau()}
+function dessinerPanneau(){
+  var hote=$('panneau');if(!hote)return;
+  var n=etatPage.choix?noeudParId(etatPage.choix):null;
+  var tp=n?noeudDuType(n.type):null;
+  ['regl','av','pas'].forEach(function(q){var b=$('ong'+(q==='regl'?'Regl':q==='av'?'Av':'Pas'));if(b)b.className='onglet'+(etatPage.regle===q?' on':'')});
+  hote.replaceChildren();
+  if(etatPage.regle==='pas'){remplirPasses(hote);return}
+  if(!n){remplirTrame(hote);return}
+  if(etatPage.regle==='av'){remplirAvenant(hote,n);return}
+  var g=document.createElement('div');g.className='groupe-reg';
+  var t=document.createElement('div');t.style.padding='10px';
+  t.innerHTML='<div class="reg"><label>'+h(tr('nom_procedure'))+'</label><input id="nomNoem" value="'+h(n.intitule||'')+'" oninput="renommerNoeud(this.value)"></div>';
+  g.append(t);
+  for(var i=0;i<(tp&&tp.reglages?tp.reglages.length:0);i++){
+    var r=tp.reglages[i];
+    g.append(champDuReglage(n,r));
+  }
+  hote.append(g);
+}
+function champDuReglage(n,r){
+  var bloc=document.createElement('div');bloc.className='reg';
+  var valeur=n.reglages&&n.reglages[r.nom]!==undefined?n.reglages[r.nom]:'';
+  var etiquette='<label>'+h(r.nom)+(r.obligatoire?' <span class="requis">*</span>':'')+'</label>';
+  var aide=r.description?'<p class="aide">'+h(r.description)+'</p>':'';
+  var defaut=(r.defaut!==undefined&&r.defaut!==null&&r.defaut!=='')?'<p class="defaut">▸ '+h(JSON.stringify(r.defaut))+'</p>':'';
+  var champ='';
+  if(r.type==='booleen'){
+    champ='<span class="ligne"><label>'+h(r.nom)+'</label><span class="bascule'+(valeur?' on':'')+'" onclick="reglerBooleen(\''+h(n.id)+'\',\''+h(r.nom)+'\',this)"><i></i></span></span>';
+  }else if(r.type==='entier'){
+    champ='<input type="number" value="'+h(valeur)+'" oninput="regler(\''+h(n.id)+'\',\''+h(r.nom)+'\',this.value)">';
+  }else if(r.type==='liste'){
+    var opts=String(r.defaut||'').split(',').map(function(s){return s.trim()}).filter(Boolean);
+    if(!opts.length)opts=[String(r.defaut||'')].filter(Boolean);
+    champ='<select onchange="regler(\''+h(n.id)+'\',\''+h(r.nom)+'\',this.value)">'+opts.map(function(o){return '<option'+(String(valeur)===o?' selected':'')+'>'+h(o)+'</option>'}).join('')+'</select>';
+  }else if(r.type==='objet'||r.type==='texte'&&String(valeur).length>60){
+    champ='<textarea rows="7" oninput="regler(\''+h(n.id)+'\',\''+h(r.nom)+'\',this.value)">'+h(valeur)+'</textarea>';
+  }else if(r.type==='secret'){
+    champ='<input value="'+h(valeur)+'" placeholder="'+h(tr('secret_averti'))+'" oninput="regler(\''+h(n.id)+'\',\''+h(r.nom)+'\',this.value)">';
+  }else{
+    champ='<input value="'+h(valeur)+'" oninput="regler(\''+h(n.id)+'\',\''+h(r.nom)+'\',this.value)">';
+  }
+  bloc.innerHTML=etiquette+champ+aide+defaut;
+  return bloc;
+}
+function remplirAvenant(hote,n){
+  var tp=noeudDuType(n.type);
+  var bloc=document.createElement('div');bloc.className='groupe-reg';
+  var lignes='';
+  lignes+='<div class="ligne"><span>'+h(tr('lbl_etat'))+'</span><span class="bascule'+(n.desactive?'':' on')+'" onclick="basculeDesactive2(\''+h(n.id)+'\',this)"><i></i></span></div>';
+  lignes+='<div class="reg"><label>'+h(tr('note'))+'</label><textarea rows="4" oninput="noterNoeud(\''+h(n.id)+'\',this.value)">'+h(n.note||'')+'</textarea></div>';
+  lignes+='<div id="etatNoem" class="reg"></div>';
+  bloc.innerHTML=lignes;
+  hote.append(bloc);
+  var info=$('info');
+  if(info&&tp){
+    info.innerHTML='<div class="ligne-info"><span>'+h(tr('jouable'))+'</span><span>'+(tp.jouable_sur_ce_poste?tr('assure'):tr('annonce'))+'</span></div>'
+      +'<div class="ligne-info"><span>'+h(tr('lbl_etat'))+'</span><span>'+h(tp.assurance||'')+(tp.effet?' · '+tr('effet'):'')+'</span></div>'
+      +(tp.avis?'<div class="ligne-info"><span>avis</span><span>'+h(tp.avis)+'</span></div>':'');
+  }
+  peindreEtatDuNoem(n.id);
+}
+function remplirPasses(hote){
+  var bloc=document.createElement('div');
+  if(!etatPage.passe){var v=document.createElement('div');v.className='vide-col';v.textContent=tr('vide_passes');bloc.append(v);hote.append(bloc);return}
+  var p=etatPage.passe;
+  var tete=document.createElement('div');tete.className='reg';
+  tete.innerHTML='<label>'+h(tr('lbl_etat'))+' : '+h(ETATS_MOT[p.etat]||p.etat)+'</label><p class="aide">'+h(tr('lbl_duree'))+' '+((p.etapes||[]).reduce(function(a,e){return a+(e.duree_ms||0)},0))+' ms</p>';
+  bloc.append(tete);
+  (p.etapes||[]).forEach(function(e){
+    var ligne=document.createElement('div');ligne.className='reg';
+    var couleur=ETATS[e.etat]==='ok'?'var(--vert)':(ETATS[e.etat]==='rouge'?'var(--rouge)':'var(--ambre)');
+    ligne.innerHTML='<label style="color:'+colour()+'">'+h(e.noeud)+' · '+h(e.type)+'</label><p class="aide">'+h(tr('lbl_recus'))+' '+(e.messages_recus||0)+' · '+h(tr('lbl_rendus'))+' '+(e.messages_rendus||0)+' · '+(e.duree_ms||0)+' ms</p>'+(e.motif?'<p class="aide">'+h(e.motif)+'</p>':'');
+    bloc.append(ligne);
+  });
+  if(p.resultat!==undefined&&p.resultat!==null){
+    var res=document.createElement('div');res.className='reg';
+    res.innerHTML='<label>'+h(tr('lbl_resultat'))+'</label><textarea rows="6" readonly>'+h(lisible(p.resultat))+'</textarea>';
+    bloc.append(res);
+  }
+  if(p.erreur){
+    var er=document.createElement('div');er.className='reg';
+    er.innerHTML='<label style="color:var(--rouge)">'+h(tr('lbl_erreur'))+'</label><p class="aide">'+h(p.erreur.code||'')+' : '+h(p.erreur.message||'')+'</p>'+(p.erreur.noeud?'<p class="aide">nœud '+h(p.erreur.noeud)+'</p>':'')+(p.erreur.attendu?'<p class="aide">'+h(p.erreur.attendu)+'</p>':'');
+    bloc.append(er);
+  }
+  hote.append(bloc);
+  function colour(){return ETATS[p.etat]==='ok'?'var(--vert)':(ETATS[p.etat]==='rouge'?'var(--rouge)':'var(--ambre)')}
+}
+function lisible(v){try{return typeof v==='string'?v:JSON.stringify(v,null,1)}catch(e){return String(v)}}
+function peindreEtatDuNoem(id){
+  var hote=$('etatNoem');if(!hote||!etatPage.passe)return;
+  var trouve=null;
+  (etatPage.passe.etapes||[]).forEach(function(e){if(e.noeud===id)trouve=e});
+  if(!trouve){hote.replaceChildren();return}
+  hote.innerHTML='<label>'+(ETATS_MOT[trouve.etat]||trouve.etat)+'</label><p class="aide">'+h(tr('lbl_recus'))+' '+(trouve.messages_recus||0)+' · '+h(tr('lbl_rendus'))+' '+(trouve.messages_rendus||0)+'</p>'+(trouve.rendu!==undefined?'<textarea rows="4" readonly>'+h(lisible(trouve.rendu))+'</textarea>':'');
+}
+function remplirTrame(hote){
+  var t=etatPage.trame;
+  var bloc=document.createElement('div');bloc.className='groupe-reg';
+  var de='';
+  var courants=(t&&t.declencheur&&t.declencheur.type)||'manuel';
+  var opts=[courants].concat(etatPage.declencheurs.filter(function(d){return d!==courants}));
+  de+='<div class="reg"><label>'+h(tr('nom_procedure'))+' <span class="requis">*</span></label><input id="tNom" value="'+h(t?t.nom:'')+'" oninput="reglerTrame(\'nom\',this.value)"></div>';
+  de+='<div class="reg"><label>'+h(tr('declencheur'))+'</label><select onchange="reglerDeclencheur(this.value)">'+opts.map(function(d){return '<option'+(d===courants?' selected':'')+'>'+h(d)+'</option>'}).join('')+'</select></div>';
+  de+='<div class="reg"><label>'+h(tr('budget'))+'</label><input type="number" min="0" value="'+h(t?t.budget_etapes:0)+'" oninput="reglerTrame(\'budget_etapes\',Number(this.value)||0)"></div>';
+  de+='<div class="reg"><label>'+h(tr('description'))+'</label><textarea rows="3" oninput="reglerTrame(\'description\',this.value)">'+h(t?t.description:'')+'</textarea></div>';
+  de+='<div class="reg"><label>'+h(tr('entree_test'))+'</label><textarea id="tEntree" rows="5" oninput="reglerEntree(this.value)" placeholder="{ }">'+h(etatPage.entree||'')+'</textarea></div>';
+  bloc.innerHTML=de;
+  hote.append(bloc);
+}
+function reglerTrame(cle,v){if(etatPage.trame)etatPage.trame[cle]=v}
+function reglerDeclencheur(v){if(etatPage.trame)etatPage.trame.declencheur={type:v}}
+function reglerEntree(v){etatPage.entree=v}
+function regler(id,nom,v){
+  var n=noeudParId(id);if(!n)return;
+  if(!n.reglages)n.reglages={};
+  var tp=noeudDuType(n.type),typeReg='texte';
+  for(var i=0;i<(tp&&tp.reglages?tp.reglages.length:0);i++)if(tp.reglages[i].nom===nom)typeReg=tp.reglages[i].type;
+  if(typeReg==='entier')n.reglages[nom]=(v===''||v===null)?0:Number(v)||0;
+  else n.reglages[nom]=v;
+}
+function reglerBooleen(id,nom,bose){
+  var n=noeudParId(id);if(!n)return;
+  if(!n.reglages)n.reglages={};
+  n.reglages[nom]=!n.reglages[nom];
+  bose.className='bascule'+(n.reglages[nom]?' on':'');
+}
+function basculeDesactive(ev,id){ev&&ev.stopPropagation();basculeDesactive2(id,null,id)}
+function basculeDesactive2(id,bose){
+  var n=noeudParId(id);if(!n)return;
+  n.desactive=!n.desactive;
+  if(bose)bose.className='bascule'+(n.desactive?'':' on');
+  else dessinerScene();
+  dessinerPanneau();
+}
+function noterNoeud(id,v){var n=noeudParId(id);if(n)n.note=v}
+function renommerNoeud(v){
+  var n=noeudParId(etatPage.choix);if(!n)return;
+  n.intitule=v;
+  var e=elements[n.id];
+  if(e){var z=e.querySelector('.nom');if(z&&z.firstChild)z.firstChild.nodeValue=v}
+  dessinerMini();
+}
+function retirerEtPeindre(ev,id){ev&&ev.stopPropagation();retirerNoeud(id);dessinerScene();dessinerPanneau()}
+function renommerAuMenu(id){
+  var n=noeudParId(id);if(!n)return;
+  demander(tr('renommer'),n.intitule||n.type,tr('ok')).then(function(v){if(v!==null&&v!==undefined){n.intitule=v;dessinerScene();dessinerPanneau()}});
+}
+function demander(titre,valeur,okLabel){
+  return new Promise(function(ressoudre){
+    var d=$('boite');
+    if(!d){d=document.createElement('dialog');d.id='boite';d.innerHTML='<div class="corps"><div id="boite-titre"></div><input id="boite-champ"><textarea id="boite-texte" hidden rows="4"></textarea></div><div class="filet"><button class="btn" id="boite-annule"></button><button class="btn joue" id="boite-ok"></button></div>';document.body.append(d)}
+    $('boite-titre').textContent=titre;
+    $('boite-annule').textContent=tr('annuler');
+    $('boite-ok').textContent=okLabel||tr('ok');
+    var estTexte=arguments.length>2&&arguments[3]==='texte';
+    $('boite-champ').hidden=estTexte;$('boite-texte').hidden=!estTexte;
+    (estTexte?$('boite-texte'):$('boite-champ')).value=valeur||'';
+    d.returnValue='';
+    d.showModal();
+    (estTexte?$('boite-texte'):$('boite-champ')).focus();
+    $('boite-ok').onclick=function(){d.close('ok')};
+    $('boite-annule').onclick=function(){d.close('non')};
+    d.onclose=function(){d.onclose=null;ressoudre(d.returnValue==='ok'?((estTexte?$('boite-texte'):$('boite-champ')).value):null)};
+  });
+}
+function menuDuNoem(ev,id){
+  ev&&ev.preventDefault();ev&&ev.stopPropagation();
+  var m=$('menu');
+  m.innerHTML='<button onclick="choisirOnglet(\'regl\');fermerMenu();dessinerPanneau()">'+h(tr('ouvrir'))+'</button>'
+    +'<button onclick="executerUnNoeud(\''+h(id)+'\')">'+h(tr('exc_noeud'))+'</button>'
+    +'<hr><button onclick="renommerAuMenu(\''+h(id)+'\')">'+h(tr('renommer'))+'</button>'
+    +'<button onclick="basculeDesactive2(\''+h(id)+'\');fermerMenu()">'+h(tr('desactiver'))+'</button>'
+    +'<button onclick="dupliquerNoeud(\''+h(id)+'\');dessinerScene();fermerMenu()">'+h(tr('dupliquer'))+'</button>'
+    +'<hr><button onclick="rangerTrame();dessinerScene();fermerMenu()">'+h(tr('ranger_trame'))+'</button>'
+    +'<button onclick="retirerEtPeindre(null,\''+h(id)+'\');fermerMenu()">'+h(tr('supprimer'))+'</button>';
+  placerMenu(ev);
+}
+function menuDeLaTrame(ev,id){
+  ev.preventDefault();
+  var m=$('menu');
+  m.innerHTML='<button onclick="ouvrirTrame(\''+h(id)+'\');fermerMenu()">'+h(tr('ouvrir'))+'</button>'
+    +'<button onclick="supprimerTrame(\''+h(id)+'\');fermerMenu()">'+h(tr('supprimer'))+'</button>';
+  placerMenu(ev);
+}
+function placerMenu(ev){
+  var m=$('menu');
+  m.classList.add('ouvert');
+  var sc=$('scene').getBoundingClientRect();
+  m.style.left=Math.min(ev.clientX-sc.left+4,sc.width-210)+'px';
+  m.style.top=Math.min(ev.clientY-sc.top+4,sc.height-260)+'px';
+}
+function fermerMenu(){var m=$('menu');if(m)m.classList.remove('ouvert')}
+function supprimerTrame(id){
+  demander(tr('supprimer'),tr('nom_procedure')+': '+id,tr('supprimer')).then(function(){
+    etatPage.trames=etatPage.trames.filter(function(t){return t.trame_id!==id});
+    if(etatPage.trame&&etatPage.trame.id===id)nouvelleTrame();
+    dessinerListes();
+  });
+}
+function basculerPalette(){
+  var p=$('palette');
+  p.classList.toggle('ouvert');
+  if(p.classList.contains('ouvert')){dessinerPalette();var b=$('bus');if(b)b.focus()}
+}
+var CATS=[['declencheur',['entree']],['base',['texte','transformer','attendre','condition','sortie','publier']],['logique',['trier','filtrer','compter','recueillir','separer','ecrire_champ','limiter','attendre_jusqu_a']],['monde',['moteur','comfy_image','comfy_infos','aidros_voisin','mail_lit','mail_ecrit']]];
+function categorieDe(type){
+  for(var i=0;i<CATS.length;i++)if(CATS[i][1].indexOf(type)>=0)return CATS[i][0];
+  return 'autre';
+}
+function dessinerPalette(){
+  var hote=$('types');if(!hote)return;
+  var qc=$('cats');
+  var mots=(etatPage.cherche||'').toLowerCase();
+  if(!qc.dataset.pos){
+    var tous=['declencheur','base','logique','monde','autre'];
+    qc.innerHTML=tous.map(function(c){return '<button data-c="'+c+'" class="'+(etatPage.cat===c?'on':'')+'" onclick="choisirCat(\''+c+'\')">'+h(tr('cat_'+c))+'</button>'}).join('');
+    qc.dataset.pos='1';
+  }
+  var groupes={};
+  etatPage.types.forEach(function(tp){
+    var mot=(tp.intitule+' '+tp.type+' '+tp.description).toLowerCase();
+    if(mots&&mot.indexOf(mots)<0)return;
+    var c=categorieDe(tp.type);
+    if(etatPage.cat&&etatPage.cat!==c)return;
+    if(!groupes[c])groupes[c]=[];
+    groupes[c].push(tp);
+  });
+  hote.replaceChildren();
+  var ordre=['declencheur','base','logique','monde','autre'];
+  ordre.forEach(function(c){
+    var liste=groupes[c];if(!liste||!liste.length)return;
+    var t=document.createElement('div');t.className='groupe';t.textContent=tr('cat_'+c);hote.append(t);
+    liste.forEach(function(tp){
+      var b=document.createElement('button');b.className='type';
+      b.innerHTML='<span class="tete">'+h(glyphe(tp.type))+'</span><span style="flex:1"><b>'+h(tp.intitule)+'</b><small>'+h(tp.description||'')+'</small></span>'+(tp.effet?'<span class="eclair" title="'+h(tr('effet'))+'">◆</span>':'');
+      b.onclick=function(){poserAuCentre(tp.type)};
+      hote.append(b);
+    });
+  });
+  if(!hote.children.length){var v=document.createElement('div');v.className='vide-col';v.textContent=tr('bus_aide');hote.append(v)}
+}
+function choisirCat(c){etatPage.cat=(etatPage.cat===c?'':c);dessinerPalette()}
+function poserAuCentre(type){
+  var v=etatPage.vue,sc=$('scene').getBoundingClientRect();
+  var x=(sc.width/2-v.x)/v.k-LARGEUR_NOEM/2;
+  var y=(sc.height/2-v.y)/v.k-40;
+  var n=ajouterNoeud(type,x,y);
+  basculerPaletteFerme();
+  etatPage.regle='regl';
+  dessinerScene();dessinerPanneau();
+  return n;
+}
+function basculerPaletteFerme(){var p=$('palette');if(p)p.classList.remove('ouvert')}
+function trouverPlace(){
+  var v=etatPage.vue,sc=$('scene').getBoundingClientRect();
+  return {x:(sc.width/2-v.x)/v.k-LARGEUR_NOEM/2,y:(sc.height/2-v.y)/v.k-40};
+}
+function executer(){
+  if(!etatPage.trame||!etatPage.trame.noeuds.length){toast(tr('msg_sans_noeud'));return}
+  sauverTrame().then(function(){
+    var entree=null;
+    var brut=(etatPage.entree||'').trim();
+    if(brut){try{entree=JSON.parse(brut)}catch(e){entree=brut}}
+    $('cExec').disabled=true;etatPage.passe=null;
+    return api('/api/trame/tisser',{trame_id:etatPage.trame.id,entree:entree});
+  }).then(function(x){
+    etatPage.passe=x;etatPage.regle='pas';
+    etat(tr('msg_joue')+' · '+(x.etat||''),ETATS[x.etat]==='ok'?'ok':'err');
+    dessinerScene();dessinerPanneau();
+  }).catch(function(e){etat(e.message,'err')}).finally(function(){$('cExec').disabled=false});
+}
+function executerUnNoeud(id){
+  var n=noeudParId(id);if(!n)return;
+  var sonde={schema_version:1,id:'sonde-mobius-'+n.id,nom:'sonde '+n.type,declencheur:{type:'manuel'},budget_etapes:8,
+    noeuds:[{id:n.id,type:n.type,position:{x:0,y:0},reglages:n.reglages||{}}],liens:[]};
+  api('/api/trames',sonde).then(function(){return api('/api/trame/tisser',{trame_id:sonde.id,entree:(etatPage.entree||'')})})
+  .then(function(x){
+    etatPage.passe=x;etatPage.regle='pas';
+    etat(tr('msg_joue')+' · '+n.id+' · '+(x.etat||''),ETATS[x.etat]==='ok'?'ok':'err');
+    dessinerPanneau();
+  }).catch(function(e){etat(e.message,'err')});
+}
+function sauverTrame(){
+  var t=etatPage.trame;
+  if(!t)throw new Error(tr('msg_sans_nom'));
+  if(!String(t.nom||'').trim())throw new Error(tr('msg_sans_nom'));
+  if(!t.noeuds.length)throw new Error(tr('msg_sans_noeud'));
+  var corps={schema_version:t.schema_version||1,id:t.id||'',nom:t.nom,description:t.description||'',version:t.version||0,
+    declencheur:t.declencheur||{type:'manuel'},budget_etapes:t.budget_etapes||0,
+    noeuds:t.noeuds.map(function(n){return {id:n.id,type:n.type,intitule:n.intitule||'',position:n.position,reglages:n.reglages||{}}}),
+    liens:t.liens||[]};
+  return api('/api/trames',corps).then(function(d){
+    t.id=d.trame_id||t.id;t.version=d.version||t.version;
+    etat(tr('msg_enregistre'),'ok');
+    return chargerListes();
+  });
+}
+function sauvegarder(){sauverTrame().catch(function(e){etat(e.message,'err')})}
+function rangerLaCle(){
+  var c=($('webkey')&&$('webkey').value||'').trim();
+  try{localStorage.setItem(CLE_API,c)}catch(e){}
+  if($('webkey'))$('webkey').value='';
+  demarrer();
+}
+function demarrer(){
+  if(!cle()){etat(tr('msg_cle'),'err');return}
+  Promise.all([chargerRegistre(),chargerListes()]).then(function(){
+    etatPage.dejaCharge=true;
+    etat(etatPage.types.length+' nœuds · '+etatPage.trames.length+' procédures','ok');
+    dessinerScene();dessinerPanneau();
+  }).catch(function(e){etat(e.message,'err')});
+}
+function recharger(){demarrer()}
+function zoom(k){
+  var v=etatPage.vue;
+  var sc=$('scene').getBoundingClientRect();
+  var cx=sc.width/2,cy=sc.height/2;
+  var nk=Math.min(2.4,Math.max(0.28,v.k*k));
+  v.x=cx-(cx-v.x)*(nk/v.k);v.y=cy-(cy-v.y)*(nk/v.k);v.k=nk;
+  appliquerLaVue();
+}
+function recadrer(){
+  if(!etatPage.trame||!etatPage.trame.noeuds.length){etatPage.vue={x:60,y:40,k:1};appliquerLaVue();return}
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  etatPage.trame.noeuds.forEach(function(n){x0=Math.min(x0,n.position.x);y0=Math.min(y0,n.position.y);x1=Math.max(x1,n.position.x+LARGEUR_NOEM);y1=Math.max(y1,n.position.y+120)});
+  var sc=$('scene').getBoundingClientRect();
+  var k=Math.min(1.1,Math.max(0.3,Math.min((sc.width-80)/(x1-x0),(sc.height-80)/(y1-y0))));
+  etatPage.vue={x:(sc.width-(x1-x0)*k)/2-x0*k,y:(sc.height-(y1-y0)*k)/2-y0*k,k:k};
+  appliquerLaVue();
+}
+function basculerMini(){etatPage.mini=!etatPage.mini;$('mini-carte').classList.toggle('replie',!etatPage.mini);dessinerMini()}
+function pleinsEcran(){etatPage.plein=!etatPage.plein;$('scene').classList.toggle('pleins-ecran',etatPage.plein);appliquerLaVue()}
+function boundsDeLaTrame(){
+  if(!etatPage.trame||!etatPage.trame.noeuds.length)return {x:0,y:0,w:800,h:500};
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  etatPage.trame.noeuds.forEach(function(n){x0=Math.min(x0,n.position.x);y0=Math.min(y0,n.position.y);x1=Math.max(x1,n.position.x+LARGEUR_NOEM);y1=Math.max(y1,n.position.y+hauteurNoem(noeudDuType(n.type)))});
+  return {x:x0-40,y:y0-40,w:(x1-x0)+80,h:(y1-y0)+80};
+}
+function dessinerMini(){
+  var c=$('mini-carte');if(!c||!etatPage.mini)return;
+  var g=c.getContext('2d');if(!g)return;
+  var theme=getComputedStyle(document.documentElement);
+  var fond=theme.getPropertyValue('--carte').trim(),bord=theme.getPropertyValue('--bord2').trim();
+  var acc=theme.getPropertyValue('--accent').trim(),vert=theme.getPropertyValue('--vert').trim();
+  g.clearRect(0,0,c.width,c.height);
+  var b=boundsDeLaTrame();
+  var k=Math.min(c.width/b.w,c.height/b.h);
+  g.fillStyle=fond;g.fillRect(0,0,c.width,c.height);
+  g.strokeStyle=bord;g.lineWidth=1;
+  (etatPage.trame?etatPage.trame.liens:[]).forEach(function(l){
+    var a=noeudParId(l.de),e=noeudParId(l.vers);if(!a||!e)return;
+    g.beginPath();
+    g.moveTo((a.position.x+LARGEUR_NOEM-b.x)*k,(a.position.y+18-b.y)*k);
+    g.lineTo((e.position.x-b.x)*k,(e.position.y+18-b.y)*k);
+    g.strokeStyle=etatPage.passe&&cableActif(l)?vert:bord;g.stroke();
+  });
+  (etatPage.trame?etatPage.trame.noeuds:[]).forEach(function(n){
+    g.fillStyle=n.id===etatPage.choix?acc:bord;
+    g.fillRect((n.position.x-b.x)*k,(n.position.y-b.y)*k,LARGEUR_NOEM*k,hauteurNoem(noeudDuType(n.type))*k);
+  });
+  var sc=$('scene').getBoundingClientRect(),v=etatPage.vue;
+  g.strokeStyle=acc;g.lineWidth=1.4;
+  g.strokeRect((-v.x/v.k-b.x)*k,(-v.y/v.k-b.y)*k,(sc.width/v.k)*k,(sc.height/v.k)*k);
+  c.dataset.k=k;c.dataset.bx=b.x;c.dataset.by=b.y;
+}
+function sauterDeLaMini(ev){
+  var c=$('mini-carte'),k=Number(c.dataset.k)||1,bx=Number(c.dataset.bx)||0,by=Number(c.dataset.by)||0;
+  var r=c.getBoundingClientRect();
+  var x=bx+(ev.clientX-r.left)/k,y=by+(ev.clientY-r.top)/k;
+  var sc=$('scene').getBoundingClientRect(),v=etatPage.vue;
+  v.x=sc.width/2-x*v.k;v.y=sc.height/2-y*v.k;
+  appliquerLaVue();
+}
+function brancherLesGestes(){
+  var scene=$('scene'),couche=$('deplacement');
+  var geste=null,attendu=false;
+  function coord(ev){var r=scene.getBoundingClientRect();return {x:ev.clientX-r.left,y:ev.clientY-r.top}}
+  scene.addEventListener('pointerdown',function(ev){
+    fermerMenu();
+    var cible=ev.target;
+    if(cible.classList.contains('broche')&&cible.classList.contains('sortie')){
+      geste={genre:'cable',de:cible.dataset.noeud,sortie:cible.dataset.sortie,chemin:null};
+      var p=document.createElementNS('http://www.w3.org/2000/svg','path');
+      p.setAttribute('class','cable choisi');$('cables').append(p);geste.chemin=p;
+      scene.setPointerCapture(ev.pointerId);ev.preventDefault();return;
+    }
+    var noem=cible.closest&&cible.closest('.noem');
+    if(noem&&!cible.closest('.boutons-noem')){
+      var n=noeudParId(noem.dataset.id);
+      if(n){
+        geste={genre:'noeud',id:n.id,n:n,el:noem,c0:coord(ev),ox:n.position.x,oy:n.position.y};
+        noem.classList.add('en-geste');
+        scene.setPointerCapture(ev.pointerId);ev.preventDefault();
+      }
+      etatPage.choix=n?n.id:etatPage.choix;etatPage.regle='regl';
+      pesterLaSelection();
+      return;
+    }
+    if(cible.closest&&cible.closest('.note')){geste=null;return}
+    var c2=coord(ev);
+    geste={genre:'vue',c0:c2,vx:etatPage.vue.x,vy:etatPage.vue.y};
+    couche.classList.add('en-geste');
+    scene.setPointerCapture(ev.pointerId);
+  });
+  scene.addEventListener('pointermove',function(ev){
+    if(!geste)return;
+    var c=coord(ev);
+    if(geste.genre==='vue'){etatPage.vue.x=geste.vx+(c.x-geste.c0.x);etatPage.vue.y=geste.vy+(c.y-geste.c0.y);demanderLeRedessin();return}
+    if(geste.genre==='noeud'){
+      geste.n.position.x=Math.round(geste.ox+(c.x-geste.c0.x)/etatPage.vue.k);
+      geste.n.position.y=Math.round(geste.oy+(c.y-geste.c0.y)/etatPage.vue.k);
+      geste.el.style.transform='translate3d('+geste.n.position.x+'px,'+geste.n.position.y+'px,0)';
+      peindreLesCablesDe(geste.id);return;
+    }
+    if(geste.genre==='cable'){
+      var a=noeudParId(geste.de);if(!a)return;
+      var pa=portPosition(a,'sortie',rangDuPort(noeudDuType(a.type),'sortie',geste.sortie));
+      var p={x:(c.x-etatPage.vue.x)/etatPage.vue.k,y:(c.y-etatPage.vue.y)/etatPage.vue.k};
+      var d=Math.max(48,Math.abs(p.x-pa.x)*0.42);
+      geste.chemin.setAttribute('d','M'+pa.x+','+pa.y+' C'+(pa.x+d)+','+pa.y+' '+(p.x-d)+','+p.y+' '+p.x+','+p.y);
+    }
+  });
+  scene.addEventListener('pointerup',function(ev){
+    if(!geste)return;
+    if(geste.genre==='cable'){
+      geste.chemin.remove();
+      var cible=document.elementFromPoint(ev.clientX,ev.clientY);
+      var noem=cible&&cible.closest&&cible.closest('.noem');
+      if(noem&&noem.dataset.id!==geste.de){
+        var b=noeudParId(noem.dataset.id),tb=noeudDuType(b.type);
+        var entree=(tb&&(tb.entrees||[])[0])||'';
+        if(entree){
+          var dup=etatPage.trame.liens.some(function(l){return l.de===geste.de&&l.vers===b.id});
+          if(!dup)etatPage.trame.liens.push({de:geste.de,sortie:geste.sortie,vers:b.id,entree:entree});
+          dessinerScene();
+        }
+      }
+    }
+    if(geste.genre==='noeud'){geste.el.classList.remove('en-geste');dessinerMini()}
+    $('deplacement').classList.remove('en-geste');
+    geste=null;attendu=false;
+  });
+  scene.addEventListener('wheel',function(ev){
+    ev.preventDefault();
+    var v=etatPage.vue,c=coord(ev);
+    var nk=Math.min(2.4,Math.max(0.28,v.k*(ev.deltaY<0?1.1:1/1.1)));
+    v.x=c.x-(c.x-v.x)*(nk/v.k);v.y=c.y-(c.y-v.y)*(nk/v.k);v.k=nk;
+    appliquerLaVue();
+  },{passive:false});
+  scene.addEventListener('contextmenu',function(ev){
+    var noem=ev.target.closest&&ev.target.closest('.noem');
+    if(noem){ev.preventDefault();menuDuNoem(ev,noem.dataset.id)}
+  });
+  document.addEventListener('keydown',function(ev){
+    if(ev.key==='Escape'){basculerPaletteFerme();fermerMenu();return}
+    var champ=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if(champ)return;
+    if((ev.key==='Delete'||ev.key==='Backspace')&&etatPage.choix){ev.preventDefault();retirerEtPeindre(null,etatPage.choix)}
+    if(ev.key==='+'||ev.key==='='){zoom(1.2)}
+    if(ev.key==='-'){zoom(1/1.2)}
+    if(ev.key===' '){ev.preventDefault();executer()}
+  });
+  $('mini-carte').addEventListener('pointerdown',sauterDeLaMini);
+  function v_xTo(){return 1}
+  v.xTo=v_xTo;
+}
+var demandeEnCours=false;
+function demanderLeRedessin(){
+  if(demandeEnCours)return;
+  demandeEnCours=true;
+  requestAnimationFrame(function(){demandeEnCours=false;appliquerLaVue()});
+}
+function peindreLesCablesDe(id){
+  var idx=indexDesCables()[id]||[];
+  var cables=$('cables').children;
+  for(var i=0;i<cables.length;i++){
+    var l={de:cables[i].dataset.de,vers:cables[i].dataset.vers,sortie:'',entree:''};
+    if(l.de!==id&&l.vers!==id)continue;
+    var trouve=etatPage.trame.liens.filter(function(x){return x.de===l.de&&x.vers===l.vers})[0];
+    if(trouve)cables[i].setAttribute('d',cheminDuCable(trouve));
+  }
+  dessinerMini();
+}
+function pesterLaSelection(){
+  for(var id in elements)if(elements[id])elements[id].classList.toggle('choisi',id===etatPage.choix);
+  dessinerPanneau();
+}
+function v(){return etatPage.vue}
+$('pgLang').onchange=function(){try{localStorage.setItem(CLE_LANGUE,this.value)}catch(e){}appliqueLangue()};
+window.addEventListener('storage',function(e){if(e.key===CLE_LANGUE||e.key===CLE_THEME)appliqueLangue()});
+appliqueLangue();
+brancherLesGestes();
+appliquerLaVue();
+demarrer();
+</script>
+</body>
+</html>

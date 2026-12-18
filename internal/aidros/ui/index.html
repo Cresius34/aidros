@@ -2600,7 +2600,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 <div class="main" style="position:relative">
   <nav id="tabs" class="tabs" hidden aria-label="Onglets" data-i18n="tabs.titre" data-i18n-attr="aria-label">
     <button id="tab-chat" class="tab is-on" onclick="goTab('chat')" data-i18n="tabs.chat">Conversation</button>
-    <button id="tab-memory" class="tab" onclick="goTab('memory')" data-i18n="tabs.memory">Mémoire sémantique</button>
+    <button id="tab-mobius" class="tab" onclick="goTab('mobius')" data-i18n="tabs.mobius">Orchestrateur Mobius</button>
     <span class="tabs-sp"></span>
     <button id="tab-reload" class="tab tab-side" onclick="reloadTab()" hidden title="Recharger" aria-label="Recharger" data-i18n-attr="title" data-i18n="tabs.reload"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button>
     <button id="tab-pop" class="tab tab-side" onclick="popTab()" hidden title="Ouvrir dans une fenêtre" aria-label="Ouvrir dans une fenêtre" data-i18n-attr="title" data-i18n="tabs.pop"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
@@ -2619,8 +2619,8 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
     </div>
     <div id="app-run-body" class="app-run-body"></div>
   </div>
-  <div id="mem-tab" class="mem-tab" hidden>
-    <iframe id="mem-frame" class="mem-frame" title="Mémoire sémantique"></iframe>
+  <div id="satellite-tab" class="mem-tab" hidden>
+    <iframe id="satellite-frame" class="mem-frame" title="Page satellite"></iframe>
     <div id="mem-tab-off" class="mem-tab-off" hidden>
       <p id="mem-tab-off-txt" data-i18n="tabs.off_blocked">Le serveur refuse d'être affiché dans un onglet de cette page. Ouvre-la dans une fenêtre du navigateur.</p>
       <button class="primary" onclick="popTab()" data-i18n="tabs.pop">Ouvrir dans une fenêtre du navigateur</button>
@@ -4281,7 +4281,7 @@ fr: {
   "chat.history_no_results": "aucune conversation ne correspond.",
   "memory.mode_heading": "Mode",
   "tabs.chat": "Conversation",
-  "tabs.memory": "Mémoire sémantique",
+  "tabs.mobius": "Orchestrateur Mobius",
   "tabs.titre": "Onglets",
   "tabs.reload": "Recharger cette page",
   "tabs.pop": "Ouvrir dans une fenêtre du navigateur",
@@ -5976,7 +5976,7 @@ en: {
   "chat.history_no_results": "no matching conversation.",
   "memory.mode_heading": "Mode",
   "tabs.chat": "Conversation",
-  "tabs.memory": "Semantic memory",
+  "tabs.mobius": "Mobius orchestrator",
   "tabs.titre": "Tabs",
   "tabs.reload": "Reload this page",
   "tabs.pop": "Open in a browser window",
@@ -7671,7 +7671,7 @@ es: {
   "chat.history_no_results": "ninguna conversación coincide.",
   "memory.mode_heading": "Modo",
   "tabs.chat": "Conversación",
-  "tabs.memory": "Memoria semántica",
+  "tabs.mobius": "Orquestador Mobius",
   "tabs.titre": "Pestañas",
   "tabs.reload": "Recargar esta página",
   "tabs.pop": "Abrir en una ventana del navegador",
@@ -9366,7 +9366,7 @@ de: {
   "chat.history_no_results": "keine Konversation stimmt überein.",
   "memory.mode_heading": "Modus",
   "tabs.chat": "Gespräch",
-  "tabs.memory": "Semantisches Gedächtnis",
+  "tabs.mobius": "Mobius-Orchestrator",
   "tabs.titre": "Reiter",
   "tabs.reload": "Diese Seite neu laden",
   "tabs.pop": "In einem Browserfenster öffnen",
@@ -11061,7 +11061,7 @@ it: {
   "chat.history_no_results": "nessuna conversazione corrisponde.",
   "memory.mode_heading": "Modalità",
   "tabs.chat": "Conversazione",
-  "tabs.memory": "Memoria semantica",
+  "tabs.mobius": "Orchestratore Mobius",
   "tabs.titre": "Tabs",
   "tabs.reload": "Ricarica questa pagina",
   "tabs.pop": "Apri in una finestra del browser",
@@ -12756,7 +12756,7 @@ nl: {
   "chat.history_no_results": "geen enkel gesprek komt overeen.",
   "memory.mode_heading": "Modus",
   "tabs.chat": "Gesprek",
-  "tabs.memory": "Semantisch geheugen",
+  "tabs.mobius": "Mobius-orkestrator",
   "tabs.titre": "Tabbladen",
   "tabs.reload": "Deze pagina opnieuw laden",
   "tabs.pop": "Openen in browservenster",
@@ -14451,7 +14451,7 @@ pt: {
   "chat.history_no_results": "nenhuma conversa corresponde.",
   "memory.mode_heading": "Modo",
   "tabs.chat": "Conversa",
-  "tabs.memory": "Memória semântica",
+  "tabs.mobius": "Orquestrador Mobius",
   "tabs.titre": "Aba",
   "tabs.reload": "Recarregar esta página",
   "tabs.pop": "Abrir numa janela do navegador",
@@ -25712,23 +25712,23 @@ async function voiceDelete(){
   }catch(e){ toast(t('voice.error').replace('{msg}', e.message)); }
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', loadVoiceSettings); else loadVoiceSettings();
-var TAB_MEMORY_URL = '/semantic-memory';
+var TAB_MOBIUS_URL = '/orchestrateur';
+var TAB_MEMOIRE_URL = '/semantic-memory';
 var tabActif = 'chat';
-var tabMemoirePret = false;   
-var tabMemoireInterdit = false; 
-var tabMemoireDispo = false;
+var tabUrlCourante = TAB_MOBIUS_URL; 
+var tabCalquePret = false;    
+var tabCalqueInterdit = false; 
 function setTabsVisible() {
 	var barre = document.getElementById('tabs');
-	var lien = document.querySelector('#mem-block a[href="/semantic-memory"]');
-	var visible = !!lien || tabMemoireDispo;
 	if (!barre) return;
-	if (barre.hidden !== !visible) barre.hidden = !visible;
-	if (!visible && tabActif === 'memory') goTab('chat');
+	if (barre.hidden) barre.hidden = false;
 	updateTabButtons();
 }
 function goTab(onglet) {
-	if (onglet === 'memory') {
-		openMemoryTab();
+	if (onglet === 'mobius') {
+		ouvrirCalque(TAB_MOBIUS_URL);
+	} else if (onglet === 'memoire') {
+		ouvrirCalque(TAB_MEMOIRE_URL);
 	} else {
 		closeTab();
 	}
@@ -25736,29 +25736,29 @@ function goTab(onglet) {
 }
 function updateTabButtons() {
 	var chat = document.getElementById('tab-chat');
-	var memoire = document.getElementById('tab-memory');
+	var mobius = document.getElementById('tab-mobius');
 	var etre = function (el, actif) {
 		if (!el) return;
 		if (el.classList.contains('is-on') !== actif) el.classList.toggle('is-on', actif);
 		var courant = actif ? 'page' : 'false';
 		if (el.getAttribute('aria-current') !== courant) el.setAttribute('aria-current', courant);
 	};
-	etre(chat, tabActif === 'chat');
-	etre(memoire, tabActif === 'memory');
-	var dansCalque = tabActif === 'memory';
+	var dansCalque = tabActif === 'calque';
+	etre(chat, !dansCalque);
+	etre(mobius, dansCalque && tabUrlCourante === TAB_MOBIUS_URL);
 	var rel = document.getElementById('tab-reload');
 	var pop = document.getElementById('tab-pop');
 	if (rel && rel.hidden !== !dansCalque) rel.hidden = !dansCalque;
 	if (pop && pop.hidden !== !dansCalque) pop.hidden = !dansCalque;
 }
-var tabEnCadreRelu = null;
-async function tabEnCadrePermis() {
-	if (tabEnCadreRelu !== null) return tabEnCadreRelu;
+var tabEnCadreRelu = {};
+async function tabEnCadrePermis(url) {
+	if (Object.prototype.hasOwnProperty.call(tabEnCadreRelu, url)) return tabEnCadreRelu[url];
 	var permis = true;
 	try {
 		var ctrl = new AbortController();
 		var delai = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 4000);
-		var res = await fetch(TAB_MEMORY_URL, { method: 'HEAD', cache: 'no-store', signal: ctrl.signal });
+		var res = await fetch(url, { method: 'HEAD', cache: 'no-store', signal: ctrl.signal });
 		clearTimeout(delai);
 		if (res.status === 405 || res.status === 501) {
 		} else if (res.status >= 400) {
@@ -25774,35 +25774,43 @@ async function tabEnCadrePermis() {
 	} catch (e) {
 		permis = true;
 	}
-	tabEnCadreRelu = permis;
+	tabEnCadreRelu[url] = permis;
 	return permis;
 }
-async function openMemoryTab() {
-	tabActif = 'memory';
-	var calque = document.getElementById('mem-tab');
+async function ouvrirCalque(url) {
+	tabActif = 'calque';
+	tabUrlCourante = url;
+	var calque = document.getElementById('satellite-tab');
 	var repli = document.getElementById('mem-tab-off');
 	if (calque) calque.hidden = false;
 	if (repli) repli.hidden = true;
-	if (tabMemoirePret) return;
-	if (!(await tabEnCadrePermis())) {
-		tabMemoireInterdit = true;
-		tabMemoirePret = false;
+	if (tabCalquePret && cadreDuCalque() && cadreDuCalque().getAttribute('data-charge') === url) return;
+	if (!(await tabEnCadrePermis(url))) {
+		tabCalqueInterdit = true;
+		tabCalquePret = false;
 		if (repli) repli.hidden = false;
-		var cadre = document.getElementById('mem-frame');
-		if (cadre) cadre.src = 'about:blank';
+		var cadre = cadreDuCalque();
+		if (cadre) {
+			cadre.onload = null;
+			cadre.onerror = null;
+			cadre.src = 'about:blank';
+		}
 		return;
 	}
-	tabInstaller();
+	tabInstaller(url);
+}
+function cadreDuCalque() {
+	return document.getElementById('satellite-frame');
 }
 var tabGardeDelaiMs = 8000;
 var tabGarde = null;
-function tabInstaller() {
-	var cadre = document.getElementById('mem-frame');
+function tabInstaller(url) {
+	var cadre = cadreDuCalque();
 	var repli = document.getElementById('mem-tab-off');
 	if (!cadre) return;
 	cadre.onload = function () {
-		tabMemoirePret = true;
-		tabMemoireInterdit = false;
+		tabCalquePret = true;
+		tabCalqueInterdit = false;
 		if (tabGarde) { clearTimeout(tabGarde); tabGarde = null; }
 		if (repli) repli.hidden = true;
 	};
@@ -25812,31 +25820,35 @@ function tabInstaller() {
 	if (tabGarde) clearTimeout(tabGarde);
 	tabGarde = setTimeout(function () {
 		tabGarde = null;
-		if (!tabMemoirePret && repli) repli.hidden = false;
+		if (!tabCalquePret && repli) repli.hidden = false;
 	}, tabGardeDelaiMs);
-	cadre.src = TAB_MEMORY_URL;
+	cadre.setAttribute('data-charge', url);
+	cadre.title = url === TAB_MOBIUS_URL ? 'Orchestrateur Mobius' : 'Mémoire sémantique';
+	cadre.src = url;
 }
 function closeTab() {
 	tabActif = 'chat';
-	var calque = document.getElementById('mem-tab');
+	var calque = document.getElementById('satellite-tab');
 	if (calque) calque.hidden = true;
-	tabMemoirePret = false;
-	var cadre = document.getElementById('mem-frame');
+	tabCalquePret = false;
+	var cadre = cadreDuCalque();
 	if (cadre) {
 		cadre.onload = null;
 		cadre.onerror = null;
+		cadre.removeAttribute('data-charge');
 		cadre.src = 'about:blank';
 	}
 }
 function reloadTab() {
-	var cadre = document.getElementById('mem-frame');
+	var cadre = cadreDuCalque();
 	if (!cadre) return;
-	tabMemoirePret = false;
+	tabCalquePret = false;
+	cadre.removeAttribute('data-charge');
 	cadre.src = 'about:blank';
-	setTimeout(function () { cadre.src = TAB_MEMORY_URL; }, 60);
+	setTimeout(function () { tabInstaller(tabUrlCourante); }, 60);
 }
 function popTab() {
-	window.open(TAB_MEMORY_URL, '_blank', 'noopener');
+	window.open(tabUrlCourante, '_blank', 'noopener');
 }
 function tabRaccorderLeLien() {
 	var lien = document.querySelector('#mem-block a[href="/semantic-memory"]');
@@ -25846,7 +25858,7 @@ function tabRaccorderLeLien() {
 	lien.addEventListener('click', function (ev) {
 		if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
 		ev.preventDefault();
-		goTab('memory');
+		goTab('memoire');
 	});
 }
 var tabObserveur = null;
@@ -25856,37 +25868,21 @@ function tabVeilleLeLien() {
 		return;
 	}
 	if (tabObserveur) return;
-	var racine = document.getElementById('mem-modal') || document.body;
 	tabObserveur = new MutationObserver(function () {
 		var lien = document.querySelector('#mem-block a[href="/semantic-memory"]');
 		if (lien && lien.dataset.onglet !== '1') tabRaccorderLeLien();
-		setTabsVisible();
 	});
-	tabObserveur.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+	tabObserveur.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
 	tabRaccorderLeLien();
 	setTabsVisible();
 }
 function tabRaccourcis(ev) {
 	if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
 	if (ev.key === '1') { ev.preventDefault(); goTab('chat'); }
-	else if (ev.key === '2') { ev.preventDefault(); goTab('memory'); }
-}
-async function tabRelireLaMemoire() {
-	try {
-		var ctrl = new AbortController();
-		var delai = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 4000);
-		var r = await fetch('/api/embeddings', { cache: 'no-store', signal: ctrl.signal });
-		clearTimeout(delai);
-		if (!r.ok) return;
-		var j = await r.json();
-		tabMemoireDispo = !!(j && j.config && j.config.enabled);
-	} catch (e) {
-	}
-	setTabsVisible();
+	else if (ev.key === '2') { ev.preventDefault(); goTab('mobius'); }
 }
 function initOnglets() {
 	tabVeilleLeLien();
-	tabRelireLaMemoire();
 	document.addEventListener('keydown', tabRaccourcis);
 }
 if (document.readyState === 'loading') {
