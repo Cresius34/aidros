@@ -537,3 +537,154 @@ func TestLaListeResteUneListeSansIdentifiant(t *testing.T) {
 		t.Error("la liste rend « noeuds » en détail : la liste doit rester une liste")
 	}
 }
+
+// TestLesPassesDeLOrchestrateurSeLisentParSaRoute : la page affichait l'onglet
+// « Passes » avec la seule passe qu'elle venait de jouer. Les passes RANGÉES au
+// magasin ne se relisaient donc jamais : après un rechargement, l'onglet
+// s'annonçait « aucune passe jouée » alors que la procédure en comptait. La route
+// existait depuis le branchement du 17/12 ; rien ne la branchait sur l'onglet.
+//
+// Deux choses sont jugées : la route rend bien les passes d'une trame (et pas
+// celles d'une autre), et la page l'appelle quand l'onglet s'ouvre.
+func TestLesPassesDeLOrchestrateurSeLisentParSaRoute(t *testing.T) {
+	testHome(t)
+	deposerLaTrame(t, "canevas-passes")
+	deposerLaTrame(t, "canevas-passes-voisine")
+
+	lu := func(id string) *trame.Trame {
+		tr, ok := trameDuMagasin(id)
+		if !ok {
+			t.Fatalf("la trame de test %q n'est pas au magasin", id)
+		}
+		return tr
+	}
+	// La voisine est tissée AUSSI : sans elle, sauter le filtre du magasin ne
+	// changerait aucun compte et la contre-épreuve P3 resterait verte sur une
+	// fixture trop pauvre (leçon du 11/12, une contre-épreuve verte dénonce ma
+	// fixture).
+	for _, id := range []string{"canevas-passes", "canevas-passes-voisine"} {
+		if e := ecrireLaPasse(tisserLaTrameDuMagasin(lu(id), nil)); e != nil {
+			t.Fatalf("ranger la passe de %q : %+v", id, e)
+		}
+	}
+
+	rendu := httptest.NewRecorder()
+	handleTramePasses(rendu, httptest.NewRequest(http.MethodGet, "/api/trame/passes?trame_id=canevas-passes", nil))
+	if rendu.Code != http.StatusOK {
+		t.Fatalf("GET des passes : %d — %s", rendu.Code, rendu.Body.String())
+	}
+	var vues map[string]any
+	if err := json.Unmarshal(rendu.Body.Bytes(), &vues); err != nil {
+		t.Fatalf("relire les passes : %v", err)
+	}
+	passes := listeSousCle(t, vues, "passes")
+	if len(passes) != 1 {
+		t.Fatalf("passes = %v, attendu la seule passe de « canevas-passes »", vues["passes"])
+	}
+	for _, p := range passes {
+		obj, ok := p.(map[string]any)
+		if !ok {
+			t.Fatalf("une passe rendue n'est pas un objet : %T", p)
+		}
+		if obj["trame_id"] != "canevas-passes" {
+			t.Errorf("une passe rendue vient de %v : le filtre par trame_id ne tient pas", obj["trame_id"])
+		}
+	}
+	if n, ok := vues["passes_total"].(float64); !ok || int(n) != len(passes) {
+		t.Errorf("passes_total = %v, attendu %d", vues["passes_total"], len(passes))
+	}
+
+	// Une autre procédure n'a pas à voir les passes de celle-ci : la page filtre
+	// par trame_id, et le magasin doit honorer ce filtre.
+	rendu = httptest.NewRecorder()
+	handleTramePasses(rendu, httptest.NewRequest(http.MethodGet, "/api/trame/passes?trame_id=canevas-passes-absente", nil))
+	if rendu.Code != http.StatusNotFound {
+		t.Errorf("GET des passes d'une trame absente : %d, attendu 404 — %s", rendu.Code, rendu.Body.String())
+	}
+
+	page := lireLaPageDeLOrchestrateur(t)
+	if !strings.Contains(page, "cheminDesPasses") && !strings.Contains(page, "'/api/trame/passes'") {
+		t.Error("la page n'appelle plus /api/trame/passes : l'onglet « Passes » ne relirait rien du magasin")
+	}
+	corps := regexp.MustCompile(`(?s)function\s+choisirOnglet\(([^)]*)\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+	if corps == nil {
+		t.Fatal("choisirOnglet est introuvable : le filet ne peut plus juger l'ouverture de l'onglet")
+	}
+	if !strings.Contains(corps[2], "chargerPasses") {
+		t.Errorf("choisirOnglet ne charge pas les passes en ouvrant l'onglet : %s", strings.TrimSpace(corps[2]))
+	}
+}
+
+// TestLaCleDesPassesDeLaPageDansLesSeptLangues : la table TR de cette page est
+// PLATE (une clé sans point, « lbl_etapes »), contrairement à 00a-i18n-data.js
+// (« tabs.mobius »). Elle est lue par blocs de langue bornés par le nom du bloc,
+// jamais par des bornes au doigt : la leçon du 21/11 est qu'une borne de fin
+// absente fait courir le bloc « fr » jusqu'au bout du fichier, donc une clé
+// absente du français se croyait traduite en lisant l'anglais.
+func TestLaCleDesPassesDeLaPageDansLesSeptLangues(t *testing.T) {
+	page := lireLaPageDeLOrchestrateur(t)
+
+	blocs := blocsDeTRDeLaPage(t, page)
+	if len(blocs) != len(languesDuDictionnaire) {
+		t.Fatalf("%d blocs de langues trouvés dans la page, attendu %d : le filet ne peut plus juger TR", len(blocs), len(languesDuDictionnaire))
+	}
+
+	var absentes, vides []string
+	for _, langue := range languesDuDictionnaire {
+		bloc, ok := blocs[langue]
+		if !ok {
+			absentes = append(absentes, langue+" (bloc introuvable)")
+			continue
+		}
+		valeur, trouvee := valeurDeClePlate(bloc, "lbl_etapes")
+		if !trouvee {
+			absentes = append(absentes, langue)
+			continue
+		}
+		if strings.TrimSpace(valeur) == "" {
+			vides = append(vides, langue)
+		}
+	}
+	if len(absentes) > 0 {
+		t.Errorf("lbl_etapes absente de %d langue(s) sur %d : %v — l'onglet afficherait la clé", len(absentes), len(languesDuDictionnaire), absentes)
+	}
+	if len(vides) > 0 {
+		t.Errorf("lbl_etapes vide dans %v : la ligne d'une passe n'aurait plus d'intitulé", vides)
+	}
+
+	t.Logf("lbl_etapes traduite dans les %d langues de la page", len(languesDuDictionnaire))
+}
+
+// blocsDeTRDeLaPage découpe la table TR de la page satellite en ses blocs de
+// langue. La page écrit un objet littéral par langue, ouvert par son code à deux
+// lettres suivi de « : { ». La borne de fin est le début du bloc SUIVANT : sans
+// elle, le dernier bloc déborde et une clé absente se croyait présente (leçon du
+// 21/11, déjà jouée sur 00a-i18n-data.js).
+func blocsDeTRDeLaPage(t *testing.T, page string) map[string]string {
+	t.Helper()
+	ouverture := regexp.MustCompile(`(?m)^\s*([a-z]{2}):\s*\{`)
+	trouvailles := ouverture.FindAllStringSubmatchIndex(page, -1)
+	if len(trouvailles) == 0 {
+		t.Fatal("aucun bloc de langue trouvé dans TR : le filet ne peut plus juger les traductions")
+	}
+	blocs := map[string]string{}
+	for i, m := range trouvailles {
+		fin := len(page)
+		if i+1 < len(trouvailles) {
+			fin = trouvailles[i+1][0]
+		}
+		blocs[page[m[2]:m[3]]] = page[m[1]:fin]
+	}
+	return blocs
+}
+
+// valeurDeClePlate relit une clé d'un objet littéral de la page. La table de la
+// page est plate : « "cle": "valeur" », sans point. valeurDeCle, elle, est écrite
+// pour les clés à point de 00a-i18n-data.js et ne mordrait pas ici.
+func valeurDeClePlate(bloc, cle string) (string, bool) {
+	m := regexp.MustCompile(`(?m)^\s*"` + regexp.QuoteMeta(cle) + `"\s*:\s*"((?:[^"\\]|\\.)*)"`).FindStringSubmatch(bloc)
+	if m == nil {
+		return "", false
+	}
+	return m[1], true
+}

@@ -274,6 +274,7 @@ fr: {
  "vide_trames": "aucune procédure rangée",
  "vide_taches": "aucune tâche",
  "vide_passes": "aucune passe jouée",
+    "lbl_etapes": "étapes",
  "annuler": "Annuler",
  "ok": "D'accord",
  "lbl_duree": "durée",
@@ -337,6 +338,7 @@ en: {
  "vide_trames": "no procedure saved",
  "vide_taches": "no task",
  "vide_passes": "no run yet",
+    "lbl_etapes": "steps",
  "annuler": "Cancel",
  "ok": "OK",
  "lbl_duree": "duration",
@@ -400,6 +402,7 @@ es: {
  "vide_trames": "ningún procedimiento guardado",
  "vide_taches": "ninguna tarea",
  "vide_passes": "ninguna ejecución",
+    "lbl_etapes": "pasos",
  "annuler": "Cancelar",
  "ok": "De acuerdo",
  "lbl_duree": "duración",
@@ -463,6 +466,7 @@ de: {
  "vide_trames": "kein Ablauf gesichert",
  "vide_taches": "keine Aufgabe",
  "vide_passes": "kein Lauf",
+    "lbl_etapes": "Schritte",
  "annuler": "Abbrechen",
  "ok": "Okay",
  "lbl_duree": "Dauer",
@@ -526,6 +530,7 @@ it: {
  "vide_trames": "nessuna procedura salvata",
  "vide_taches": "nessuna attività",
  "vide_passes": "nessuna esecuzione",
+    "lbl_etapes": "passaggi",
  "annuler": "Annulla",
  "ok": "Va bene",
  "lbl_duree": "durata",
@@ -589,6 +594,7 @@ nl: {
  "vide_trames": "geen procedure opgeslagen",
  "vide_taches": "geen taak",
  "vide_passes": "geen uitvoering",
+    "lbl_etapes": "stappen",
  "annuler": "Annuleren",
  "ok": "Oké",
  "lbl_duree": "duur",
@@ -652,6 +658,7 @@ pt: {
  "vide_trames": "nenhum procedimento guardado",
  "vide_taches": "nenhuma tarefa",
  "vide_passes": "nenhuma execução",
+    "lbl_etapes": "etapas",
  "annuler": "Cancelar",
  "ok": "Certo",
  "lbl_duree": "duração",
@@ -710,7 +717,7 @@ function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';c
 function h(m){return String(m).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function nomCourt(m){var s=String(m||'');return s.length>34?s.slice(0,33)+'…':s}
 
-var etatPage={types:[],declencheurs:[],trames:[],taches:[],trame:null,passe:null,choix:null,regle:'',cherche:'',cat:'',vue:{x:60,y:40,k:1},mini:true,plein:false,dejaCharge:false};
+var etatPage={types:[],declencheurs:[],trames:[],taches:[],trame:null,passe:null,passes:[],choix:null,regle:'',cherche:'',cat:'',vue:{x:60,y:40,k:1},mini:true,plein:false,dejaCharge:false};
 var elements={};
 
 async function chargerRegistre(){
@@ -969,7 +976,7 @@ function heure(ms){
   var d=new Date(ms);
   return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
 }
-function choisirOnglet(q){etatPage.regle=q;dessinerPanneau()}
+function choisirOnglet(q){etatPage.regle=q;if(q==='pas'){chargerPasses().then(dessinerPanneau);return}dessinerPanneau()}
 function dessinerPanneau(){
   var hote=$('panneau');if(!hote)return;
   var n=etatPage.choix?noeudParId(etatPage.choix):null;
@@ -1031,31 +1038,52 @@ function remplirAvenant(hote,n){
   }
   peindreEtatDuNoem(n.id);
 }
+function chargerPasses(){
+  // Les passes rangées au magasin se lisent par leur route. Sans procédure ouverte,
+  // rien à demander : la route rendrait la liste de toutes, sans filtre demandé.
+  if(!etatPage.trame||!etatPage.trame.id)return Promise.resolve([]);
+  return api('/api/trame/passes',{trame_id:etatPage.trame.id}).then(function(x){
+    etatPage.passes=x.passes||[];return etatPage.passes;
+  }).catch(function(){etatPage.passes=[];return etatPage.passes});
+}
 function remplirPasses(hote){
   var bloc=document.createElement('div');
-  if(!etatPage.passe){var v=document.createElement('div');v.className='vide-col';v.textContent=tr('vide_passes');bloc.append(v);hote.append(bloc);return}
-  var p=etatPage.passe;
-  var tete=document.createElement('div');tete.className='reg';
-  tete.innerHTML='<label>'+h(tr('lbl_etat'))+' : '+h(ETATS_MOT[p.etat]||p.etat)+'</label><p class="aide">'+h(tr('lbl_duree'))+' '+((p.etapes||[]).reduce(function(a,e){return a+(e.duree_ms||0)},0))+' ms</p>';
-  bloc.append(tete);
-  (p.etapes||[]).forEach(function(e){
-    var ligne=document.createElement('div');ligne.className='reg';
-    var couleur=ETATS[e.etat]==='ok'?'var(--vert)':(ETATS[e.etat]==='rouge'?'var(--rouge)':'var(--ambre)');
-    ligne.innerHTML='<label style="color:'+colour()+'">'+h(e.noeud)+' · '+h(e.type)+'</label><p class="aide">'+h(tr('lbl_recus'))+' '+(e.messages_recus||0)+' · '+h(tr('lbl_rendus'))+' '+(e.messages_rendus||0)+' · '+(e.duree_ms||0)+' ms</p>'+(e.motif?'<p class="aide">'+h(e.motif)+'</p>':'');
-    bloc.append(ligne);
-  });
-  if(p.resultat!==undefined&&p.resultat!==null){
-    var res=document.createElement('div');res.className='reg';
-    res.innerHTML='<label>'+h(tr('lbl_resultat'))+'</label><textarea rows="6" readonly>'+h(lisible(p.resultat))+'</textarea>';
-    bloc.append(res);
+  if(etatPage.passe){
+    var p=etatPage.passe;
+    var tete=document.createElement('div');tete.className='reg';
+    tete.innerHTML='<label>'+h(tr('lbl_etat'))+' : '+h(ETATS_MOT[p.etat]||p.etat)+'</label><p class="aide">'+h(tr('lbl_duree'))+' '+((p.etapes||[]).reduce(function(a,e){return a+(e.duree_ms||0)},0))+' ms</p>';
+    bloc.append(tete);
+    (p.etapes||[]).forEach(function(e){
+      var ligne=document.createElement('div');ligne.className='reg';
+      var couleur=ETATS[e.etat]==='ok'?'var(--vert)':(ETATS[e.etat]==='rouge'?'var(--rouge)':'var(--ambre)');
+      ligne.innerHTML='<label style="color:'+couleur+'">'+h(e.noeud)+' · '+h(e.type)+'</label><p class="aide">'+h(tr('lbl_recus'))+' '+(e.messages_recus||0)+' · '+h(tr('lbl_rendus'))+' '+(e.messages_rendus||0)+' · '+(e.duree_ms||0)+' ms</p>'+(e.motif?'<p class="aide">'+h(e.motif)+'</p>':'');
+      bloc.append(ligne);
+    });
+    if(p.resultat!==undefined&&p.resultat!==null){
+      var res=document.createElement('div');res.className='reg';
+      res.innerHTML='<label>'+h(tr('lbl_resultat'))+'</label><textarea rows="6" readonly>'+h(lisible(p.resultat))+'</textarea>';
+      bloc.append(res);
+    }
+    if(p.erreur){
+      var er=document.createElement('div');er.className='reg';
+      er.innerHTML='<label style="color:var(--rouge)">'+h(tr('lbl_erreur'))+'</label><p class="aide">'+h(p.erreur.code||'')+' : '+h(p.erreur.message||'')+'</p>'+(p.erreur.noeud?'<p class="aide">nœud '+h(p.erreur.noeud)+'</p>':'')+(p.erreur.attendu?'<p class="aide">'+h(p.erreur.attendu)+'</p>':'');
+      bloc.append(er);
+    }
   }
-  if(p.erreur){
-    var er=document.createElement('div');er.className='reg';
-    er.innerHTML='<label style="color:var(--rouge)">'+h(tr('lbl_erreur'))+'</label><p class="aide">'+h(p.erreur.code||'')+' : '+h(p.erreur.message||'')+'</p>'+(p.erreur.noeud?'<p class="aide">nœud '+h(p.erreur.noeud)+'</p>':'')+(p.erreur.attendu?'<p class="aide">'+h(p.erreur.attendu)+'</p>':'');
-    bloc.append(er);
+  var historiques=(etatPage.passes||[]).filter(function(x){return !etatPage.passe||x.passe_id!==etatPage.passe.passe_id});
+  if(historiques.length){
+    var titre=document.createElement('div');titre.className='reg';
+    titre.innerHTML='<label>'+h(tr('ong_passes'))+' · '+historiques.length+'</label>';
+    bloc.append(titre);
+    historiques.forEach(function(x){
+      var ligne=document.createElement('div');ligne.className='passe';
+      var couleur=ETATS[x.etat]==='ok'?'var(--vert)':(ETATS[x.etat]==='rouge'?'var(--rouge)':'var(--ambre)');
+      ligne.innerHTML='<b style="color:'+couleur+'">'+h(ETATS_MOT[x.etat]||x.etat)+'</b> <small>'+h(heure(Date.parse(x.debut_le||'')))+' · '+h(x.passe_id||'')+'</small><p class="aide">'+h(tr('lbl_etapes'))+' '+(x.etapes||0)+(x.motif?' · '+h(x.motif):'')+'</p>';
+      bloc.append(ligne);
+    });
   }
+  if(!bloc.children.length){var v=document.createElement('div');v.className='vide-col';v.textContent=tr('vide_passes');bloc.append(v)}
   hote.append(bloc);
-  function colour(){return ETATS[p.etat]==='ok'?'var(--vert)':(ETATS[p.etat]==='rouge'?'var(--rouge)':'var(--ambre)')}
 }
 function lisible(v){try{return typeof v==='string'?v:JSON.stringify(v,null,1)}catch(e){return String(v)}}
 function peindreEtatDuNoem(id){
