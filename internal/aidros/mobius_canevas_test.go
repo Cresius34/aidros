@@ -564,6 +564,119 @@ func TestLesBoutonsDuNoemNeSontPasTronques(t *testing.T) {
 	}
 }
 
+// TestLaTrameNonRangeeSurviveAuChangementOnglet : l'ordre des onglets décharge la
+// page. 26-onglets.js pose « cadre.src='about:blank' » — un vrai changement de
+// page, pas une mise à hidden (le filet du 18/12 qui nomme about:blank l'écrit).
+// Tout l'état du canevas meurt donc avec elle : l'humain ajoutait des nœuds,
+// changeait d'onglet, revenait, et la scène était vide. Rien ne se rangeait tant
+// que la procédure n'était pas enregistrée.
+//
+// Les gardes se jugent chacune dans la FONCTION qui les porte, jamais sur la page
+// entière (leçon du 9/12 : une chaîne qui vit à deux endroits satisfait un test
+// qui n'en vise qu'un).
+func TestLaTrameNonRangeeSurviveAuChangementOnglet(t *testing.T) {
+	page := lireLaPageDeLOrchestrateur(t)
+
+	// Le geste qui décharge la page doit être écouté : sans l'écoute, rien ne range.
+	if n := strings.Count(page, "addEventListener('pagehide',rangerBrouillon)"); n != 1 {
+		t.Errorf("pagehide écouté %d fois : la trame en cours ne serait pas rangée quand l'onglet décharge la page", n)
+	}
+
+	corps := regexp.MustCompile(`(?s)function\s+rangerBrouillon\(\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+	if corps == nil {
+		t.Fatal("rangerBrouillon est introuvable : le filet ne peut plus juger le rangement")
+	}
+	if !strings.Contains(corps[1], "setItem(CLE_BROUILLON") {
+		t.Errorf("rangerBrouillon n'écrit pas sous sa propre clé : %s", strings.TrimSpace(corps[1]))
+	}
+	// Une trame vide ne doit rien laisser : sinon la page se rouvrirait sur une
+	// procédure vide et l'humain croirait à une reprise là où il n'y a rien.
+	if !strings.Contains(corps[1], "removeItem(CLE_BROUILLON)") {
+		t.Error("rangerBrouillon ne retire rien pour une trame vide : la page se rouvrirait sur une procédure vide")
+	}
+
+	// La reprise se joue à l'ouverture, et une seule fois : « Recharger » doit
+	// rester le geste qui relit le magasin, pas celui qui ressaisit un brouillon.
+	// Le drapeau se juge LU et POSÉ : chercher seulement son nom laissait vert un
+	// corps qui le lit sans jamais le poser, donc qui se rejoue à chaque ouverture.
+	demarrer := regexp.MustCompile(`(?s)function\s+demarrer\(\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+	if demarrer == nil {
+		t.Fatal("demarrer est introuvable : le filet ne peut plus juger l'ouverture de la page")
+	}
+	if !strings.Contains(demarrer[1], "reprendre()") {
+		t.Error("demarrer ne reprend plus le brouillon : la trame non rangée serait perdue au retour sur l'onglet")
+	}
+	reprendre := regexp.MustCompile(`(?s)function\s+reprendre\(\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+	if reprendre == nil {
+		t.Fatal("reprendre est introuvable : le filet ne peut plus juger la reprise")
+	}
+	if !regexp.MustCompile(`repriseFaite\s*=\s*true`).MatchString(reprendre[1]) {
+		t.Errorf("reprendre ne pose jamais son drapeau : la reprise se rejouerait à chaque ouverture, « Recharger » n'irait plus relire le magasin — %s", strings.TrimSpace(reprendre[1]))
+	}
+	// Une reprise sans nœud n'est pas une reprise : la garde vide doit refuser.
+	if !strings.Contains(reprendre[1], "noeuds") {
+		t.Error("reprendre ne vérifie pas la liste des nœuds : une reprise vide masquerait la scène")
+	}
+
+	// Ouvrir une procédure rangée, ou en commencer une neuve, écarte le brouillon :
+	// sinon la page rouvrirait la dernière saisie au-dessus de ce que l'humain a choisi.
+	for _, nom := range []string{"ouvrirTrame", "nouvelleTrame"} {
+		corps := regexp.MustCompile(`(?s)(?:async\s+)?function\s+` + nom + `\([^)]*\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+		if corps == nil {
+			t.Fatalf("%s est introuvable : le filet ne peut plus juger ce qui écarte le brouillon", nom)
+		}
+		if !strings.Contains(corps[1], "oublierBrouillon()") {
+			t.Errorf("%s n'écarte pas le brouillon : la reprise passerait au-dessus de la procédure que l'humain vient d'ouvrir", nom)
+		}
+	}
+
+	// La clé de la reprise ne doit pas être une clé qui vit déjà : le brouillon
+	// écraserait la langue ou la clé de l'API rangées à côté. La page déclare les
+	// quatre clés sur UNE ligne (« var CLE_LANGUE = …, CLE_BROUILLON = … ») : un
+	// ancrage sur « ^var » ne mordrait que la première, et le filet se croirait
+	// aveugle là où il juge (mesuré à la relecture, avant de jouer).
+	cle := regexp.MustCompile(`\bCLE_BROUILLON\s*=\s*'([^']+)'`).FindStringSubmatch(page)
+	if cle == nil {
+		t.Fatal("CLE_BROUILLON est introuvable : le filet ne peut plus juger la clé du brouillon")
+	}
+	for _, voisine := range []string{"aidros-lang", "aidros-theme", "aidros-api-key"} {
+		if cle[1] == voisine {
+			t.Errorf("CLE_BROUILLON = %q, la clé de %s : le brouillon écraserait un réglage de la page", cle[1], voisine)
+		}
+	}
+
+	// Le mot de la reprise se lit dans les sept langues de la page, sinon l'humain
+	// lit la clé là où on lui annonce que son travail est revenu.
+	if n := strings.Count(page, "tr('brouillon_repris')"); n != 1 {
+		t.Errorf("brouillon_repris appelée %d fois : la reprise se jouerait sans le dire, ou la clé serait morte", n)
+	}
+	blocs := blocsDeTRDeLaPage(t, page)
+	var absentes, vides []string
+	for _, langue := range languesDuDictionnaire {
+		bloc, ok := blocs[langue]
+		if !ok {
+			absentes = append(absentes, langue+" (bloc introuvable)")
+			continue
+		}
+		valeur, trouvee := valeurDeClePlate(bloc, "brouillon_repris")
+		if !trouvee {
+			absentes = append(absentes, langue)
+			continue
+		}
+		if strings.TrimSpace(valeur) == "" {
+			vides = append(vides, langue)
+		}
+	}
+	if len(absentes) > 0 {
+		t.Errorf("brouillon_repris absente de %d langue(s) sur %d : %v — l'humain lirait la clé", len(absentes), len(languesDuDictionnaire), absentes)
+	}
+	if len(vides) > 0 {
+		t.Errorf("brouillon_repris vide dans %v : rien n'annoncerait la reprise", vides)
+	}
+
+	t.Logf("brouillon rangé à pagehide, repris une fois à l'ouverture, écarté à l'ouverture d'une procédure ; mot dans les %d langues", len(languesDuDictionnaire))
+}
+
 // TestLaListeResteUneListeSansIdentifiant : le GET sans trame_id doit rester la
 // liste. Le branchement du détail se décide sur un paramètre, et s'il mangeait le
 // chemin sans paramètre, la colonne de gauche de la page serait vide.

@@ -271,6 +271,7 @@ fr: {
  "msg_enregistre": "procédure rangée",
  "msg_joue": "passe terminée",
  "msg_cle": "la clé Aidros manque : la ranger dans la barre du haut",
+ "brouillon_repris": "la procédure non rangée a été reprise",
  "vide_trames": "aucune procédure rangée",
  "vide_taches": "aucune tâche",
  "vide_passes": "aucune passe jouée",
@@ -335,6 +336,7 @@ en: {
  "msg_enregistre": "procedure saved",
  "msg_joue": "run finished",
  "msg_cle": "the Aidros key is missing: save it in the top bar",
+ "brouillon_repris": "the unsaved procedure was restored",
  "vide_trames": "no procedure saved",
  "vide_taches": "no task",
  "vide_passes": "no run yet",
@@ -399,6 +401,7 @@ es: {
  "msg_enregistre": "procedimiento guardado",
  "msg_joue": "ejecución terminada",
  "msg_cle": "falta la clave Aidros: guárdala en la barra superior",
+ "brouillon_repris": "el procedimiento sin guardar se recuperó",
  "vide_trames": "ningún procedimiento guardado",
  "vide_taches": "ninguna tarea",
  "vide_passes": "ninguna ejecución",
@@ -463,6 +466,7 @@ de: {
  "msg_enregistre": "Ablauf gesichert",
  "msg_joue": "Lauf beendet",
  "msg_cle": "der Aidros-Schlüssel fehlt: oben in der Leiste sichern",
+ "brouillon_repris": "der nicht gespeicherte Ablauf wurde wiederhergestellt",
  "vide_trames": "kein Ablauf gesichert",
  "vide_taches": "keine Aufgabe",
  "vide_passes": "kein Lauf",
@@ -527,6 +531,7 @@ it: {
  "msg_enregistre": "procedura salvata",
  "msg_joue": "esecuzione finita",
  "msg_cle": "manca la chiave Aidros: salvarla nella barra in alto",
+ "brouillon_repris": "la procedura non salvata è stata ripristinata",
  "vide_trames": "nessuna procedura salvata",
  "vide_taches": "nessuna attività",
  "vide_passes": "nessuna esecuzione",
@@ -591,6 +596,7 @@ nl: {
  "msg_enregistre": "procedure opgeslagen",
  "msg_joue": "uitvoering beëindigd",
  "msg_cle": "de Aidros-sleutel ontbreekt: opslaan in de balk bovenaan",
+ "brouillon_repris": "de niet-opgeslagen procedure is hersteld",
  "vide_trames": "geen procedure opgeslagen",
  "vide_taches": "geen taak",
  "vide_passes": "geen uitvoering",
@@ -655,6 +661,7 @@ pt: {
  "msg_enregistre": "procedimento guardado",
  "msg_joue": "execução concluída",
  "msg_cle": "falta a chave Aidros: guardá-la na barra superior",
+ "brouillon_repris": "o procedimento não guardado foi recuperado",
  "vide_trames": "nenhum procedimento guardado",
  "vide_taches": "nenhuma tarefa",
  "vide_passes": "nenhuma execução",
@@ -673,7 +680,7 @@ pt: {
  "taches_lancer": "Iniciar"
 }
 };
-var CLE_LANGUE = 'aidros-lang', CLE_THEME = 'aidros-theme', CLE_API = 'aidros-api-key';
+var CLE_LANGUE = 'aidros-lang', CLE_THEME = 'aidros-theme', CLE_API = 'aidros-api-key', CLE_BROUILLON = 'aidros-mobius-brouillon';
 var LANGUES = {fr:'Français', en:'English', es:'Español', de:'Deutsch', it:'Italiano', nl:'Nederlands', pt:'Português'};
 var ETATS = {achevee:'ok', echouee:'rouge', budget_epuise:'rouge', annulee:'ambre', en_cours:'ambre', en_preparation:'ambre', deja_connu:'ambre'};
 var ETATS_MOT = {achevee:'achevée', echouee:'échouée', budget_epuise:'budget épuisé', annulee:'annulée', en_cours:'en cours', en_preparation:'en préparation', deja_connu:'déjà connue'};
@@ -742,14 +749,14 @@ async function ouvrirTrame(id){
     declencheur:d.declencheur||{type:'manuel'},budget_etapes:d.budget_etapes||0,
     noeuds:(d.noeuds||[]).map(function(n){return {id:n.id,type:n.type,intitule:n.intitule||'',position:{x:(n.position&&n.position.x)||0,y:(n.position&&n.position.y)||0},reglages:n.reglages||{}}}),
     liens:(d.liens||[]).map(function(l){return {de:l.de,sortie:l.sortie||'',vers:l.vers,entree:l.entree||''}})};
-  etatPage.choix=null;etatPage.passe=null;
+  etatPage.choix=null;etatPage.passe=null;oublierBrouillon();
   recadrer();
 }
 function trameVide(){
   return {schema_version:1,id:'',nom:'',description:'',version:0,declencheur:{type:'manuel'},budget_etapes:0,noeuds:[],liens:[]};
 }
 function nouvelleTrame(){
-  etatPage.trame=trameVide();etatPage.choix=null;etatPage.passe=null;etatPage.regle='';
+  etatPage.trame=trameVide();etatPage.choix=null;etatPage.passe=null;etatPage.regle='';oublierBrouillon();
   etat('');recadrer();
 }
 function noeudDuType(type){
@@ -1301,13 +1308,38 @@ function rangerLaCle(){
   demarrer();
 }
 function demarrer(){
+  var reprise=reprendre();
   Promise.all([chargerRegistre(),chargerListes()]).then(function(){
     etatPage.dejaCharge=true;
-    etat(etatPage.types.length+' nœuds · '+etatPage.trames.length+' procédures','ok');
+    if(reprise){recadrer();dessinerScene();dessinerPanneau();etat(tr('brouillon_repris'),'ok')}
+    else etat(etatPage.types.length+' nœuds · '+etatPage.trames.length+' procédures','ok');
     dessinerScene();dessinerPanneau();
   }).catch(function(e){etat(e.statut===401?tr('msg_cle'):e.message,'err')});
 }
 function recharger(){demarrer()}
+var repriseFaite=false;
+function reprendre(){
+  if(repriseFaite)return false;
+  repriseFaite=true;
+  try{
+    var s=localStorage.getItem(CLE_BROUILLON);if(!s)return false;
+    var d=JSON.parse(s);
+    if(!d||!d.trame||!Array.isArray(d.trame.noeuds)||!d.trame.noeuds.length)return false;
+    etatPage.trame=d.trame;etatPage.choix=d.choix||null;
+    return true;
+  }catch(e){return false}
+}
+var brouillonEnCours=false;
+function rangerBrouillon(){
+  if(brouillonEnCours)return;
+  brouillonEnCours=true;
+  try{
+    var t=etatPage.trame;
+    if(!t||!(t.noeuds||[]).length){localStorage.removeItem(CLE_BROUILLON);return}
+    localStorage.setItem(CLE_BROUILLON,JSON.stringify({trame:t,choix:etatPage.choix||null}))
+  }catch(e){}finally{brouillonEnCours=false}
+}
+function oublierBrouillon(){try{localStorage.removeItem(CLE_BROUILLON)}catch(e){}}
 function zoom(k){
   var v=etatPage.vue;
   var sc=$('scene').getBoundingClientRect();
@@ -1486,6 +1518,7 @@ function pesterLaSelection(){
 }
 function v(){return etatPage.vue}
 $('pgLang').onchange=function(){try{localStorage.setItem(CLE_LANGUE,this.value)}catch(e){}appliqueLangue()};
+window.addEventListener('pagehide',rangerBrouillon);
 window.addEventListener('storage',function(e){if(e.key===CLE_LANGUE||e.key===CLE_THEME)appliqueLangue()});
 appliqueLangue();
 brancherLesGestes();
