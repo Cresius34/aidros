@@ -53,8 +53,6 @@ a{color:var(--accent)}
 .item.on{background:var(--carte2);border-color:var(--bord2)}
 .item b{display:block;font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item small{display:block;color:var(--dim);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.puce{display:inline-block;width:7px;height:7px;border-radius:99px;margin-right:6px;vertical-align:1px}
-.puce.ok{background:var(--vert)} .puce.non{background:var(--rouge)} .puce.att{background:var(--ambre)}
 .vide-col{color:var(--dim);padding:14px 10px;font-size:12px}
 
 #scene{flex:1;position:relative;overflow:hidden;background:
@@ -177,8 +175,6 @@ dialog .filet{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;bo
   <div class="col" id="gauche">
     <div class="tete-col"><span data-tr="col_trames">Procédures</span><span class="pousse"></span><button class="btn" onclick="recharger()" title="Recharger" data-tr-attr-title="recharger">↻</button></div>
     <div class="corp-col" id="listeTrames"></div>
-    <div class="tete-col"><span data-tr="col_taches">Tâches</span></div>
-    <div class="corp-col" id="listeTaches" style="max-height:32%"></div>
   </div>
 
   <div id="scene">
@@ -238,7 +234,6 @@ fr: {
  "fermer": "Fermer",
  "ajouter": "Ajouter un nœud",
  "col_trames": "Procédures",
- "col_taches": "Tâches",
  "scene_vide": "Pose un premier nœud avec le bouton « + » en bas à gauche.",
  "bus_aide": "chercher un nœud",
  "ong_regl": "Paramètres",
@@ -273,7 +268,6 @@ fr: {
  "msg_cle": "la clé Aidros manque : la ranger dans la barre du haut",
  "brouillon_repris": "le travail non enregistré a été repris",
  "vide_trames": "aucune procédure rangée",
- "vide_taches": "aucune tâche",
  "vide_passes": "aucune passe jouée",
     "lbl_etapes": "étapes",
  "annuler": "Annuler",
@@ -285,9 +279,7 @@ fr: {
  "lbl_erreur": "erreur",
  "lbl_etat": "état",
  "lbl_prochain": "prochain passage",
- "lbl_dernier": "dernier passage",
- "secret_averti": "un secret ne s'affiche jamais : donne son nom, la valeur se range à part",
- "taches_lancer": "Lancer"
+ "secret_averti": "un secret ne s'affiche jamais : donne son nom, la valeur se range à part"
 },
 en: {
  "titre": "Aidros · Mobius Orchestrator",
@@ -303,7 +295,6 @@ en: {
  "fermer": "Close",
  "ajouter": "Add a node",
  "col_trames": "Procedures",
- "col_taches": "Tasks",
  "scene_vide": "Add a first node with the « + » button at the bottom left.",
  "bus_aide": "search a node",
  "ong_regl": "Parameters",
@@ -338,7 +329,6 @@ en: {
  "msg_cle": "the Aidros key is missing: save it in the top bar",
  "brouillon_repris": "unsaved work was restored",
  "vide_trames": "no procedure saved",
- "vide_taches": "no task",
  "vide_passes": "no run yet",
     "lbl_etapes": "steps",
  "annuler": "Cancel",
@@ -350,9 +340,7 @@ en: {
  "lbl_erreur": "error",
  "lbl_etat": "state",
  "lbl_prochain": "next run",
- "lbl_dernier": "last run",
- "secret_averti": "a secret is never shown: give its name, the value is stored apart",
- "taches_lancer": "Run"
+ "secret_averti": "a secret is never shown: give its name, the value is stored apart"
 },
 es: {
  "titre": "Aidros · Orquestador Mobius",
@@ -368,7 +356,6 @@ es: {
  "fermer": "Cerrar",
  "ajouter": "Añadir un nodo",
  "col_trames": "Procedimientos",
- "col_taches": "Tareas",
  "scene_vide": "Coloca un primer nodo con el botón « + » abajo a la izquierda.",
  "bus_aide": "buscar un nodo",
  "ong_regl": "Parámetros",
@@ -403,7 +390,6 @@ es: {
  "msg_cle": "falta la clave Aidros: guárdala en la barra superior",
  "brouillon_repris": "el trabajo sin guardar se recuperó",
  "vide_trames": "ningún procedimiento guardado",
- "vide_taches": "ninguna tarea",
  "vide_passes": "ninguna ejecución",
     "lbl_etapes": "pasos",
  "annuler": "Cancelar",
@@ -415,9 +401,7 @@ es: {
  "lbl_erreur": "error",
  "lbl_etat": "estado",
  "lbl_prochain": "próxima ejecución",
- "lbl_dernier": "última ejecución",
- "secret_averti": "un secreto nunca se muestra: da su nombre, el valor se guarda aparte",
- "taches_lancer": "Ejecutar"
+ "secret_averti": "un secreto nunca se muestra: da su nombre, el valor se guarda aparte"
 },
 de: {
  "titre": "Aidros · Mobius-Orchestrator",
@@ -433,7 +417,6 @@ de: {
  "fermer": "Schließen",
  "ajouter": "Knoten hinzufügen",
  "col_trames": "Abläufe",
- "col_taches": "Aufgaben",
  "scene_vide": "Setze mit « + » unten links den ersten Knoten.",
  "bus_aide": "Knoten suchen",
  "ong_regl": "Parameter",
@@ -468,7 +451,6 @@ de: {
  "msg_cle": "der Aidros-Schlüssel fehlt: oben in der Leiste sichern",
  "brouillon_repris": "die nicht gespeicherte Arbeit wurde wiederhergestellt",
  "vide_trames": "kein Ablauf gesichert",
- "vide_taches": "keine Aufgabe",
  "vide_passes": "kein Lauf",
     "lbl_etapes": "Schritte",
  "annuler": "Abbrechen",
@@ -480,9 +462,7 @@ de: {
  "lbl_erreur": "Fehler",
  "lbl_etat": "Zustand",
  "lbl_prochain": "nächster Lauf",
- "lbl_dernier": "letzter Lauf",
- "secret_averti": "ein Geheimnis wird nie gezeigt: gib seinen Namen, der Wert getrennt sichern",
- "taches_lancer": "Starten"
+ "secret_averti": "ein Geheimnis wird nie gezeigt: gib seinen Namen, der Wert getrennt sichern"
 },
 it: {
  "titre": "Aidros · Orchestratore Mobius",
@@ -498,7 +478,6 @@ it: {
  "fermer": "Chiudi",
  "ajouter": "Aggiungi un nodo",
  "col_trames": "Procedure",
- "col_taches": "Attività",
  "scene_vide": "Posa un primo nodo con il pulsante « + » in basso a sinistra.",
  "bus_aide": "cercare un nodo",
  "ong_regl": "Parametri",
@@ -533,7 +512,6 @@ it: {
  "msg_cle": "manca la chiave Aidros: salvarla nella barra in alto",
  "brouillon_repris": "il lavoro non salvato è stato ripristinato",
  "vide_trames": "nessuna procedura salvata",
- "vide_taches": "nessuna attività",
  "vide_passes": "nessuna esecuzione",
     "lbl_etapes": "passaggi",
  "annuler": "Annulla",
@@ -545,9 +523,7 @@ it: {
  "lbl_erreur": "errore",
  "lbl_etat": "stato",
  "lbl_prochain": "prossima esecuzione",
- "lbl_dernier": "ultima esecuzione",
- "secret_averti": "un segreto non si mostra mai: dai il suo nome, il valore si salva a parte",
- "taches_lancer": "Avvia"
+ "secret_averti": "un segreto non si mostra mai: dai il suo nome, il valore si salva a parte"
 },
 nl: {
  "titre": "Aidros · Mobius-orkestrator",
@@ -563,7 +539,6 @@ nl: {
  "fermer": "Sluiten",
  "ajouter": "Knoop toevoegen",
  "col_trames": "Procedures",
- "col_taches": "Taken",
  "scene_vide": "Zet een eerste knoop met de knop « + » linksonder.",
  "bus_aide": "zoek een knoop",
  "ong_regl": "Parameters",
@@ -598,7 +573,6 @@ nl: {
  "msg_cle": "de Aidros-sleutel ontbreekt: opslaan in de balk bovenaan",
  "brouillon_repris": "niet-opgeslagen werk is hersteld",
  "vide_trames": "geen procedure opgeslagen",
- "vide_taches": "geen taak",
  "vide_passes": "geen uitvoering",
     "lbl_etapes": "stappen",
  "annuler": "Annuleren",
@@ -610,9 +584,7 @@ nl: {
  "lbl_erreur": "fout",
  "lbl_etat": "toestand",
  "lbl_prochain": "volgende run",
- "lbl_dernier": "laatste run",
- "secret_averti": "een geheim verschijnt nooit: geef de naam, de waarde apart opslaan",
- "taches_lancer": "Starten"
+ "secret_averti": "een geheim verschijnt nooit: geef de naam, de waarde apart opslaan"
 },
 pt: {
  "titre": "Aidros · Orquestrador Mobius",
@@ -628,7 +600,6 @@ pt: {
  "fermer": "Fechar",
  "ajouter": "Adicionar um nó",
  "col_trames": "Procedimentos",
- "col_taches": "Tarefas",
  "scene_vide": "Coloque um primeiro nó no botão « + » no canto inferior esquerdo.",
  "bus_aide": "procurar um nó",
  "ong_regl": "Parâmetros",
@@ -663,7 +634,6 @@ pt: {
  "msg_cle": "falta a chave Aidros: guardá-la na barra superior",
  "brouillon_repris": "o trabalho não guardado foi recuperado",
  "vide_trames": "nenhum procedimento guardado",
- "vide_taches": "nenhuma tarefa",
  "vide_passes": "nenhuma execução",
     "lbl_etapes": "etapas",
  "annuler": "Cancelar",
@@ -675,9 +645,7 @@ pt: {
  "lbl_erreur": "erro",
  "lbl_etat": "estado",
  "lbl_prochain": "próxima execução",
- "lbl_dernier": "última execução",
- "secret_averti": "um segredo nunca aparece: dê o nome, o valor guarda-se à parte",
- "taches_lancer": "Iniciar"
+ "secret_averti": "um segredo nunca aparece: dê o nome, o valor guarda-se à parte"
 }
 };
 var CLE_LANGUE = 'aidros-lang', CLE_THEME = 'aidros-theme', CLE_API = 'aidros-api-key', CLE_BROUILLON = 'aidros-mobius-brouillon';
@@ -724,7 +692,7 @@ function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';c
 function h(m){return String(m).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function nomCourt(m){var s=String(m||'');return s.length>34?s.slice(0,33)+'…':s}
 
-var etatPage={types:[],declencheurs:[],trames:[],taches:[],trame:null,passe:null,passes:[],choix:null,regle:'',cherche:'',cat:'',vue:{x:60,y:40,k:1},mini:true,plein:false,dejaCharge:false};
+var etatPage={types:[],declencheurs:[],trames:[],trame:null,passe:null,passes:[],choix:null,regle:'',cherche:'',cat:'',vue:{x:60,y:40,k:1},mini:true,plein:false,dejaCharge:false};
 var elements={};
 
 async function chargerRegistre(){
@@ -735,8 +703,6 @@ async function chargerRegistre(){
 async function chargerListes(){
   var d=await api('/api/trames');
   etatPage.trames=d.trames||[];
-  var t=await api('/api/tasks');
-  etatPage.taches=(t&&t.tasks)?t.tasks:[];
   dessinerListes();
 }
 function trameDuId(id){
@@ -960,21 +926,10 @@ function dessinerListes(){
     if(!etatPage.trames.length){var v=document.createElement('div');v.className='vide-col';v.textContent=tr('vide_trames');hote.append(v)}
     etatPage.trames.forEach(function(t){
       var b=document.createElement('button');b.className='item'+(etatPage.trame&&etatPage.trame.id===t.trame_id?' on':'');
-      var puce=ETATS.achevee;
       b.innerHTML='<b>'+h(nomCourt(t.nom))+'</b><small>'+t.noeuds+' nœuds · '+t.passes+' passes</small>';
       b.onclick=function(){ouvrirTrame(t.trame_id)};
       b.oncontextmenu=function(ev){ev.preventDefault();menuDeLaTrame(ev,t.trame_id)};
       hote.append(b);
-    });
-  }
-  var ht=$('listeTaches');
-  if(ht){
-    ht.replaceChildren();
-    if(!etatPage.taches.length){var v2=document.createElement('div');v2.className='vide-col';v2.textContent=tr('vide_taches');ht.append(v2)}
-    etatPage.taches.forEach(function(tk){
-      var b=document.createElement('div');b.className='item';
-      b.innerHTML='<b><span class="puce '+(tk.enabled?'ok':'att')+'"></span>'+h(nomCourt(tk.name))+'</b><small>'+h(tk.schedule||'')+' · '+h(tr('lbl_dernier'))+' '+h(heure(tk.last_run))+'</small>';
-      ht.append(b);
     });
   }
 }

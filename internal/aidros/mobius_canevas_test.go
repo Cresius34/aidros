@@ -897,10 +897,6 @@ func TestLaCleDesPassesDeLaPageDansLesSeptLangues(t *testing.T) {
 }
 
 // nombreDe lit un entier CSS relevé par une expression régulière. Le motif a déjà
-// filtré les chiffres ; si le texte n'en est pas, le filet le dit plutôt que de
-// poursuivre avec un zéro : une hauteur lue 0 rendrait un écart énorme et le
-// jugement passerait à côté (leçon du 11/12, un t.Logf sur un *int rendu « mesuré »).
-// nombreDe lit un entier CSS relevé par une expression régulière. Le motif a déjà
 // filtré les chiffres ; si le texte n'en est pas, le filet le dit au lieu de
 // poursuivre avec un zéro : une hauteur lue 0 rendrait un écart énorme, et le
 // jugement passerait à côté (leçon du 11/12, un t.Logf sur un *int rendu « mesuré »).
@@ -912,7 +908,81 @@ func nombreDe(texte string) int {
 	return n
 }
 
-// blocsDeTRDeLaPage découpe la table TR de la page satellite en ses blocs de
+// TestLaListeDesTachesResteDansLeMenuClassique fixe la frontière posée par l'humain
+// le 18/12 : « garde le "Tâches" de la colonne de gauche, supprime la colonne dans
+// Mobius ». Les DEUX moitiés se jugent : l'une sans l'autre, le filet ne dirait rien
+// (tout partir, ou rien partir, passerait).
+func TestLaListeDesTachesResteDansLeMenuClassique(t *testing.T) {
+	page := lireLaPageDeLOrchestrateur(t)
+
+	// La moitié « supprime » : la page satellite ne demande plus la liste, ne la
+	// range plus, n'en garde plus le conteneur. La voie d'APPEL est exigée AVEC SES
+	// GUILLEMETS, pas le mot nu : la page satellite garde ses commentaires (strip.go
+	// ne la dépouille pas), un commentaire écrivant /api/tasks ne doit pas la faire
+	// revenir, et le mot nu se lirait aussi dans une phrase d'explication.
+	for _, voie := range []string{
+		"api('/api/tasks')",
+		"listeTaches",
+		"etatPage.taches",
+	} {
+		if n := strings.Count(page, voie); n != 0 {
+			t.Errorf("Mobius contient encore %q %d fois : la colonne des tâches ferait de nouveau doublon avec le menu du bord — %s", voie, n, tourDeLaVoie(page, voie))
+		}
+	}
+
+	// Les quatre clés ne nomment plus rien : l'intitulé de la colonne, son vide, sa
+	// ligne, son bouton. Une clé qui survit sans usage enfle sept dictionnaires et
+	// s'affiche à l'écran si quelqu'un la réinvoque un jour par erreur.
+	for _, cle := range []string{"col_taches", "vide_taches", "lbl_dernier", "taches_lancer"} {
+		if n := strings.Count(page, `"`+cle+`":`); n != 0 {
+			t.Errorf("la clé %q survit %d fois dans la page satellite : plus personne ne l'invoque — %s", cle, n, tourDeLaVoie(page, `"`+cle+`":`))
+		}
+	}
+
+	// La règle CSS de la puce d'état ne dessinait que cette liste.
+	if regles := regexp.MustCompile(`(?m)^\.puce`).FindAllString(page, -1); len(regles) != 0 {
+		t.Errorf("la règle CSS .puce survit %d fois : elle ne dessinait que les puces de la liste des tâches", len(regles))
+	}
+
+	// La moitié « garde » : le menu du bord reste le seul endroit qui règle une
+	// tâche. Jugé dans le GABARIT (la source), pas dans le généré : `ui/index.html`
+	// s'assemble, le contrat vit dans `ui/src/index.tmpl.html`.
+	gabarit := sourceGabaritDeLInterface(t)
+	for _, voie := range []string{`data-sec="tasks"`, `id="tasks-list"`, `id="tasks-pause-toggle"`} {
+		if n := strings.Count(gabarit, voie); n == 0 {
+			t.Errorf("le menu du bord ne porte plus %q : sa section TÂCHES aurait disparu, et Mobius ne l'a pas gardée — une tâche n'aurait plus où se régler", voie)
+		}
+	}
+	if n := strings.Count(gabarit, "openTask("); n == 0 {
+		t.Error("le menu du bord n'ouvre plus la fenêtre d'ajout d'une tâche : la section gardée serait une liste muette, sans réglage")
+	}
+
+	// Et sa voie VIVANTE : la section se remplit par le JS du menu, pas par la page
+	// satellite. Couper la colonne n'a pas dû couper ce remplissage.
+	tachesDuMenu := sourceJs(t, "16-tasks.js")
+	for _, voie := range []string{"tasks-list", "tasks-pause-toggle", "/api/tasks"} {
+		if n := strings.Count(tachesDuMenu, voie); n == 0 {
+			t.Errorf("16-tasks.js ne nomme plus %q : la section gardée du menu n'aurait plus de voie pour se remplir", voie)
+		}
+	}
+
+	t.Log("liste des tâches : gardée au menu du bord (gabarit + 16-tasks.js), retirée de Mobius")
+}
+
+// tourDeLaVoie rend la ligne où vit une chaîne. Un « trouvé 1 fois » sans l'endroit
+// oblige à rouvrir le fichier à la main pour comprendre ce que le filet a vu.
+func tourDeLaVoie(page, voie string) string {
+	for i, ligne := range strings.Split(page, "\n") {
+		if strings.Contains(ligne, voie) {
+			ligne = strings.TrimSpace(ligne)
+			if runes := []rune(ligne); len(runes) > 120 {
+				ligne = string(runes[:120]) // par RUNES : la page est en UTF-8, couper
+			} // en octets fend un accent en deux
+			return "ligne " + strconv.Itoa(i+1) + " : " + ligne
+		}
+	}
+	return "ligne introuvable"
+}
 
 // blocsDeTRDeLaPage découpe la table TR de la page satellite en ses blocs de
 // langue. La page écrit un objet littéral par langue, ouvert par son code à deux
