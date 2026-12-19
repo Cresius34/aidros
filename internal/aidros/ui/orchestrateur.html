@@ -680,8 +680,8 @@ pt: {
 };
 var CLE_LANGUE = 'aidros-lang', CLE_THEME = 'aidros-theme', CLE_API = 'aidros-api-key', CLE_BROUILLON = 'aidros-mobius-brouillon';
 var LANGUES = {fr:'Français', en:'English', es:'Español', de:'Deutsch', it:'Italiano', nl:'Nederlands', pt:'Português'};
-var ETATS = {achevee:'ok', echouee:'rouge', budget_epuise:'rouge', annulee:'ambre', en_cours:'ambre', en_preparation:'ambre', deja_connu:'ambre'};
-var ETATS_MOT = {achevee:'achevée', echouee:'échouée', budget_epuise:'budget épuisé', annulee:'annulée', en_cours:'en cours', en_preparation:'en préparation', deja_connu:'déjà connue'};
+var ETATS = {achevee:'ok', echouee:'rouge', budget_epuise:'rouge', annulee:'ambre', en_cours:'ambre', en_preparation:'ambre', desactivee:'eteint', deja_connu:'ambre'};
+var ETATS_MOT = {achevee:'achevée', echouee:'échouée', budget_epuise:'budget épuisé', annulee:'annulée', en_cours:'en cours', en_preparation:'en préparation', desactivee:'désactivée', deja_connu:'déjà connue'};
 function $(id){return document.getElementById(id)}
 function langueCourante(){try{var l=localStorage.getItem(CLE_LANGUE);if(l&&LANGUES[l]&&TR[l])return l}catch(e){}return 'fr'}
 function themeSombre(){try{return (localStorage.getItem(CLE_THEME)||'dark')!=='light'}catch(e){return true}}
@@ -744,7 +744,7 @@ async function ouvrirTrame(id){
   var d=await api('/api/trames?trame_id='+encodeURIComponent(id));
   etatPage.trame={schema_version:d.schema_version||1,id:d.id||d.trame_id,nom:d.nom||'',description:d.description||'',version:d.version||0,
     declencheur:d.declencheur||{type:'manuel'},budget_etapes:d.budget_etapes||0,
-    noeuds:(d.noeuds||[]).map(function(n){return {id:n.id,type:n.type,intitule:n.intitule||'',position:{x:(n.position&&n.position.x)||0,y:(n.position&&n.position.y)||0},reglages:n.reglages||{}}}),
+    noeuds:(d.noeuds||[]).map(function(n){return {id:n.id,type:n.type,intitule:n.intitule||'',desactive:!!n.desactive,note:n.note||'',position:{x:(n.position&&n.position.x)||0,y:(n.position&&n.position.y)||0},reglages:n.reglages||{}}}),
     liens:(d.liens||[]).map(function(l){return {de:l.de,sortie:l.sortie||'',vers:l.vers,entree:l.entree||''}})};
   etatPage.choix=null;etatPage.passe=null;oublierBrouillon();
   recadrer();
@@ -1050,6 +1050,7 @@ function chargerPasses(){
     etatPage.passes=x.passes||[];return etatPage.passes;
   }).catch(function(){etatPage.passes=[];return etatPage.passes});
 }
+function couleurDeEtat(etat){var c=ETATS[etat];if(c==='ok')return 'var(--vert)';if(c==='rouge')return 'var(--rouge)';if(c==='eteint')return 'var(--dim)';return 'var(--ambre)'}
 function remplirPasses(hote){
   var bloc=document.createElement('div');
   if(etatPage.passe){
@@ -1059,7 +1060,7 @@ function remplirPasses(hote){
     bloc.append(tete);
     (p.etapes||[]).forEach(function(e){
       var ligne=document.createElement('div');ligne.className='reg';
-      var couleur=ETATS[e.etat]==='ok'?'var(--vert)':(ETATS[e.etat]==='rouge'?'var(--rouge)':'var(--ambre)');
+      var couleur=couleurDeEtat(e.etat);
       ligne.innerHTML='<label style="color:'+couleur+'">'+h(e.noeud)+' · '+h(e.type)+'</label><p class="aide">'+h(tr('lbl_recus'))+' '+(e.messages_recus||0)+' · '+h(tr('lbl_rendus'))+' '+(e.messages_rendus||0)+' · '+(e.duree_ms||0)+' ms</p>'+(e.motif?'<p class="aide">'+h(e.motif)+'</p>':'');
       bloc.append(ligne);
     });
@@ -1081,7 +1082,7 @@ function remplirPasses(hote){
     bloc.append(titre);
     historiques.forEach(function(x){
       var ligne=document.createElement('div');ligne.className='passe';
-      var couleur=ETATS[x.etat]==='ok'?'var(--vert)':(ETATS[x.etat]==='rouge'?'var(--rouge)':'var(--ambre)');
+      var couleur=couleurDeEtat(x.etat);
       ligne.innerHTML='<b style="color:'+couleur+'">'+h(ETATS_MOT[x.etat]||x.etat)+'</b> <small>'+h(heure(Date.parse(x.debut_le||'')))+' · '+h(x.passe_id||'')+'</small><p class="aide">'+h(tr('lbl_etapes'))+' '+(x.etapes||0)+(x.motif?' · '+h(x.motif):'')+'</p>';
       bloc.append(ligne);
     });
@@ -1296,7 +1297,7 @@ function sauverTrame(){
   if(!t.noeuds.length)throw new Error(tr('msg_sans_noeud'));
   var corps={schema_version:t.schema_version||1,id:t.id||'',nom:t.nom,description:t.description||'',version:t.version||0,
     declencheur:t.declencheur||{type:'manuel'},budget_etapes:t.budget_etapes||0,
-    noeuds:t.noeuds.map(function(n){return {id:n.id,type:n.type,intitule:n.intitule||'',position:n.position,reglages:n.reglages||{}}}),
+    noeuds:t.noeuds.map(function(n){return {id:n.id,type:n.type,intitule:n.intitule||'',desactive:!!n.desactive,note:n.note||'',position:n.position,reglages:n.reglages||{}}}),
     liens:t.liens||[]};
   return api('/api/trames',corps).then(function(d){
     t.id=d.trame_id||t.id;t.version=d.version||t.version;

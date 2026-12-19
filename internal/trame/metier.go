@@ -64,6 +64,32 @@ func Tisser(t *Trame, entree any, opts *Options) *Execution {
 
 	for _, id := range ordre {
 		n := noeudDeLaTrame(t, id)
+
+		if n.Desactive {
+			traversent := file[id]
+			etape := Etape{
+				NoeudID:        n.ID,
+				Type:           n.Type,
+				Etat:           Desactivee,
+				MessagesRecus:  len(traversent),
+				MessagesRendus: len(traversent),
+				Motif:          "le nœud est désactivé, rien ne le joue",
+			}
+			etape.DebutLe = opts.Horloge().UTC().Format(time.RFC3339)
+			etape.FinLe = opts.Horloge().UTC().Format(time.RFC3339)
+			etape.DureeMS = dureeMS(etape.DebutLe, etape.FinLe)
+			rendus := rendreLesTraversants(traversent)
+			etape.Rendu = renduDesEtapes(rendus)
+			x.Etapes = append(x.Etapes, etape)
+			if opts.Journalise != nil {
+				opts.Journalise(fmt.Sprintf("%s désactivé, %d message(s) traversent", n.ID, len(rendus)))
+			}
+			x.Journal = append(x.Journal, fmt.Sprintf("%s désactivé, %d message(s) traversent", n.ID, len(rendus)))
+			distribuer(t, file, id, rendus)
+			renduFinal = rendreLaSortie(rendus)
+			continue
+		}
+
 		tp, _ := typeDuRegistre(n.Type)
 		voie, executable := voieDuType(n.Type)
 		fondus := reglagesFondus(tp, n)
@@ -255,6 +281,16 @@ func distribuer(t *Trame, file map[string][]Message, id string, rendus []Message
 			}
 		}
 	}
+}
+
+func rendreLesTraversants(recus []Message) []Message {
+	lu := make([]Message, 0, len(recus))
+	for _, m := range recus {
+		traversant := m
+		traversant.Sortie = ""
+		lu = append(lu, traversant)
+	}
+	return lu
 }
 
 // sortieDuMessage nomme le port d'où sort un message. Le moteur ne devine pas :

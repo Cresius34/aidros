@@ -32,6 +32,7 @@ const (
 	Echouee       = "echouee"
 	Annulee       = "annulee"
 	BudgetEpuise  = "budget_epuise"
+	Desactivee    = "desactivee"
 	DejaConnue    = "deja_connu"
 )
 
@@ -157,11 +158,13 @@ type Position struct {
 
 // Noeud est une étape de la procédure.
 type Noeud struct {
-	ID       string         `json:"id"`
-	Type     string         `json:"type"`
-	Intitule string         `json:"intitule,omitempty"`
-	Position Position       `json:"position"`
-	Reglages map[string]any `json:"reglages,omitempty"`
+	ID        string         `json:"id"`
+	Type      string         `json:"type"`
+	Intitule  string         `json:"intitule,omitempty"`
+	Position  Position       `json:"position"`
+	Reglages  map[string]any `json:"reglages,omitempty"`
+	Desactive bool           `json:"desactive,omitempty"`
+	Note      string         `json:"note,omitempty"`
 }
 
 // Lien relie une sortie d'un nœud à une entrée d'un autre.
@@ -327,11 +330,10 @@ func validerLesReglages(tp *TypeNoeud, n *Noeud) *TrameErreur {
 		}
 	}
 	for _, r := range tp.Reglages {
-		if !r.Obligatoire {
-			continue
-		}
-		if v, ok := n.Reglages[r.Nom]; !ok || trim(toString(v)) == "" {
-			return &TrameErreur{Code: codeReglageManquant, Message: "ce réglage est obligatoire pour ce type de nœud", Recu: fmt.Sprintf("%v", n.Reglages[r.Nom]), Attendu: r.Description, Champ: "noeuds.reglages." + r.Nom, NoeudID: n.ID, Remediable: true}
+		if r.Obligatoire && !n.Desactive {
+			if v, ok := n.Reglages[r.Nom]; !ok || trim(toString(v)) == "" {
+				return &TrameErreur{Code: codeReglageManquant, Message: "ce réglage est obligatoire pour ce type de nœud", Recu: fmt.Sprintf("%v", n.Reglages[r.Nom]), Attendu: r.Description, Champ: "noeuds.reglages." + r.Nom, NoeudID: n.ID, Remediable: true}
+			}
 		}
 	}
 	return nil
