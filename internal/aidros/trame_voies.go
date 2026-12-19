@@ -42,7 +42,40 @@ const (
 	plafondCorpsVoie = 4 << 20
 	defautPortComfy  = 8188
 	defautPortAidros = 18090
+
+	sourceDesPresetsDuPoste = "presets_du_poste"
 )
+
+func optionsDesPresetsDuPoste() []string {
+	lus, err := ListPresets()
+	if err != nil {
+		return nil
+	}
+	options := make([]string, 0, len(lus))
+	for _, p := range lus {
+		if et := strings.TrimSpace(p.Name); et != "" {
+			options = append(options, et)
+		}
+	}
+	return options
+}
+
+func garnirLesListesDuRegistre(reglages []trame.Reglage) []trame.Reglage {
+	if len(reglages) == 0 {
+		return reglages
+	}
+	garnis := make([]trame.Reglage, len(reglages))
+	copy(garnis, reglages)
+	for i := range garnis {
+		if garnis[i].Source == "" {
+			continue
+		}
+		if garnis[i].Source == sourceDesPresetsDuPoste {
+			garnis[i].Options = optionsDesPresetsDuPoste()
+		}
+	}
+	return garnis
+}
 
 // appelDuMoteur est la voie du nœud LLM : elle se pose à l'assemblage, sur l'API
 // OpenAI compatible qu'Aidros sert déjà. Le nœud ne connaît ni le port, ni la clé,
@@ -89,7 +122,7 @@ func typeNoeudDuMoteur() trame.TypeNoeud {
 		Avis:        "joue le moteur que le poste pilote déjà, sur son port et sa clé ; le preset actif répond quand le réglage « modele » est vide",
 		Reglages: []trame.Reglage{
 			{Nom: cleNoeudMoteur, Type: "texte", Description: "ce que le modèle doit faire du message"},
-			{Nom: cleNoeudModele, Type: "texte", Description: "modèle demandé, vide = celui du preset actif"},
+			{Nom: cleNoeudModele, Type: "liste", Source: sourceDesPresetsDuPoste, EntreeVide: true, Description: "preset demandé, vide = celui que le poste sert déjà"},
 			{Nom: cleNoeudTemperature, Type: "entier", Defaut: 0, Description: "dixièmes de degré, 0 = réglage du preset"},
 		},
 	}

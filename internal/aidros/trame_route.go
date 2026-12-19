@@ -140,6 +140,7 @@ func handleTrameTypes(w http.ResponseWriter, r *http.Request) {
 	envoyes := trame.TypesDuRegistre()
 	rendu := make([]map[string]any, 0, len(envoyes))
 	for _, tp := range envoyes {
+		garnis := garnirLesListesDuRegistre(tp.Reglages)
 		rendu = append(rendu, map[string]any{
 			"type":                 tp.Type,
 			"categorie":            tp.Categorie,
@@ -147,7 +148,7 @@ func handleTrameTypes(w http.ResponseWriter, r *http.Request) {
 			"description":          tp.Description,
 			"entrees":              tp.Entrees,
 			"sorties":              tp.Sorties,
-			"reglages":             tp.Reglages,
+			"reglages":             garnis,
 			"effet":                tp.Effet,
 			"voit_la_liste":        tp.VoirLaListe,
 			"assurance":            tp.Assurance,

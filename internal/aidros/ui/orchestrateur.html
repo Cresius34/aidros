@@ -111,6 +111,8 @@ a{color:var(--accent)}
 .reg{padding:10px;border-bottom:1px solid var(--bord)}
 .reg label{display:block;font-size:11.5px;font-weight:600;margin-bottom:3px}
 .reg .aide{font-size:11px;color:var(--dim);margin:3px 0 0}
+.reg .porte-reg{display:block;width:100%;margin-top:5px;background:none;border:1px dashed var(--bord2);color:var(--dim);font-size:11px;padding:4px 6px;cursor:pointer;text-align:left}
+.reg .porte-reg:hover{color:var(--texte);border-color:var(--accent)}
 .reg input,.reg select,.reg textarea{width:100%}
 .reg .defaut{font-size:10.5px;color:var(--dim)}
 .requis{color:var(--accent)}
@@ -279,7 +281,11 @@ fr: {
  "lbl_erreur": "erreur",
  "lbl_etat": "état",
  "lbl_prochain": "prochain passage",
- "secret_averti": "un secret ne s'affiche jamais : donne son nom, la valeur se range à part"
+ "secret_averti": "un secret ne s'affiche jamais : donne son nom, la valeur se range à part",
+ "porte_presets": "ouvrir les presets du poste",
+ "reglage_presets_actif": "preset actif du poste",
+ "reglage_hors_liste": "ce nom n'est dans la liste d'aucun preset du poste",
+ "presets_refus": "l'application n'a pas ouvert la porte des presets"
 },
 en: {
  "titre": "Aidros · Mobius Orchestrator",
@@ -340,7 +346,11 @@ en: {
  "lbl_erreur": "error",
  "lbl_etat": "state",
  "lbl_prochain": "next run",
- "secret_averti": "a secret is never shown: give its name, the value is stored apart"
+ "secret_averti": "a secret is never shown: give its name, the value is stored apart",
+ "porte_presets": "open the post's presets",
+ "reglage_presets_actif": "the post's active preset",
+ "reglage_hors_liste": "this name is not in any preset of the post",
+ "presets_refus": "the app did not open the presets door"
 },
 es: {
  "titre": "Aidros · Orquestador Mobius",
@@ -401,7 +411,11 @@ es: {
  "lbl_erreur": "error",
  "lbl_etat": "estado",
  "lbl_prochain": "próxima ejecución",
- "secret_averti": "un secreto nunca se muestra: da su nombre, el valor se guarda aparte"
+ "secret_averti": "un secreto nunca se muestra: da su nombre, el valor se guarda aparte",
+ "porte_presets": "abrir los presets del equipo",
+ "reglage_presets_actif": "preset activo del equipo",
+ "reglage_hors_liste": "ese nombre no está en ningún preset del equipo",
+ "presets_refus": "la aplicación no abrió la puerta de los presets"
 },
 de: {
  "titre": "Aidros · Mobius-Orchestrator",
@@ -462,7 +476,11 @@ de: {
  "lbl_erreur": "Fehler",
  "lbl_etat": "Zustand",
  "lbl_prochain": "nächster Lauf",
- "secret_averti": "ein Geheimnis wird nie gezeigt: gib seinen Namen, der Wert getrennt sichern"
+ "secret_averti": "ein Geheimnis wird nie gezeigt: gib seinen Namen, der Wert getrennt sichern",
+ "porte_presets": "Presets des Rechners öffnen",
+ "reglage_presets_actif": "aktiver Preset des Rechners",
+ "reglage_hors_liste": "dieser Name steht in keinem Preset des Rechners",
+ "presets_refus": "die Anwendung hat die Preset-Tür nicht geöffnet"
 },
 it: {
  "titre": "Aidros · Orchestratore Mobius",
@@ -523,7 +541,11 @@ it: {
  "lbl_erreur": "errore",
  "lbl_etat": "stato",
  "lbl_prochain": "prossima esecuzione",
- "secret_averti": "un segreto non si mostra mai: dai il suo nome, il valore si salva a parte"
+ "secret_averti": "un segreto non si mostra mai: dai il suo nome, il valore si salva a parte",
+ "porte_presets": "apri i preset del computer",
+ "reglage_presets_actif": "preset attivo del computer",
+ "reglage_hors_liste": "quel nome non è in nessun preset del computer",
+ "presets_refus": "l'applicazione non ha aperto la porta dei preset"
 },
 nl: {
  "titre": "Aidros · Mobius-orkestrator",
@@ -584,7 +606,11 @@ nl: {
  "lbl_erreur": "fout",
  "lbl_etat": "toestand",
  "lbl_prochain": "volgende run",
- "secret_averti": "een geheim verschijnt nooit: geef de naam, de waarde apart opslaan"
+ "secret_averti": "een geheim verschijnt nooit: geef de naam, de waarde apart opslaan",
+ "porte_presets": "open de presets van de machine",
+ "reglage_presets_actif": "actieve preset van de machine",
+ "reglage_hors_liste": "die naam staat in geen enkele preset van de machine",
+ "presets_refus": "de applicatie heeft de presets-deur niet geopend"
 },
 pt: {
  "titre": "Aidros · Orquestrador Mobius",
@@ -645,7 +671,11 @@ pt: {
  "lbl_erreur": "erro",
  "lbl_etat": "estado",
  "lbl_prochain": "próxima execução",
- "secret_averti": "um segredo nunca aparece: dê o nome, o valor guarda-se à parte"
+ "secret_averti": "um segredo nunca aparece: dê o nome, o valor guarda-se à parte",
+ "porte_presets": "abrir os presets da máquina",
+ "reglage_presets_actif": "preset ativo da máquina",
+ "reglage_hors_liste": "esse nome não está em nenhum preset da máquina",
+ "presets_refus": "a aplicação não abriu a porta dos presets"
 }
 };
 var CLE_LANGUE = 'aidros-lang', CLE_THEME = 'aidros-theme', CLE_API = 'aidros-api-key', CLE_BROUILLON = 'aidros-mobius-brouillon';
@@ -705,6 +735,7 @@ async function chargerListes(){
   etatPage.trames=d.trames||[];
   dessinerListes();
 }
+function optionsDuReglage(r){var o=(r&&r.options)||[];var v=[];for(var i=0;i<o.length;i++){var s=String(o[i]||'').trim();if(s)v.push(s)}return v}
 function trameDuId(id){
   for(var i=0;i<etatPage.trames.length;i++)if(etatPage.trames[i].trame_id===id)return etatPage.trames[i];
   return null;
@@ -970,9 +1001,20 @@ function champDuReglage(n,r){
   }else if(r.type==='entier'){
     champ='<input type="number" value="'+h(valeur)+'" oninput="regler(\''+h(n.id)+'\',\''+h(r.nom)+'\',this.value)">';
   }else if(r.type==='liste'){
-    var opts=String(r.defaut||'').split(',').map(function(s){return s.trim()}).filter(Boolean);
-    if(!opts.length)opts=[String(r.defaut||'')].filter(Boolean);
-    champ='<select onchange="regler(\''+h(n.id)+'\',\''+h(r.nom)+'\',this.value)">'+opts.map(function(o){return '<option'+(String(valeur)===o?' selected':'')+'>'+h(o)+'</option>'}).join('')+'</select>';
+    var opts=r.source?optionsDuReglage(r):String(r.defaut||'').split(',').map(function(s){return s.trim()}).filter(Boolean);
+    if(!r.source&&!opts.length)opts=[String(r.defaut||'')].filter(Boolean);
+    var courant=String(valeur||'');
+    if(courant!==''&&opts.indexOf(courant)<0){
+      opts=[courant].concat(opts);
+    }
+    var lignes='';
+    if(r.entree_vide)lignes+='<option value=""'+(courant===''?' selected':'')+'>'+h(tr('reglage_presets_actif'))+'</option>';
+    for(var k=0;k<opts.length;k++){
+      lignes+='<option value="'+h(opts[k])+'"'+(opts[k]===courant?' selected':'')+'>'+h(opts[k])+'</option>';
+    }
+    champ='<select onchange="regler(\''+h(n.id)+'\',\''+h(r.nom)+'\',this.value)">'+lignes+'</select>';
+    if(courant!==''&&opts.indexOf(courant)<0)champ+='<p class="aide">'+h(tr('reglage_hors_liste'))+'</p>';
+    if(r.source)champ+='<button type="button" id="portePresets" class="porte-reg" onclick="allerAuxPresets()">'+h(tr('porte_presets'))+'</button>';
   }else if(r.type==='objet'||r.type==='texte'&&String(valeur).length>60){
     champ='<textarea rows="7" oninput="regler(\''+h(n.id)+'\',\''+h(r.nom)+'\',this.value)">'+h(valeur)+'</textarea>';
   }else if(r.type==='secret'){
@@ -1085,6 +1127,13 @@ function reglerBooleen(id,nom,bose){
   if(!n.reglages)n.reglages={};
   n.reglages[nom]=!n.reglages[nom];
   bose.className='bascule'+(n.reglages[nom]?' on':'');
+}
+function allerAuxPresets(){
+  if(window.parent&&window.parent!==window){
+    window.parent.postMessage({aide:'mobius',geste:'presets'},window.location.origin);
+    return;
+  }
+  var a=document.getElementById('portePresets');if(a)a.textContent=tr('presets_refus');
 }
 function basculeDesactive(ev,id){ev&&ev.stopPropagation();basculeDesactive2(id,null)}
 function basculeDesactive2(id,bose){

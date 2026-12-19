@@ -285,6 +285,32 @@ function popTab() {
 	window.open(tabUrlCourante, '_blank', 'noopener');
 }
 
+function ouvrirLaPorteDesPresets() {
+	var cadre = cadreDuCalque();
+	if (cadre && cadre.parentElement) cadre.parentElement.hidden = true;
+	updateTabButtons();
+	var section = document.getElementById('presets-details');
+	if (section) section.open = true;
+	if (typeof addPreset === 'function') {
+		addPreset();
+		return true;
+	}
+	if (section && section.querySelector('.preset-add')) {
+		section.querySelector('.preset-add').click();
+		return true;
+	}
+	return false;
+}
+
+function initialiserLePontDuCalque() {
+	window.addEventListener('message', function (ev) {
+		if (ev.origin !== window.location.origin) return;
+		if (!ev.data || ev.data.aide !== 'mobius') return;
+		if (ev.data.geste !== 'presets') return;
+		ouvrirLaPorteDesPresets();
+	});
+}
+
 // Le lien de la modale Mémoire devient un bouton d'onglet.
 //
 // ⚠ On ne REMPLACE PAS le lien, on lui prend son clic : le HTML de la modale reste
@@ -357,3 +383,5 @@ if (document.readyState === 'loading') {
 } else {
 	initOnglets();
 }
+
+initialiserLePontDuCalque();

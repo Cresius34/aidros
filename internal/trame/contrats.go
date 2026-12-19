@@ -92,11 +92,14 @@ const (
 // Reglage déclare un réglage d'un type de nœud. C'est la seule source de vérité :
 // la validation du graphe, l'interface à nœuds et l'outil du chat la lisent tous.
 type Reglage struct {
-	Nom         string `json:"nom"`
-	Type        string `json:"type"`
-	Defaut      any    `json:"defaut,omitempty"`
-	Obligatoire bool   `json:"obligatoire,omitempty"`
-	Description string `json:"description,omitempty"`
+	Nom         string   `json:"nom"`
+	Type        string   `json:"type"`
+	Defaut      any      `json:"defaut,omitempty"`
+	Obligatoire bool     `json:"obligatoire,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Source      string   `json:"source,omitempty"`
+	EntreeVide  bool     `json:"entree_vide,omitempty"`
+	Options     []string `json:"options,omitempty"`
 }
 
 // Assurances d'un type de nœud, sur le modèle du cluster : un type qui n'a pas

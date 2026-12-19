@@ -26,9 +26,23 @@ func TestLeNoeudDuMoteurEstJouableSurCePoste(t *testing.T) {
 		t.Errorf("le nœud du moteur porte l'assurance %q : sa voie est posée, il ne doit plus se dire annoncé", tp.Assurance)
 	}
 
+	// Le réglage « modele » se choisit, il ne se recopie plus. Le 17/12 il était
+	// du texte libre et son filet défendait ce texte contre une liste ; la liste
+	// est devenue vivante (elle vient du poste, pas du dépôt), donc ce qu'elle
+	// casserait est l'inverse : une liste FIGÉE au registre, qui refuserait le
+	// preset ajouté demain. D'où la source nommée et l'entrée vide exigées.
 	for _, r := range tp.Reglages {
-		if r.Nom == cleNoeudModele && r.Type != "texte" {
-			t.Errorf("le réglage « modele » est de type %q : un nom de modèle lu dans la liste du poste passe par le texte, une liste figée le refuserait", r.Type)
+		if r.Nom != cleNoeudModele {
+			continue
+		}
+		if r.Type != "liste" {
+			t.Errorf("le réglage « modele » est de type %q : l'humain le choisit dans la liste des presets du poste, un texte libre lui laisse recopier une étiquette", r.Type)
+		}
+		if r.Source != sourceDesPresetsDuPoste {
+			t.Errorf("le réglage « modele » nomme la source %q : sans source lue chez le poste, la liste serait figée au build", r.Source)
+		}
+		if !r.EntreeVide {
+			t.Error("le réglage « modele » refuse la valeur vide : le preset actif du poste ne serait plus un choix, il faudrait le deviner et l'écrire")
 		}
 	}
 }
