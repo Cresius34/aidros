@@ -42,10 +42,18 @@ func cresiusMoeConfig() map[string]string {
 // TestPreflightSurLeVraiHome : ce que l'app trouverait si AJEAN_HOME est bien
 // heritee. Le moteur est installe, donc la seule chose qui puisse manquer est
 // l'appairage engine/BUILD.json avec la constante epinglee par ce binaire.
+//
+// La racine est RESOLUE PAR LA FONCTION, plus ecrite en dur : le dossier
+// « Ajean v20.1 maj Cresius\data » mesure le 14/11 n'existe plus depuis le
+// renommage de la racine, et un test qui le nommait sautait a chaque coup sans
+// le dire. L'appairage BUILD.json / constante epinglee n'etait plus juge par
+// rien, meme pas par son propre filet. Meme raison que TestPreflightSurLeRepli,
+// qui deja resout la racine par la fonction : un chemin ecrit en dur cesse de
+// tester le geste le jour ou le nom bouge, et il le fait sans le dire.
 func TestPreflightSurLeVraiHome(t *testing.T) {
-	reel := `C:\ProgramData\Ajean v20.1 maj Cresius\data`
+	reel := defaultAidrosHome()
 	if _, err := os.Stat(filepath.Join(reel, "moe", "strata-"+strataVersion+"-hip")); err != nil {
-		t.Skip("le moteur " + strataVersion + " n'est pas installe la, rien a mesurer")
+		t.Skip("le moteur " + strataVersion + " n'est pas installe sous " + reel + ", rien a mesurer")
 	}
 	t.Setenv("AJEAN_HOME", reel)
 	_, base, err := moeStrataPreflight(cresiusMoeConfig())
@@ -127,21 +135,51 @@ func TestPreflightSurLeRepli(t *testing.T) {
 // TestHomeDependDeLArchive : la regle que mon script de bascule doit respecter.
 // Un binaire pose dans un sous-dossier n'a pas de data a cote de lui ; poser
 // l'exe dans archive-* ne peut donc pas marcher, il faut l'echange RACINE.
+//
+// La racine est resolue PAR LA FONCTION, comme pour TestPreflightSurLeVraiHome :
+// le dossier « Ajean v20.1 maj Cresius » du 14/11 n'existe plus depuis le
+// renommage, et ses deux cas ne se jugeaient plus que par « exe absent, rien a
+// dire ». Le cas archive garde son nom d'histoire et n'est juge que s'il est
+// present ; ce qui est exige, c'est que le home resolu porte la base. C'est la
+// forme actuelle du faux vide : un home sans base, l'application s'ouvre SANS
+// MEMOIRE et sans se plaindre (defaultAidrosHome, contrat du nom d'avant admis).
 func TestHomeDependDeLArchive(t *testing.T) {
-	racine := `C:\ProgramData\Ajean v20.1 maj Cresius`
-	for _, e := range []struct{ nom, exe string }{
-		{"la racine, ce qui sert", filepath.Join(racine, "ajean.exe")},
-		{"l'archive de sauvegarde", filepath.Join(racine, "archive-0.20.1.1-veilleur-20261114", "ajean.exe")},
-	} {
-		if _, err := os.Stat(e.exe); err != nil {
-			t.Logf("%-24s : exe absent, rien a dire", e.nom)
-			continue
+	home := defaultAidrosHome()
+	_, neuf := os.Stat(filepath.Join(home, nomBase))
+	_, avant := os.Stat(filepath.Join(home, nomBaseAvant))
+	if neuf != nil && avant != nil {
+		t.Fatal("le home resolu " + home + " ne porte la base sous AUCUN de ses deux noms : la machine a change, relire la mesure")
+	}
+	t.Logf("home resolu %s : base presente (%v sous le nom d'aujourd'hui)", home, neuf == nil)
+
+	// La regle, jouee sur les exes QUI SONT LA : tout binaire pose a cote du
+	// dossier de donnees tient sa base a cote de lui. C'est ce qui rend l'echange
+	// RACINE possible, et ce que le deplacement dans une archive detruit.
+	racine := filepath.Dir(home)
+	exe, err := filepath.Glob(filepath.Join(racine, "*.exe"))
+	if err != nil {
+		t.Fatalf("lire les exes de %s : %v", racine, err)
+	}
+	if len(exe) == 0 {
+		t.Fatal("aucun exe a cote de " + home + " : la machine a change, relire la mesure")
+	}
+	for _, chemin := range exe {
+		if cote := filepath.Join(filepath.Dir(chemin), sousDossierDonnees); cote != home {
+			t.Fatalf("%s : sa base a cote de lui n'est pas le home resolu (%s)", filepath.Base(chemin), cote)
 		}
-		cote := filepath.Join(filepath.Dir(e.exe), "data")
-		_, err := os.Stat(cote)
-		t.Logf("%-24s : data a cote de l'exe -> %v", e.nom, err == nil)
-		if e.nom == "la racine, ce qui sert" && os.IsNotExist(err) {
-			t.Fatal("la racine n'a plus de data : la machine a change, relire la mesure")
+	}
+	t.Logf("%d exe(s) cote de la base, chacun la tient a cote de lui", len(exe))
+
+	// Le cas qui fit le defaut du 14/11 : un exe glisse dans un sous-dossier
+	// n'a plus de data a cote de lui. Juge seulement s'il est encore la.
+	for _, dossier := range []string{"archive-0.20.1.1-veilleur-20261114", "menage-20261130"} {
+		sous := filepath.Join(racine, dossier)
+		if isDir(sous) {
+			aCote := filepath.Join(sous, sousDossierDonnees)
+			_, err := os.Stat(aCote)
+			t.Logf("%-34s : data a cote de l'exe -> %v (l'echange racine reste le seul qui vaille)", dossier, err == nil)
+		} else {
+			t.Logf("%-34s : archive absente, rien a dire", dossier)
 		}
 	}
 }
