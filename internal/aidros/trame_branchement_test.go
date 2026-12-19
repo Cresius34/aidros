@@ -116,15 +116,17 @@ func TestLAssemblageRemplitLeRegistre(t *testing.T) {
 	}
 
 	// La voie des nœuds du monde se pose à l'assemblage : HTTP, donc jouable ici.
-	for _, jouable := range []string{"comfy_image", "comfy_infos", "aidros_voisin"} {
+	// Le moteur du poste est jouable lui aussi : sa voie s'est posée, elle appelle
+	// l'API OpenAI compatible que le poste sert déjà.
+	for _, jouable := range []string{"comfy_image", "comfy_infos", "aidros_voisin", "moteur"} {
 		if !trame.TypeEstExecutable(jouable) {
-			t.Errorf("le nœud %q est annoncé sans exécutant après assemblage : sa voie HTTP ne s'est pas posée", jouable)
+			t.Errorf("le nœud %q est annoncé sans exécutant après assemblage : sa voie ne s'est pas posée", jouable)
 		}
 	}
 
-	// Et l'aveu : la voie du moteur et celle de la boîte mail ne sont pas posées
-	// sur ce poste. Un nœud sans voie doit rester annoncé, jamais « jouable ».
-	for _, annonce := range []string{"moteur", "mail_lit", "mail_ecrit"} {
+	// Et l'aveu : la voie de la boîte mail n'est pas posée sur ce poste. Un nœud
+	// sans voie doit rester annoncé, jamais « jouable ».
+	for _, annonce := range []string{"mail_lit", "mail_ecrit"} {
 		if trame.TypeEstExecutable(annonce) {
 			t.Errorf("le nœud %q passe pour jouable alors qu'aucune voie ne lui est posée : la carte promettrait un nœud qui ne tourne pas", annonce)
 		}

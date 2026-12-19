@@ -74,7 +74,7 @@ func assemblerLesTrames() {
 	EnregistrerLeTypeDesAidros()
 	EnregistrerLesTypesDeLaBoiteMail()
 	PoserLesVoiesDeLaBoiteMail(laVoieIMAP, laVoieSMTP)
-	PoserLAppelDuMoteurDeLaTrame(moteurDeLaTrame)
+	PoserLAppelDuMoteurDeLaTrame(appelerLeMoteurDuPoste)
 }
 
 func typeNoeudDuMoteur() trame.TypeNoeud {
@@ -85,8 +85,8 @@ func typeNoeudDuMoteur() trame.TypeNoeud {
 		Description: "Applique un modèle au message, par le moteur qu'Aidros pilote déjà, sur le port que le poste écoute.",
 		Entrees:     []string{"entree"},
 		Sorties:     []string{"sortie"},
-		Assurance:   trame.AnnonceSansExecuteur,
-		Avis:        "jouable quand le moteur du poste répond ; annoncé tant que la voie n'est pas posée",
+		Assurance:   trame.Assure,
+		Avis:        "joue le moteur que le poste pilote déjà, sur son port et sa clé ; le preset actif répond quand le réglage « modele » est vide",
 		Reglages: []trame.Reglage{
 			{Nom: cleNoeudMoteur, Type: "texte", Description: "ce que le modèle doit faire du message"},
 			{Nom: cleNoeudModele, Type: "texte", Description: "modèle demandé, vide = celui du preset actif"},
@@ -105,9 +105,6 @@ func jouerLeMoteur(_ *trame.Contexte, reglages map[string]any, recus []trame.Mes
 	var rendus []trame.Message
 	for _, m := range recus {
 		texte := texteDuMessage(m)
-		if consigne != "" {
-			texte = consigne + "\n\n" + texte
-		}
 		reponse, err := moteurDeLaTrame(consigne, modele, texte)
 		if err != nil {
 			return nil, &trame.TrameErreur{
@@ -122,6 +119,98 @@ func jouerLeMoteur(_ *trame.Contexte, reglages map[string]any, recus []trame.Mes
 		rendus = append(rendus, trame.Message{Donnees: reponse})
 	}
 	return rendus, nil
+}
+
+// reponseDuMoteur est le sous-ensemble utile d'une réponse non streamée de
+// /v1/chat/completions.
+type reponseDuMoteur struct {
+	Choices []struct {
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+	} `json:"choices"`
+}
+
+// delaiDuMoteurDeLaTrame borne l'appel d'un nœud du moteur. Un modèle qui préfixe
+// tout le budget en réflexion peut mettre une minute à rendre deux phrases ; c'est
+// le même plafond que celui des autres nœuds qui touchent le monde.
+const delaiDuMoteurDeLaTrame = 120 * time.Second
+
+// appelerLeMoteurDuPoste joue l'API OpenAI compatible qu'Aidros sert déjà, sur le
+// port et avec la clé que le poste connaît. Le nœud ne reçoit ni l'un ni l'autre.
+//
+// consigne, quand elle est donnée, devient la consigne de SYSTEME : une trame qui
+// pose « traduis en anglais » ne veut pas lire cette phrase dans le message à
+// traduire. Vide, le message part seul, sans consigne.
+//
+// modele, quand il est donné, part au moteur comme « model ». Vide, c'est le nom
+// que le poste sert déjà : le preset actif, pas un nom inventé par la trame.
+//
+// La clé n'est JAMAIS rendue : elle ne passe dans aucune erreur, aucun message,
+// aucune passe.
+func appelerLeMoteurDuPoste(consigne, modele, message string) (string, error) {
+	ep := resolveChatEndpoint()
+	corps := corpsDeLAppelDuMoteur(ep, consigne, modele, message)
+	brut, e := json.Marshal(corps)
+	if e != nil {
+		return "", e
+	}
+
+	ctx, annuler := context.WithTimeout(context.Background(), delaiDuMoteurDeLaTrame)
+	defer annuler()
+	req, e := http.NewRequestWithContext(ctx, http.MethodPost, ep.URL, bytes.NewReader(brut))
+	if e != nil {
+		return "", e
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if ep.External {
+		if ep.Key != "" {
+			req.Header.Set("Authorization", "Bearer "+ep.Key)
+		}
+	} else {
+		authHeader(req)
+	}
+	resp, e := doLLM(req)
+	if e != nil {
+		return "", friendlyLLMError(e)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		lu, _ := io.ReadAll(io.LimitReader(resp.Body, 500))
+		return "", fmt.Errorf("le moteur a rendu %d : %s", resp.StatusCode, strings.TrimSpace(string(lu)))
+	}
+	var rendus reponseDuMoteur
+	if e := json.NewDecoder(resp.Body).Decode(&rendus); e != nil {
+		return "", e
+	}
+	return texteDeLaReponseDuMoteur(rendus)
+}
+
+// corpsDeLAppelDuMoteur construit la requête d'un nœud du moteur. Fonction pure :
+// l'adresse et la clé entrent par le point d'entrée, rien ne sort vers le réseau,
+// donc les deux règles du nœud se jugent sans moteur en marche.
+func corpsDeLAppelDuMoteur(ep chatEndpoint, consigne, modele, message string) map[string]any {
+	if modele != "" {
+		ep.Model = modele
+	}
+	envoye := []Message{{Role: "user", Content: message}}
+	if consigne != "" {
+		envoye = append([]Message{{Role: "system", Content: consigne}}, envoye...)
+	}
+	return map[string]any{
+		"model":    ep.Model,
+		"messages": envoye,
+		"stream":   false,
+	}
+}
+
+// texteDeLaReponseDuMoteur rend ce que le modèle a répondu. Un refus porte un
+// motif qui nomme le nœud, jamais une réponse vide qui passerait pour un succès.
+func texteDeLaReponseDuMoteur(rendus reponseDuMoteur) (string, error) {
+	if len(rendus.Choices) == 0 {
+		return "", fmt.Errorf("le moteur n'a rendu aucun choix")
+	}
+	return strings.TrimSpace(rendus.Choices[0].Message.Content), nil
 }
 
 // --- ComfyUI ------------------------------------------------------------------
