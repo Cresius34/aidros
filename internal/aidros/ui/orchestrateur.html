@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aidros · Orchestrateur Mobius</title>
 <style>
-/* Orchestrateur Mobius : la procédure se dessine. Page satellite servie par
-   /orchestrateur, hors du gabarit de l'interface : elle n'est pas générée, son
-   dictionnaire de langues est EN DUR en sept blocs, dans son <script>. */
 :root{
   --fond:#0F0F11; --carte:#1B1B20; --carte2:#232329; --bord:#33333C; --bord2:#4A4A57;
   --texte:#ECECF1; --dim:#9A9AAB; --accent:#EA4B99; --vert:#31C48D; --rouge:#F04438;
@@ -138,8 +135,6 @@ a{color:var(--accent)}
 @media(max-width:1100px){#gauche{display:none}}
 @media(max-width:860px){#droite{position:absolute;right:0;top:0;bottom:0;z-index:22}}
 
-/* Le panoramique et le zoom se posent sur UNE couche : #deplacement porte un
-   seul transform, donc aucun nœud ne recalcule sa mise en page pendant un geste. */
 #deplacement{transform-origin:0 0}
 #deplacement.en-geste{will-change:transform}
 .noem.en-geste{will-change:transform;z-index:12}
@@ -1043,8 +1038,6 @@ function remplirAvenant(hote,n){
   peindreEtatDuNoem(n.id);
 }
 function chargerPasses(){
-  // Les passes rangées au magasin se lisent par leur route. Sans procédure ouverte,
-  // rien à demander : la route rendrait la liste de toutes, sans filtre demandé.
   if(!etatPage.trame||!etatPage.trame.id)return Promise.resolve([]);
   return api('/api/trame/passes',{trame_id:etatPage.trame.id}).then(function(x){
     etatPage.passes=x.passes||[];return etatPage.passes;

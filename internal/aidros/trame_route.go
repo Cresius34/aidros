@@ -8,9 +8,6 @@ import (
 	"github.com/cresius34/aidros/internal/trame"
 )
 
-// Les routes des trames rendent la procédure, le registre des types, et les passes
-// jouées. Elles sont protégées par la clé de pilotage comme toute route /api/*.
-
 const (
 	cleRenduTrameID      = "trame_id"
 	cleRenduTrames       = "trames"
@@ -36,9 +33,6 @@ func codeHTTPDuRefusDeLaTrame(e *ClusterErreur) int {
 	}
 }
 
-// handleTrames : GET rend la liste des procédures, POST en range une nouvelle ou
-// retisse la sienne. La validation du graphe se joue AVANT l'écriture : le magasin
-// ne range pas une trame qu'aucun moteur ne peut tisser.
 func handleTrames(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -111,9 +105,6 @@ func trameDuCanevas(w http.ResponseWriter, trameID string) {
 	})
 }
 
-// handleOrchestrateurPage sert la page du canevas. Elle est écrite à la main sous
-// ui/ et non assemblée avec le reste de l'interface : ses styles et ses fonctions
-// vivent dans l'iframe, pas dans l'app (voir 26-onglets.js).
 func handleOrchestrateurPage(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -129,9 +120,6 @@ func handleOrchestrateurPage(w http.ResponseWriter, r *http.Request) {
 	w.Write(b)
 }
 
-// handleTrameTypes rend le registre : ce que chaque nœud sait faire, ce qu'on lui
-// donne, et s'il est joué ou seulement annoncé. C'est la seule source de vérité de
-// l'éditeur à nœuds et de l'outil du chat.
 func handleTrameTypes(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		sendJSON(w, http.StatusMethodNotAllowed, ClusterErreur{Code: "methode_refusee", Message: "le registre des nœuds se lit par un GET", Recu: r.Method, Attendu: http.MethodGet, Champ: "(méthode)", Remediable: true})
@@ -163,8 +151,6 @@ func handleTrameTypes(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleTrameTisse joue une procédure. La demande porte l'entrée et, si l'appelant
-// en a une, sa clé d'idempotence : deux demandes pareilles ne jouent qu'une passe.
 func handleTrameTisse(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		sendJSON(w, http.StatusMethodNotAllowed, ClusterErreur{Code: "methode_refusee", Message: "tisser une trame se demande par un POST", Recu: r.Method, Attendu: http.MethodPost, Champ: "(méthode)", Remediable: true})
@@ -212,7 +198,6 @@ func handleTrameTisse(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleTramePasses relit les passes d'une procédure, de la plus récente.
 func handleTramePasses(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		sendJSON(w, http.StatusMethodNotAllowed, ClusterErreur{Code: "methode_refusee", Message: "les passes se lisent par un GET", Recu: r.Method, Attendu: http.MethodGet, Champ: "(méthode)", Remediable: true})
@@ -241,8 +226,6 @@ func handleTramePasses(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, map[string]any{cleRenduPasses: rendu, "passes_total": len(rendu)})
 }
 
-// motifDeLaPasse rend le motif lisible d'une passe, sans jamais rendre un secret :
-// le moteur masque déjà la valeur des réglages de type secret au journal.
 func motifDeLaPasse(x *trame.Execution) string {
 	if x.Erreur != nil {
 		return x.Erreur.Code + " : " + x.Erreur.Message
@@ -253,8 +236,6 @@ func motifDeLaPasse(x *trame.Execution) string {
 	return ""
 }
 
-// handleTrameReglages gère les secrets du poste. GET ne rend QUE les noms : une
-// valeur de secret ne sort jamais vers le navigateur.
 func handleTrameReglages(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:

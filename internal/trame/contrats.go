@@ -1,5 +1,3 @@
-// Package trame tisse des procédures : un fichier, un graphe de nœuds, une
-// exécution journalisée. Le paquet ne dépend que de la bibliothèque standard.
 package trame
 
 import (
@@ -24,7 +22,6 @@ const (
 	secretOcculte       = "***"
 )
 
-// États d'une exécution.
 const (
 	EnPreparation = "en_preparation"
 	EnCours       = "en_cours"
@@ -36,7 +33,6 @@ const (
 	DejaConnue    = "deja_connu"
 )
 
-// Codes d'erreur rendus par la validation et par le moteur.
 const (
 	codeTrameSansNom         = "trame_sans_nom"
 	codeNoeudSansIdentifiant = "noeud_sans_identifiant"
@@ -56,13 +52,8 @@ const (
 	codeTrameIlleisible      = "trame_illeisible"
 )
 
-// CodeReglageManquant est le seul code du paquet que les voies d'un autre paquet
-// aient à rendre elles-mêmes : un nœud dont le réglage obligatoire est vide doit
-// rendre le même motif que la validation du graphe, pas un motif inventé.
 const CodeReglageManquant = codeReglageManquant
 
-// TrameErreur porte assez de matière pour qu'un correctif se écrive sans rejouer
-// l'appel : ce qui est arrivé, ce qui était attendu, le champ et le nœud fautifs.
 type TrameErreur struct {
 	Code       string `json:"code"`
 	Message    string `json:"message"`
@@ -80,7 +71,6 @@ func (e *TrameErreur) Error() string {
 	return fmt.Sprintf("%s : %s", e.Code, e.Message)
 }
 
-// TypeReglage est le vocabulaire des réglages, tel que l'interface le dessine.
 const (
 	reglageTexte   = "texte"
 	reglageSecret  = "secret"
@@ -90,8 +80,6 @@ const (
 	reglageObjet   = "objet"
 )
 
-// Reglage déclare un réglage d'un type de nœud. C'est la seule source de vérité :
-// la validation du graphe, l'interface à nœuds et l'outil du chat la lisent tous.
 type Reglage struct {
 	Nom         string   `json:"nom"`
 	Type        string   `json:"type"`
@@ -103,22 +91,12 @@ type Reglage struct {
 	Options     []string `json:"options,omitempty"`
 }
 
-// Assurances d'un type de nœud, sur le modèle du cluster : un type qui n'a pas
-// d'exécuteur le dit, il ne se fait pas passer pour un nœud qui tourne.
 const (
 	Assure               = "assure"
 	AnnonceSansExecuteur = "annonce_sans_executeur"
 	ConstruitNonTeste    = "construit_non_teste"
 )
 
-// Categories du registre : le rôle d'une brique dans une procédure. La palette de
-// l'éditeur à nœuds les range dans cet ordre, et l'humain les nomme dans les sept
-// langues (cat_declencheur, cat_base, cat_logique, cat_monde, cat_autre).
-//
-// Elles sont au registre, pas à l'interface : avant, la page les inventait dans
-// son propre tableau, donc une brique ajoutée au registre sortait sous « autre »
-// sans que personne le sache, et un autre client du registre (la carte, l'outil
-// du chat) ne les voyait pas du tout.
 const (
 	CategorieDeclencheur = "declencheur"
 	CategorieBase        = "base"
@@ -127,13 +105,6 @@ const (
 	CategorieAutre       = "autre"
 )
 
-// TypeNoeud est une entrée du registre : ce que le nœud sait faire, ce qu'on lui
-// donne, ce qu'il rend, et s'il laisse une trace hors de la trame.
-//
-// Un nœud VoirLaListe voit la liste entière de ce qui arrive, d'un seul coup, au lieu
-// d'être joué une fois par message. C'est la seule façon de trier, regrouper ou
-// compter : un nœud de tri ne peut pas savoir qu'il écarte le dernier message s'il
-// n'en voit qu'un. Il compte une étape, pas une par message.
 type TypeNoeud struct {
 	Type        string    `json:"type"`
 	Categorie   string    `json:"categorie"`
@@ -149,14 +120,11 @@ type TypeNoeud struct {
 	executeur   executant `json:"-"`
 }
 
-// Position sert à l'interface à nœuds ; un nœud sans coordonnées dessinées arrive
-// à (0, 0) et se range, il ne disparaît pas.
 type Position struct {
 	X int `json:"x"`
 	Y int `json:"y"`
 }
 
-// Noeud est une étape de la procédure.
 type Noeud struct {
 	ID        string         `json:"id"`
 	Type      string         `json:"type"`
@@ -167,7 +135,6 @@ type Noeud struct {
 	Note      string         `json:"note,omitempty"`
 }
 
-// Lien relie une sortie d'un nœud à une entrée d'un autre.
 type Lien struct {
 	De     string `json:"de"`
 	Sortie string `json:"sortie,omitempty"`
@@ -175,14 +142,11 @@ type Lien struct {
 	Entree string `json:"entree,omitempty"`
 }
 
-// Declencheur dit comment la trame se met en marche.
 type Declencheur struct {
 	Type     string         `json:"type"`
 	Reglages map[string]any `json:"reglages,omitempty"`
 }
 
-// Trame est la procédure complète. Elle se lit et s'écrit en JSON, donc elle se
-// versionne : deux trames identiques ont la même empreinte.
 type Trame struct {
 	SchemaVersion int         `json:"schema_version"`
 	ID            string      `json:"id"`
@@ -197,27 +161,20 @@ type Trame struct {
 	MisAJourLe    string      `json:"mis_a_jour_le,omitempty"`
 }
 
-// Etape est une invocation d'un nœud, journalisée. Elle ne porte jamais la valeur
-// d'un secret : seulement sa référence.
 type Etape struct {
-	NoeudID        string `json:"noeud"`
-	Type           string `json:"type"`
-	Etat           string `json:"etat"`
-	DebutLe        string `json:"debut_le,omitempty"`
-	FinLe          string `json:"fin_le,omitempty"`
-	DureeMS        int64  `json:"duree_ms"`
-	MessagesRecus  int    `json:"messages_recus"`
-	MessagesRendus int    `json:"messages_rendus"`
-	// Rendu porte ce que le nœud a rendu, ports compris. Il sert à la page de
-	// supervision et au chat : sans lui, on sait qu'un nœud a rendu trois messages
-	// sans savoir lesquels, ni par quel port ils sont partis. Il est omis du
-	// magasin, qui ne garde que la trace, pas la matière.
-	Rendu       any            `json:"rendu,omitempty"`
-	ReglagesVus map[string]any `json:"reglages_vus,omitempty"`
-	Motif       string         `json:"motif,omitempty"`
+	NoeudID        string         `json:"noeud"`
+	Type           string         `json:"type"`
+	Etat           string         `json:"etat"`
+	DebutLe        string         `json:"debut_le,omitempty"`
+	FinLe          string         `json:"fin_le,omitempty"`
+	DureeMS        int64          `json:"duree_ms"`
+	MessagesRecus  int            `json:"messages_recus"`
+	MessagesRendus int            `json:"messages_rendus"`
+	Rendu          any            `json:"rendu,omitempty"`
+	ReglagesVus    map[string]any `json:"reglages_vus,omitempty"`
+	Motif          string         `json:"motif,omitempty"`
 }
 
-// Execution est le résultat d'une passe, avec son journal.
 type Execution struct {
 	SchemaVersion int          `json:"schema_version"`
 	ID            string       `json:"id"`
@@ -233,8 +190,6 @@ type Execution struct {
 	Erreur        *TrameErreur `json:"erreur,omitempty"`
 }
 
-// Options règle une passe. L'horloge et la nuit sont injectables pour que le
-// moteur se teste sans dormir et sans attendre une heure.
 type Options struct {
 	BudgetEtapes int
 	DejaVue      func(empreinte string) bool
@@ -260,7 +215,6 @@ func (o *Options) reglerDefaut() {
 	}
 }
 
-// ValiderTrame refuse une trame qui ne peut pas tourner, et nomme le nœud fautif.
 func (t *Trame) ValiderTrame() *TrameErreur {
 	if t == nil {
 		return &TrameErreur{Code: codeTrameIlleisible, Message: "aucune trame à valider", Champ: "trame", Remediable: true}
@@ -349,8 +303,6 @@ func validerLesExtrimites(d *TypeNoeud, sortie string, v *TypeNoeud, entree stri
 	return nil
 }
 
-// Empreinte est la signature de la procédure : ce qu'elle fait, pas quand elle a
-// été enregistrée. Elle sert à l'idempotence, comme au magasin des jobs.
 func (t *Trame) Empreinte() string {
 	corps := struct {
 		SchemaVersion int         `json:"schema_version"`
@@ -372,8 +324,6 @@ func (t *Trame) Empreinte() string {
 	return empreinteDeLObjet(corps)
 }
 
-// EmpreinteDeLaDemande est la signature d'une demande : même trame, même entrée,
-// même empreinte. Elle se joue devant le magasin, qui ne connaît pas l'entrée brute.
 func EmpreinteDeLaDemande(t *Trame, entree any) string {
 	return empreinteDeLObjet(struct {
 		Trame  string `json:"trame"`
@@ -390,8 +340,6 @@ func empreinteDeLObjet(objet any) string {
 	return hex.EncodeToString(somme[:])
 }
 
-// identifiantDeLaTrame porte l'heure, donc deux passes lues à la même seconde se
-// distinguent par les octets de hasard, comme au magasin des jobs.
 func identifiantDeLaTrame(prefixe string, maintenant time.Time) string {
 	return prefixe + "-" + maintenant.UTC().Format("20060102T150405Z") + "-" + octetsHasardeux(nOctetsHasard)
 }

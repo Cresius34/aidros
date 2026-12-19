@@ -1,7 +1,5 @@
 package aidros
 
-// Windows uses verified upstream CUDA/HIP releases. The Linux Aidros MoE path
-// keeps its measured settings. Python, DLLs and sources stay inside this data root.
 import (
 	"context"
 	_ "embed"
@@ -21,70 +19,26 @@ import (
 	"time"
 )
 
-// Two distinct versions live here and must not be conflated: strataSourceVersion is
-// the Strata release we vendor (tag), strataVersion is the engine package version that
-// lands in engine/BUILD.json, and strataControlVersion is the control package shipped
-// beside it. The preflight check below compares BUILD.json against strataVersion only.
-//
 //lint:ignore U1000 mémoire du millésime du paquet, côté Go. Ce que l'installeur lit est le JSON déplié à côté (moe_windows_manifest.json porte "version": "0.2.34" et le commit "eb6613fa…", mesuré) ; cette constante est le jumeau lisible par un humain, plus rien ne la lit.
 const strataSourceVersion = "0.2.34"
 
-// Moteur Qwen : 0.1.48 → 0.1.54 dans 0.2.8 (fenêtres HIP de 16 rangées), puis
-// 0.1.59 dans 0.2.13 (chunked GDN scan gfx12 pour les prompts de 30 000 tokens
-// et plus). Monter cette constante est la PAIRE de rendre au paquet moteur son
-// propre engine/BUILD.json : le préflight ci-dessous compare l'un à l'autre, et
-// strataSourceDir() nomme le dossier d'installation d'après cette valeur.
 const strataVersion = "0.1.84"
 
 //lint:ignore U1000 mémoire du millésime du paquet Control : l'installeur lit la sienne dans moe_windows_manifest.json (engine_version), et le préflight compare BUILD.json à strataVersion seule (L178-181). La constante documente, elle n'est plus lue.
 const strataControlVersion = "0.1.84"
 
-// strataSourceCommit désigne l'arbre source que l'installeur déplie, par l'étiquette de
-// release. Depuis 0.2.22 le dépôt amont a déménagé setup.py et serve/ sous terminal/, et la
-// liste blanche de l'installeur (:118) ne déplie plus rien d'exploitable de cet arbre ; le
-// paquet Control l'apporte déjà à la racine. Le commit cité est celui que l'étiquette porte
-// (mesuré 19/12 : l'API le rend pour l'étiquette v0.2.34, object.sha de l'objet tag). Le commit
-// de BUILD.json du moteur reste un arbre interne, absent du dépôt public : le préflight compare BUILD.json à strataVersion,
-// jamais à ce commit, qui ne sert qu'à retrouver l'arbre publié.
-//
 //lint:ignore U1000 même raison que strataSourceVersion : le commit réellement téléchargé est celui du manifeste JSON (moe_windows_manifest.json:3, :8, :11, mesuré), la constante Go est là pour qu'un humain sache sur quel arbre l'installeur déplie.
 const strataSourceCommit = "eb6613fa60b2cf8ce565bd240950988ff67baf22"
 
-// Le jeton qui remplace la racine des données dans les chemins d'un préréglage.
-//
-// ⚠ Il est GRAVÉ SUR LE DISQUE, dans les JSON du moteur posés par l'installateur
-// (mesuré le 27/11 sur un poste : 202 occurrences de ${AJEAN_HOME}/ sur 11 fichiers,
-// sous data\moe\strata-<millésime>-hip\*.json). Le changer d'un seul coup rendrait
-// chaque préréglage incapable de retrouver son moteur, et migrate_noms.go ne migrate
-// PAS les préréglages (mesuré : le fichier ne nomme ni preset, ni moe, ni strata).
-// Donc strataEcritJeton pour ce qu'on écrit, strataLitJeton pour ce qu'on admet.
-//
-// ⚠ Le nom d'AVANT, pas le nom NEUF, est celui qui est sur le disque aujourd'hui.
-//
-// CE QU'IL NE GRAVE PAS, relu le 27/11 parce que mon commentaire d'avant le disait :
-// les presets .env, eux, ne portent AUCUN jeton (mesuré : ${AJEAN_HOME} ×0,
-// ${AIDROS_HOME} ×0, et aucune clé AJEAN_HOME=). Leur portabilité vient d'ailleurs :
-// des chemins RELATIFS (« moe\strata-0.1.67-hip\… », « models\… », « ..\encoder\… »)
-// que strataAbsPath résout contre AidrosHome(). Et le jeton ne sort jamais de chez
-// nous : strataPortableJSON(…, false) le décode AVANT de lancer le moteur (strataStart
-// le relit à la ligne 186, puis teste exe et serve/server.py), et les .py de Strata ne
-// nomment ni l'un ni l'autre (mesuré : 0 occurrence dans le moteur posé).
 const (
 	strataEcritJeton = "${AIDROS_HOME}/"
 	strataLitJeton   = "${AJEAN_HOME}/"
-	// strataPathToken : le jeton d'AVANT, tel quel. Lu par le seul test qui joue
-	// l'évasion de chemin (backend_moe_strata_test.go:133, « ../production/secret ») :
-	// il épingle le nom du disque, pas celui qu'on écrit aujourd'hui. Ne pas retirer.
-	strataPathToken = strataLitJeton
+	strataPathToken  = strataLitJeton
 )
 
 //go:embed moe_portable_install.ps1
 var strataInstallScript []byte
 
-// nomWrapperSetup : le wrapper du setup amont, posé à la racine de moeHome().
-// nomWrapperSetupAvant : son nom d'hier, ADMIS par le poseur. Le Go écrit toujours le
-// NEUF (ligne plus bas) ; c'est le poseur qui admet les deux, parce que c'est lui qui
-// le CHERCHE et le COPIE dans les sources (moe_portable_install.ps1 lignes 157, 160).
 const nomWrapperSetup = "aidros_setup.py"
 const nomWrapperSetupAvant = "ajean_setup.py"
 
@@ -113,7 +67,6 @@ func strataPresetName(family, quant, backend string) string {
 	return moePresetName(family, quant) + " · " + strings.ToUpper(backend)
 }
 
-// Replace only paths owned by this copy; never adopt another Strata installation.
 func strataPortableJSON(value any, encode bool) (any, error) {
 	switch v := value.(type) {
 	case map[string]any:
@@ -223,28 +176,6 @@ func moeStrataPreflight(c map[string]string) (string, map[string]any, error) {
 	if err != nil {
 		return "", nil, errors.New("moteur MoE différent de la version figée : reprendre son installation")
 	}
-	// LE MILLÉSIME NE REFUSE PLUS, depuis l'ordre de l'humain du 21/11 : « prévoir
-	// avertissement + millésime sur presets en vert si endpoint = moteur installé
-	// sinon rouge ». La garde rendait un exe incapable de démarrer le moteur que
-	// SON PRESET pointe, alors que le preset nomme déjà le dossier (les trois
-	// chemins MOE_* viennent de lui, pas de strataSourceDir, qui ne sert qu'à
-	// l'installeur). Un seul exe peut donc servir plusieurs millésimes : c'est ce
-	// qui manquait chez la voisine, où changer de moteur coûtait un rebuild.
-	//
-	// CE QUE LA GARDE PROTÉGEAIT, nommément : c'est cet exe qui écrit la config de
-	// lancement (moeStrataBuildConfig) avec les drapeaux de SON Control. Mesuré le
-	// 14/11 dans un seul sens : les 15 drapeaux de NOTRE run config sont acceptés
-	// par 0.1.59. L'autre sens (un vieux moteur lisant une config écrite par un exe
-	// neuf) n'a jamais été mesuré. Sans chien de garde (backend_moe_windows.go
-	// n'a aucun respawn, cmd.Wait L354) et 154-208 s de trou, un drapeau refusé
-	// était une panne obscure. D'ou l'avertissement visible, et non le silence :
-	// strataMillésimeDivergent, rendu par /api/status et par la liste des presets.
-	//
-	// L'INSTALLEUR, LUI, ÉPINGLE TOUJOURS : moe_portable_install.ps1 compare le
-	// moteur installé à engine_version du manifeste et throw. Baisser cette garde
-	// ne veut pas dire « installer n'importe quoi », mais « ne pas refuser ce qui
-	// est déjà sur le disque ». Précédent de la même forme : les verrous Gyro-S
-	// devenus avertissements le 26/10.
 	if meta["version"] != strataVersion {
 		fmt.Fprintf(os.Stderr, "[aidros] attention : moteur MoE %v, application épinglée %s — le preset demarre quand meme\n", meta["version"], strataVersion)
 	}
@@ -284,21 +215,11 @@ func moeStrataBuildConfig(base map[string]any, c map[string]string, key string) 
 	for i, a := range list {
 		args[i] = fmt.Sprint(a)
 	}
-	// Keep upstream's backend recommendations. Apply only explicit user settings.
 	for flag, k := range map[string]string{"--max-context": "CTX", "--kv": "MOE_KV", "--spec": "MOE_SPEC", "--vram-reserve-mib": "MOE_VRAM_RESERVE"} {
 		if s := c[k]; s != "" {
 			args = setArg(args, flag, s)
 		}
 	}
-	// Deux drapeaux portent la mention « applique par l'application », pour que
-	// leur valeur survive a la fusion de « user_args » (strataSyncUserFlags) :
-	//   - la reserve, dont l'ecran affichait une valeur que le moteur ignorait ;
-	//   - la vision, que nous retirons d'« args » et que « user_args » remettrait.
-	// Les trois autres ne sont pas marques : --max-context, --kv et --spec sont
-	// aussi des reglages que la personne peut avoir decides a la main dans le
-	// controle du moteur, et les pousser dans « user_args » ecraserait son choix a
-	// chaque demarrage. Une etape a part, si on veut que l'ecran pilote aussi ceux-
-	// la : il faudra alors le dire a l'interface, pas le decider en silence.
 	applied := map[string]string{}
 	if s := c["MOE_VRAM_RESERVE"]; s != "" {
 		applied["--vram-reserve-mib"] = s
@@ -306,7 +227,7 @@ func moeStrataBuildConfig(base map[string]any, c map[string]string, key string) 
 	if c["MOE_VISION"] != "1" {
 		delete(out, "vision")
 		args = dropFlag(args, "--vision")
-		applied["--vision"] = "" // vide = l'option est retiree, pas reecrite
+		applied["--vision"] = ""
 	}
 	list = make([]any, len(args))
 	for i, a := range args {
@@ -326,13 +247,11 @@ func moeStrataBuildConfig(base map[string]any, c map[string]string, key string) 
 		delete(out, "api_key")
 	}
 	out["log"] = cheminDuJournalDuMoteur(c["MOE_BACKEND"])
-	delete(out, "mcp_servers") // tools are supplied by Aidros in the OpenAI request
-	delete(out, "images")      // no unrelated image generator is installed or started
+	delete(out, "mcp_servers")
+	delete(out, "images")
 	return out, nil
 }
 
-// strataAsStrings : une liste JSON ([]any, ou []string) vue comme []string.
-// Les listes venaient de json.Decode ; celles construites ici sont des []any.
 func strataAsStrings(list any) []string {
 	switch v := list.(type) {
 	case []string:
@@ -347,8 +266,6 @@ func strataAsStrings(list any) []string {
 	return nil
 }
 
-// strataArgGroups : une liste d'arguments decoupee en groupes (le drapeau et les
-// valeurs qui le suivent), comme strata_control/user_args.py:def groups.
 func strataArgGroups(list any) [][]string {
 	var out [][]string
 	for _, a := range strataAsStrings(list) {
@@ -361,27 +278,6 @@ func strataArgGroups(list any) [][]string {
 	return out
 }
 
-// strataSyncUserFlags rend effectifs les reglages que l'application ecrit.
-//
-// Le moteur ne lit pas « args » tel quel : a chaque demarrage il remet par-dessus
-// la cle « user_args » (serve/server.py L3081-3085 : args = user_args.merge(args,
-// cfg["user_args"])), et pour un meme drapeau la valeur de « user_args » gagne
-// (strata_control/user_args.py:def merge, L68-73). Or « user_args » est ecrit par
-// la preparation du moteur lui-meme : setup.py:def explicit_args (L6234-6237) y
-// pose le --vram-reserve-mib passe en ligne de commande, et notre installeur le
-// passe (moe_portable_install.ps1 L145). Le reglage de reserve affiche dans
-// l'application etait donc ignore par le moteur : ce que l'ecran disait n'etait
-// pas ce qui tournait.
-//
-// Le moteur fait deja ce geste pour ses propres ecrans : serve/runconfig.py
-// L149-167, apres avoir pose un drapeau dans « args », appelle
-// user_args.set_flag puis remet a jour « args_written ». Ce port applique la meme
-// regle aux seuls drapeaux que l'application ecrit elle-meme, drapeau par drapeau :
-// un drapeau mis a la main par la personne (vecteurs de controle, etc.) garde sa
-// place et sa valeur.
-//
-// « applied » : les drapeaux que l'application vient d'ecrire dans « args », avec
-// leur valeur ; une valeur vide signifie que le drapeau a ete retire de « args ».
 func strataSyncUserFlags(out map[string]any, applied map[string]string) {
 	if len(applied) == 0 {
 		return
@@ -392,13 +288,10 @@ func strataSyncUserFlags(out map[string]any, applied map[string]string) {
 		kept := make([][]string, 0, len(groups))
 		for _, g := range groups {
 			if _, ok := applied[g[0]]; ok {
-				continue // l'application vient de decider de ce drapeau
+				continue
 			}
 			kept = append(kept, g)
 		}
-		// set_flag (user_args.py L129-134) : les groupes conserves dans leur ordre,
-		// puis les drapeaux de l'application remis a la fin avec leur valeur. Une
-		// valeur vide = le drapeau est retire, pas reecrit.
 		flags := make([]string, 0, len(applied))
 		for flag := range applied {
 			flags = append(flags, flag)
@@ -422,15 +315,6 @@ func strataSyncUserFlags(out map[string]any, applied map[string]string) {
 		}
 	}
 
-	// « args_written » : la copie d'« args » telle que l'application vient de
-	// l'ecrire (strata_control/user_args.py:def stamp). Sans cette copie, la
-	// preparation suivante du moteur prendrait nos valeurs pour des reglages mis a
-	// la main et les remettrait dans « user_args » a notre place.
-	//
-	// Mis a jour seulement s'il existe deja, comme le fait runconfig.py L166-167 :
-	// une config plus ancienne qui n'a pas cette copie doit la garder vide, sinon
-	// on supprimerait le repli documente de setup.py (dropped_by_setup), qui
-	// retrouve les options ajoutees a la main faute de copie.
 	if args, ok := out["args"].([]any); ok {
 		if _, existed := out["args_written"]; existed {
 			copie := make([]any, len(args))
@@ -440,23 +324,6 @@ func strataSyncUserFlags(out map[string]any, applied map[string]string) {
 	}
 }
 
-// strataMillésimeDuMoteur : le millésime QUE LE MOTEUR POSÉ SUR LE DISQUE se
-// déclare, lu dans le BUILD.json posé à côté de son exe, et la raison qui le rend
-// injoignable quand il n'est pas là. Lecture seule : stat + un JSON, aucun
-// processus, aucun modèle chargé.
-//
-// DEUX MILLÉSIMES, DEUX SENS, à ne jamais confondre (l'erreur qui a coûté quatre
-// tours de diagnostic chez la voisine le 17/11) :
-//   - moeMillésimeDe(cfg)    lit ce que LE PRESET veut dire, dans ses chemins
-//     MOE_CONFIG / MOE_PYTHON / MOE_SOURCE. C'est une INTENTION, écrite à la main.
-//   - cette fonction lit ce qui EST LÀ, dans le BUILD.json du moteur visé.
-//
-// Les deux peuvent diverger, et c'est le cas Bekka : son preset pointait
-// strata-0.1.48-hip, l'exe épinglé 0.1.57. Elle voyait « FLASH NEXT GYRO-S HIP »
-// dans l'interface, et l'interface ne dit le millésime nulle part.
-//
-// Le critère « VERT » de l'humain (21/11) : « en vert si endpoint = moteur
-// installé, sinon rouge ». Il est rendu ici, et porté par handlePresets.
 func strataMillésimeDuMoteur(c map[string]string) (millésime, avis string) {
 	if !isStrataMoe(c) {
 		return "", ""
@@ -469,10 +336,6 @@ func strataMillésimeDuMoteur(c map[string]string) (millésime, avis string) {
 	if err != nil {
 		return "", "configuration du moteur introuvable"
 	}
-	// DÉCODER, comme le fait moeStrataPreflight juste avant de tester ses chemins.
-	// La config du moteur porte ses chemins ENCODÉS sous ${AJEAN_HOME}/ (écrits par
-	// strataPortableJSON(…, true)) : testés tels quels, ils sont faux et le moteur
-	// paraît absent. Faute mesurée par mon propre filet au premier essai.
 	decoded, err := strataPortableJSON(base, false)
 	if err != nil {
 		return "", "configuration du moteur illisible"
@@ -493,24 +356,7 @@ func strataMillésimeDuMoteur(c map[string]string) (millésime, avis string) {
 	return v, ""
 }
 
-// strataMillésimePreset : le verdict affiché sur la ligne d'un preset MoE.
-// VERT  : le millésime que le preset demande, celui que le moteur posé déclare
-//
-//	et celui qu'a épinglé CETTE application sont les trois mêmes.
-//
-// ROUGE : ils diffèrent, avec le nom de l'écart dans l'avis.
-//
-// ⚠ CE QUE ROUGE NE VEUT PLUS DIRE, depuis que la garde du préflight est devenue
-// un avertissement (ordre du 21/11) : un preset rouge DÉMARRE QUAND MÊME. Rouge
-// veut dire « le millésime demandé n'est pas celui que cette application épingle,
-// ça peut ne pas marcher », plus « c'est refusé ». L'avis doit le dire, sinon la
-// couleur ment.
 func strataMillésimePreset(c map[string]string) (millésime string, ok bool, avis string) {
-	// Un preset qui n'est pas un moteur Strata n'a NI vert NI rouge : une couleur
-	// sur un preset sans rapport ferait mentir la légende. Faute mesurée par mon
-	// propre filet au premier essai — le preset llama.cpp tombait en rouge avec
-	// « le preset ne nomme pas son moteur », parce que la question du millésime
-	// n'est jamais posée pour lui.
 	if !isStrataMoe(c) {
 		return "", false, ""
 	}
@@ -550,8 +396,6 @@ func serveStrataMoe(c map[string]string) error {
 	if err = os.Chdir(strataPath(c["MOE_SOURCE"])); err != nil {
 		return err
 	}
-	// The upstream server assigns its own actual CUDA/HIP device numbers. A
-	// previous llama.cpp preset's visibility mask must not renumber them first.
 	_ = os.Unsetenv("CUDA_VISIBLE_DEVICES")
 	_ = os.Unsetenv("HIP_VISIBLE_DEVICES")
 	py := strataPath(c["MOE_PYTHON"])
@@ -587,11 +431,6 @@ func normalizeStrataInstall(r moeInstallReq) (moeInstallReq, error) {
 	if *r.VRAMReserve < 0 || *r.VRAMReserve > 65536 {
 		return r, errors.New("réserve VRAM hors limites")
 	}
-	// La famille et la taille doivent exister quelque part : dans nos tables, ou
-	// dans le catalogue vivant du moteur. Sans cette seconde source, toute taille
-	// que setup.py sait installer mais que nos tables ne nomment pas serait
-	// refusee — et, pire, moeQuants[r.Quant] rendrait la valeur zero pour une
-	// taille inconnue : ArenaGB = 0, donc « ça tient » annonce a tort.
 	if !moeKnowsChoice(r.Family, r.Quant) {
 		if cat, err := strataCatalogueGet(); err == nil {
 			if s := strataSize(cat, r.Family, r.Quant); s == nil || s.Experimental {
@@ -613,7 +452,6 @@ func normalizeStrataInstall(r moeInstallReq) (moeInstallReq, error) {
 	return r, nil
 }
 
-// moeKnowsChoice : le couple est-il dans nos tables recopiees ?
 func moeKnowsChoice(family, quant string) bool {
 	for _, f := range moeFamilies {
 		if f.ID == family && moeHas(f.Quants, quant) {
@@ -623,9 +461,6 @@ func moeKnowsChoice(family, quant string) bool {
 	return false
 }
 
-// strataAbsPath : un chemin choisi par l'humain, rendu absolu sous nos pieds.
-// On n'accepte que ce qui existe reellement ; le poseur, lui, ne recopie que des
-// jetons sans separateur de chemin (moe_portable_install.ps1 L137).
 func strataAbsPath(p string) string {
 	p = strings.TrimSpace(strings.Trim(p, "\""))
 	if filepath.IsAbs(p) {
@@ -676,9 +511,6 @@ func moeStrataInstall(req moeInstallReq) {
 		lcFail(errors.New(env.Reason))
 		return
 	}
-	// Le cout annonce vient du moteur quand on a son catalogue : nos tables
-	// recopiees ne connaissent que quatre tailles, et moeQuants rendrait 0 pour
-	// une taille qu'elles ne nomment pas.
 	qq := moeQuants[r.Quant]
 	if cat, err := strataCatalogueGet(); err == nil {
 		if s := strataSize(cat, r.Family, r.Quant); s != nil {
@@ -702,9 +534,6 @@ func moeStrataInstall(req moeInstallReq) {
 		return
 	}
 	script := filepath.Join(moeHome(), "installer-r6.ps1")
-	// Le nom NEUF, écrit ici et cherché par le poseur (moe_portable_install.ps1, qui
-	// accepte aussi l'ANCIEN : un poste d'avant a son ajean_setup.py gravé par un
-	// binaire d'avant, et ce fichier-là, personne ne le réécrit avant l'installation.
 	wrapper := filepath.Join(moeHome(), nomWrapperSetup)
 	if err = os.WriteFile(script, append([]byte{0xef, 0xbb, 0xbf}, strataInstallScript...), 0o600); err != nil {
 		lcFail(err)
@@ -725,7 +554,6 @@ func moeStrataInstall(req moeInstallReq) {
 	if r.GGUFDir != "" {
 		args = append(args, "-GGUFDir", r.GGUFDir)
 	}
-	// Le cout annonce vient du moteur (voir plus haut), pas de nos tables.
 	lcPhase(fmt.Sprintf("Strata %s · %s %s : préparation portable puis ~%.0f Go de poids", strataVersion, r.Backend, r.Quant, qq.DownloadGB))
 	if err = runStrataInstallStep(moeHome(), script, args...); err != nil {
 		lcFail(fmt.Errorf("installation MoE : %w ; voir data/moe/logs/installation.log", err))
@@ -752,8 +580,6 @@ func moeStrataInstall(req moeInstallReq) {
 		"MOE_SOURCE": rel(src), "MOE_PYTHON": rel(filepath.Join(src, "python", "python.exe")), "MOE_CONFIG": rel(path),
 		"MOE_KV": "int8", "MOE_SPEC": "3", "MOE_VISION": map[bool]string{true: "1", false: "0"}[r.Vision], "MOE_VRAM_RESERVE": strconv.Itoa(*r.VRAMReserve),
 		"CTX": strconv.Itoa(r.Context), "HOST": "127.0.0.1", "PORT": "18080", "REASONING": "on"}
-	// Carry the native agent/access and memory defaults; installing a MoE model
-	// must not silently turn off the user's existing memory setup.
 	for k, v := range ReadConfig() {
 		if strings.HasPrefix(k, "MEMORY_") || k == "MEM_MODE" {
 			cfg[k] = v
@@ -813,7 +639,6 @@ var strataGPUCache struct {
 	GPUs []moeGPU
 }
 
-// Read-only discovery; no AMD SMI (which may ask for elevation on Windows).
 func strataWindowsCards() []moeGPU {
 	strataGPUCache.Lock()
 	defer strataGPUCache.Unlock()
@@ -910,21 +735,15 @@ func moeStrataEnvironment(backend string) moeEnv {
 	return strataSelectEnvironment(strataWindowsCards(), backend, totalRAMGB(), disk)
 }
 
-// strataPanelFamily : une ligne du panneau « Moteur MoE ». Type au niveau paquet
-// et pas de la fonction, pour qu'un test puisse le construire et vérifier le
-// contrat JSON sans serveur HTTP.
 type strataPanelFamily struct {
 	moeFamily
 	Fits      []moeFit `json:"fits"`
 	Recommend string   `json:"recommend"`
-	Blocked   string   `json:"blocked,omitempty"` // famille que ce poste ne peut pas installer en un clic
+	Blocked   string   `json:"blocked,omitempty"`
 }
 
 func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
 	e := moeStrataEnvironment(r.URL.Query().Get("backend"))
-	// Le catalogue vivant du moteur, si son serveur repond. S'il est absent ou
-	// muet, on retombe sur nos deux tables : le panneau doit continuer d'afficher
-	// ce qu'il a toujours affiche.
 	cat, catErr := strataCatalogueGet()
 	var installed []string
 	list, _ := ListPresets()
@@ -946,41 +765,28 @@ func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
 	}
 	src := strataFamilies(cat, e.Backend)
 	if len(src) == 0 {
-		src = moeFamilies // repli : nos tables recopiees, si le serveur n'a pas repondu
+		src = moeFamilies
 	}
 	families := strataPanelFamilies(e, cat, catErr, src, presets, active)
 	sendJSON(w, 200, strataPanelResponse(e, families, installed, backends, cat, catErr))
 }
 
-// strataPanelFamilies : les lignes du panneau, pour chaque famille proposee.
-// Séparé du handler pour qu'un test puisse jouer le contrat JSON sans serveur
-// HTTP, avec un catalogue factice — c'est ce qui manquait à la révision 4 :
-// ses tests vérifiaient les tables, jamais ce que `encoding/json` en fait.
 func strataPanelFamilies(e moeEnv, cat *strataCatalogue, catErr error, src []moeFamily,
 	presets map[string]map[string]string, active map[string]bool) []strataPanelFamily {
 	families := make([]strataPanelFamily, 0, len(src))
 	for _, f := range src {
-		// Fits commence à TABLEAU VIDE, jamais à nil. Le contrat est là : l'interface
-		// lit f.fits.find(...) sur toutes les familles sans filtre, et une famille
-		// sans taille rendue « null » fait tomber la boucle entière. Mesuré le
-		// 31/10/2026 avec la révision 4 : la famille NVFP4, écartée par
-		// strataFamilyBlocked, rend zéro taille → « fits: null » → l'engrenage des
-		// presets MoE ne répond plus ET le panneau Configuration reste bloqué sur
-		// son squelette de chargement (loadCfg lève avant swapContent). Un seul
-		// défaut, deux symptômes, et aucun des deux visible aux tests Go.
 		v := strataPanelFamily{moeFamily: f, Fits: []moeFit{}, Recommend: moeRecommend(f.ID, e)}
 		if why := strataFamilyBlocked(f.ID, e.Backend); why != "" {
 			v.Blocked = why
 		}
 		for _, q := range f.Quants {
-			// Les couts viennent du moteur quand on les a, sinon de nos tables.
 			qq, connu := moeQuants[q]
 			if s := strataSize(cat, f.ID, q); s != nil {
 				qq = strataQuant(s)
 				connu = true
 			}
 			if !connu {
-				continue // le moteur nomme une taille dont on ne sait pas chiffrer le cout
+				continue
 			}
 			have := moeHaveGB(f.ID, q)
 			if catErr == nil {
@@ -1007,8 +813,6 @@ func strataPanelFamilies(e moeEnv, cat *strataCatalogue, catErr error, src []moe
 	return families
 }
 
-// strataPanelResponse : ce que le panneau recoit. Séparé du handler pour que le
-// test puisse vérifier le contenu sans serveur HTTP.
 func strataPanelResponse(e moeEnv, families any, installed []string, backends map[string]string,
 	cat *strataCatalogue, catErr error) map[string]any {
 	resp := map[string]any{"version": "Strata " + strataVersion, "env": e, "families": families,

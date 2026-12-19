@@ -22,8 +22,6 @@ import (
 //go:embed ui/index.html ui/semantic-memory.html ui/orchestrateur.html ui/marked.min.js ui/sw.js ui/manifest.webmanifest ui/katex
 var uiFS embed.FS
 
-// cmdWeb starts the HTTP server on the given port (défaut : celui que lit
-// portDeLInterface, le même réglage que le build portable).
 func cmdWeb(args []string) error {
 	port := portDeLInterfaceEnEntier()
 	if len(args) > 0 && args[0] != "" {
@@ -33,14 +31,12 @@ func cmdWeb(args []string) error {
 		}
 		port = n
 	}
-	migrateFrom019() // installation passée par la 0.19 : presets et unités (migrate_019.go)
+	migrateFrom019()
 	mux := newWebMux()
 	addr := fmt.Sprintf("0.0.0.0:%d", port)
 
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		// Port occupé : on identifie le process qui le tient et on propose de
-		// le terminer pour relancer à sa place.
 		if !resolvePortConflict(port) {
 			return err
 		}
@@ -57,8 +53,6 @@ func cmdWeb(args []string) error {
 		fmt.Printf("%s API protégée par clé (Authorization: Bearer …)\n", green("[ok]"))
 	}
 
-	// Au démarrage de la machine : le moteur tiers du preset actif
-	// (EXTERNAL_SERVICE) n'est pas « enabled », c'est ajean qui le relance.
 	if s := externalServiceOf(ReadConfig()); s != "" {
 		go func() {
 			if err := syncExternalService(ReadConfig()); err != nil {
@@ -68,78 +62,36 @@ func cmdWeb(args []string) error {
 			}
 		}()
 	}
-	// ReadHeaderTimeout : sans lui, une connexion qui n'envoie jamais sa requête
-	// immobilise une goroutine pour toujours — et ce port écoute sur 0.0.0.0.
-	// Surtout PAS de WriteTimeout ici : il couperait les flux SSE du chat, qui
-	// restent ouverts aussi longtemps que l'utilisateur regarde la page.
 	srv := &http.Server{Handler: gzipHandler(mux), ReadHeaderTimeout: 10 * time.Second}
 	armerLesVeillesDuCluster()
 	return srv.Serve(ln)
 }
 
-// newWebMux construit le routeur HTTP de l'UI web. Extrait de cmdWeb pour être
-// partagé : cmdApp (l'app de bureau) et le profil portable le montent aussi,
-// sans repasser par cmdWeb.
 var convLoadOnce sync.Once
 
 func newWebMux() *http.ServeMux {
-	// Charge l'état de conversation persisté (une fois par process : cmdWeb,
-	// cmdApp et le profil portable appellent tous newWebMux, et un seul
-	// processus doit posséder la conversation).
 	convLoadOnce.Do(func() {
-		// Amorce le projet « Générale » et migre l'existant (mémoire plate + sessions
-		// + keyvault) AVANT de charger la conversation, pour que memoryDir() et le
-		// projet actif soient corrects dès le premier accès.
 		ensureDefaultProject()
 		LoadConversation()
-		// Sommeil de Jean : reprogrammé après un redémarrage (#154).
 		aidrosConsolidateArmAtStart()
-		// Recherche par le sens : rattrape l'indexation du journal (si activée).
 		aidrosEmbedKick()
 	})
-	// Le registre des nœuds tissés se pose ici, et nulle part ailleurs : la carte,
-	// l'éditeur à nœuds et l'outil du chat lisent tous cette seule liste.
 	assemblerLesTrames()
-	// Pré-chauffe les serveurs MCP en tâche de fond : sinon le handshake (plusieurs
-	// secondes pour un serveur lancé via npx) est payé par le premier message.
 	MCPPrewarm()
-	// Un téléchargement de modèle coupé net (crash, restart du service) laisse un
-	// .part orphelin non reprenable : on nettoie au démarrage.
 	cleanStalePartFiles()
-	// Idem pour un envoi de fichier coupé en plein transfert : les sessions vivent
-	// en mémoire, aucun .part ne survit utilement à l'arrêt du process.
 	cleanStaleUploadParts()
-	// Idem pour une installation de moteur : elle meurt avec le process. On
-	// recharge son état pour l'annoncer « interrompue » au lieu de n'afficher
-	// plus rien du tout.
 	lcRestoreOnce.Do(lcRestore)
-	// Le moteur llama.cpp est livré avec Aidros : s'il manque (première
-	// installation, ou mise à jour qui change la version épinglée), on l'installe
-	// maintenant, en tâche de fond, sans que l'utilisateur ait à le demander.
 	engineAutoInstall()
-	// Reprend une migration de chiffrement mémoire interrompue (crash/coupure).
-	// Sans DEK en RAM (démarrage à froid), laisse le journal en place : un
-	// déverrouillage ultérieur la reprendra. Ne perd jamais de données.
 	resumeMemMigration()
-	// Chiffrement désactivé avant la 0.17.14 : les .bak chiffrés restés derrière
-	// sont illisibles (clé retirée). No-op tant que le chiffrement est actif.
 	if n := scrubEncryptedResidue(); n > 0 {
 		fmt.Printf("[mémoire] %d copie(s) .bak chiffrée(s) devenue(s) illisible(s) retirée(s)\n", n)
 	}
-	// La clé de pilotage n'est plus stockée en clair (juste son empreinte) : on
-	// convertit une ancienne valeur en clair une fois pour toutes.
 	migrateWebKeyToHash()
-	// Allègement sans perte des anciennes conversations (tâche de fond, une fois).
 	startSlimArchives()
-	// Index plein-texte des conversations archivées (#98), rattrapage en fond.
 	startHistSearchBackfill()
 	go pruneToolResults()
 	mux := http.NewServeMux()
-	// Pages publiques : le HTML et le JS ne contiennent aucun secret. Toute la
-	// donnée et toutes les actions passent par /api/* qui, lui, exige la clé.
 	mux.HandleFunc("/", handleIndex)
-	// API Anthropic (Claude Code sur le réseau local) : clé API de la machine
-	// exigée, traduction vers le preset actif (anthropic_api.go).
 	mux.Handle("/v1/messages", anthropicHandler())
 	mux.Handle("/v1/messages/count_tokens", anthropicHandler())
 
@@ -151,8 +103,6 @@ func newWebMux() *http.ServeMux {
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		w.Write(b)
 	})
-	// KaTeX (formules LaTeX des réponses) : chargé par l'UI seulement quand une
-	// réponse contient des maths. Embarqué : l'app doit marcher hors ligne.
 	if sub, err := fs.Sub(uiFS, "ui"); err == nil {
 		files := http.FileServer(http.FS(sub))
 		mux.Handle("/katex/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -160,10 +110,6 @@ func newWebMux() *http.ServeMux {
 			files.ServeHTTP(w, r)
 		}))
 	}
-	// Service worker + manifeste des notifications Web Push (voir push.go / sw.js).
-	// PUBLICS (aucun secret) et servis en clair à la RACINE : un service worker doit
-	// venir de l'origine même, et son scope est celui de son URL. no-store sur le SW
-	// pour qu'une mise à jour du worker soit toujours reprise (pas de cache figé).
 	mux.HandleFunc("/sw.js", func(w http.ResponseWriter, r *http.Request) {
 		b, _ := uiFS.ReadFile("ui/sw.js")
 		w.Header().Set("Content-Type", "application/javascript")
@@ -171,12 +117,8 @@ func newWebMux() *http.ServeMux {
 		w.Header().Set("Service-Worker-Allowed", "/")
 		w.Write(b)
 	})
-	// Icône de marque en PNG, à la taille demandée (/icon-48.png…). La fenêtre
-	// d'application (Edge/Chrome --app) prend son icône de barre des tâches dans
-	// le favicon : un favicon SVG y était rendu en 16 px puis agrandi, donc flou.
-	// Des PNG nets à chaque taille règlent ça, et servent aussi au manifeste PWA.
 	for size := range brandIconSizes {
-		png := BrandIconPNG(size) // rendu une fois, au démarrage
+		png := BrandIconPNG(size)
 		mux.HandleFunc("/icon-"+strconv.Itoa(size)+".png", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "image/png")
 			w.Header().Set("Cache-Control", "public, max-age=86400")
@@ -189,15 +131,14 @@ func newWebMux() *http.ServeMux {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		w.Write(b)
 	})
-	// api enregistre une route /api/* protégée par la clé de pilotage (web_auth.go).
 	api := func(path string, h http.HandlerFunc) { mux.HandleFunc(path, requireWebAuth(h)) }
 	api("/api/ping", handlePing)
-	registerAppRoutes(api) // apps créées par l'IA (apps_web.go)
+	registerAppRoutes(api)
 	api("/api/status", handleStatus)
-	api("/api/service/log", handleServiceLog) // journal du service pour diagnostiquer un modèle qui ne charge pas
+	api("/api/service/log", handleServiceLog)
 	api("/api/vram", handleVram)
 	api("/api/ram", handleRam)
-	api("/api/telemetry", handleTelemetry) // VRAM+RAM en un seul appel (réduit le polling de l'UI)
+	api("/api/telemetry", handleTelemetry)
 	api("/api/cluster/node", handleClusterNode)
 	api("/api/cluster/storage", handleClusterStorage)
 	api("/api/cluster/operations", handleClusterOperations)
@@ -213,54 +154,50 @@ func newWebMux() *http.ServeMux {
 	api("/api/trame/passes", handleTramePasses)
 	api("/api/trame/reglages", handleTrameReglages)
 	api("/api/config", handleConfigEnv)
-	api("/api/engine/cmdline", handleEngineCmdline) // commande llama-server du dernier lancement (#108)
-	api("/api/model/layers", handleModelLayers)     // nombre de couches du modèle (#43)
-	api("/api/reasoning", handleReasoning)          // change l'effort de réflexion à chaud (raccourci composeur)
+	api("/api/engine/cmdline", handleEngineCmdline)
+	api("/api/model/layers", handleModelLayers)
+	api("/api/reasoning", handleReasoning)
 	api("/api/catalog", handleCatalog)
 	api("/api/paths", handlePaths)
 	api("/api/update", handleUpdateCheck)
 	api("/api/update/apply", handleUpdateApply)
 	api("/api/models", handleModels)
 	api("/api/models/delete", handleModelDelete)
-	api("/api/models/dirs", handleModelDirs) // dossiers de modèles (disque externe…)
+	api("/api/models/dirs", handleModelDirs)
 	api("/api/models/download", handleModelDownload)
-	api("/api/models/download/probe", handleModelDownloadProbe) // taille + espace libre avant de lancer
+	api("/api/models/download/probe", handleModelDownloadProbe)
 	api("/api/models/download/status", handleModelDownloadStatus)
 	api("/api/models/download/cancel", handleModelDownloadCancel)
 	api("/api/models/download/pause", handleModelDownloadPause)
 	api("/api/backends", handleBackends)
-	api("/api/backends/devices", handleBackendDevices)     // GPU vus par CE moteur (noms/ordre propres au backend)
-	api("/api/moe", handleMoe)                             // moteur MoE : machine, catalogue figé, recommandation, modèles installés
-	api("/api/moe/install", handleMoeInstall)              // job : paquet fixe + installeur du moteur + preset
-	api("/api/moe/settings", handleMoeSettings)            // réglages d'un modèle MoE installé (relance s'il est actif)
-	api("/api/moe/verify", handleMoeProbe)                 // test explicite réponse + appel d’outil du prototype
-	api("/api/hf/search", handleHFSearch)                  // recherche de dépôts GGUF sur Hugging Face
-	api("/api/hf/files", handleHFFiles)                    // fichiers .gguf d'un dépôt (quantifications, tailles)
-	api("/api/engine", handleEngine)                       // moteur llama.cpp livré avec Aidros : version épinglée, variante installée
-	api("/api/engine/repair", handleEngineRepair)          // job : retélécharge le moteur ({variant} impose une variante)
-	api("/api/engine/job", handleEngineJob)                // progression + logs de l'installation
-	api("/api/engine/job/dismiss", handleEngineJobDismiss) // masque un job terminé (l'erreur ne revient plus au démarrage)
-	api("/api/engine/job/cancel", handleEngineJobCancel)   // arrête l'installation en cours
-	api("/api/engine/devices", handleBackendDevices)       // GPU vus par le moteur (noms/ordre propres à la variante)
+	api("/api/backends/devices", handleBackendDevices)
+	api("/api/moe", handleMoe)
+	api("/api/moe/install", handleMoeInstall)
+	api("/api/moe/settings", handleMoeSettings)
+	api("/api/moe/verify", handleMoeProbe)
+	api("/api/hf/search", handleHFSearch)
+	api("/api/hf/files", handleHFFiles)
+	api("/api/engine", handleEngine)
+	api("/api/engine/repair", handleEngineRepair)
+	api("/api/engine/job", handleEngineJob)
+	api("/api/engine/job/dismiss", handleEngineJobDismiss)
+	api("/api/engine/job/cancel", handleEngineJobCancel)
+	api("/api/engine/devices", handleBackendDevices)
 	api("/api/presets", handlePresets)
 	api("/api/presets/order", handlePresetsOrder)
 	api("/api/preset", handlePreset)
 	api("/api/preset/save", handlePresetSave)
 	api("/api/preset/delete", handlePresetDelete)
-	api("/api/preset/external", handlePresetExternal)              // lire un preset externe (préremplissage modale)
-	api("/api/preset/external/save", handlePresetExternalSave)     // créer/éditer un preset externe
-	api("/api/preset/external/models", handlePresetExternalModels) // modèles annoncés par l'API
-	api("/api/preset/external/test", handlePresetExternalTest)     // tester la connexion à l'API distante
+	api("/api/preset/external", handlePresetExternal)
+	api("/api/preset/external/save", handlePresetExternalSave)
+	api("/api/preset/external/models", handlePresetExternalModels)
+	api("/api/preset/external/test", handlePresetExternalTest)
 
 	api("/api/agent", handleAgent)
 	api("/api/agent/toggle", handleAgentToggle)
 	api("/api/agent/compact", handleCompactToggle)
 	api("/api/agent/prewarm", handlePrewarmToggle)
 	api("/api/apikey", handleAPIKey)
-	// « Accès OpenAI public » (oai_public) vivait SOUS le relais : le front TLS
-	// n'était servi qu'à l'intérieur du tunnel, et l'interface refusait
-	// l'interrupteur tant que le lien n'était pas actif. Le relais retiré, la
-	// route n'a plus d'arrière. La porte était <machine>.oai.ajean.link/v1.
 	api("/api/internet", handleInternet)
 	api("/api/computer", handleComputer)
 	api("/api/mcp", handleMCP)
@@ -278,110 +215,92 @@ func newWebMux() *http.ServeMux {
 	api("/api/embeddings/search", handleEmbeddingSearch)
 	api("/api/embeddings/connect", handleEmbeddingConnect)
 	api("/api/embeddings/demo", handleEmbeddingDemo)
-	api("/api/bridge", handleParallelBridge) // pont Aidros↔Aidros : état, allumer/couper, déplacer le port
-	api("/api/peers", handleParallelPeers)   // le canal : voisins déclarés (jamais la clé)
-	// Piloter UN VOISIN depuis la carte : la route qui relaie vers son pont.
-	// La clé du voisin ne traverse pas le navigateur — GET /api/peers ne rend
-	// que has_key, et je ne veux pas la faire sortir du magasin local.
+	api("/api/bridge", handleParallelBridge)
+	api("/api/peers", handleParallelPeers)
 	api("/api/peers/pilot", handlePeerPilot)
-	api("/api/network", handleNetwork) // écoute LAN du moteur + pare-feu (Windows)
-	api("/api/open", handleOpenURL)    // ouvre un lien externe dans le navigateur choisi (la fenêtre AJEAN ne bouge pas)
+	api("/api/network", handleNetwork)
+	api("/api/open", handleOpenURL)
 	api("/api/prefs", handleWebPrefs)
 	api("/api/sysprompt", handleSysPrompt)
-	// Alias rétro-compat : l'ancien portail ajean.link (dépôt ajean-relay) pilote
-	// encore l'agent via /api/tools* et /api/skills/toggle à travers le tunnel E2E.
-	// On les mappe sur le mode agent unifié le temps que le portail soit mis à jour.
 	api("/api/tools", handleAgent)
 	api("/api/tools/toggle", handleAgentToggle)
 	api("/api/skills", handleAgent)
 	api("/api/skills/toggle", handleAgentToggle)
-	api("/api/projects", handleProjects)                        // liste des projets + projet actif
-	api("/api/projects/create", handleProjectCreate)            // crée un projet
-	api("/api/projects/rename", handleProjectRename)            // renomme (libellé)
-	api("/api/projects/delete", handleProjectDelete)            // supprime (dossier + sessions)
-	api("/api/projects/switch", handleProjectSwitch)            // bascule le projet actif (nouvelle session)
-	api("/api/projects/describe", handleProjectDescribe)        // description du projet (fournie à l'IA)
-	api("/api/projects/move-session", handleProjectMoveSession) // déplace une conversation vers un autre projet (#55)
-	api("/api/projects/move-mem", handleProjectMoveMem)         // déplace une page mémoire vers un autre projet (#55)
-	api("/api/tracker", handleTracker)                          // liste des trackers (données datées) du projet actif
-	api("/api/tracker/events", handleTrackerEvents)             // événements d'un tracker (pour l'UI)
-	api("/api/tracker/add", handleTrackerAdd)                   // ajoute un point
-	api("/api/tracker/edit", handleTrackerEdit)                 // modifie un point
-	api("/api/tracker/delete", handleTrackerDelete)             // supprime un point (ou le tracker entier)
-	api("/api/tracker/rename", handleTrackerRename)             // renomme un tracker
-	api("/api/tracker/move", handleTrackerMove)                 // déplace un tracker vers un autre projet
+	api("/api/projects", handleProjects)
+	api("/api/projects/create", handleProjectCreate)
+	api("/api/projects/rename", handleProjectRename)
+	api("/api/projects/delete", handleProjectDelete)
+	api("/api/projects/switch", handleProjectSwitch)
+	api("/api/projects/describe", handleProjectDescribe)
+	api("/api/projects/move-session", handleProjectMoveSession)
+	api("/api/projects/move-mem", handleProjectMoveMem)
+	api("/api/tracker", handleTracker)
+	api("/api/tracker/events", handleTrackerEvents)
+	api("/api/tracker/add", handleTrackerAdd)
+	api("/api/tracker/edit", handleTrackerEdit)
+	api("/api/tracker/delete", handleTrackerDelete)
+	api("/api/tracker/rename", handleTrackerRename)
+	api("/api/tracker/move", handleTrackerMove)
 	api("/api/mem", handleMem)
 	api("/api/mem/save", handleMemSave)
 	api("/api/mem/delete", handleMemDelete)
-	api("/api/mem/health", handleMemHealth)       // état chiffrement/verrou/pages/snapshots
-	api("/api/mem/encrypt", handleMemEncrypt)     // active le chiffrement (renvoie la clé de récupération)
-	api("/api/mem/decrypt", handleMemDecrypt)     // remet la mémoire en clair
-	api("/api/mem/unlock", handleMemUnlock)       // déverrouille (mot de passe ou clé de récupération)
-	api("/api/mem/addkey", handleMemAddKey)       // ajoute un wrap (ex. clé d'API) au coffre déjà ouvert
-	api("/api/mem/lock", handleMemLock)           // reverrouille (purge la DEK de la RAM)
-	api("/api/mem/snapshots", handleMemSnapshots) // liste + restauration des snapshots locaux
-	// Les quatre routes /api/backup/* parlaient du RELAIS (sauvegarde vers
-	// ajean.link, versions distantes, restauration depuis le relais). La
-	// sauvegarde LOCALE est intacte : c'est /api/mem/snapshots, juste au-dessus.
+	api("/api/mem/health", handleMemHealth)
+	api("/api/mem/encrypt", handleMemEncrypt)
+	api("/api/mem/decrypt", handleMemDecrypt)
+	api("/api/mem/unlock", handleMemUnlock)
+	api("/api/mem/addkey", handleMemAddKey)
+	api("/api/mem/lock", handleMemLock)
+	api("/api/mem/snapshots", handleMemSnapshots)
 	api("/api/switch", handleSwitch)
-	api("/api/loadflags/migrate", handleLoadFlagsMigrate) // nettoie --mlock/--no-mmap → --load-mode (llama.cpp récent)
+	api("/api/loadflags/migrate", handleLoadFlagsMigrate)
 	api("/api/start", svcHandler("start"))
 	api("/api/stop", svcHandler("stop"))
 	api("/api/restart", svcHandler("restart"))
 	api("/api/bench", handleBench)
 	api("/api/bench/last", handleBenchLast)
-	api("/api/bench/progress", handleBenchProgress)              // avancement du test en cours (prefill, tokens générés)
-	api("/api/chat", handleChat)                                 // flux d'ABONNEMENT (SSE) : rejoue + suit le fil
-	api("/api/chat/send", handleChatSend)                        // envoie un message (lance la génération détachée)
-	api("/api/stt", handleSTT)                                   // dictée vocale : audio -> texte (API Whisper compatible OpenAI, dictation.go)
-	api("/api/stt/settings", handleSTTSettings)                  // réglages de la dictée (GET / POST)
-	api("/api/stt/models", handleSTTModels)                      // modèles de transcription proposés par l'API
-	api("/api/chat/upload", handleChatUpload)                    // dépose un fichier dans le workspace agent (joint au message suivant)
-	api("/api/chat/file", handleChatFile)                        // télécharge un fichier produit par l'agent (dossier de travail only)
-	api("/api/chat/stop", handleChatStop)                        // interrompt la génération en cours
-	api("/api/aidros/memory", handleAidrosMemory)                // mémoire du mode : profil, fiches, journal
-	api("/api/aidros/embed", handleAidrosEmbed)                  // recherche par le sens dans le journal : état, activation
-	api("/api/aidros/profile", handleAidrosProfile)              // pose / renomme / retire une ligne du profil
-	api("/api/aidros/fiche", handleAidrosFiche)                  // lit (GET) / enregistre (POST) une fiche
-	api("/api/aidros/fiche/delete", handleAidrosFicheDelete)     // supprime une fiche
-	api("/api/aidros/lesson/delete", handleAidrosLessonDelete)   // retire une leçon
-	api("/api/aidros/sleeps", handleAidrosSleeps)                // historique des sommeils : changements, retour arrière, archives
-	api("/api/aidros/sleep", handleAidrosSleep)                  // preset utilisé pour le sommeil (consolidation)
-	api("/api/aidros/journal/delete", handleAidrosJournalDelete) // supprime une entrée du journal
-	api("/api/aidros/files", handleAidrosFiles)                  // gestionnaire de fichiers : contenu d'un dossier du mode
-	api("/api/aidros/files/mkdir", handleAidrosFilesMkdir)       // nouveau dossier
-	api("/api/aidros/files/delete", handleAidrosFilesDelete)     // supprime fichiers et dossiers
-	api("/api/aidros/files/move", handleAidrosFilesMove)         // range dans un autre dossier
-	api("/api/aidros/files/rename", handleAidrosFilesRename)     // renomme
-	api("/api/aidros/files/search", handleAidrosFilesSearch)     // fichiers qui parlent de… (par le sens)
-	api("/api/chat/cushot", handleCUShot)                        // aperçu en direct du navigateur piloté (RAM, jamais gardé)
-	api("/api/chat/aidros/clear", handleChatAidrosClear)         // mode Jean : vide le contexte du modèle, garde le fil
-	api("/api/chat/aidros", handleChatAidros)                    // ouvre la conversation unique du mode Jean
-	api("/api/chat/reset", handleChatReset)                      // nouvelle conversation (archive la courante dans l'historique)
-	api("/api/chat/older", handleChatOlder)                      // lot d'échanges plus anciens (remontée du fil, par pages)
-	api("/api/chat/history", handleChatHistory)                  // liste des conversations archivées (?project= pour un autre projet, lecture seule)
-	api("/api/chat/peek", handleChatPeek)                        // contenu d'une conversation archivée, LECTURE SEULE (ne restaure pas)
-	api("/api/chat/history/restore", handleChatHistoryRestore)   // recharge une conversation archivée
-	api("/api/chat/history/delete", handleChatHistoryDelete)     // supprime définitivement une archive
-	api("/api/chat/history/rename", handleChatHistoryRename)     // renomme une conversation archivée
-	api("/api/chat/history/fav", handleChatHistoryFav)           // épingle/dépingle en favori
-	api("/api/chat/history/clear", handleChatHistoryClear)       // supprime tout sauf les favoris
-	api("/api/chat/compact", handleChatCompact)                  // compaction manuelle du contexte
-	api("/api/chat/state", handleChatState)                      // instantané léger {seq, generating, ctx_used}
-	api("/api/chat/tool-result", handleToolResult)               // résultat complet d'un outil, chargé à la demande (bouton « voir plus »)
-	api("/api/chat/export", handleChatExport)                    // téléchargement du fil (?format=md|json)
-	// La route /api/e2e/chat est retirée avec le relais : c'était le chat de
-	// l'interface DU RELAIS (app.ajean.link), chiffré de bout en bout et
-	// auto-authentifié par le canal lui-même. Notre interface locale parle par
-	// /api/chat, en clair sur la boucle locale, verrouillée par la clé.
-	// Notifications Web Push : le serveur pousse une notif à la fin d'un tour
-	// utilisateur (push.go), même app fermée / iPhone verrouillé.
-	api("/api/push/key", handlePushKey)                 // clé publique VAPID (pour s'abonner)
-	api("/api/push/subscribe", handlePushSubscribe)     // enregistre un abonnement
-	api("/api/push/unsubscribe", handlePushUnsubscribe) // retire un abonnement
-	// Tâches planifiées : l'IA exécute des consignes toute seule sur une fréquence
-	// réglable (tasks.go). Le scheduler tourne dans CE process (celui qui possède la
-	// conversation et le modèle).
+	api("/api/bench/progress", handleBenchProgress)
+	api("/api/chat", handleChat)
+	api("/api/chat/send", handleChatSend)
+	api("/api/stt", handleSTT)
+	api("/api/stt/settings", handleSTTSettings)
+	api("/api/stt/models", handleSTTModels)
+	api("/api/chat/upload", handleChatUpload)
+	api("/api/chat/file", handleChatFile)
+	api("/api/chat/stop", handleChatStop)
+	api("/api/aidros/memory", handleAidrosMemory)
+	api("/api/aidros/embed", handleAidrosEmbed)
+	api("/api/aidros/profile", handleAidrosProfile)
+	api("/api/aidros/fiche", handleAidrosFiche)
+	api("/api/aidros/fiche/delete", handleAidrosFicheDelete)
+	api("/api/aidros/lesson/delete", handleAidrosLessonDelete)
+	api("/api/aidros/sleeps", handleAidrosSleeps)
+	api("/api/aidros/sleep", handleAidrosSleep)
+	api("/api/aidros/journal/delete", handleAidrosJournalDelete)
+	api("/api/aidros/files", handleAidrosFiles)
+	api("/api/aidros/files/mkdir", handleAidrosFilesMkdir)
+	api("/api/aidros/files/delete", handleAidrosFilesDelete)
+	api("/api/aidros/files/move", handleAidrosFilesMove)
+	api("/api/aidros/files/rename", handleAidrosFilesRename)
+	api("/api/aidros/files/search", handleAidrosFilesSearch)
+	api("/api/chat/cushot", handleCUShot)
+	api("/api/chat/aidros/clear", handleChatAidrosClear)
+	api("/api/chat/aidros", handleChatAidros)
+	api("/api/chat/reset", handleChatReset)
+	api("/api/chat/older", handleChatOlder)
+	api("/api/chat/history", handleChatHistory)
+	api("/api/chat/peek", handleChatPeek)
+	api("/api/chat/history/restore", handleChatHistoryRestore)
+	api("/api/chat/history/delete", handleChatHistoryDelete)
+	api("/api/chat/history/rename", handleChatHistoryRename)
+	api("/api/chat/history/fav", handleChatHistoryFav)
+	api("/api/chat/history/clear", handleChatHistoryClear)
+	api("/api/chat/compact", handleChatCompact)
+	api("/api/chat/state", handleChatState)
+	api("/api/chat/tool-result", handleToolResult)
+	api("/api/chat/export", handleChatExport)
+	api("/api/push/key", handlePushKey)
+	api("/api/push/subscribe", handlePushSubscribe)
+	api("/api/push/unsubscribe", handlePushUnsubscribe)
 	api("/api/tasks", handleTasks)
 	api("/api/tasks/save", handleTaskSave)
 	api("/api/tasks/delete", handleTaskDelete)
@@ -389,12 +308,6 @@ func newWebMux() *http.ServeMux {
 	api("/api/tasks/pause", handleTasksPause)
 	api("/api/tasks/run", handleTaskRun)
 	api("/api/tasks/stop", handleTaskStop)
-	// Pré-chauffe le préfixe dès que le moteur répond, sans attendre le premier
-	// sondage du navigateur (ui/link peut tourner sans page ouverte).
-	// • déjà lancé (redémarrage de l'UI seule) : tout de suite ;
-	// • en cours de chargement (démarrage de la machine) : dès qu'il répond,
-	//   pendant 10 min au plus. Un moteur volontairement arrêté ne coûte que
-	//   des connexions refusées, sans journal.
 	go func() {
 		if healthCheck() {
 			LLMPrewarm(true)
@@ -414,9 +327,6 @@ func newWebMux() *http.ServeMux {
 	return mux
 }
 
-// resolvePortConflict identifies the process listening on `port`, asks the user
-// whether to terminate it, and (on yes) kills it and waits for the port to free.
-// Returns true if the caller should retry binding.
 func resolvePortConflict(port int) bool {
 	pid, name := pidOnPort(port)
 	if pid == 0 {
@@ -430,7 +340,6 @@ func resolvePortConflict(port int) bool {
 		fmt.Println(dim("    annulé."))
 		return false
 	}
-	// Arrêt poli d'abord, puis forcé si le port ne se libère pas.
 	killPid(pid, false)
 	for i := 0; i < 15; i++ {
 		time.Sleep(200 * time.Millisecond)
@@ -449,9 +358,6 @@ func resolvePortConflict(port int) bool {
 	return true
 }
 
-// killPid termine un process : kill TERM/KILL sous Unix, taskkill sous Windows
-// (où il n'existe pas d'arrêt « poli » générique — taskkill sans /F échoue sur
-// les process console, donc le second essai passe en forcé).
 func killPid(pid int, force bool) {
 	if runtime.GOOS == "windows" {
 		args := []string{"/PID", strconv.Itoa(pid)}
@@ -468,19 +374,6 @@ func killPid(pid int, force bool) {
 	_ = exec.Command("kill", sig, strconv.Itoa(pid)).Run()
 }
 
-// pidFromNetstat : le PID à l'écoute sur ce port, d'après une sortie de
-// `netstat -ano -p tcp`. Fonction pure, donc vérifiable avec de la sortie
-// étrangère sur un runner anglais.
-//
-// L'ÉTAT N'EST PAS LU : Windows le traduit (« LISTENING », « ABHÖREN »,
-// « ÉCOUTE »…). S'y fier rendait la fonction muette sur toute machine non
-// anglophone — mesuré le 2026-10-16 sur un poste en allemand, où elle renvoyait
-// 0 alors que le port était occupé, et où resolvePortConflict annonçait donc
-// « le process n'a pas pu être identifié ».
-//
-// Une socket en écoute se reconnaît sans la langue : son adresse DISTANTE est
-// nulle (0.0.0.0:0 ou [::]:0). Une connexion établie porte toujours, elle, un
-// vrai port distant.
 func pidFromNetstat(out string, port int) int {
 	suffix := ":" + strconv.Itoa(port)
 	for _, line := range strings.Split(out, "\n") {
@@ -498,13 +391,8 @@ func pidFromNetstat(out string, port int) int {
 	return 0
 }
 
-// pidOnPort returns the PID and command name of the process listening on the
-// given TCP port, via `ss` (Linux) with an `lsof` fallback, or `netstat -ano`
-// on Windows. Returns 0 if none is found or if the tools can't see it (e.g.
-// owned by another user).
 func pidOnPort(port int) (int, string) {
 	if runtime.GOOS == "windows" {
-		// netstat -ano : "  TCP    0.0.0.0:8090   0.0.0.0:0   LISTENING   1234"
 		out, err := hideCmd(exec.Command("netstat", "-ano", "-p", "tcp")).Output()
 		if err != nil {
 			return 0, ""
@@ -531,10 +419,8 @@ func pidOnPort(port int) (int, string) {
 	return 0, ""
 }
 
-// processName returns a short command name for a PID, or "?" if unknown.
 func processName(pid int) string {
 	if runtime.GOOS == "windows" {
-		// tasklist CSV : "ajean.exe","1234","Console","1","12 345 K"
 		out, err := hideCmd(exec.Command("tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/FO", "CSV", "/NH")).Output()
 		if err == nil {
 			if f := strings.SplitN(strings.TrimSpace(string(out)), "\",\"", 2); len(f) == 2 {
@@ -567,50 +453,15 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	html := string(b)
-	// Le titre nomme le port que CETTE instance écoute, pour que l'humain
-	// distingue ses copies ouvertes : deux portables de même millésime sur la
-	// même machine ne se distinguent qu par leur interface.
 	if parallelBuild() {
 		html = strings.Replace(html, "<title>Aidros</title>", fmt.Sprintf("<title>Aidros %s · %d</title>", displayVersion(), portAfficheDeLInterface()), 1)
 	}
-	// La ligne sous le logo porte le lien du dépôt, dans les DEUX builds, depuis
-	// l'ordre du 17/12/2026 : « la version installateur n affiche pas l hyperlien
-	// Depot GitHub ici alors que la version portable oui ». Le lien n était pas
-	// casse, il etait ne sous une condition de millesime, et l installateur
-	// servait le gabarit tel quel, son <div hidden> restant cache.
-	//
-	// Le libelle n est PAS ecrit ici : il porte data-i18n, donc le moteur de
-	// traduction le remplace a chaque changement de langue. Le texte pose dans le
-	// HTML est l ANGLAIS, la langue par defaut (00b-i18n.js, currentLang replie
-	// sur « en ») : ecrire du francais ici ferait clignoter le libelle.
-	//
-	// ⚠ Le port et le dossier d installation n y entrent PAS, retires le 22/11 sur
-	// l ordre de l humain qui montrait cette ligne : « ne garde que le depot github
-	// ici, pas ce qui precede ». Rien n est perdu pour autant, et c est verifie
-	// ailleurs : le PORT dans le <title> ci-dessus et dans l URL d ouverture
-	// (parallelOpenURL), le DOSSIER dans « Emplacements » depuis /api/paths. Le
-	// badge ne devient pas l endroit ou une information meurt.
 	b = []byte(strings.Replace(html, `<div id="memory-test-build" hidden></div>`, badgeDuDepot(), 1))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store, max-age=0")
 	w.Write(b)
 }
 
-// badgeDuDepot est la ligne sous le logo : un seul lien, vers NOTRE dépôt.
-//
-// L'URL vient de updateRepo (sys_update.go), la SOURCE UNIQUE de l'emplacement
-// amont — déjà utilisée pour la mise à jour. L'écrire en dur ici ferait DEUX
-// vérités sur l'emplacement du dépôt : un jour l'une suivrait l'autre pas, et
-// le 404 de /api/update a déjà appris ce que coûte une adresse de dépôt périmée
-// dans le marbre d'un exe.
-//
-// target=_blank sans rel=noopener laisserait la page du dépôt tenir la main sur
-// la fenêtre qui l'a ouverte ; le gabarit fait déjà ainsi pour son autre lien
-// externe (index.tmpl.html).
-//
-// Le style est porté par la balise : uiBadgeMarker est <div id="...-build"
-// style=, et les filets lisent cette SIGNATURE, pas le mot — le mot nu
-// (« Aidros ») vit aussi dans le <title>, le manifeste PWA et les libellés.
 func badgeDuDepot() string {
 	return `<div id="memory-test-build" style="font-size:11px;line-height:1.4;padding:4px 0"><a href="https://github.com/` + updateRepo +
 		`" target="_blank" rel="noopener" data-i18n="sidebar.repo_link">GitHub repo here</a></div>`
@@ -621,6 +472,3 @@ func sendJSON(w http.ResponseWriter, code int, v any) {
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(v)
 }
-
-// handlePing is a lightweight authenticated endpoint a client hits to verify
-// connectivity AND that its key is valid (200 = bonne clé, 401 = mauvaise clé).

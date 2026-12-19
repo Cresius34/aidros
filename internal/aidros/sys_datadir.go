@@ -5,27 +5,12 @@ import (
 	"runtime"
 )
 
-// sousDossierDonnees est le sous-dossier où le build portable range la MÊME
-// arborescence que l'installateur, à côté de son exécutable (parallelHome).
-// Nommé ici, et non écrit en littéral à chaque endroit : le poseur doit pouvoir
-// reconnaître cette racine sans connaître le millésime du binaire qui l'a posée.
 const sousDossierDonnees = "data"
 
-// sys_datadir.go — création du dossier de données, identique sur les trois
-// plateformes. Avant, chaque installateur (Linux, macOS, Windows, plus le
-// premier lancement de l'app) créait ses dossiers et écrivait son propre
-// modèle de config.env : quatre copies qui divergeaient à la première
-// modification. Il n'y en a plus qu'une.
-
-// dataDirs est l'arborescence complète de $AJEAN_HOME. Rien d'autre n'y est
-// créé : tout le reste vit dans bddtchat.db.
 func dataDirs() []string {
 	return []string{AidrosHome(), backendsDir(), binDir(), presetsDir(), memoryDir(), modelsDir(), workspaceDir(), scriptsDir()}
 }
 
-// defaultConfig est la configuration de départ d'une installation neuve. Les
-// valeurs sont volontairement incomplètes (BIN et MODEL sont vides) : c'est
-// l'écran d'accueil, ou « aidros llamacpp install », qui les renseigne.
 func defaultConfig() map[string]string {
 	host := "0.0.0.0"
 	if runtime.GOOS == "windows" {
@@ -41,9 +26,6 @@ func defaultConfig() map[string]string {
 	}
 }
 
-// provisionDataDir crée l'arborescence et, sur une installation neuve, pose la
-// configuration de départ. Idempotente : une configuration existante n'est
-// jamais écrasée.
 func provisionDataDir() error {
 	for _, d := range dataDirs() {
 		if err := os.MkdirAll(d, 0o755); err != nil {

@@ -5,12 +5,6 @@ import (
 	"time"
 )
 
-// Les types de base tissent sans sortir du poste : ils ne touchent ni le réseau,
-// ni le moteur, ni le disque. Ce sont les nœuds que le moteur de trame peut jouer
-// chez n'importe quel Aidros, sans aucune voie injectée.
-//
-// EnregistrerLesTypesDeBase se appelle à l'assemblage de l'application, jamais
-// dans une fonction de rendu : un type au registre est une promesse de jeu.
 func EnregistrerLesTypesDeBase() {
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "entree",
@@ -103,9 +97,6 @@ func EnregistrerLesTypesDeBase() {
 	}, jouerPublier)
 }
 
-// jouerEntree rend l'entrée de la passe. Une liste se rend en UN MESSAGE PAR
-// ÉLÉMENT : parcourir une liste ne demande aucun nœud de boucle dédié, le moteur
-// applique déjà chaque nœud à chaque message qui lui arrive.
 func jouerEntree(ctx *Contexte, _ map[string]any, recus []Message) ([]Message, *TrameErreur) {
 	if ctx != nil && ctx.Entree != nil {
 		if lu, ok := ctx.Entree.([]any); ok {
@@ -179,8 +170,6 @@ func jouerCondition(_ *Contexte, reglages map[string]any, recus []Message) ([]Me
 			retenus = append(retenus, m)
 			continue
 		}
-		// L'écarté sort par son propre port, il ne disparaît pas. Le rendre sur le
-		// port unique l'enverrait dans la branche des retenus.
 		m.Sortie = "rejetes"
 		retenus = append(retenus, m)
 	}
@@ -205,8 +194,6 @@ func jouerPublier(ctx *Contexte, reglages map[string]any, recus []Message) ([]Me
 	return recus, nil
 }
 
-// TisserUneTrameDeTest tisse une trame d'un nœud, pour les filets des paquets qui
-// injectent une voie : ils n'ont pas à redéclarer le moteur pour vérifier la leur.
 func TisserUneTrameDeTest(typeNoeud, id string, reglages map[string]any, entree any, opts *Options) *Execution {
 	t := &Trame{
 		SchemaVersion: SchemaVersion,

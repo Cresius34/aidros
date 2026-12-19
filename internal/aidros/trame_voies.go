@@ -16,10 +16,6 @@ import (
 	"github.com/cresius34/aidros/internal/trame"
 )
 
-// Les voies des nœuds qui touchent le monde sont injectées ici : le paquet trame
-// tisse, ce paquet appelle. Un type dont la voie n'est pas posée reste annoncé sans
-// exécution, et le moteur le dit — il ne fait pas semblant de l'avoir joué.
-
 const (
 	cleNoeudMoteur       = "consigne"
 	cleNoeudModele       = "modele"
@@ -77,16 +73,10 @@ func garnirLesListesDuRegistre(reglages []trame.Reglage) []trame.Reglage {
 	return garnis
 }
 
-// appelDuMoteur est la voie du nœud LLM : elle se pose à l'assemblage, sur l'API
-// OpenAI compatible qu'Aidros sert déjà. Le nœud ne connaît ni le port, ni la clé,
-// ni le modèle : il les reçoit du poste.
 type appelDuMoteur func(consigne, modele string, message string) (string, error)
 
 var moteurDeLaTrame appelDuMoteur
 
-// PoserLAppelDuMoteurDeLaTrame branche le nœud du moteur sur la voie du poste.
-// Tant que rien n'est posé, le type reste annoncé : un Aidros sans moteur actif
-// n'affiche pas un nœud comme jouable.
 func PoserLAppelDuMoteurDeLaTrame(voie appelDuMoteur) {
 	moteurDeLaTrame = voie
 	if voie == nil {
@@ -96,10 +86,6 @@ func PoserLAppelDuMoteurDeLaTrame(voie appelDuMoteur) {
 	trame.EnregistrerTypeNoeud(typeNoeudDuMoteur(), jouerLeMoteur)
 }
 
-// assemblerLesTrames pose le registre des nœuds et l'état réel des voies. Elle est
-// idempotente : le registre est écrit par clé, donc une seconde passe ne duplique
-// aucun type. Les voie posées sont celles du poste à cet instant — un nœud dont la
-// voie n'est pas là reste annoncé, sans exécutant.
 func assemblerLesTrames() {
 	trame.EnregistrerLesTypesDeBase()
 	trame.EnregistrerLesTypesDeLaLogique()
@@ -154,8 +140,6 @@ func jouerLeMoteur(_ *trame.Contexte, reglages map[string]any, recus []trame.Mes
 	return rendus, nil
 }
 
-// reponseDuMoteur est le sous-ensemble utile d'une réponse non streamée de
-// /v1/chat/completions.
 type reponseDuMoteur struct {
 	Choices []struct {
 		Message struct {
@@ -164,23 +148,8 @@ type reponseDuMoteur struct {
 	} `json:"choices"`
 }
 
-// delaiDuMoteurDeLaTrame borne l'appel d'un nœud du moteur. Un modèle qui préfixe
-// tout le budget en réflexion peut mettre une minute à rendre deux phrases ; c'est
-// le même plafond que celui des autres nœuds qui touchent le monde.
 const delaiDuMoteurDeLaTrame = 120 * time.Second
 
-// appelerLeMoteurDuPoste joue l'API OpenAI compatible qu'Aidros sert déjà, sur le
-// port et avec la clé que le poste connaît. Le nœud ne reçoit ni l'un ni l'autre.
-//
-// consigne, quand elle est donnée, devient la consigne de SYSTEME : une trame qui
-// pose « traduis en anglais » ne veut pas lire cette phrase dans le message à
-// traduire. Vide, le message part seul, sans consigne.
-//
-// modele, quand il est donné, part au moteur comme « model ». Vide, c'est le nom
-// que le poste sert déjà : le preset actif, pas un nom inventé par la trame.
-//
-// La clé n'est JAMAIS rendue : elle ne passe dans aucune erreur, aucun message,
-// aucune passe.
 func appelerLeMoteurDuPoste(consigne, modele, message string) (string, error) {
 	ep := resolveChatEndpoint()
 	corps := corpsDeLAppelDuMoteur(ep, consigne, modele, message)
@@ -219,9 +188,6 @@ func appelerLeMoteurDuPoste(consigne, modele, message string) (string, error) {
 	return texteDeLaReponseDuMoteur(rendus)
 }
 
-// corpsDeLAppelDuMoteur construit la requête d'un nœud du moteur. Fonction pure :
-// l'adresse et la clé entrent par le point d'entrée, rien ne sort vers le réseau,
-// donc les deux règles du nœud se jugent sans moteur en marche.
 func corpsDeLAppelDuMoteur(ep chatEndpoint, consigne, modele, message string) map[string]any {
 	if modele != "" {
 		ep.Model = modele
@@ -237,8 +203,6 @@ func corpsDeLAppelDuMoteur(ep chatEndpoint, consigne, modele, message string) ma
 	}
 }
 
-// texteDeLaReponseDuMoteur rend ce que le modèle a répondu. Un refus porte un
-// motif qui nomme le nœud, jamais une réponse vide qui passerait pour un succès.
 func texteDeLaReponseDuMoteur(rendus reponseDuMoteur) (string, error) {
 	if len(rendus.Choices) == 0 {
 		return "", fmt.Errorf("le moteur n'a rendu aucun choix")
@@ -246,11 +210,6 @@ func texteDeLaReponseDuMoteur(rendus reponseDuMoteur) (string, error) {
 	return strings.TrimSpace(rendus.Choices[0].Message.Content), nil
 }
 
-// --- ComfyUI ------------------------------------------------------------------
-
-// EnregistrerLesTypesDeComfy déclare les nœuds qui parlent à ComfyUI. ComfyUI est
-// un moteur posé À CÔTÉ, piloté par HTTP comme Aidros pilote Strata : le dépôt ne
-// recopie aucune de ses lignes, et sa licence n'entre pas dans la nôtre.
 func EnregistrerLesTypesDeComfy() {
 	trame.EnregistrerTypeNoeud(trame.TypeNoeud{
 		Type:        "comfy_image",
@@ -329,12 +288,6 @@ func jouerComfyImage(ctx *trame.Contexte, reglages map[string]any, recus []trame
 	return rendus, nil
 }
 
-// appliquerLEntreeDuFlux glisse le message dans le nœud d'amorce du flux. Aucun
-// texte n'est inventé : le flux garde la main sur ses réglages.
-//
-// Les nœuds du graphe sont numérotés par ComfyUI : ils se parcourent par numéro
-// trié, jamais en itérant la carte. Une carte se parcourt dans un ordre aléatoire,
-// et deux tissages de la même trame écriraient alors dans deux nœuds différents.
 func appliquerLEntreeDuFlux(corps []byte, texte string) []byte {
 	var demande map[string]any
 	if err := json.Unmarshal(corps, &demande); err != nil {
@@ -377,10 +330,6 @@ func appliquerLEntreeDuFlux(corps []byte, texte string) []byte {
 	return nouveau
 }
 
-// --- Les autres Aidros du réseau ---------------------------------------------
-
-// EnregistrerLeTypeDesAidros déclare le nœud qui parle à un autre Aidros du réseau,
-// par la route que le poste connaît. C'est le prêt de travail, vu du côté du flux.
 func EnregistrerLeTypeDesAidros() {
 	trame.EnregistrerTypeNoeud(trame.TypeNoeud{
 		Type:        "aidros_voisin",
@@ -443,11 +392,6 @@ func jouerLeVoisin(ctx *trame.Contexte, reglages map[string]any, recus []trame.M
 	return rendus, nil
 }
 
-// --- La boîte mail -----------------------------------------------------------
-
-// EnregistrerLesTypesDeLaBoiteMail déclare la lecture et l'envoi de mail. Le
-// protocole se joue avec la bibliothèque standard ; la licence d'un client IMAP
-// n'entre donc pas dans la nôtre.
 func EnregistrerLesTypesDeLaBoiteMail() {
 	trame.EnregistrerTypeNoeud(trame.TypeNoeud{
 		Type:        "mail_lit",
@@ -486,9 +430,6 @@ func EnregistrerLesTypesDeLaBoiteMail() {
 	}, jouerLEcritureDuMail)
 }
 
-// lireIMAP et ecrireSMTP sont les deux voies de la boîte mail. Elles sont posées à
-// l'assemblage, comme celle du moteur : le paquet aidros garde le choix du client,
-// et les filets les remplacent sans ouvrir de socket.
 type lireIMAP func(ctx *trame.Contexte, reglages map[string]any) ([]string, error)
 type ecrireSMTP func(ctx *trame.Contexte, reglages map[string]any, corps string) error
 
@@ -497,7 +438,6 @@ var (
 	laVoieSMTP ecrireSMTP
 )
 
-// PoserLesVoiesDeLaBoiteMail branche les nœuds de mail sur le client retenu.
 func PoserLesVoiesDeLaBoiteMail(lire lireIMAP, ecrire ecrireSMTP) {
 	laVoieIMAP = lire
 	laVoieSMTP = ecrire
@@ -578,10 +518,6 @@ func jouerLEcritureDuMail(ctx *trame.Contexte, reglages map[string]any, recus []
 	return rendus, nil
 }
 
-// --- Aides communes des voies -------------------------------------------------
-
-// delaiDuNoeud borne la requête. Le plafond se lit dans le réglage du nœud : le
-// paquet trame ignore net/http, c'est la voie qui connaît le monde qu'elle appelle.
 func delaiDuNoeud(reglages map[string]any) time.Duration {
 	if n, ok := versEntierDeLaTrame(reglages[cleNoeudDelai]); ok && n > 0 {
 		return time.Duration(n) * time.Second
@@ -662,8 +598,6 @@ func reglageTextuel(reglages map[string]any, nom string) string {
 	return strings.TrimSpace(fmt.Sprintf("%v", v))
 }
 
-// texteDuMessage rend le texte d'un message. Un objet se rend en JSON : une voie
-// n'invente jamais un résumé de ce qu'elle ne sait pas lire.
 func texteDuMessage(m trame.Message) string {
 	switch t := m.Donnees.(type) {
 	case nil:
@@ -703,9 +637,6 @@ func jsonQuote(s string) string {
 	return string(brut)
 }
 
-// troncature raccourcit un texte sans jamais couper un caractère en deux : une
-// réponse de serveur peut porter des accents, et couper à l'octet laisse un
-// octet orphelin que le navigateur rend en « ? ».
 func troncature(s string) string {
 	if len(s) <= 240 {
 		return s

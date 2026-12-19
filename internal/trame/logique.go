@@ -5,17 +5,6 @@ import (
 	"strings"
 )
 
-// Les nœuds de logique trient, filtrent, dénombrent et rassemblent ce qui circule
-// dans la trame. Ils tissent sans sortir du poste : ni réseau, ni moteur, ni disque.
-//
-// Ils sont VoirLaListe pour la plupart : trier, dénombrer, regrouper ne se peut pas
-// message par message. Un nœud qui ne voit qu'un message ne peut pas savoir qu'il
-// écarte le dernier.
-//
-// EnregistrerLesTypesDeLaLogique se appelle à l'assemblage, jamais dans une
-// fonction de rendu.
-
-// EnregistrerLesTypesDeLaLogique déclare les huit nœuds de logique et leurs voies.
 func EnregistrerLesTypesDeLaLogique() {
 	EnregistrerTypeNoeud(TypeNoeud{
 		Type:        "trier",
@@ -138,8 +127,6 @@ func EnregistrerLesTypesDeLaLogique() {
 	}, jouerAttendreJusquA)
 }
 
-// trier rend les messages rangés ; la clé de tri est le texte du message, un de
-// ses champs, ou la longueur de ce texte.
 func jouerTrier(_ *Contexte, reglages map[string]any, recus []Message) ([]Message, *TrameErreur) {
 	champ := trim(toString(reglages["champ"]))
 	croissant, _ := versBooleen(reglages["croissant"])
@@ -164,8 +151,6 @@ func jouerTrier(_ *Contexte, reglages map[string]any, recus []Message) ([]Messag
 		return texte
 	}
 
-	// Le rang d'arrivée départage deux clés pareilles : deux trames pareilles se
-	// trient pareillement, un tri instable rendrait un ordre tiré.
 	rang := make(map[string]int, len(lu))
 	for i := range lu {
 		rang[lu[i].Sortie+itoa(i)] = i
@@ -187,8 +172,6 @@ func jouerTrier(_ *Contexte, reglages map[string]any, recus []Message) ([]Messag
 	return lu, nil
 }
 
-// jouerFiltrer écarte les doublons et borne le nombre de messages. L'écarté sort
-// par « rejetes » : il reste lisible par la trame, il ne s'évapore pas.
 func jouerFiltrer(_ *Contexte, reglages map[string]any, recus []Message) ([]Message, *TrameErreur) {
 	champ := trim(toString(reglages["par_champ"]))
 	conserver := strings.ToLower(trim(toString(reglages["conserver"])))
@@ -234,9 +217,6 @@ func jouerFiltrer(_ *Contexte, reglages map[string]any, recus []Message) ([]Mess
 		case verr[k] == 1, conserver == "tous":
 			retenus = append(retenus, m)
 		case conserver == "derniers":
-			// Le dernier arrivé gagne : le retenu précédent repart dans les écartés,
-			// et il part par le port des écartés. Le pousser sans son port le ferait
-			// arriver à la branche principale, où la trame le lirait comme gardé.
 			for i := len(retenus) - 1; i >= 0; i-- {
 				if cle(retenus[i]) == k {
 					evince := retenus[i]
@@ -254,8 +234,6 @@ func jouerFiltrer(_ *Contexte, reglages map[string]any, recus []Message) ([]Mess
 		}
 	}
 
-	// Une limite à zéro est le défaut : elle ne borne rien. La lire comme « garder
-	// zéro message » enverrait toute la file par le port des écartés.
 	if n, ok := versEntier(reglages["limite"]); ok && n > 0 && n < len(retenus) {
 		for _, m := range retenus[n:] {
 			m.Sortie = "rejetes"
@@ -266,7 +244,6 @@ func jouerFiltrer(_ *Contexte, reglages map[string]any, recus []Message) ([]Mess
 	return append(retenus, ecartes...), nil
 }
 
-// jouerCompter dénombre les messages, tous ensemble ou groupés par un champ.
 func jouerCompter(_ *Contexte, reglages map[string]any, recus []Message) ([]Message, *TrameErreur) {
 	champ := trim(toString(reglages["par_champ"]))
 	nommer := trim(toString(reglages["nommer_par"]))
@@ -312,8 +289,6 @@ func jouerCompter(_ *Contexte, reglages map[string]any, recus []Message) ([]Mess
 		}})
 	}
 	if nommer != "" && len(lu) > 0 {
-		// nommer_par ne change pas le compte, il ne fait que le rendre lisible sous
-		// un nom que la trame a choisi.
 		for i := range lu {
 			if objet, ok := lu[i].Donnees.(map[string]any); ok {
 				objet[nommer] = objet["groupe"]
@@ -358,8 +333,6 @@ func jouerRecueillir(_ *Contexte, reglages map[string]any, recus []Message) ([]M
 	}
 }
 
-// jouerSeparer rend un message par élément de la liste que porte le message. Il
-// n'est pas VoirLaListe : chaque message d'entrée produit plusieurs sorties.
 func jouerSeparer(_ *Contexte, reglages map[string]any, recus []Message) ([]Message, *TrameErreur) {
 	champ := trim(toString(reglages["champ"]))
 	sep, _ := reglages["separes_par"].(string)
@@ -459,8 +432,6 @@ func jouerAttendreJusquA(_ *Contexte, reglages map[string]any, recus []Message) 
 	return recus, nil
 }
 
-// champDe lit un champ dans un message. Les deux formes de carte sont lues : le
-// JSON d'une passe relue du magasin rend map[any]any, pas map[string]any.
 func champDe(v any, nom string) (any, bool) {
 	if objet, ok := v.(map[string]any); ok {
 		trouve, existe := objet[nom]
@@ -479,8 +450,6 @@ func champDe(v any, nom string) (any, bool) {
 	return nil, false
 }
 
-// versListe admet les deux formes d'une liste lue : celle d'en mémoire et celle
-// que le JSON rend après un aller-retour dans le magasin.
 func versListe(v any) ([]any, bool) {
 	if liste, ok := v.([]any); ok {
 		return liste, true

@@ -7,9 +7,6 @@ import (
 	"github.com/cresius34/aidros/internal/trame"
 )
 
-// Le magasin des trames range les procédures et leurs passes dans bbolt, sur le
-// même patron que le magasin des jobs : bucket par sorte, clé préfixée, empreinte
-// pour l'idempotence. Le paquet trame ignore bbolt ; c'est ici qu'il le rencontre.
 const (
 	bkTrames        = "trames"
 	bkTramePasses   = "trame_passes"
@@ -48,9 +45,6 @@ func cleDuSecret(nom string) string {
 	return cleSecret + cleSeparateur + nom
 }
 
-// ecrireLaTrame range une procédure. La version est portée par le magasin, pas par
-// l'appelant : deux écritures d'une même trame portent la même empreinte, et la
-// version dit combien de fois elle a été retissée sur place.
 func ecrireLaTrame(t *trame.Trame) *ClusterErreur {
 	if t == nil || strings.TrimSpace(t.ID) == "" {
 		return &ClusterErreur{Code: codeTrameSansCle, Message: "le magasin refuse une trame sans identifiant : elle n'aurait pas de clé", Champ: "id", Remediable: false}
@@ -88,9 +82,6 @@ func trameDuMagasin(trameID string) (*trame.Trame, bool) {
 	return &t, true
 }
 
-// listeDesTrames rend les procédures rangées, triées par nom. Le tri se fait ici,
-// jamais par un identifiant porteur de hasard : deux trames nées la même seconde ne
-// doivent pas se tirer l'ordre dans la liste (leçon du magasin des jobs).
 func listeDesTrames() []*trame.Trame {
 	var lu []*trame.Trame
 	for _, cle := range allKeys(bkTrames) {
@@ -123,9 +114,6 @@ func ecrireLaPasse(x *trame.Execution) *ClusterErreur {
 	return nil
 }
 
-// passesDeLaTrame rend les passes d'une procédure, de la plus récente à la plus
-// ancienne. L'horodatage RFC3339 se trie alphabétiquement, c'est ce que fait déjà
-// le tri des événements du job.
 func passesDeLaTrame(trameID string) []*trame.Execution {
 	var lu []*trame.Execution
 	for _, cle := range allKeys(bkTramePasses) {
@@ -148,8 +136,6 @@ func passesDeLaTrame(trameID string) []*trame.Execution {
 	return lu
 }
 
-// trameParEmpreinte retrouve la procédure déjà tissée pour cette demande. C'est la
-// porte de l'idempotence, la même que celle du magasin des jobs.
 func trameParEmpreinte(empreinte string) (string, bool) {
 	if strings.TrimSpace(empreinte) == "" {
 		return "", false
@@ -171,10 +157,6 @@ func attacherLEmpreinteDeLaTrame(empreinte, trameID string) *ClusterErreur {
 	return nil
 }
 
-// --- Réglages et secrets ------------------------------------------------------
-
-// reglagesDeLaTrame rend la table des secrets du poste. La valeur se relit ici et
-// nulle part ailleurs : elle ne passe jamais dans une vue rendue au navigateur.
 func reglagesDeLaTrame() map[string]string {
 	lu := map[string]string{}
 	for _, cle := range allKeys(bkTrameReglages) {
@@ -191,8 +173,6 @@ func reglagesDeLaTrame() map[string]string {
 	return lu
 }
 
-// nomDesReglages rend seulement les noms : la carte doit dire qu'un secret est posé
-// sans jamais le rendre.
 func nomDesReglages() []string {
 	lu := make([]string, 0, 4)
 	for _, cle := range allKeys(bkTrameReglages) {
@@ -223,8 +203,6 @@ func poserLeReglage(nom, valeur string) *ClusterErreur {
 	return nil
 }
 
-// tisserLaTrameDuMagasin rejoue sans retisser : la meme demande, reconnue par son
-// empreinte, rend la passe deja rangee plutot qu'une execution de plus.
 func tisserLaTrameDuMagasin(t *trame.Trame, entree any) *trame.Execution {
 	empreinte := trame.EmpreinteDeLaDemande(t, entree)
 	if deja, ok := trameParEmpreinte(empreinte); ok {
