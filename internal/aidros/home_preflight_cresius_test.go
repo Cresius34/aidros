@@ -56,16 +56,52 @@ func TestPreflightSurLeVraiHome(t *testing.T) {
 		t.Skip("le moteur " + strataVersion + " n'est pas installe sous " + reel + ", rien a mesurer")
 	}
 	t.Setenv("AJEAN_HOME", reel)
-	_, base, err := moeStrataPreflight(cresiusMoeConfig())
-	if err == nil {
-		t.Logf("home reel : PREFLIGHT OK, moteur %v backend %v", base["version"], base["backend"])
+	config, base, err := moeStrataPreflight(cresiusMoeConfig())
+	if err != nil {
+		// Le refus attendu, nomme pour qu'on ne le confonde plus jamais avec l'autre.
+		t.Logf("home reel : refuse — %v", err)
+		if !strings.Contains(err.Error(), "version fig") {
+			t.Fatalf("home reel : une piece manque, ce n'est pas l'appairage : %v", err)
+		}
 		return
 	}
-	// Le refus attendu, nomme pour qu'on ne le confonde plus jamais avec l'autre.
-	t.Logf("home reel : refuse — %v", err)
-	if !strings.Contains(err.Error(), "version fig") {
-		t.Fatalf("home reel : une piece manque, ce n'est pas l'appairage : %v", err)
+
+	// La branche qui reussit doit juger, pas raconter. Avant ceci elle loggait et
+	// revenait : le filet se disait « PREFLIGHT OK » sans rien confronter, alors
+	// que son en-tete promet l'appairage engine/BUILD.json avec la constante
+	// epinglee. Et le texte qu'il loggeait lisait « version » dans la config de
+	// lancement, qui ne porte pas cette cle : le log rendait <nil> depuis le
+	// premier jour, ce qui n'a jamais rien dit a personne.
+	if base["backend"] != "hip" {
+		t.Errorf("le preflight rend un moteur de backend %v, attendu hip : le preset HIP se refuserait sur ce poste", base["backend"])
 	}
+	if config == "" {
+		t.Error("le preflight reussit sans rendre le chemin de sa config de lancement : rien a relire")
+	} else if !isFile(config) {
+		t.Errorf("la config de lancement que le preflight a laisse passer est absente (%s)", config)
+	}
+	exe, _ := base["exe"].(string)
+	if exe == "" {
+		t.Fatal("le preflight reussit sans nommer l'executable du moteur")
+	}
+	if !isFile(exe) {
+		t.Fatalf("l'executable que le preflight a laisse passer est absent (%s) : le moteur se lance a vide", exe)
+	}
+
+	meta, err := strataReadConfig(filepath.Join(filepath.Dir(exe), "BUILD.json"))
+	if err != nil {
+		t.Fatalf("engine/BUILD.json du moteur lu par le preflight ne se relit pas : %v", err)
+	}
+	if meta["version"] == nil || meta["version"] == "" {
+		t.Error("engine/BUILD.json ne nomme aucune version : l'appairage avec la constante epinglee ne peut pas etre juge")
+	}
+	if meta["backend"] != "hip" {
+		t.Errorf("engine/BUILD.json declare le backend %v, attendu hip", meta["backend"])
+	}
+	// Le millésime ne se confronte pas ici : depuis l'ordre de l'humain du 21/11,
+	// une divergence avertit et le preset demarre quand meme. Le dire en rouge ici
+	// contredirait ce geste ; on le log, et le nom de la constante le rend lisible.
+	t.Logf("home reel %s : preflight OK, moteur %v backend %v, application epinglee %s", reel, meta["version"], meta["backend"], strataVersion)
 }
 
 // TestPreflightSurLeRepli : ce que l'app trouve quand AJEAN_HOME n'est pas
