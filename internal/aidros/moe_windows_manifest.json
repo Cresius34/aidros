@@ -1,20 +1,20 @@
 {
-  "version": "0.2.24",
-  "commit": "70ac2f24647cbd6c645de9e8916ea30435aa9f86",
-  "engine_version": "0.1.72",
-  "control_version": "0.1.72",
+  "version": "0.2.34",
+  "commit": "eb6613fa60b2cf8ce565bd240950988ff67baf22",
+  "engine_version": "0.1.84",
+  "control_version": "0.1.84",
   "source": {
-      "name": "strata-src-v0.2.24.zip",
-      "url": "https://codeload.github.com/Niko1221/Strata/zip/v0.2.24",
-      "sha256": "63996e99faae04d391858a77a9dfa2593fbc7119326dc0b4ad59d5350ae67bad",
-      "size": 52581711,
-      "root": "Strata-0.2.24/"
+      "name": "strata-src-v0.2.34.zip",
+      "url": "https://codeload.github.com/Niko1221/Strata/zip/v0.2.34",
+      "sha256": "af6c4c418fc78cd0ee33f44219eb40c63492e3750b5225fba283dab5194a8f85",
+      "size": 61636963,
+      "root": "Strata-0.2.34/"
     },
   "control": {
-    "name": "strata-control-0.1.72-windows-x86_64.zip",
-    "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.24/strata-control-0.1.72-windows-x86_64.zip",
-    "sha256": "fd3516d58f453055848348030e32d17ca063a93749c1b1eb8d252daa34c94af5",
-    "size": 62688052
+    "name": "strata-control-0.1.84-windows-x86_64.zip",
+    "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.34/strata-control-0.1.84-windows-x86_64.zip",
+    "sha256": "f3e80c9286b5d9af1a75a136d7ce0e29d2d913447e06875acd6c6c782b18e826",
+    "size": 63855273
   },
   "python": {
     "name": "python-3.12.10-embed-amd64.zip",
@@ -28,46 +28,46 @@
   },
   "engines": {
     "hip-rdna2": {
-      "name": "strata-engine-0.1.72-windows-x86_64-hip-rdna2.tar.gz",
-      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.24/strata-engine-0.1.72-windows-x86_64-hip-rdna2.tar.gz",
-      "sha256": "8729100743f41e6aa87257d78b29712c1d1031bed2a3376b1f6f45a9ad9b2deb",
-      "size": 167465929,
+      "name": "strata-engine-0.1.84-windows-x86_64-hip-rdna2.tar.gz",
+      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.34/strata-engine-0.1.84-windows-x86_64-hip-rdna2.tar.gz",
+      "sha256": "bc11fb60bd608b840652493de0d0b51e5bd355a19ec1ceafba6676a04b49f217",
+      "size": 191979376,
       "backend": "hip",
       "dir": "engine",
-      "archs": ["gfx1030", "gfx1031"]
+      "archs": ["gfx1030", "gfx1031", "gfx1032"]
     },
     "hip-rdna3": {
-      "name": "strata-engine-0.1.72-windows-x86_64-hip-rdna3.tar.gz",
-      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.24/strata-engine-0.1.72-windows-x86_64-hip-rdna3.tar.gz",
-      "sha256": "50e1ce4a23a9ac074438a9abf47ebd4319236de8ef0a4ed4203194887818ce74",
-      "size": 220440374,
+      "name": "strata-engine-0.1.84-windows-x86_64-hip-rdna3.tar.gz",
+      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.34/strata-engine-0.1.84-windows-x86_64-hip-rdna3.tar.gz",
+      "sha256": "8128c078222ed310fa7b1154fdc34c2b360a4e92c16131bb834404cc6038747e",
+      "size": 256460288,
       "backend": "hip",
       "dir": "engine",
       "archs": ["gfx1100", "gfx1101", "gfx1102", "gfx1151"]
     },
     "hip-rx9070": {
-      "name": "strata-engine-0.1.72-windows-x86_64-hip-rx9070.tar.gz",
-      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.24/strata-engine-0.1.72-windows-x86_64-hip-rx9070.tar.gz",
-      "sha256": "46fa53d1b41089e80fd8c594df5d2f923d4f76985094483291c3121be3d5107e",
-      "size": 537095122,
+      "name": "strata-engine-0.1.84-windows-x86_64-hip-rx9070.tar.gz",
+      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.34/strata-engine-0.1.84-windows-x86_64-hip-rx9070.tar.gz",
+      "sha256": "6c6cfa17c67e821261fb91fa4be3eb6167fe6f1c62060d6f3eb71f986c681873",
+      "size": 558588232,
       "backend": "hip",
       "dir": "engine",
       "archs": ["gfx1200", "gfx1201"]
     },
     "cuda12": {
-      "name": "strata-engine-0.1.72-windows-x86_64-cuda-cuda12.tar.gz",
-      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.24/strata-engine-0.1.72-windows-x86_64-cuda-cuda12.tar.gz",
-      "sha256": "91f4d382e6dc30e0822048f7da58effaeaa1b971bcb4fddabfacea10f68e7998",
-      "size": 754477995,
+      "name": "strata-engine-0.1.84-windows-x86_64-cuda-cuda12.tar.gz",
+      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.34/strata-engine-0.1.84-windows-x86_64-cuda-cuda12.tar.gz",
+      "sha256": "3ba08df873a650918499527719ae262a6207fe8896b120d956f7eb32b4582d09",
+      "size": 796672299,
       "backend": "cuda",
       "dir": "engine-cuda12",
       "archs": ["sm_60", "sm_61", "sm_70", "sm_75", "sm_80", "sm_86", "sm_89"]
     },
     "cuda13": {
-      "name": "strata-engine-0.1.72-windows-x86_64-cuda-cuda13.tar.gz",
-      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.24/strata-engine-0.1.72-windows-x86_64-cuda-cuda13.tar.gz",
-      "sha256": "0736b611a158fc17e018494b83b5792f8a8be0894c000de902a109b3e2b2d95f",
-      "size": 512772686,
+      "name": "strata-engine-0.1.84-windows-x86_64-cuda-cuda13.tar.gz",
+      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.34/strata-engine-0.1.84-windows-x86_64-cuda-cuda13.tar.gz",
+      "sha256": "17ad9e29bb3670d3708f717fd2371aa0da441836ab61e0a35051c57bda917740",
+      "size": 532961619,
       "backend": "cuda",
       "dir": "engine",
       "archs": ["sm_75", "sm_86", "sm_89", "sm_120"]
