@@ -913,8 +913,10 @@ function indexDesCables(){
   return idx;
 }
 function courbureDuCable(pa,pb){
-  var dx=Math.abs(pb.x-pa.x),dy=Math.abs(pb.y-pa.y);
-  return Math.max(8,Math.min(120,Math.max(dx*0.42,dy*0.28)));
+  var dx=pb.x-pa.x,dy=pb.y-pa.y;
+  var d=Math.min(120,Math.abs(dx)*0.5+Math.abs(dy)*0.25);
+  if(dx>0)d=Math.min(d,dx*0.5);
+  return d;
 }
 function cheminDe(pa,pb){
   var d=courbureDuCable(pa,pb);

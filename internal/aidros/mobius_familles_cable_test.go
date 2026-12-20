@@ -2,6 +2,7 @@ package aidros
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -94,33 +95,88 @@ func corpsDeLaFonctionDeLaPage(page, nom string) (string, bool) {
 	return page[strings.Index(page, "function "+nom+"(") : i+1], true
 }
 
-// TestLeCableNaPlusDeSoucheFixe juge la demande du 20/12 sur image-11.png : le plat
-// de 48 px au départ du câble. Trois choses, et les trois se touchent à la même
-// occasion : le plancher de 48 a disparu, la courbe ne se formule plus qu'à UN seul
-// endroit (la formule était dicquée dans le dessinateur posé ET dans l'aperçu du
-// geste : en corriger un seul laissait l'ancien trait à l'écran), et la courbure
-// reste BORNEE en haut comme en bas — sans plafond un câble vertical part en ruban,
-// sans plancher deux ports alignés rendent un angle dur.
+// TestLeCableNaPlusDeSoucheFixe juge la demande du 20/12 sur image-11.png (« ce bout
+// de cable ne sert pas a grand chose visuellement »), et sa reprise sur
+// image-12.png : « il reste toujours le petit trait a cote des ronds de connecteurs,
+// ils ont aussi change de couleurs ».
+//
+// La cause est geometrique, mesuree (sonde mesurer-cable2.ps1, LARGEUR_NOEM=224 donc
+// deux noeuds colles donnent dx=76) : un cable de Bezier cubique part de son port
+// avec son premier point de controle en (pa.x + d). Si ce point franchit le second
+// (pb.x - d), la courbe DOUBLE EN ARRIERE et dessine un crochet a cote du rond. Avec
+// l'ancien d = 48 sur dx = 76 : 224+48 = 272 franchit 300-48 = 252 → CROCHET. D'ou
+// « le petit trait ». La couleur de famille ne l'a pas cree, elle l'a RENDU VOYANT
+// (il etait gris bord2, il est maintenant ambre ou rouge).
+//
+// La propriete jugee est donc : pour un cable qui va vers la droite, d ne depasse
+// jamais la moitie de l'ecart — pa.x + d <= pb.x - d. A l'egalite les deux points de
+// controle coincident au milieu : deux ports alignes rendent une DROITE, pas un plat.
+// Et plus aucun plancher constant : 48 px d'abord, puis 8 px dans ma premiere
+// reparation — les deux mesurés, les deux sont une souche.
+//
+// Le filet juge cette borne par l'unique forme qui puisse la tenir (un Math.min
+// contre la moitie de l'ecart) ; le banc le prouve, la casse qui retire la borne
+// rougit. Ce qui ne se juge pas : le NOM des variables, le coefficient de la courbure
+// quand il reste sous la borne, et la COULEUR de la famille.
 func TestLeCableNaPlusDeSoucheFixe(t *testing.T) {
 	page := lireLaPageDeLOrchestrateur(t)
-
-	if n := strings.Count(page, "Math.max(48"); n != 0 {
-		t.Errorf("le plancher de 48 px revient %d fois dans la page : la souche demandée est de nouveau dessinée", n)
-	}
-
-	if n := strings.Count(page, "' C'+"); n != 1 {
-		t.Errorf("la courbe du câble se formule %d fois, attendu 1 : la formule est dicquée, corriger un seul des deux sites laisse l'autre trait à l'écran", n)
-	}
 
 	corps, ok := corpsDeLaFonctionDeLaPage(page, "courbureDuCable")
 	if !ok {
 		t.Fatal("courbureDuCable introuvable dans la page : le filet ne peut plus juger la courbure")
 	}
-	if !strings.Contains(corps, "Math.min(") {
-		t.Error("la courbure n'a plus de plafond : un câble très écarté ou vertical part en ruban au lieu de tourner")
+
+	if n := strings.Count(corps, "Math.max("); n != 0 {
+		t.Errorf("courbureDuCable borne en bas %d fois : un plancher constant redessine le trait au depart du cable (48 px d'abord, 8 px ensuite, mesurés tous les deux)", n)
 	}
-	if !regexp.MustCompile(`Math\.max\(\s*[1-9]`).MatchString(corps) {
-		t.Error("la courbure n'a plus de plancher positif : deux ports à la même hauteur rendent un angle dur au lieu d'une courbe")
+	if n := strings.Count(page, "Math.max(48"); n != 0 {
+		t.Errorf("le plancher de 48 px revient %d fois dans la page : la souche demandée est de nouveau dessinée", n)
+	}
+	// Les trois bornes se jugent SUR L'ASSIGNATION de d, pas sur le corps entier.
+	// Deux trous mesurés au banc du 20/12 : retirer le plafond de 120 laissait le
+	// filet VERT (le Math.min de la borne dx/2 satisfaisait « Math.min( » present), et
+	// retirer dy du calcul le laissait VERT aussi (var dy=... est encore declare).
+	// Leçon du 16/12 rejouee dans un fichier ecrit hier : une garde jugee par region
+	// mord la DECLARATION au lieu de la condition.
+	assignation := ""
+	for _, ligne := range strings.Split(corps, "\n") {
+		if strings.Contains(ligne, "var d=") {
+			assignation = ligne
+			break
+		}
+	}
+	if assignation == "" {
+		t.Fatal("aucune ligne « var d= » dans courbureDuCable : le filet ne peut plus juger la courbure")
+	}
+	if !strings.Contains(assignation, "Math.min(") {
+		t.Error("la courbure n'a plus de plafond dans son calcul : un câble très écarté part en ruban au lieu de tourner")
+	}
+	for _, ecart := range []string{"dx", "dy"} {
+		if !strings.Contains(assignation, ecart) {
+			t.Errorf("la courbure ne dépend plus de %s dans son calcul : elle ne suit plus la place réelle des ports", ecart)
+		}
+	}
+	// La borne horizontale se juge SUR SA LIGNE, pas sur le corps : l'assignation de d
+	// contient deja Math.abs(dx)*0.5, donc une recherche de « dx*0. » dans tout le corps
+	// etait satisfaite sans la ligne de borne (mesure du banc : retirer if(dx>0)…
+	// laissait le filet vert). Le coefficient se LIT, il n'est pas compare a une
+	// formule figee : passer 0.5 a 0.45 est une reparation juste, interdire ce chiffre
+	// ne le serait pas. Ce qui est exige est la propriete : pour un cable qui va vers
+	// la droite, d ne depasse jamais la moitie de l'ecart, donc pa.x + d <= pb.x - d.
+	m := regexp.MustCompile(`dx>0[^;]*Math\.min\(d,\s*dx\*([0-9.]+)\)`).FindStringSubmatch(corps)
+	if m == nil {
+		t.Error("aucune ligne ne borne la courbure à une fraction de l'écart quand le câble va vers la droite : le premier point de contrôle franchit le second et la courbe double en arrière — le petit trait à côté du rond")
+	} else {
+		fraction, erreur := strconv.ParseFloat(m[1], 64)
+		if erreur != nil {
+			t.Errorf("la fraction qui borne la courbure n'est pas un nombre : %q", m[1])
+		} else if fraction > 0.5 {
+			t.Errorf("la courbure est bornée à %.2f fois l'écart, au-delà de la moitié : le premier point de contrôle franchit le second et la courbe double en arrière — le petit trait à côté du rond", fraction)
+		}
+	}
+
+	if n := strings.Count(page, "' C'+"); n != 1 {
+		t.Errorf("la courbe du câble se formule %d fois, attendu 1 : la formule est dicquée, corriger un seul des deux sites laisse l'autre trait à l'écran", n)
 	}
 
 	for _, nom := range []string{"cheminDuCable", "cheminDe"} {
@@ -128,8 +184,20 @@ func TestLeCableNaPlusDeSoucheFixe(t *testing.T) {
 			t.Errorf("%s introuvable : le câble ne se dessine plus, ou le filet ne nomme plus la bonne fonction", nom)
 		}
 	}
-	if n := regexp.MustCompile(`cheminDe\s*\(`).FindAllString(page, -1); len(n) < 2 {
-		t.Errorf("cheminDe appelé %d fois, attendu au moins 2 : le câble posé et l'aperçu du geste doivent passer par la même formule", len(n))
+	// La formule unique se juge PAR LE SITE de l'appel, pas par un compte global :
+	// « cheminDe( » vit déjà dans sa propre définition, donc un compte satisfait
+	// n'importe quel site (leçon du 16/12, une forme cherchée partout est satisfaite
+	// par n'importe lequel). Les deux dessinateurs — le câble posé, l'aperçu du geste
+	// — doivent passer par la même formule, sinon l'un des deux garde l'ancien trait.
+	for _, dessinateur := range []string{"cheminDuCable", "brancherLesGestes"} {
+		corpsDessinateur, ok := corpsDeLaFonctionDeLaPage(page, dessinateur)
+		if !ok {
+			t.Errorf("%s introuvable : le filet ne peut plus vérifier qui dessine le câble", dessinateur)
+			continue
+		}
+		if !strings.Contains(corpsDessinateur, "cheminDe(") {
+			t.Errorf("%s ne passe pas par cheminDe : ses points de contrôle se calculeraient encore à la main, la courbure y reprendrait sa souche", dessinateur)
+		}
 	}
 }
 
@@ -167,6 +235,25 @@ func TestLesFamillesDeLiaisonsSontCoulees(t *testing.T) {
 		} else if !strings.Contains(broche, "border-color:var(--") {
 			t.Errorf("la règle de la broche de la famille %q ne peint pas une border-color du thème : le rond est peint, c'est sa bordure qui porte la famille", famille)
 		}
+	}
+
+	// Le survol ne doit plus peindre la broche en accentué : la règle d'avant
+	// (.broche:hover{border-color:var(--accent)}) écrasait la couleur de famille dès
+	// que la souris approchait du rond, donc la famille disparaissait au moment précis
+	// où l'humain vise un branchement. Rien ne la gardait, et je l'avais réparée à la
+	// main — une réparation sans juge se défait à la séance d'après.
+	for _, regle := range []string{".broche.entree:hover", ".broche.sortie:hover"} {
+		survol, ok := regleCSSDeLaPage(page, regle)
+		if !ok {
+			t.Errorf("aucune règle de survol pour %s : la broche n'a plus de signe visuel au geste", regle)
+			continue
+		}
+		if strings.Contains(survol, "--accent") {
+			t.Errorf("la règle %s peint en accentué : la couleur de famille s'efface au survol, donc au moment de viser le branchement", regle)
+		}
+	}
+	if n := strings.Count(page, ".broche:hover{"); n != 0 {
+		t.Errorf("la règle de survol sans côté revient %d fois : elle écrase les cinq couleurs de famille, les deux moitiés de la page se contredisent", n)
 	}
 
 	corpsNoem, ok := corpsDeLaFonctionDeLaPage(page, "elementDuNoem")
