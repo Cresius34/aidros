@@ -1,23 +1,8 @@
-// 18-projects.js — les PROJETS. Un projet cloisonne une mémoire (pages .md +
-// index MEMORY.md), ses trackers et ses conversations. On les choisit dans la
-// liste rapide de la bulle projet du composeur (plus de fenêtre dédiée) ; chaque
-// projet y a son menu ⋮ (renommer, options, voir la mémoire, supprimer).
-//
-// Après une bascule, le serveur remet la conversation à zéro (nouvelle session) :
-// le flux SSE reçoit un {reset} et l'UI se nettoie toute seule, comme un « clear
-// chat ». On rafraîchit juste la mémoire des réglages et le libellé de la bulle.
-
 let PROJECTS = [], ACTIVE_PROJECT = '';
-// LIVE_GENERATING : une génération tourne-t-elle sur la conversation VIVE du
-// serveur ? Pendant ce temps on ne bascule pas de projet (ça couperait la réponse).
 let LIVE_GENERATING = false;
 
-// Met à jour le libellé du projet actif dans la bulle du composeur. Changement de
-// nom animé (sortie vers le haut, largeur qui glisse, entrée par le bas) ;
-// premier affichage et mouvement réduit : direct.
 function setProjectBtnName(name){
-  // L'en-tête de l'historique dit de quel projet on voit les conversations.
-  if(typeof histHeadLabel==='function') setTimeout(histHeadLabel); // (après la mise à jour de ACTIVE_PROJECT)
+  if(typeof histHeadLabel==='function') setTimeout(histHeadLabel); 
   const el = document.getElementById('project-btn-name'), b = document.getElementById('project-btn');
   if(!el) return;
   name = name || '';
@@ -37,15 +22,12 @@ function setProjectBtnName(name){
   }, 140);
 }
 
-// Récupère la liste des projets + l'actif, et l'état de génération du serveur.
 async function loadProjects(){
   let s = null, r = null;
   try{ [s, r] = await Promise.all([ jget('/api/chat/state').catch(()=>null), jget('/api/projects').catch(()=>null) ]); }catch(_){}
   LIVE_GENERATING = !!(s && s.generating);
-  if(s && s.mode) setModeFromConv(s.mode); // la conversation en cours garde son mode
+  if(s && s.mode) setModeFromConv(s.mode); 
   if(!r || !r.ok) return;
-  // La fenetre du poste, en caracteres : l'avertissement de taille du prompt
-  // initial en a besoin avant meme que la fenetre s'ouvre.
   if(r.contexte_caracteres) CONTEXTE_CARACTERES = r.contexte_caracteres;
   PROJECTS = r.projects || [];
   ACTIVE_PROJECT = r.active || '';
@@ -54,7 +36,6 @@ async function loadProjects(){
   refreshProjMenu();
 }
 
-// Dossier DUOTONE (corps rempli en fondu + tracé net), à la couleur courante.
 function projFolderSvg(sz){
   const s = sz || 34;
   return '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" aria-hidden="true">'
@@ -62,29 +43,23 @@ function projFolderSvg(sz){
     + '<path d="M3 9.4A2.4 2.4 0 0 1 5.4 7h3.4a1.2 1.2 0 0 1 .85.35L11.3 9h6.3A2.4 2.4 0 0 1 20 11.4V17a2.4 2.4 0 0 1-2.4 2.4H5.4A2.4 2.4 0 0 1 3 17z" stroke="currentColor" stroke-width="1.5"/>'
     + '</svg>';
 }
-// Points verticaux (⋮) des menus de ligne.
 function projDotsSvg(){
   return '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>';
 }
 
-// Menu ⋮ d'un projet (options = nom + description, mémoire, trackers, supprimer).
-// Compat : closeProjMenu est appelé un peu partout ; c'est le menu commun.
 const closeProjMenu = ()=>closeMenu();
 function openProjMenu(anchor, p){
   popMenu(anchor, [
-    {icon:'doc', label:t('projects.options'), run:()=>optionsProjectUI(p)},            // description fournie à l'IA
-    {icon:'mem', label:t('projects.view_memory'), run:()=>openMemHub(p.slug, projLabel(p))},  // sans basculer dessus
-    {icon:'chart', label:t('projects.view_trackers'), run:()=>openTrackerHub(p.slug)},       // idem pour ses trackers
+    {icon:'doc', label:t('projects.options'), run:()=>optionsProjectUI(p)},            
+    {icon:'mem', label:t('projects.view_memory'), run:()=>openMemHub(p.slug, projLabel(p))},  
+    {icon:'chart', label:t('projects.view_trackers'), run:()=>openTrackerHub(p.slug)},       
     PROJECTS.length > 1 && {icon:'trash', label:t('projects.delete'), danger:true, run:()=>deleteProjectUI(p.slug, projLabel(p))},
   ], {side:'below', sub:true});
 }
 
-// Basculer sur un projet : nouvelle session vierge côté serveur, la mémoire suit.
-// Bascule visuelle instantanée (libellé de la bulle), la requête part ensuite ;
-// en cas d'échec on revient au projet précédent.
 async function switchProjectUI(slug){
   if(slug === ACTIVE_PROJECT) return;
-  QUIET_LOADER_UNTIL = Date.now() + 4000; // pas de logo de chargement pendant la bascule
+  QUIET_LOADER_UNTIL = Date.now() + 4000; 
   const prev = ACTIVE_PROJECT;
   const label = (s)=>{ const p = PROJECTS.find(x=>x.slug===s); if(p) setProjectBtnName(projLabel(p)); };
   ACTIVE_PROJECT = slug; label(slug);
@@ -92,55 +67,43 @@ async function switchProjectUI(slug){
   catch(_){ ACTIVE_PROJECT = prev; label(prev); toast(t('projects.network_error')); return; }
   if(!r.ok){ ACTIVE_PROJECT = prev; label(prev); toast(r.error || t('projects.switch_failed')); return; }
   ACTIVE_PROJECT = r.active || slug;
-  // La mémoire des réglages est propre au projet : on vide son filtre (une requête
-  // laissée d'un autre projet masquerait les notes du nouveau) et on la recharge.
   const ms=document.getElementById('mem-search'); if(ms) ms.value='';
   loadAgent();
-  if(!PROJECTS.some(p=>p.slug===slug)) await loadProjects(); // projet tout juste créé
-  if(typeof loadHistory==='function') loadHistory(); // l'historique suit le projet
+  if(!PROJECTS.some(p=>p.slug===slug)) await loadProjects(); 
+  if(typeof loadHistory==='function') loadHistory(); 
   toast(t('projects.switched_toast_prefix') + projName(ACTIVE_PROJECT));
 }
 
 async function createProjectUI(){
-  // Création via une petite fenêtre (comme le renommage), pas une barre inline.
   const name = await askPrompt(t('projects.name_prompt'), {title:t('projects.new_project_modal_title'), okText:t('projects.create_btn'), placeholder:t('projects.name_placeholder')});
-  if(name===null) return;               // annulé
+  if(name===null) return;               
   if(!name.trim()){ toast(t('projects.name_empty')); return; }
   let r; try{ r = await jpost('/api/projects/create', {name}); }catch(_){ toast(t('projects.network_error')); return; }
   if(!r.ok){ toast(r.error || t('projects.create_failed')); return; }
-  // On bascule directement sur le nouveau projet (on le crée pour y travailler).
   await switchProjectUI(r.slug);
 }
 
-// Options d'un projet : la description, fournie à l'IA en tête de chaque nouvelle
-// conversation. Vide = efface la description.
 async function optionsProjectUI(p){
   const slug = p.slug;
-  // Nom + description dans la même fenêtre (le renommage n'a plus d'entrée à part).
   const res = await askPrompt(
     t('projects.describe_prompt'),
     {title:t('projects.options_title'), okText:t('projects.save_btn'), multiline:true, contexte:true,
      name: projLabel(p), namePlaceholder:t('projects.rename_placeholder'),
      default: p.desc||'', placeholder:t('projects.describe_placeholder')});
-  if(res===null) return;                  // annulé : on ne touche à rien
+  if(res===null) return;                  
   const name = res.name.trim(), desc = res.text;
   if(!name){ toast(t('projects.name_empty')); return; }
-  // Comparé au LIBELLÉ affiché, pas au nom stocké : sinon enregistrer sans rien
-  // changer sur le projet par défaut (case « General » en anglais, nom stocké
-  // « Générale ») enverrait un renommage que l'humain n'a pas demandé.
   if(name !== projLabel(p)){
     let rr; try{ rr = await jpost('/api/projects/rename', {slug, name}); }catch(_){ toast(t('projects.network_error')); return; }
     if(!rr.ok){ toast(rr.error || t('projects.rename_failed')); return; }
   }
-  if(desc === (p.desc||'')){ loadProjects(); return; } // description inchangée
+  if(desc === (p.desc||'')){ loadProjects(); return; } 
   let r; try{ r = await jpost('/api/projects/describe', {slug, desc}); }catch(_){ toast(t('projects.network_error')); return; }
   if(!r.ok){ toast(r.error || t('projects.save_failed')); return; }
   toast(desc.trim() ? t('projects.desc_saved') : t('projects.desc_cleared'));
   loadProjects();
 }
 
-// Petit sélecteur de projet (menu commun ancré au bouton), pour choisir une DESTINATION.
-// Exclut excludeSlug (le projet source). Appelle onPick(slug) au choix.
 function pickProjectPop(anchor, excludeSlug, onPick){
   const dests = PROJECTS.filter(p=>p.slug!==excludeSlug);
   popMenu(anchor, dests.length
@@ -148,10 +111,7 @@ function pickProjectPop(anchor, excludeSlug, onPick){
     : [{label:t('projects.no_other_project'), disabled:true}], {side:'below'});
 }
 
-// Déplacer une conversation vers un autre projet (issue #55), depuis le menu ⋮ de
-// l'historique. Destination = tout projet sauf celui de la conversation.
 function moveSessionUI(c, anchor){
-  // Une conversation rapide n'a pas de projet : tous les projets sont proposés.
   pickProjectPop(anchor, c.mode==='fast' ? '' : (c.project || HIST_DEFAULT_PROJ), async(slug)=>{
     let r; try{ r = await jpost('/api/projects/move-session', {id:c.id, slug}); }catch(_){ toast(t('projects.network_error')); return; }
     if(!r.ok){ toast(r.error || t('projects.move_failed')); return; }
@@ -160,29 +120,12 @@ function moveSessionUI(c, anchor){
   });
 }
 
-// Nom d'AFFICHAGE d'un projet. Le nom stocké (p.name) est rendu tel quel, SAUF
-// pour le projet par défaut lorsqu'il porte encore son nom figé : ce nom-là est
-// écrit en français dans le registre Go (defaultProjectName = « Générale »), il
-// se traduit donc par projects.default_name.
-//
-// ⚠ Ce n'est PAS le nom qu'on traduit. Le nom stocké ne bouge pas : c'est lui
-// qui nomme le dossier mémoire (memory/<slug>/), et le slug ne change pas non
-// plus. Et un projet RENOMMÉ a name_default=false : on n'écrase jamais un nom
-// que l'humain a écrit, mesuré dans le serveur (web_projects.go, name_default).
-//
-// EFFET DE BORD ASSUMÉ : la fenêtre d'options pré-remplit la case avec ce
-// libellé. Si l'humain enregistre sans rien changer sur le projet par défaut,
-// le nom stocké devient le mot traduit (« General ») et name_default tombe à
-// faux — le projet est désormais bel et bien nommé, par lui. Le dossier mémoire
-// ne bouge pas (c'est le slug). Montrer l'inverse — la case « Générale » alors
-// que l'écran dit « General » — serait pire.
 function projLabel(p){
   if(!p) return '';
   if(p.name_default) return t('projects.default_name');
   return p.name || p.slug || '';
 }
 
-// Nom d'affichage d'un projet depuis son slug (repli sur le slug).
 function projName(slug){ const p = PROJECTS.find(x=>x.slug===slug); return p ? projLabel(p) : (slug||''); }
 
 async function deleteProjectUI(slug, name){
@@ -195,7 +138,6 @@ async function deleteProjectUI(slug, name){
   if(typeof loadAgent === 'function') loadAgent();
 }
 
-// ===== Menu « + » du composeur : fichier, nouvelle conversation, compactage =====
 const PLUS_IC = {
   file:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.05 12.25 20.2a5.5 5.5 0 0 1-7.78-7.78l9.19-9.19a3.67 3.67 0 1 1 5.18 5.18l-9.2 9.2a1.83 1.83 0 1 1-2.59-2.6l8.49-8.48"/></svg>',
   chat:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
@@ -208,23 +150,15 @@ const closePlusMenu = ()=>closeMenu();
 function togglePlusMenu(e){
   if(e){ e.stopPropagation(); e.preventDefault(); }
   popMenu(document.getElementById('plus-btn'), [
-    COMPACT_AVAILABLE && {icon:PLUS_IC.compact, label:t('projects.compact_context'), run:compactContext}, // contexte ≥ 50 %, en tête
+    COMPACT_AVAILABLE && {icon:PLUS_IC.compact, label:t('projects.compact_context'), run:compactContext}, 
     MODE===MODE_VAL && {icon:PLUS_IC.mem, label:t('aidros.mem_title'), run:openJeanMem},
     MODE===MODE_VAL && {icon:PLUS_IC.folder, label:t('aidros.files_title'), run:openJeanFiles},
     {icon:PLUS_IC.file, label:t('projects.attach_file'), run:()=>document.getElementById('attach-input').click()},
-    // Mode Jean : une seule conversation, on n'en ouvre pas d'autre, on vide le contexte.
     MODE===MODE_VAL ? {icon:PLUS_IC.clear, label:t('aidros.clear_ctx'), run:clearJeanContext}
                   : {icon:PLUS_IC.chat, label:t('chat.new_chat_btn'), run:newChatFromTop},
-  ], {side:'above', align:'left', gap:14, keepOnScroll:true}); // le chat défile pendant la génération
+  ], {side:'above', align:'left', gap:14, keepOnScroll:true}); 
 }
 
-// Mémoire du projet : modal ouvert depuis le menu +. Le contenu (mode + pages)
-// vit toujours sous les mêmes IDs que l'ancien bloc du menu de gauche, donc
-// loadAgent()/renderMemList() le remplissent sans changement.
-// openMemHub() = mémoire du projet ACTIF. openMemHub(slug, name) = consulter la
-// mémoire d'un AUTRE projet sans basculer dessus (menu ⋯ d'un projet) : on pose le
-// contexte MEM_VIEW_PROJECT (lu par loadAgent / openMem / setMemMode / moveMemUI) et
-// on affiche le nom du projet consulté dans l'en-tête du modal.
 function openMemHub(slug, name){
   if(!slug && MODE===MODE_VAL){ openJeanMem(); return; }
   const other = slug && (typeof ACTIVE_PROJECT==='undefined' || slug!==ACTIVE_PROJECT);
@@ -232,7 +166,7 @@ function openMemHub(slug, name){
   const tag=document.getElementById('mem-proj');
   if(tag) tag.textContent = other ? (name || slug) : '';
   if(typeof showModal==='function') showModal('mem-modal');
-  if(typeof loadAgent==='function') loadAgent(); // resynchronise mode + liste des pages (scopé projet)
+  if(typeof loadAgent==='function') loadAgent(); 
 }
 function closeMemHub(){
   if(typeof MEM_VIEW_PROJECT!=='undefined') MEM_VIEW_PROJECT='';
@@ -240,24 +174,16 @@ function closeMemHub(){
   if(typeof hideModal==='function') hideModal('mem-modal');
 }
 
-// Au chargement, on peuple le libellé du bouton (sans ouvrir le modal).
 document.addEventListener('DOMContentLoaded', ()=>{ loadProjects(); });
 
-// ===== Liste rapide (bulle projet du composeur) ============================
-// Petit menu comme celui des modes : les projets, l'actif coché, un clic bascule.
-// Pendant une génération on ne bascule pas (ça couperait la réponse) : le clic
-// ouvre le hub en lecture seule sur ce projet, comme dans le hub lui-même.
 const PM_FOLDER='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const PM_PLUS='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 function renderProjMenu(){
   const menu=document.getElementById('proj-menu'); if(!menu) return;
   menu.innerHTML='';
   menu.appendChild(Object.assign(document.createElement('div'), {className:'menu-head', textContent:t('projects.title')}));
-  // Seule la liste défile (en-tête et « Nouveau projet » restent visibles).
   const list=document.createElement('div'); list.className='pm-list'; menu.appendChild(list);
   PROJECTS.forEach(p=>{
-    // Une ligne = le projet (clic = bascule) + un ⋮ avec ses options (renommer,
-    // options, voir la mémoire, supprimer), comme l'ancienne fenêtre des projets.
     const row=document.createElement('div'); row.className='pm-row';
     const b=document.createElement('button');
     b.innerHTML=PM_FOLDER+'<span></span>';
@@ -283,20 +209,16 @@ async function toggleProjMenu(ev){
   renderProjMenu();
   if(!toggleMenu(menu, b, PM_OPTS)) return;
   pmFade();
-  // Liste fraîche (projets créés ailleurs, génération en cours) sans bloquer l'ouverture.
   let s=null, r=null;
   try{ [s, r] = await Promise.all([ jget('/api/chat/state').catch(()=>null), jget('/api/projects').catch(()=>null) ]); }catch(_){}
   LIVE_GENERATING = !!(s && s.generating);
   if(r && r.ok){ PROJECTS=r.projects||[]; ACTIVE_PROJECT=r.active||''; }
   refreshProjMenu();
 }
-// Liste rapide ouverte (création, renommage…) : on la reconstruit et la recale.
 function refreshProjMenu(){
   const b=document.getElementById('project-btn');
   if(menuOpenFor(b)){ renderProjMenu(); placeMenu(document.getElementById('proj-menu'), b, PM_OPTS); pmFade(); }
 }
-// Fondu du bas de la liste : seulement si elle défile vraiment (voir .pm-list.fade).
-// Mesuré une fois le menu placé, donc au prochain rendu.
 function pmFade(){
   requestAnimationFrame(()=>{
     const list=document.querySelector('#proj-menu .pm-list');
@@ -310,14 +232,8 @@ async function pickProjFromMenu(slug){
   await switchProjectUI(slug);
 }
 
-// ===== Mémoire de Jean ======================================================
-// Profil (toujours injecté) modifiable ligne à ligne, fiches (procédures gardées
-// en entier) et journal (à parcourir, filtrer, nettoyer). Tout passe par le
-// serveur, qui détient la clé : marche aussi avec la mémoire chiffrée.
 let JM_OFF=0, JM_T=null;
 function openJeanMem(){ showModal('jean-mem-modal'); const s=document.getElementById('jm-search'); if(s) s.value=''; let tab='profile'; try{ tab=localStorage.getItem('jm-tab')||tab; }catch(_){} jmTab(tab); jmLoad(false); jmLoadSleep(); jmLoadEmbed(); }
-// Recherche par le sens dans le journal (aidros_embed.go) : état, avancement de
-// l'indexation, rafraîchi tant que la fenêtre est ouverte et que ça avance.
 async function jmLoadEmbed(){
   const cb=document.getElementById('jm-embed'), st=document.getElementById('jm-embed-st'); if(!cb||!st) return;
   let r; try{ r=await jget('/api/aidros/embed'); }catch(_){ return; }
@@ -345,7 +261,6 @@ async function jmToggleEmbed(){
   const r=await jpost('/api/aidros/embed',{on});
   if(r && r.ok) jmRenderEmbed(r.status); else if(r && r.error) toast(r.error);
 }
-// Preset du sommeil : la consolidation de nuit bascule dessus, puis revient.
 async function jmLoadSleep(){
   const sel=document.getElementById('jm-sleep'); if(!sel) return;
   let r; try{ r=await jget('/api/aidros/sleep'); }catch(_){ return; }
@@ -363,8 +278,6 @@ async function jmLoadSleep(){
   }
   jmSleepState(!!r.sleeping);
 }
-// Bouton « Dormir maintenant » : désactivé tant qu'un sommeil est en cours, et on
-// repasse voir toutes les 5 s pour le rendre quand c'est fini.
 function jmSleepState(sleeping){
   const b=document.getElementById('jm-sleep-now'), st=document.getElementById('jm-sleep-st');
   if(b) b.disabled=sleeping;
@@ -404,7 +317,6 @@ function jmRenderProfile(r){
     box.appendChild(row);
   }
 }
-// Édition en place : clé + valeur, Entrée enregistre, Échap annule.
 function jmEdit(f, row){
   const box=document.getElementById('jm-profile');
   const ed=document.createElement('div'); ed.className='jm-row jm-edit';
@@ -424,7 +336,6 @@ function jmEdit(f, row){
   (f?v:k).focus();
 }
 const JM_KIND={echange:'aidros.kind_exchange',note:'aidros.kind_note',profil:'aidros.kind_profile',message:'aidros.kind_message',fiche:'aidros.kind_fiche',lecon:'aidros.kind_lesson',revision:'aidros.kind_revision',consolidation:'aidros.kind_consolidation'};
-// Leçons : lecture et suppression seulement (Jean les écrit et les range lui-même).
 function jmRenderLessons(r){
   const box=document.getElementById('jm-lessons'); if(!box) return; box.textContent='';
   const list=r.lessons||[];
@@ -437,7 +348,6 @@ function jmRenderLessons(r){
     box.appendChild(row);
   }
 }
-// Charge la fenêtre : profil et fiches, puis le journal (more = page suivante).
 async function jmLoad(more){
   if(!more) JM_OFF=0;
   const q=(document.getElementById('jm-search')||{}).value||'';
@@ -461,8 +371,6 @@ async function jmLoad(more){
   document.getElementById('jm-more').style.display = JM_OFF<r.total ? '' : 'none';
 }
 
-// Fiches : procédures et guides. La liste montre nom + « quand s'en servir » ; un
-// clic charge la fiche entière dans un éditeur en place.
 const JM_DOC='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>';
 function jmRenderFiches(list){
   const box=document.getElementById('jm-fiches'); box.textContent='';
@@ -500,15 +408,12 @@ function jmEditFiche(f, row){
   };
   ed.querySelector('.jm-save').onclick=save;
   ed.querySelector('.jm-cancel').onclick=()=>jmLoad(false);
-  // Entrée enregistre depuis les champs d'une ligne ; dans le contenu, Entrée va à la ligne (Ctrl+Entrée enregistre).
   ed.onkeydown=(e)=>{
     if(e.key==='Escape'){ e.stopPropagation(); jmLoad(false); }
     else if(e.key==='Enter' && (e.ctrlKey||e.metaKey || (e.target!==c && !e.shiftKey))){ e.preventDefault(); save(); }
   };
   (f?c:n).focus();
 }
-// Onglets de la mémoire de Jean (rail arrondi .seg, pastille 03e-seg.js) : un seul
-// panneau visible, le dernier ouvert est retenu.
 function jmTab(v){
   const card=document.querySelector('#jean-mem-modal .jm-card'); if(!card) return;
   if(!card.querySelector('.jm-pane[data-pane="'+v+'"]')) v='profile';
@@ -522,7 +427,6 @@ function jmFileLabel(n){
   if(n==='lessons.md') return t('aidros.mem_lessons');
   return n.replace(/^fiche-/,'').replace(/\.md$/,'');
 }
-// Historique des sommeils : ce que chacun a changé, et le retour à l'état d'avant.
 async function jmLoadSleeps(){
   const box=document.getElementById('jm-sleeps'), ab=document.getElementById('jm-archives'); if(!box) return;
   let r; try{ r=await jget('/api/aidros/sleeps'); }catch(_){ return; }

@@ -1,28 +1,5 @@
 package aidros
 
-// parallel_peer.go — le CANAL, du côté qui parle.
-//
-// Le pont (parallel_bridge.go) est la porte : il prête le cerveau de cette
-// machine à une autre. Ce fichier est l'inverse : il fait de CETTE machine une
-// voisine qui FRAPPE à la porte d'une autre. Les deux bouts ensemble forment un
-// canal entre deux IA — chacune garde son propre cerveau, sa mémoire, ses
-// réglages, et elles s'échangent des messages.
-//
-// Trois règles, non négociables :
-//
-//  1. Rien n'est découvert tout seul. Un voisin, ça s'ajoute à la main
-//     (`aidros peer add` ou la carte UI). Ajean ne balaie pas le réseau.
-//  2. Rien ne s'exécute de l'autre côté, et rien ne s'exécute ici à cause de
-//     l'autre. peerAsk n'envoie jamais de définitions d'outils : ce qui revient
-//     est du texte simple. Le pont, de son côté, ne fait que proxifier vers un
-//     modèle — un voisin ne peut donc pas faire tourner de commande ici.
-//  3. Le canal a une mémoire. Les derniers échanges d'un voisin sont gardés et
-//     renvoyés à chaque tour, sinon chaque message serait un premier message.
-//
-// Le canal fonctionne avec n'importe quel moteur du côté appelé : llama.cpp
-// local, MoE Strata, API externe, GPU cloud. C'est le pont appelé qui prête son
-// preset actif ; ici on ne suppose rien du tout, on parle à une URL OpenAI.
-
 import (
 	"bytes"
 	"context"
@@ -42,28 +19,18 @@ import (
 const (
 	peersStateKey       = "parallel_peers"
 	peerThreadKeyPrefix = "parallel_peer_thread:"
-	peerThreadMax       = 12 // derniers échanges gardés par voisin
-	// peerAskTimeout : 5 minutes allaient bien à une COMPLÉTION nue. Depuis la
-	// révision 4, demander à un voisin peut déclencher chez lui un tour d'AGENT
-	// complet : plusieurs passages par son modèle, plus l'exécution de ses outils
-	// (lire un journal, lancer une commande, reposer un binaire). Sur un gros MoE
-	// local, un tour qui diagnostique un moteur dépasse allègrement les 5 minutes —
-	// et l'appelant perdrait le résultat d'un travail déjà payé. 20 minutes, avec
-	// une deadline dans le contexte (peerHTTPClient n'a pas de timeout global).
-	peerAskTimeout   = 20 * time.Minute
-	peerProbeTimeout = 12 * time.Second
+	peerThreadMax       = 12
+	peerAskTimeout      = 20 * time.Minute
+	peerProbeTimeout    = 12 * time.Second
 )
 
-// peerEndpoint : un voisin joignable. URL = la base des complétions, telle
-// qu'on la collerait dans un preset « API Externe » (http://hote:port/v1).
 type peerEndpoint struct {
 	Name  string `json:"name"`
 	URL   string `json:"url"`
 	Key   string `json:"key"`
-	Model string `json:"model,omitempty"` // vide = relevé sur le voisin
+	Model string `json:"model,omitempty"`
 }
 
-// peerThreadMessage : un message du canal, côté local comme côté voisin.
 type peerThreadMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
@@ -74,8 +41,6 @@ func peerThreadKey(p peerEndpoint) string {
 	return peerThreadKeyPrefix + hex.EncodeToString(h[:8])
 }
 
-// loadPeers : les voisins déclarés. Une base abîmée ne doit pas empêcher
-// l'application de démarrer : on renvoie vide et on le dit.
 func loadPeers() []peerEndpoint {
 	raw := getStr(bkState, peersStateKey)
 	if strings.TrimSpace(raw) == "" {
@@ -99,12 +64,8 @@ func savePeers(peers []peerEndpoint) error {
 	return putStr(bkState, peersStateKey, string(b))
 }
 
-// peerConfigured : y a-t-il au moins un voisin ? C'est ce qui décide si l'outil
-// peer est annoncé au modèle — annoncer un outil sans voisin, c'est mentir.
 func peerConfigured() bool { return len(loadPeers()) > 0 }
 
-// peerFind : par nom, ou par index si le nom est un chiffre. Un nom unique se
-// passe d'être saisi en entier : la correspondance accepte un début de nom.
 func peerFind(name string) (peerEndpoint, bool) {
 	peers := loadPeers()
 	if len(peers) == 0 {
@@ -133,24 +94,19 @@ func peerFind(name string) (peerEndpoint, bool) {
 	return peerEndpoint{}, false
 }
 
-// peerAddDeclared : déclare un voisin. L'URL est validée avant d'être écrite —
-// une URL sans schéma part en demande impossible et le diagnostic suivant est
-// toujours obscur.
 func peerAddDeclared(name, rawURL, key, model string) (peerEndpoint, error) {
 	u := strings.TrimSpace(rawURL)
 	if u == "" {
 		return peerEndpoint{}, errors.New("url du voisin requise (http://192.168.1.98:18190/v1)")
 	}
 	if !strings.Contains(u, "://") {
-		// On accepte « 192.168.1.98:18190/v1 » : c'est ce que l'on colle depuis
-		// `aidros bridge status`, et le http:// manque est l'erreur la plus fréquente.
 		u = "http://" + u
 	}
 	if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
 		return peerEndpoint{}, fmt.Errorf("url invalide : %s (http:// ou https:// attendu)", rawURL)
 	}
 	if !strings.Contains(strings.TrimPrefix(strings.TrimPrefix(u, "http://"), "https://"), "/") {
-		u += "/v1" // le pont parle la surface OpenAI, sa racine est /v1
+		u += "/v1"
 	}
 	if _, err := http.NewRequest(http.MethodGet, completionsURL(u), nil); err != nil {
 		return peerEndpoint{}, fmt.Errorf("url invalide : %s", err)
@@ -163,7 +119,7 @@ func peerAddDeclared(name, rawURL, key, model string) (peerEndpoint, error) {
 	p := peerEndpoint{Name: name, URL: strings.TrimRight(u, "/"), Key: strings.TrimSpace(key), Model: strings.TrimSpace(model)}
 	for i, q := range peers {
 		if strings.EqualFold(q.Name, p.Name) {
-			peers[i] = p // même nom = on remplace, pas de doublon
+			peers[i] = p
 			return p, savePeers(peers)
 		}
 	}
@@ -186,11 +142,10 @@ func peerRemove(name string) (string, error) {
 	if err := savePeers(out); err != nil {
 		return "", err
 	}
-	_ = putStr(bkState, peerThreadKey(p), "") // le canal et son souvenir partent ensemble
+	_ = putStr(bkState, peerThreadKey(p), "")
 	return p.Name, nil
 }
 
-// peerThread : le souvenir de ce canal (les derniers échanges, dans l'ordre).
 func peerThread(p peerEndpoint) []peerThreadMessage {
 	raw := getStr(bkState, peerThreadKey(p))
 	if strings.TrimSpace(raw) == "" {
@@ -217,11 +172,8 @@ func savePeerThread(p peerEndpoint, thread []peerThreadMessage) error {
 	return putStr(bkState, peerThreadKey(p), string(b))
 }
 
-// peerForget : efface le souvenir sans effacer le voisin.
 func peerForget(p peerEndpoint) error { return putStr(bkState, peerThreadKey(p), "") }
 
-// peerProbe : ce que le voisin prête (modèles). Sert au status et à choisir le
-// modèle quand le voisin ne l'a pas déclaré.
 func peerProbe(ctx context.Context, p peerEndpoint) ([]string, error) {
 	u, err := http.NewRequestWithContext(ctx, http.MethodGet, completionsBase(p.URL)+"/models", nil)
 	if err != nil {
@@ -256,7 +208,6 @@ func peerProbe(ctx context.Context, p peerEndpoint) ([]string, error) {
 	return ids, nil
 }
 
-// completionsBase : la racine OpenAI d'une URL de voisin (…/v1).
 func completionsBase(raw string) string {
 	u := strings.TrimRight(strings.TrimSpace(raw), "/")
 	if strings.HasSuffix(u, "/chat/completions") {
@@ -268,14 +219,6 @@ func completionsBase(raw string) string {
 	return u + "/v1"
 }
 
-// peerAsk : un tour du canal. Le message part avec la mémoire de l'échange,
-// la réponse revient et entre dans cette mémoire.
-//
-// origine dit QUI a écrit, et ce n'est pas décoratif : c'est la seule chose qui
-// permette à l'IA d'en face de savoir si elle reçoit les mots d'un humain ou ceux
-// d'une autre IA. Les deux appelants existants sont justement de part et d'autre
-// de cette frontière — runPeerTool, où c'est l'IA locale qui parle, et la commande
-// `aidros peer ask`, où c'est l'humain dans son terminal.
 func peerAsk(ctx context.Context, p peerEndpoint, message, origine string) (string, error) {
 	message = strings.TrimSpace(message)
 	if message == "" {
@@ -286,7 +229,7 @@ func peerAsk(ctx context.Context, p peerEndpoint, message, origine string) (stri
 		if ids, err := peerProbe(ctx, p); err == nil && len(ids) > 0 {
 			model = ids[0]
 		} else {
-			model = "aidros" // le pont impose de toute façon le modèle de son preset
+			model = "aidros"
 		}
 	}
 	thread := append(peerThread(p), peerThreadMessage{Role: "user", Content: message})
@@ -296,22 +239,9 @@ func peerAsk(ctx context.Context, p peerEndpoint, message, origine string) (stri
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	// Le pont d'en face doit savoir que ça vient d'un Ajean, pas d'un simple
-	// logiciel tiers : c'est ce qui lui autorise à déclarer au modèle prêté qui
-	// il est et ce qu'il ne peut pas faire (parallel_bridge.go,
-	// bridgeDeclareSelf). Sans cet en-tête, la complétion traverse telle quelle.
 	req.Header.Set(canalHeader, "1")
-	// Qui parle, et à quel saut de l'échange on en est. Depuis que le pont rend un
-	// tour d'AGENT (parallel_bridge_agent.go), l'appelé a besoin de savoir qui il a
-	// en face : c'est ce que porte la balise de son message. La profondeur, elle,
-	// borne une chaîne de postes qui se relaieraient la demande.
 	req.Header.Set(canalFromHeader, canalMachineNom())
 	req.Header.Set(canalHopHeader, "1")
-	// QUI a écrit, et non seulement quelle machine. Sans cette pièce, l'IA d'en
-	// face reçoit du texte nu et ne peut pas savoir si l'ordre vient d'un humain
-	// ou d'une autre IA — donc elle ne peut pas savoir qu'un « coupe-toi » tapé
-	// chez son voisin ne la regarde pas. Une origine inconnue côté appelé retombe
-	// sur « agent » : on ne s'invente jamais une autorité humaine.
 	if strings.TrimSpace(origine) == "" {
 		origine = canalOrigineIA
 	}
@@ -349,37 +279,9 @@ func peerAsk(ctx context.Context, p peerEndpoint, message, origine string) (stri
 	if reply == "" {
 		return "", fmt.Errorf("le voisin %s a répondu vide", p.Name)
 	}
-	// Le souvenir s'écrit APRÈS la réponse : si l'appel échoue, le canal n'est
-	// pas pollué d'un message orphelin.
 	if err := savePeerThread(p, append(thread, peerThreadMessage{Role: "assistant", Content: reply})); err != nil {
 		return reply, fmt.Errorf("réponse reçue mais le souvenir du canal n'a pas pu être écrit : %w", err)
 	}
-	// Balise aussi de ce côté-ci, mais sur la réponse RENVOYÉE à l'agent et non sur
-	// celle gardée dans le souvenir. La décision du 2026-10-27 demande de pouvoir
-	// distinguer, dans le chat, ce qui vient du canal d'une interaction extérieure :
-	// chez l'appelé c'est la bulle qui porte la balise, chez l'appelant c'est le texte
-	// que l'agent lit. Sans elle, ce que le voisin écrit et ce que j'écris se
-	// ressemblent trait pour trait dans mon contexte — et depuis que le pont rend un
-	// tour d'agent, la réponse du voisin ressemble à s'y méprendre à la mienne.
-	// Le souvenir, lui, reste NU : il est rejoué au voisin à chaque tour, qui n'a pas
-	// à lire dix fois qu'il se parle à lui-même.
-	//
-	// La balise dit AUSSI ce qui a répondu de l'autre côté. Un tour d'agent s'annonce
-	// model:"aidros-agent" (envoiOpenAI, modelAgentCanal), le modèle nu répond sous le nom de son gguf :
-	// c'est suffisant pour étiqueter, sans inventer de protocole. Cette différence est
-	// décisive pour celui qui lit — de l'agent, ou du texte de modèle nu ?
-	//
-	// Et quand c'est le modèle nu, le pont d'en face nous dit maintenant POURQUOI
-	// (canalAgentRefusHeader). Sans cette pièce, « modèle nu » laissait l'appelant
-	// deviner entre un choix assumé et un interrupteur oublié chez l'appelé — mesuré
-	// le 2026-10-27 sur le poste voisin : la réponse à « pourquoi est-ce qu'il ne lit
-	// pas ses propres journaux ? » était un simple `aidros bridge agent on` de son
-	// côté, et personne ne l'a trouvé pendant deux jours.
-	//
-	// La raison entre dans la BALISE, pas à la suite du message : la balise est
-	// l'emplacement des métadonnées de l'échange, et les mots du voisin doivent
-	// rester intacts et en dernier — c'est ce que l'agent cite, et ce qu'il doit
-	// pouvoir distinguer de notre propre commentaire.
 	facon, detail := "modèle nu", ""
 	if modelCanalEstAgent(out.Model) {
 		facon = "agent"
@@ -390,9 +292,6 @@ func peerAsk(ctx context.Context, p peerEndpoint, message, origine string) (stri
 		p.Name, facon, detail, reply), nil
 }
 
-// peerRefusCanal : la valeur de l'en-tête de refus traduite en ce qu'il faut toucher
-// là-bas. Vide si le pont n'a rien signalé (il a pris le tour d'agent, ou ne l'a pas
-// annoncé — un voisin d'une version antérieure à la révision 6 ne l'envoie pas).
 func peerRefusCanal(valeur string) string {
 	v := strings.ToLower(strings.TrimSpace(valeur))
 	if v == "" {
@@ -406,19 +305,14 @@ func peerRefusCanal(valeur string) string {
 		gestes = append(gestes, "le mode agent de cette machine est éteint (Projet/Agent dans l'interface)")
 	}
 	if len(gestes) == 0 {
-		// Valeur inattendue : on la montre, on ne conclut pas à sa place.
 		return fmt.Sprintf(", refusé par son pont : %s", v)
 	}
 	return fmt.Sprintf(" — son tour d'agent n'est pas déclenché, chez lui : %s. Tant que ce n'est pas fait, "+
 		"ce voisin ne peut ni lire ses propres journaux ni lancer ses outils.", strings.Join(gestes, " ET "))
 }
 
-// peerHTTPClient : pas de timeout global — la deadline est dans le contexte,
-// seule capable de couvrir une génération longue sans la couper au hasard.
 var peerHTTPClient = &http.Client{}
 
-// peerDiagnose : une erreur de transport traduite en cause actionnable. La
-// cause n°1 d'un pont injoignable est le pare-feu de la machine qui prête.
 func peerDiagnose(p peerEndpoint, err error) error {
 	msg := strings.ToLower(err.Error())
 	switch {
@@ -433,8 +327,6 @@ func peerDiagnose(p peerEndpoint, err error) error {
 	}
 }
 
-// peerStatusError : un code HTTP du pont traduit. Ces messages-là viennent du
-// pont lui-même, ils sont donc déjà en français et explicites.
 func peerStatusError(p peerEndpoint, code int, body []byte) error {
 	trimmed := strings.TrimSpace(string(body))
 	switch code {
@@ -447,21 +339,14 @@ func peerStatusError(p peerEndpoint, code int, body []byte) error {
 	case http.StatusNotFound:
 		return fmt.Errorf("voisin %s : %s répond mais ce n'est pas un pont Aidros (surface /v1/* attendue)", p.Name, p.URL)
 	case http.StatusForbidden:
-		// 403 chez un voisin qui a le pont agent (révision 4) : son agent est éteint
-		// ou son pont n'autorise pas le tour. Le message du pont est déjà exact, on y
-		// ajoute seulement ce que l'appelant peut faire, lui.
 		return fmt.Errorf("voisin %s : %s — chez l'appelant : reformuler une demande que ton interlocuteur peut traiter avec le seul texte, ou lui demander d'ouvrir son agent (aidros bridge agent on)", p.Name, bridgeErrorOf(trimmed))
 	case http.StatusLoopDetected:
-		// 421 : le voisin a vu l'échange rebondir de poste en poste. La cause est
-		// presque toujours du côté de l'appelant — il a posé chez un voisin une
-		// demande que lui-même aurait pu traiter.
 		return fmt.Errorf("voisin %s : la demande a déjà fait %s et personne au bout de la chaîne ne peut la traiter. C'est probablement CHEZ TOI qu'elle doit être traitée : la traiter avec tes outils plutôt que la relayer", p.Name, "deux sauts")
 	default:
 		return fmt.Errorf("voisin %s : statut %d — %s", p.Name, code, bridgeErrorOf(trimmed))
 	}
 }
 
-// bridgeErrorOf : le champ error d'une réponse JSON du pont, ou le texte brut.
 func bridgeErrorOf(raw string) string {
 	var v struct {
 		Error string `json:"error"`
@@ -478,14 +363,6 @@ func bridgeErrorOf(raw string) string {
 	return raw
 }
 
-// peerOrigineCLI : l'auteur d'un message envoyé depuis la ligne de commande.
-//
-// Le CLI est le chemin de l'humain — mais pas toujours : runShell passe
-// AJEAN_AGENT_TURN à tout ce qu'il lance, donc une commande tapée PENDANT un tour
-// d'agent vient de l'agent, pas d'une personne. L'origine « humain » est justement
-// ce qui rend un message du canal faisant-autorité (règle du 2026-10-27 : un ordre
-// d'un humain qui CIBLE un poste le lie, un ordre d'IA jamais) ; elle ne doit donc
-// pas pouvoir s'attribuer au clavier. On dégrade vers « agent » au lieu de se taire.
 func peerOrigineCLI() string {
 	if strings.TrimSpace(os.Getenv("AJEAN_AGENT_TURN")) != "" {
 		return canalOrigineIA
@@ -493,8 +370,6 @@ func peerOrigineCLI() string {
 	return canalOrigineHumain
 }
 
-// peerTool : l'outil vu par le modèle. Un seul outil, comme tracker : le modèle
-// choisit l'action.
 func peerTool() Tool {
 	return Tool{
 		Type: "function",
@@ -504,13 +379,8 @@ func peerTool() Tool {
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"action": map[string]any{"type": "string", "enum": []string{"list", "status", "ask", "forget", "files", "send", "get", "drop"}, "description": "Default list. files/send/get/drop move FILES through the bridge; the rest move text."},
-					"peer":   map[string]any{"type": "string", "description": "Peer name (or its number from list). Omit when there is only one peer."},
-					// Un message de plusieurs lignes est l'usage normal d'ask. FAUTIF MESURÉ le
-					// 2026-10-28 : sans cette description, l'action arrivait vide et l'outil rendait
-					// LA LISTE DES VOISINS sans un mot d'erreur. Même piège pour `fichier` et `nom` :
-					// sans description explicite, l'agent met le chemin dans `message` et l'action
-					// répond « paramètre manquant ».
+					"action":    map[string]any{"type": "string", "enum": []string{"list", "status", "ask", "forget", "files", "send", "get", "drop"}, "description": "Default list. files/send/get/drop move FILES through the bridge; the rest move text."},
+					"peer":      map[string]any{"type": "string", "description": "Peer name (or its number from list). Omit when there is only one peer."},
 					"message":   map[string]any{"type": "string", "description": "What to say to that peer (ask)."},
 					"fichier":   map[string]any{"type": "string", "description": "send: LOCAL path of the file to deposit in the peer's exchange folder (data/echange). Max 32 MiB. The path is read on THIS machine; only its base name crosses."},
 					"nom":       map[string]any{"type": "string", "description": "get/drop: the file NAME inside the PEER's exchange folder, exactly as `files` reported it. A flat name — no slash, no backslash, no leading dot."},
@@ -521,25 +391,13 @@ func peerTool() Tool {
 	}
 }
 
-// runPeerTool : l'exécution de l'outil peer.
 func runPeerTool(args map[string]any) string {
-	// Garde-fou anti-boucle. Depuis que le pont d'en face rend un tour d'AGENT et
-	// non plus une complétion nue (parallel_bridge_agent.go), un tour déclenché par
-	// le canal a le droit d'appeler ses outils — mais PAS l'outil peer : il
-	// renverrait la demande à celui qui vient de la poser, et deux agents autonomes
-	// se relaieraient la même question sans fin.
 	if canalTurnActive.Load() > 0 {
 		return canalPeerCoupé()
 	}
 	act, _ := args["action"].(string)
 	who, _ := args["peer"].(string)
 	act = strings.ToLower(strings.TrimSpace(act))
-	// Un `action` absent avec un `message` présent est un ask, pas une liste.
-	// FAUTIF MESURÉ le 2026-10-28, deux fois de suite : j'appelle ask avec un
-	// message de plusieurs lignes, l'action arrive vide, et l'outil rend LA LISTE
-	// DES VOISINS — sans un mot d'erreur. Vue d'en face, ça ressemble à une
-	// réponse du voisin ; c'est mon propre outil qui a laissé tomber la question.
-	// Le repli « list » ne gardait que le cas où rien n'est demandé.
 	if act == "" {
 		if m, _ := args["message"].(string); strings.TrimSpace(m) != "" {
 			act = "ask"
@@ -604,13 +462,6 @@ func runPeerTool(args map[string]any) string {
 			return "[erreur] " + err.Error()
 		}
 		return fmt.Sprintf("[ok] souvenir du canal avec %s effacé (le voisin reste déclaré)", p.Name)
-	// Les trois actions fichiers, révisé 5 le 17/11/2026. Le canal ne transportait QUE du texte :
-	// mesuré ce jour-là, j'ai écrit un script de 3 263 octets DANS LE MESSAGE pour le poser chez la
-	// voisine, et j'ai dû lui dire que le binaire de 20 080 640 octets, je ne pouvais pas le lui
-	// envoyer. La route est sous /v1/files (parallel_bridge_files.go), ces actions la rendent
-	// utilisable par l'agent. Le garde-fou anti-boucle du haut de cette fonction les couvre déjà :
-	// un tour déclenché par le canal n'a pas le droit d'envoyer des fichiers à qui vient de lui
-	// écrire, pas plus que de lui poser une question.
 	case "files", "fichiers":
 		ctx, cancel := peerFichiersBornes(context.Background())
 		defer cancel()
@@ -675,19 +526,6 @@ func peerNames(peers []peerEndpoint) string {
 	return strings.Join(names, ", ")
 }
 
-// cmdParallelPeer : `aidros peer list | add <nom> <url> [clé] [modèle] | rm <nom> |
-// status [nom] | ask <nom> <message> | forget [nom]`.
-// peerArgsNormalize : enlève les drapeaux --key/--cle/… de la ligne de commande.
-//
-// FAUTIF MESURÉ le 2026-10-28, rapporté par la machine voisine : on lui avait
-// soufflé « aidros peer add "ajean-principale" "http://…" --key <clé> ». Notre
-// usage est positionnel — `peer add <nom> <url> [clé] [modèle]` — et `--key`
-// n'y existe pas : argAt(args, 2) ramassait littéralement la chaîne « --key »
-// comme étant la CLÉ. La clé rangée valait « --key », le pont d'en face
-// répondait 401 à vie, et le seul indice était « clé API refusée » — sans
-// jamais dire que la clé rangée était un drapeau. Un humain comme une IA
-// recopie la syntaxe à drapeaux : c'est celle qu'il connaît. On l'accepte donc,
-// et on ne ment plus sur ce qui a été rangé.
 func peerArgsNormalize(args []string) []string {
 	out := make([]string, 0, len(args))
 	for i := 0; i < len(args); i++ {
@@ -698,13 +536,11 @@ func peerArgsNormalize(args []string) []string {
 		}
 		switch strings.ToLower(strings.TrimPrefix(a, "--")) {
 		case "key", "cle", "clee":
-			// le drapeau avale la valeur qui le suit : la position obtenue est
-			// exactement celle de la clé dans l'usage positionnel
 			if i+1 < len(args) && !strings.HasPrefix(strings.TrimSpace(args[i+1]), "--") {
 				out = append(out, strings.TrimSpace(args[i+1]))
 				i++
 			} else {
-				out = append(out, "") // « --key » sans valeur : rien de rangé
+				out = append(out, "")
 			}
 		case "model", "modele":
 			if i+1 < len(args) && !strings.HasPrefix(strings.TrimSpace(args[i+1]), "--") {
@@ -712,8 +548,6 @@ func peerArgsNormalize(args []string) []string {
 				i++
 			}
 		default:
-			// un drapeau inconnu n'est pas une clé : on le laisse passer pour que
-			// l'appelant le signale, au lieu de l'avaler en silence.
 			out = append(out, a)
 		}
 	}
@@ -813,8 +647,6 @@ func cmdParallelPeer(args []string) error {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), peerAskTimeout)
 		defer cancel()
-		// Origine « humain » : ici c'est une personne qui tape dans son terminal, pas
-		// son IA qui reformule. De l'autre côté, la balise le dira littéralement.
 		origine := peerOrigineCLI()
 		if origine == canalOrigineIA {
 			fmt.Printf("%s message envoyé comme venant de l'AGENT et non d'un humain : cette commande tourne "+
@@ -848,9 +680,6 @@ func argAt(args []string, i int) string {
 	return ""
 }
 
-// handleParallelPeers : /api/peers. GET = la liste (la clé n'est JAMAIS renvoyée
-// — seulement « posée ou non »), POST = ajouter / retirer / oublier.
-// Réservé au build portable : sans pont, il n'y a pas de canal.
 func handleParallelPeers(w http.ResponseWriter, r *http.Request) {
 	if !parallelBuild() {
 		sendJSON(w, http.StatusForbidden, map[string]any{

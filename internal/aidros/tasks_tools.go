@@ -1,24 +1,11 @@
 package aidros
 
-// tasks_tools.go — outils task_* exposés au modèle pour qu'il gère LUI-MÊME ses
-// tâches planifiées (voir tasks.go) : se donner un rappel récurrent, une veille,
-// un ménage périodique… puis les lister, les ajuster ou les supprimer. Ils
-// réutilisent exactement l'infra de l'UI (validateSchedule, computeNextRun,
-// saveTask), donc une tâche créée par l'IA apparaît et se pilote comme les
-// autres dans le panneau Tâches.
-//
-// Gate : réservés au mode agent (EnabledTools). Une tâche n'a de sens que si
-// l'IA peut agir en arrière-plan ; sans agent elle n'aurait aucun outil pour
-// livrer son résultat.
-
 import (
 	"fmt"
 	"strings"
 	"time"
 )
 
-// str extrait une chaîne d'un argument d'outil décodé en any ("" si absent ou
-// d'un autre type).
 func str(v any) string {
 	s, _ := v.(string)
 	return s
@@ -49,11 +36,9 @@ func taskCreateTool() Tool {
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"name":   map[string]any{"type": "string"},
-					"prompt": map[string]any{"type": "string", "description": "AI task: self-contained instruction to run each time (omit if using script)"},
-					"script": map[string]any{"type": "string", "description": "Script task: name of a script file you put in the scripts folder, run each time with no AI involved"},
-					// Le format du schedule est le seul point que le modèle ne peut pas
-					// deviner : il vit ici, dans le paramètre, pas dans la phrase de l'outil.
+					"name":       map[string]any{"type": "string"},
+					"prompt":     map[string]any{"type": "string", "description": "AI task: self-contained instruction to run each time (omit if using script)"},
+					"script":     map[string]any{"type": "string", "description": "Script task: name of a script file you put in the scripts folder, run each time with no AI involved"},
 					"schedule":   map[string]any{"type": "string", "description": "Repeating: \"@every 2h\" (interval), \"@every 1d@09:00\" (daily time), or a 5-field cron \"min hour dom mon dow\". Omit for a one-time task (use in_minutes or at)"},
 					"in_minutes": map[string]any{"type": "integer", "description": "One-time task, N minutes from now"},
 					"at":         map[string]any{"type": "string", "description": "One-time task at this local time: \"HH:MM\" (next occurrence) or \"YYYY-MM-DD HH:MM\""},
@@ -103,13 +88,8 @@ func taskDeleteTool() Tool {
 	}
 }
 
-// stUserTZKey : fuseau IANA du navigateur de l'utilisateur, envoyé avec chaque
-// message (voir rememberUserTZ).
 const stUserTZKey = "user_tz"
 
-// rememberUserTZ retient le fuseau du navigateur (« Europe/Paris ») s'il est valide
-// et a changé. Le serveur tourne souvent en UTC : sans ça, « rappelle-moi à 17h »
-// ou l'heure d'une note tombaient deux heures à côté.
 func rememberUserTZ(tz string) {
 	tz = strings.TrimSpace(tz)
 	if tz == "" || tz == getStr(bkState, stUserTZKey) {
@@ -120,9 +100,6 @@ func rememberUserTZ(tz string) {
 	}
 }
 
-// defaultTaskTZ : le fuseau de l'utilisateur pour tout ce que le modèle date
-// (tâches, journal de Jean). Celui du navigateur s'il est connu, sinon celui d'une
-// tâche existante (posé par l'UI), sinon vide = heure locale du serveur.
 func defaultTaskTZ() string {
 	if tz := getStr(bkState, stUserTZKey); tz != "" {
 		return tz
@@ -135,7 +112,6 @@ func defaultTaskTZ() string {
 	return ""
 }
 
-// tzLabel : nom du fuseau à montrer au modèle.
 func tzLabel(tz string) string {
 	if tz == "" {
 		return "server time"
@@ -143,15 +119,10 @@ func tzLabel(tz string) string {
 	return tz
 }
 
-// toolTaskList formate les tâches pour le modèle. Avec un id, on ne montre QUE
-// cette tâche, compte-rendu COMPLET (le cas « donne-moi le compte-rendu de la
-// tâche X ») ; sans id, la liste complète avec un aperçu court par tâche.
 func toolTaskList(args map[string]any) string {
 	proj := taskScope(args)
 	tasks := listTasksForProject(proj)
 	if id := strings.TrimSpace(str(args["id"])); id != "" {
-		// On ne révèle que les tâches du projet actif : une tâche d'un autre projet
-		// est traitée comme inexistante (même message que si l'id était faux).
 		t, ok := getTask(id)
 		if !ok || taskProject(t) != proj {
 			return "[erreur] tâche introuvable : " + id
@@ -168,8 +139,6 @@ func toolTaskList(args map[string]any) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// formatTask rend une tâche. full=true : compte-rendu entier (sur ses propres
-// lignes) ; full=false : aperçu court d'une ligne, pour une liste scannable.
 func formatTask(t Task, full bool) string {
 	var b strings.Builder
 	state := "off"
@@ -189,8 +158,6 @@ func formatTask(t Task, full bool) string {
 		}
 		if r := strings.TrimSpace(t.LastReport); r != "" {
 			if full {
-				// Compte-rendu ENTIER (déjà borné à 4000 car au stockage), tel quel,
-				// sur ses propres lignes — c'est ce que l'utilisateur demande.
 				b.WriteString("\n  compte-rendu complet :\n" + r)
 			} else {
 				b.WriteString("\n    compte-rendu : " + previewReport(r))
@@ -200,9 +167,6 @@ func formatTask(t Task, full bool) string {
 	return b.String()
 }
 
-// previewReport aplati + tronque le compte-rendu pour l'aperçu de la liste (un
-// rapport entier par tâche gonflerait la sortie). Le texte complet s'obtient via
-// task_list avec l'id de la tâche.
 func previewReport(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	const max = 300
@@ -212,15 +176,12 @@ func previewReport(s string) string {
 	return s
 }
 
-// toolTaskCreate crée une tâche depuis un appel d'outil du modèle.
 func toolTaskCreate(args map[string]any) string {
 	name := strings.TrimSpace(str(args["name"]))
 	prompt := strings.TrimSpace(str(args["prompt"]))
 	script := strings.TrimSpace(str(args["script"]))
 	schedule := strings.TrimSpace(str(args["schedule"]))
 	tz := defaultTaskTZ()
-	// Tâche unique : « dans N minutes » ou « à HH:MM », calculés ICI dans le fuseau
-	// de l'utilisateur. Le modèle n'a plus à jongler avec les fuseaux ni le cron.
 	if schedule == "" {
 		now := time.Now().In(loc(tz))
 		if v, ok := args["in_minutes"].(float64); ok && v >= 1 {
@@ -244,7 +205,6 @@ func toolTaskCreate(args map[string]any) string {
 	}
 	kind := ""
 	if script != "" {
-		// Tâche script : le script doit exister dans le dossier protégé.
 		kind = "script"
 		if err := scriptExistsIn(scriptsDirFor(taskScope(args) == aidrosTaskSlug), script); err != nil {
 			return "[erreur] " + err.Error()
@@ -262,8 +222,6 @@ func toolTaskCreate(args map[string]any) string {
 	t := Task{
 		ID: newTaskID(), Name: name, Prompt: prompt, Schedule: schedule,
 		TZ: tz, Enabled: enabled, Kind: kind, Script: script,
-		// Rattache la tâche à son espace (projet actif, ou Jean) : l'IA ne crée,
-		// ne voit et ne pilote que les tâches de cet espace.
 		Project: taskScope(args),
 		Aidros:  taskScope(args) == aidrosTaskSlug,
 	}
@@ -278,7 +236,6 @@ func toolTaskCreate(args map[string]any) string {
 	return fmt.Sprintf("[ok] tâche '%s' créée (id %s)%s", name, t.ID, when)
 }
 
-// toolTaskUpdate modifie une tâche existante (partiel).
 func toolTaskUpdate(args map[string]any) string {
 	id := strings.TrimSpace(str(args["id"]))
 	if id == "" {
@@ -314,7 +271,6 @@ func toolTaskUpdate(args map[string]any) string {
 	return fmt.Sprintf("[ok] tâche '%s' (id %s) mise à jour", t.Name, t.ID)
 }
 
-// toolTaskDelete supprime une tâche.
 func toolTaskDelete(args map[string]any) string {
 	id := strings.TrimSpace(str(args["id"]))
 	if id == "" {

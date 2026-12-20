@@ -2,9 +2,6 @@ package aidros
 
 import "strings"
 
-// jeanCorrectionBrief : tête de la consigne de révision quand l'utilisateur a
-// corrigé Jean. La correction passe AVANT tout le reste ; une erreur répétée
-// exige de durcir la règle existante, pas d'en ajouter une de plus.
 func aidrosCorrectionBrief(corr int, msgs []string) string {
 	if corr == aidrosCorrNone || len(msgs) == 0 {
 		return ""
@@ -29,9 +26,6 @@ func aidrosCorrectionBrief(corr int, msgs []string) string {
 	return b.String()
 }
 
-// jeanStripNow retire le préfixe « [date heure] » des messages du mode Jean.
-// Retire aussi la note « [Memory updated…] » qui peut suivre (aidros_notes.go) :
-// ce n'est pas l'utilisateur qui parle.
 func aidrosStripNow(s string) string {
 	if strings.HasPrefix(s, "[") {
 		if i := strings.Index(s, "] "); i > 0 && i < 80 {

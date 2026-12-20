@@ -1,26 +1,5 @@
 package aidros
 
-// backend_moe.go : moteur MoE spécialisé de la famille Qwen3.8-Flash-Next,
-// installé et piloté par aidros « en un clic ».
-//
-// Version FIGÉE : aidros livre une version testée (sources + moteur Linux compilé
-// par nous) depuis SA propre release GitHub, vérifiée par SHA-256 ; on ne monte
-// de version qu'après l'avoir validée sur le serveur de test. Périmètre de cette
-// première version : Linux x86_64 + NVIDIA, une ou deux cartes.
-//
-// Déroulé :
-//  1. installation (tâche « moe », même suivi que llama.cpp) : télécharge le
-//     paquet figé, puis lance l'installeur du moteur en mode automatique en lui
-//     imposant NOTRE binaire (--prebuilt) ; il télécharge le modèle depuis
-//     Hugging Face à des révisions figées et le prépare ;
-//  2. aidros écrit un preset ENGINE=moe et l'active ;
-//  3. `aidros serve` (unité ajean-engine) lance le serveur du moteur au lieu de
-//     llama-server, avec les réglages validés sur notre matériel (serveMoe).
-//
-// Le serveur expose les mêmes points d'entrée que llama-server (/health,
-// /props, /slots, /metrics, /v1/*) : le reste d'aidros le voit comme un moteur
-// local ordinaire.
-
 import (
 	"crypto/sha256"
 	"encoding/hex"
@@ -39,75 +18,24 @@ import (
 	"strings"
 )
 
-// Version du moteur Aidros MoE et paquets correspondants. Le moteur est compilé
-// par nous (CUDA 12.8, mode portable AVX2, sm_75/80/86/89/120 : RTX 20 à 50),
-// avec les experts de la carte d'appoint gardés hors RAM (voir moeDropFits) et,
-// depuis la 1.1, calculés par elle à la lecture des prompts.
-// Un moteur installé d'un autre paquet est remplacé au lancement (moeEnsureEngine),
-// une installation d'une version précédente est reprise (moeMigrate).
 const (
 	moeVersion     = "1.1"
 	moeReleaseBase = "https://github.com/nathaninline/ajean/releases/download/moe-v" + moeVersion + "/"
-	// Les DEUX noms ci-dessous sont ceux d'une RELEASE AMONT (nathaninline/ajean) :
-	// ils sont écrits là-bas, et `aidros` les télécharge. Les renommer ici rend un
-	// 404 et le moteur ne s'installe plus — le même cas que le domaine ajean.link
-	// (mesuré 22/11 : il résout, aidros.link non). La constante d'après partage leur
-	// FORME sans partager leur cause ; les quatre sont figées par
-	// TestNomsImposesParLAmontRestent, qui nomme la raison de chacune.
 	moeSrcAsset    = "ajean-moe-src-" + moeVersion + ".tar.gz"
 	moeEngineAsset = "ajean-moe-engine-" + moeVersion + "-linux-x64-cuda12.zip"
 
-	// moeEngineAssetWindows : le nom du PAQUET que l'installeur pose, même si
-	// l'archive ne vient pas de la release (sous Windows, le binaire est compilé
-	// ici). Monté en constante nommée le 27/11 : il était un littéral dans le corps
-	// de moeEngineAssetName, donc hors de portée d'un filet qui cherche « toute
-	// chaîne au nom d'hier doit être portée par une constante nommée ». Et c'est la
-	// VALEUR du marqueur d'installation, comparée pour égalité (moeEngineInstalled) :
-	// la renommer ferait ressortir « moteur non installé » et relancerait une
-	// compilation de plusieurs minutes, sans une erreur.
 	moeEngineAssetWindows = "ajean-moe-engine-" + moeVersion + "-windows-x64-cuda12.zip"
 )
 
-// moeSrcDirNom : le dossier des sources du moteur. Il porte le nom du paquet, parce
-// qu'il est produit par NOTRE extraction de l'archive amont (extractArchive pose ce
-// que l'archive contient) : le code ne choisit pas ce nom, il le retrouve. Le
-// renommer ici, c'est chercher un dossier que l'extraction ne crée pas.
 const moeSrcDirNom = "ajean-moe-"
 
-// Nos écritures de la voie MoE 1.1 (serveMoe), côté nom du produit. Écrire : le
-// NEUF. Le nom d'hier reste nommé là où il désigne ce qui EXISTE déjà sur un poste
-// installé d'avant (le dossier des sources, la porte de moeMigrate) — le patron des
-// paires (dbPath, store.go), rejoué.
-//
-// Ce que chacun est, mesuré le 27/11 avant d'écrire :
-//   - le lanceur : RÉÉCRIT à chaque lancement, et AUCUNE unité systemd ne le nomme
-//     (ExecStart = « <exe> serve », sys_install_linux.go:72 ; `git log --all -S
-//     "ajean-moe"` sur les trois fichiers d'installation ne rend AUCUN commit, l'unité
-//     ne l'a jamais nommé). Sa constante vit dans backend_moe_linux.go, le seul
-//     endroit qui l'écrit : ailleurs elle serait inutilisée à la compilation.
-//   - l'alias : un LIEN (Linux) ou une COPIE (Windows) que moeAlias recrée à chaque
-//     lancement sous le même nom. Le process du moteur porte ce nom ; il est arrêté
-//     par PID (taskkill /PID, sys_service_windows.go:181), jamais par ce nom.
-//   - le journal et le JSON de config : régénérés à chaque lancement. Le JSON est
-//     passé en argument (« --config <chemin> », plus bas dans serveMoe) : c'est nous
-//     qui le relisons, pas un tiers. Les fichiers d'avant restent en place sous leur
-//     nom, inertes — on ne supprime pas la donnée de l'humain sur un geste gratuit.
 const (
 	aidrosAliasMoteur = "aidros-moe-engine"
 	aidrosAliasVision = "aidros-moe-vision"
 
-	// aidrosMoeConfigPref : le NEUF, pour la config finale et son journal.
-	// moeSrcDirNom : l'ANCIEN, et lui seul — c'est le nom que l'archive amont produit.
-	// Figés en paire par TestPairesDeNomsMarque : si l'un bougeait sans l'autre, la
-	// porte de moeMigrate (qui teste moeSrcDirNom) ne reconnaîtrait plus
-	// l'installation d'avant, et le moteur se re-téléchargerait ou se re-compilerait
-	// en silence.
 	aidrosMoeConfigPref = "aidros-moe-"
 )
 
-// moeEngineAssetName : le paquet de moteur attendu sur cette plateforme. Sous
-// Windows l'asset de la release n'existe pas : le binaire est compilé localement
-// (sources + patch remote-drop) et posé par aidros dans moeSrcDir()/engine-cuda12/.
 func moeEngineAssetName() string {
 	if runtime.GOOS == "windows" {
 		return moeEngineAssetWindows
@@ -115,20 +43,12 @@ func moeEngineAssetName() string {
 	return moeEngineAsset
 }
 
-// moeSourceHash : l'empreinte des sources du moteur telle que setup.py la
-// calcule (source_hash()) pour savoir s'il doit recompiler. Fichiers des
-// ENGINE_SOURCES et VISION_SOURCES, ordre trié, \r\n normalisé en \n, préfixés
-// par le commit llama.cpp (LLAMA_CPP_COMMIT) — sur le checkout PATCHÉ. Utilisée
-// sous Windows pour déclarer src/vision_src de BUILD.json (source "local") de
-// sorte que setup.py voie un moteur local à jour et ne recompile pas.
 func moeSourceHash(srcDir string) (map[string]string, error) {
 	const llamaCommit = "3cf03257f219afbe7334045ff7c6a06ac68c627d"
 	hashParts := func(parts []string) (string, error) {
 		h := sha256.New()
 		_, _ = io.WriteString(h, llamaCommit)
 		root := filepath.Clean(srcDir)
-		// Même ordre que setup.py : chaque partie (fichier ou dossier) est
-		// parcourue dans l'ordre, ses fichiers triés par chemin, puis hasher.
 		for _, part := range parts {
 			base := filepath.Join(root, filepath.FromSlash(part))
 			fi, err := os.Stat(base)
@@ -146,8 +66,6 @@ func moeSourceHash(srcDir string) (map[string]string, error) {
 					return nil
 				})
 			}
-			// Tri sur le chemin POSIX (comme Python trie les Path) : l'ordre
-			// dirait semble différent entre \ et / sinon.
 			rels := make([]string, 0, len(files))
 			for _, f := range files {
 				if rel, err := filepath.Rel(root, f); err == nil {
@@ -180,29 +98,25 @@ func moeSourceHash(srcDir string) (map[string]string, error) {
 	return map[string]string{"engine": engine, "vision": vision}, nil
 }
 
-// moeAssetSHA : empreintes des fichiers de la release, vérifiées avant usage.
 var moeAssetSHA = map[string]string{
 	moeSrcAsset:    "5a72a90f2182ff0ccab2bdbd7cff15598a21ad94501aa19de2b1b18e2dbc8115",
 	moeEngineAsset: "8c717206ee90120f967445169dc39bb11beffdad3d592c75ae08f75bec72f0d3",
 }
 
-// moeFamily / moeQuant : ce que l'installeur du moteur sait installer,
-// limité à ce qu'on propose en un clic.
 type moeFamily struct {
-	ID     string   `json:"id"`    // --family
-	Label  string   `json:"label"` // affiché
-	About  string   `json:"about"` // une ligne
+	ID     string   `json:"id"`
+	Label  string   `json:"label"`
+	About  string   `json:"about"`
 	Quants []string `json:"quants"`
 }
 
 type moeQuant struct {
-	ID         string  `json:"id"`          // --model
-	About      string  `json:"about"`       // une ligne
-	DownloadGB float64 `json:"download_gb"` // modèle + tête MTP + encodeur vision
-	ArenaGB    float64 `json:"arena_gb"`    // experts à garder en RAM (ou en mmap)
+	ID         string  `json:"id"`
+	About      string  `json:"about"`
+	DownloadGB float64 `json:"download_gb"`
+	ArenaGB    float64 `json:"arena_gb"`
 }
 
-// Valeurs reprises de la table MODELS de l'installeur du moteur.
 var moeFamilies = []moeFamily{
 	{ID: "swift", Label: "Swift 1.5", About: "réfléchit moins, répond plus vite", Quants: []string{"IQ2_XS", "IQ3_XXS"}},
 	{ID: "qwen", Label: "Classique", About: "le Qwen3.8-Flash-Next original", Quants: []string{"Q2_0", "IQ2_XS", "IQ3_XXS", "IQ3_S"}},
@@ -215,38 +129,19 @@ var moeQuants = map[string]moeQuant{
 	"IQ3_S":   {ID: "IQ3_S", About: "la meilleure qualité, le plus lent", DownloadGB: 83.6, ArenaGB: 50.3},
 }
 
-// moeLowRAMHeadroomGB : RAM à laisser à côté des experts (OS, moteur,
-// serveur). En dessous, l'installeur passe en mode mmap (setup.py LOW_RAM_HEADROOM_GB).
 const moeLowRAMHeadroomGB = 10
 
-// moeDropHeadroomGB : RAM à laisser à côté des experts verrouillés quand la
-// carte d'aide garde les siens hors RAM (mesuré sur le serveur de test :
-// 46 Go de RAM, 34,7 Gio d'experts verrouillés, ~2,3 Go encore libres ; le
-// moteur 1.1 prend ~1 Go de plus que la 1.0).
 const moeDropHeadroomGB = 8
 
-// moeDropMaxCtx : contexte maximal en mode hors RAM. Le cache KV au-delà de la
-// part en VRAM est verrouillé en RAM : à 167 936 jetons, le serveur de test
-// tombait à 1,3 Go libres dès la première requête (moteur 1.1).
 const moeDropMaxCtx = 131072
 
-// moeHelperExpertsGB : ce que la carte d'aide garde d'experts (sa VRAM moins
-// le contexte CUDA, l'encodeur d'images et la marge : 5,3 Gio sur une 3070 8 Go).
 func moeHelperExpertsGB(vramGB float64) float64 { return max(vramGB-2.5, 0) }
 
-// moeMmapExtraGB : le mode mmap écrit les experts dans un fichier à part
-// (experts.bin), à compter en plus du téléchargement.
 const moeMmapExtraGB = 45
 
 func moeHome() string   { return filepath.Join(AidrosHome(), "moe") }
 func moeSrcDir() string { return filepath.Join(moeHome(), moeSrcDirNom+moeVersion) }
 
-// Les deux noms des marqueurs d'installation du moteur. Écrire : le NEUF. Lire : LES
-// DEUX, et le neuf gagne s'il existe — le patron de dbPath (store.go), rejoué ici.
-// Un marqueur lu sous un seul nom se lit comme ABSENT, et « absent » ne veut pas dire
-// la même chose selon le marqueur : .aidros-engine absent fait re-télécharger un
-// moteur déjà posé (~16 Mo et un redémarrage), .aidros-patch-applied absent fait
-// REJOUER le patch remote-drop sur un arbre qui l'a déjà. Aucun des deux ne rougit.
 const (
 	moteurInstalleMarqueur      = ".aidros-engine"
 	moteurInstalleMarqueurAvant = ".ajean-engine"
@@ -257,35 +152,24 @@ const (
 func moeDataDir() string { return filepath.Join(moeHome(), "data") }
 func moeDLDir() string   { return filepath.Join(moeHome(), "dl") }
 
-// isMoeConfig : la configuration active fait tourner le moteur MoE.
 func isMoeConfig(cfg map[string]string) bool { return cfg["ENGINE"] == "moe" }
 
-// ---------------------------------------------------------------------------
-// Matériel et recommandation
-// ---------------------------------------------------------------------------
-
-// moeGPU : une carte NVIDIA vue par nvidia-smi (index = numérotation nvidia-smi,
-// alignée sur CUDA avec CUDA_DEVICE_ORDER=PCI_BUS_ID).
 type moeGPU struct {
 	Index   int     `json:"index"`
 	Name    string  `json:"name"`
 	VRAMGB  float64 `json:"vram_gb"`
-	Arch    int     `json:"arch"` // compute capability ×10 (8.6 → 86)
+	Arch    int     `json:"arch"`
 	Backend string  `json:"backend,omitempty"`
 	HIPArch string  `json:"hip_arch,omitempty"`
 }
 
-// moeEnv : ce que l'écran d'installation doit savoir de la machine.
 type moeEnv struct {
-	Supported bool `json:"supported"`
-	// Visible : système et carte compatibles. La ligne du moteur s'affiche alors
-	// même si un prérequis manque (Python, venv) : sa raison est montrée au lieu
-	// de faire disparaître le moteur sans explication (issue #125).
+	Supported  bool     `json:"supported"`
 	Visible    bool     `json:"visible"`
-	Reason     string   `json:"reason,omitempty"` // pourquoi pas, en clair
+	Reason     string   `json:"reason,omitempty"`
 	GPUs       []moeGPU `json:"gpus"`
-	Main       int      `json:"main"`   // index nvidia-smi de la carte principale
-	Helper     int      `json:"helper"` // index de la carte d'aide, -1 sans
+	Main       int      `json:"main"`
+	Helper     int      `json:"helper"`
 	RAMGB      float64  `json:"ram_gb"`
 	DiskFreeGB float64  `json:"disk_free_gb"`
 	Python     string   `json:"python,omitempty"`
@@ -294,7 +178,6 @@ type moeEnv struct {
 	Portable   bool     `json:"portable,omitempty"`
 }
 
-// moeMinArch : la plus ancienne carte pour laquelle notre moteur est compilé (RTX 20).
 const moeMinArch = 75
 
 func moeDetect() moeEnv {
@@ -319,8 +202,6 @@ func moeDetect() moeEnv {
 		cap, _ := strconv.ParseFloat(g.Cap, 64)
 		env.GPUs = append(env.GPUs, moeGPU{Index: g.Index, Name: g.Name, VRAMGB: mib / 1024, Arch: int(cap*10 + 0.5)})
 	}
-	// Carte principale = la plus grosse VRAM (à égalité : la plus récente) ; la
-	// suivante, si elle est assez récente, calcule une part des experts.
 	cards := append([]moeGPU(nil), env.GPUs...)
 	sort.SliceStable(cards, func(i, j int) bool {
 		if cards[i].VRAMGB != cards[j].VRAMGB {
@@ -353,8 +234,6 @@ func moeDetect() moeEnv {
 
 var rePyVersion = regexp.MustCompile(`Python (\d+)\.(\d+)`)
 
-// moeCheckPython : l'installeur du moteur est en Python (3.10 ou plus récent)
-// et crée son propre environnement (module venv, paquet python3-venv sur Debian/Ubuntu).
 func moeCheckPython() (string, error) {
 	candidates := []string{"python3"}
 	if runtime.GOOS == "windows" {
@@ -392,17 +271,6 @@ func moeCheckPython() (string, error) {
 	return "", errors.New("Python 3 est introuvable : " + what)
 }
 
-// moeTag : le nom que l'installeur donne aux dossiers d'un choix
-// (models/<tag>, packs/<tag en minuscules>) : « swift-IQ3_XXS », « IQ3_XXS ».
-// moeTag : le nom que Strata donne a son dossier de poids pour ce couple.
-//
-// Mesure le 31/10/2026 dans data\models : « IQ3_S » pour la famille qwen,
-// « swift-iq3_s » pour swift, « qwen36-UD-Q4_K_XL » pour qwen36. Les deux formes
-// historiques sont conservees a l'octet pres — les presets deja installs pointent
-// leurs MOE_CONFIG sur des fichiers qui portent ce tag. Pour les autres familles
-// (le catalogue du moteur en rend huit), on qualifie : sans cela, « coder » en
-// IQ1_M et « qwen » en IQ1_M ecriraient le MEME fichier de config et creeraient
-// le MEME nom de preset, et l'un des deux masquerait l'autre.
 func moeTag(family, quant string) string {
 	if family == "swift" {
 		return "swift-" + quant
@@ -426,9 +294,6 @@ func moeDirGB(dir string) float64 {
 	return float64(total) / 1e9
 }
 
-// moeHaveGB : ce qui est déjà sur le disque pour CE choix (installation
-// reprise ou réinstallation) : ses fichiers de modèle, son experts.bin, et la
-// tête MTP commune à tous les choix. Autant de téléchargement en moins.
 func moeHaveGB(family, quant string) float64 {
 	tag := moeTag(family, quant)
 	return moeDirGB(filepath.Join(moeDataDir(), "models", tag)) +
@@ -436,15 +301,10 @@ func moeHaveGB(family, quant string) float64 {
 		moeDirGB(filepath.Join(moeDataDir(), "mtp"))
 }
 
-// moeNeedsMmap : les experts ne tiennent pas en RAM avec la marge nécessaire,
-// ils seront lus en mmap depuis un fichier à part (experts.bin).
 func moeNeedsMmap(q moeQuant, ramGB float64) bool {
 	return ramGB < q.ArenaGB+moeLowRAMHeadroomGB
 }
 
-// moeDropFits : avec une carte d'aide, les experts qu'elle garde ne sont pas en
-// RAM ; le reste est verrouillé en RAM (plus rapide que le mmap : génération
-// ~64 au lieu de ~56 tok/s, lecture +17 à +38 %). Il faut que ce reste tienne.
 func moeDropFits(q moeQuant, env moeEnv) bool {
 	if env.Helper < 0 {
 		return false
@@ -457,64 +317,48 @@ func moeDropFits(q moeQuant, env moeEnv) bool {
 	return false
 }
 
-// moeFit : ce qu'un quant demande sur cette machine, et s'il y tient.
 type moeFit struct {
-	Quant  moeQuant `json:"quant"`
-	DiskGB float64  `json:"disk_gb"`
-	Mmap   bool     `json:"mmap"`
-	Drop   bool     `json:"drop"` // experts de la carte d'aide hors RAM, le reste verrouillé
-	OK     bool     `json:"ok"`
-	Why    string   `json:"why,omitempty"`
-	Preset string   `json:"preset,omitempty"` // id du preset si ce choix est déjà installé
-	Active bool     `json:"active,omitempty"` // ... et si c'est le preset actif
-	// EngineVerdict : l'avis du moteur sur cette machine (« fits », « tight »,
-	// « does not fit »…), rendu par son propre serveur de catalogue. Affiché en
-	// appui du nôtre, jamais à sa place : le moteur ne connaît ni notre carte
-	// d'aide ni notre page file.
-	EngineVerdict string `json:"engine_verdict,omitempty"`
-	// EngineMin : le moteur minimum que cette taille exige, si elle en demande un.
-	EngineMin string `json:"engine_min,omitempty"`
-	// Blocked : non vide = proposé mais pas installable en un clic ici, et pourquoi
-	// (famille réservée à une autre marque, signalée expérimentale par le moteur).
-	Blocked string `json:"blocked,omitempty"`
-	// Details : la config de lancement de ce preset, calculée par la MÊME
-	// fonction que le lancement (moeBuildConfig) : ce qui est affiché tourne.
-	Details *moeDetails `json:"details,omitempty"`
+	Quant         moeQuant    `json:"quant"`
+	DiskGB        float64     `json:"disk_gb"`
+	Mmap          bool        `json:"mmap"`
+	Drop          bool        `json:"drop"`
+	OK            bool        `json:"ok"`
+	Why           string      `json:"why,omitempty"`
+	Preset        string      `json:"preset,omitempty"`
+	Active        bool        `json:"active,omitempty"`
+	EngineVerdict string      `json:"engine_verdict,omitempty"`
+	EngineMin     string      `json:"engine_min,omitempty"`
+	Blocked       string      `json:"blocked,omitempty"`
+	Details       *moeDetails `json:"details,omitempty"`
 }
 
-// moeDetails : la config d'un preset installé, en clair pour l'interface.
 type moeDetails struct {
-	Version    string `json:"version"`
-	Ctx        string `json:"ctx"`
-	KV         string `json:"kv"`
-	KVResident string `json:"kv_resident,omitempty"`
-	Spec       string `json:"spec"`
-	Prefill    string `json:"prefill"`
-	ShortRead  string `json:"short_read"`
-	CacheRoot  string `json:"cache_root"`
-	Mmap       bool   `json:"mmap"`
-	Drop       bool   `json:"drop"`
-	MainGPU    string `json:"main_gpu"`
-	HelperGPU  string `json:"helper_gpu,omitempty"`
-	VisionGPU  string `json:"vision_gpu,omitempty"`
-	// pour les réglages : ce que la machine permet et l'état actuel
-	HasHelper       bool   `json:"has_helper"` // une carte d'aide est disponible
+	Version         string `json:"version"`
+	Ctx             string `json:"ctx"`
+	KV              string `json:"kv"`
+	KVResident      string `json:"kv_resident,omitempty"`
+	Spec            string `json:"spec"`
+	Prefill         string `json:"prefill"`
+	ShortRead       string `json:"short_read"`
+	CacheRoot       string `json:"cache_root"`
+	Mmap            bool   `json:"mmap"`
+	Drop            bool   `json:"drop"`
+	MainGPU         string `json:"main_gpu"`
+	HelperGPU       string `json:"helper_gpu,omitempty"`
+	VisionGPU       string `json:"vision_gpu,omitempty"`
+	HasHelper       bool   `json:"has_helper"`
 	HelperOn        bool   `json:"helper_on"`
-	Split           bool   `json:"split_layers"` // les deux cartes se partagent les couches
+	Split           bool   `json:"split_layers"`
 	Vision          bool   `json:"vision"`
 	Backend         string `json:"backend,omitempty"`
 	VRAMReserve     int    `json:"vram_reserve_mib"`
 	Modern          bool   `json:"modern,omitempty"`
 	VisionAvailable bool   `json:"vision_available,omitempty"`
-	// Reserve : VRAM laissée libre sur la carte principale (écran, bureau), en Mio.
-	Reserve int `json:"reserve_mib"`
-	// CtxMax : contexte maximal du réglage ; DropCap : celui du mode hors RAM
-	// (carte d'aide, sans partage des couches), que moeBuildConfig impose.
-	CtxMax  int `json:"ctx_max"`
-	DropCap int `json:"drop_cap,omitempty"`
+	Reserve         int    `json:"reserve_mib"`
+	CtxMax          int    `json:"ctx_max"`
+	DropCap         int    `json:"drop_cap,omitempty"`
 }
 
-// moeDetailsFor lit un preset installé et calcule sa config de lancement.
 func moeDetailsFor(presetID string, env moeEnv) *moeDetails {
 	b, err := os.ReadFile(filepath.Join(presetsDir(), presetID+".env"))
 	if err != nil {
@@ -595,16 +439,10 @@ func moeFitFor(q moeQuant, env moeEnv, haveGB float64) moeFit {
 		f.Mmap, f.Drop = false, true
 	}
 	f.DiskGB = q.DownloadGB
-	// les deux modes lisent les experts dans experts.bin, écrit au premier lancement
 	if f.Mmap || f.Drop {
 		f.DiskGB += moeMmapExtraGB
 	}
-	// ce qui est déjà là ne se retélécharge pas ; il reste toujours les
-	// environnements (Python, bibliothèques CUDA, moteur) : ~10 Go
 	f.DiskGB = max(f.DiskGB-haveGB, 10)
-	// En mmap, le système garde les experts en cache tant que la RAM le permet ;
-	// au-delà, ils sont relus depuis le disque à chaque jeton : trop lent. On
-	// demande que la RAM + la VRAM des cartes couvrent au moins les experts.
 	vram := 0.0
 	for _, g := range env.GPUs {
 		if g.Index == env.Main || g.Index == env.Helper {
@@ -622,8 +460,6 @@ func moeFitFor(q moeQuant, env moeEnv, haveGB float64) moeFit {
 	return f
 }
 
-// moeRecommend : le quant le plus fidèle qui tient, IQ3_XXS de préférence
-// (meilleur compromis mesuré) ; IQ3_S seulement si la RAM le loge sans mmap.
 func moeRecommend(family string, env moeEnv) string {
 	var fam *moeFamily
 	for i := range moeFamilies {
@@ -662,11 +498,6 @@ func moeHas(list []string, s string) bool {
 	return false
 }
 
-// ---------------------------------------------------------------------------
-// Installation
-// ---------------------------------------------------------------------------
-
-// moeInstallReq : le choix de l'utilisateur. Le reste est déduit de la machine.
 type moeInstallReq struct {
 	Family      string `json:"family"`
 	Quant       string `json:"quant"`
@@ -675,21 +506,9 @@ type moeInstallReq struct {
 	Context     int    `json:"context,omitempty"`
 	VRAMReserve *int   `json:"vram_reserve_mib,omitempty"`
 	Vision      bool   `json:"vision,omitempty"`
-	// GGUFDir : des poids déjà descendus à la main (C3). Transmis à setup.py
-	// comme --gguf-dir. setup.py les accepte même si leur SHA-256 ne correspond
-	// pas au fichier épinglé, pourvu que le GGUF soit complet : « it may be
-	// another version or a fine-tune, so check a few answers » (setup.py:3149
-	// verify_sha256, own=True, mesuré le 31/10/2026). Un fichier tronqué est
-	// refusé, et notre fichier n'est alors jamais supprimé.
-	GGUFDir string `json:"gguf_dir,omitempty"`
+	GGUFDir     string `json:"gguf_dir,omitempty"`
 }
 
-// moePresetName : nom du fichier preset (et donc de son id) pour un choix donné.
-// moePresetName : le nom du preset .env pour ce couple. Les deux noms historiques
-// sont conserves a l'octet pres (les .env deja ecrits s'appellent ainsi). Pour les
-// autres familles du catalogue, on qualifie avec la famille : « coder IQ1_M » et
-// « qwen IQ1_M » sinon porteraient le meme nom de preset et l'un masquerait
-// l'autre dans la liste.
 func moePresetName(family, quant string) string {
 	label := "Classique"
 	if family == "swift" {
@@ -701,7 +520,6 @@ func moePresetName(family, quant string) string {
 	return "FLASH NEXT " + strings.ToUpper(label) + " " + quant
 }
 
-// moeFetch télécharge un fichier de la release figée et vérifie son SHA-256.
 func moeFetch(asset string) (string, error) {
 	want := moeAssetSHA[asset]
 	dst := filepath.Join(moeDLDir(), asset)
@@ -742,7 +560,6 @@ func sha256File(p string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// moeRunInstall : le corps de la tâche d'installation.
 func moeRunInstall(req moeInstallReq) {
 	if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
 		moeStrataInstall(req)
@@ -764,7 +581,6 @@ func moeRunInstall(req moeInstallReq) {
 		return
 	}
 
-	// 1. le paquet figé : sources (installeur + serveur) et moteur.
 	src, err := moeFetch(moeSrcAsset)
 	if err != nil {
 		lcFail(err)
@@ -777,19 +593,13 @@ func moeRunInstall(req moeInstallReq) {
 			return
 		}
 	}
-	// Le moteur : binaire de la release sous Linux, compilé sur place sous
-	// Windows (sources + patch remote-drop) — voir moePrepareEngine.
 	if err := moePrepareEngine(); err != nil {
 		lcFail(err)
 		return
 	}
 	pre := filepath.Join(moeHome(), "prebuilt")
 
-	// 2. l'installeur du moteur, sans question : environnement Python, moteur,
-	// modèle (Hugging Face, révisions figées), tête MTP, encodeur vision, pack.
 	lcPhase(fmt.Sprintf("installation de %s %s (téléchargement de ~%.0f Go)…", req.Family, q.ID, q.DownloadGB))
-	// Le journal affiché ne nomme pas le moteur amont (choix produit) : ses
-	// lignes passent par moeNeutral avant d'atteindre l'interface.
 	setBuildSink(func(l string) { lcAppend(moeNeutral(l)) })
 	defer setBuildSink(lcAppend)
 	if err := moeRunInstaller(req.Family, q.ID, env, pre); err != nil {
@@ -806,7 +616,6 @@ func moeRunInstall(req moeInstallReq) {
 		return
 	}
 
-	// 3. le preset aidros, puis bascule dessus
 	name := moePresetName(req.Family, q.ID)
 	preset := filepath.Join(presetsDir(), name+".env")
 	body := strings.Join([]string{
@@ -818,9 +627,6 @@ func moeRunInstall(req moeInstallReq) {
 		"MOE_VISION=1",
 		"MOE_MMAP=" + map[bool]string{true: "1", false: "0"}[fit.Mmap],
 		"MOE_DROP=" + map[bool]string{true: "1", false: "0"}[fit.Drop],
-		// la meilleure qualité validée sur le serveur de test : cache KV en fp16
-		// (32K en VRAM, le reste en RAM pour ne pas prendre la place des experts)
-		// et 3 jetons de brouillon MTP (mesuré meilleur que 4)
 		"MOE_KV=fp16",
 		"MOE_KV_RESIDENT=32768",
 		"MOE_SPEC=3",
@@ -849,9 +655,7 @@ var (
 	reUpstreamVersion = regexp.MustCompile(`engine 0\.1\.[0-9.]*[0-9]`)
 )
 
-// moeNeutral retire le nom du moteur amont d'une ligne de journal.
 func moeNeutral(line string) string {
-	// le binaire annonce sa version d'origine (« engine 0.1.44.1 ») : c'est celle d'Aidros MoE
 	line = reUpstreamVersion.ReplaceAllString(line, "Aidros MoE "+moeVersion)
 	return reUpstreamName.ReplaceAllString(line, "moteur")
 }
@@ -868,8 +672,6 @@ func moeFamilyLabel(id string) string {
 	return id
 }
 
-// moeFindConfig : la config de lancement que l'installeur a écrite
-// (<nom>-<tag>.json à la racine des sources), celle du quant demandé.
 func moeFindConfig(quant string) (string, error) {
 	matches, _ := filepath.Glob(filepath.Join(moeSrcDir(), "strata-*.json"))
 	q := strings.ToLower(quant)
@@ -881,37 +683,12 @@ func moeFindConfig(quant string) (string, error) {
 	return "", fmt.Errorf("l'installeur n'a pas laissé de configuration pour %s dans %s", quant, moeSrcDir())
 }
 
-// ---------------------------------------------------------------------------
-// Lancement (aidros serve)
-// ---------------------------------------------------------------------------
-
-// moeTuning : réglages validés sur le serveur de test (2026-10-05), ajoutés
-// à la config de l'installeur. Chacun a été mesuré en A/B, en mode carte d'aide
-// (experts de la seconde carte hors RAM), sous Linux, RTX 5060 Ti 16 Go + RTX
-// 3070 8 Go, 47 Go de RAM. Ailleurs, le signe d'un réglage peut changer.
-//
-//   - --prefill 16384     : +15 % de lecture sur les longs prompts (40K), car le
-//     chemin du prompt y est limité par la relecture des experts de la carte
-//     d'aide. PAS appliqué en partage des couches : tout y est en RAM et des
-//     blocs plus gros affament le cache des cartes (mesuré -9 % sur une autre
-//     machine, #129). Le défaut du moteur y reste ;
-//   - --short-read 150    : un petit ajout (< 150 jetons) est lu comme en
-//     génération, sans le coût fixe du chemin par blocs : ~40 % plus rapide pris
-//     isolément (le gain sur le temps total dépend de la part de ces ajouts) ;
-//   - --prompt-cache-root 256 : point de reprise posé à la fin du prompt système
-//     (défaut 2048, jamais atteint par aidros) : une nouvelle conversation
-//     démarre en ~0,3 s au lieu de 4-5 s.
 var moeTuning = map[string]string{
 	"--prefill":           "16384",
 	"--short-read":        "150",
 	"--prompt-cache-root": "256",
 }
 
-// moeEnvTuning : variables d'environnement du moteur.
-//   - STRATA_PLE_BATCH=0 : le PLE batché du prefill plante sur nos cartes
-//     (« native PLE postops launch: illegal memory access ») ;
-//   - STRATA_NO_LARGEPAGES=1 : sans, MADV_HUGEPAGE fige le démarrage de longues
-//     minutes dans le compactage mémoire du noyau.
 var moeEnvTuning = []string{"STRATA_PLE_BATCH=0", "STRATA_NO_LARGEPAGES=1"}
 
 func setArg(args []string, flag, value string) []string {
@@ -924,7 +701,6 @@ func setArg(args []string, flag, value string) []string {
 	return append(args, flag, value)
 }
 
-// dropFlag retire un drapeau SANS valeur.
 func dropFlag(args []string, flag string) []string {
 	out := args[:0:0]
 	for _, a := range args {
@@ -935,7 +711,6 @@ func dropFlag(args []string, flag string) []string {
 	return out
 }
 
-// dropFlagValue retire un drapeau ET sa valeur.
 func dropFlagValue(args []string, flag string) []string {
 	out := args[:0:0]
 	for i := 0; i < len(args); i++ {
@@ -957,8 +732,6 @@ func hasArg(args []string, flag string) bool {
 	return false
 }
 
-// moeBuildConfig lit la config de l'installeur et y applique les réglages
-// d'aidros. Pure (testable) : ne lance rien.
 func moeBuildConfig(base map[string]any, cfg map[string]string, apiKey string) (map[string]any, error) {
 	raw, _ := json.Marshal(base)
 	var out map[string]any
@@ -976,77 +749,47 @@ func moeBuildConfig(base map[string]any, cfg map[string]string, apiKey string) (
 	layers := moeLayerSplit(cfg)
 	for flag, v := range moeTuning {
 		if layers && flag == "--prefill" {
-			continue // mesuré défavorable en partage des couches (#129)
+			continue
 		}
 		args = setArg(args, flag, v)
 	}
 	helper := strings.TrimSpace(cfg["MOE_HELPER_GPU"])
 	hasHelper := moeHelperOn(cfg)
 	if layers {
-		// Partage des couches : le serveur du moteur le fait de lui-même quand sa
-		// clé « gpu » liste plusieurs cartes (--layer-split auto, réparti selon la
-		// VRAM libre), numérotées comme nvidia-smi. Pas de chemin « aide ».
 		main, _ := strconv.Atoi(strings.TrimSpace(cfg["MOE_MAIN_GPU"]))
 		second, _ := strconv.Atoi(strings.TrimSpace(cfg["MOE_HELPER_GPU"]))
 		out["gpu"] = []any{main, second}
 		hasHelper = false
 	}
-	// Deuxième carte en aide : elle garde et CALCULE sa part des experts (le
-	// chemin « helper » du moteur), la carte principale reste CUDA0. Les cartes
-	// sont posées par CUDA_VISIBLE_DEVICES (serveMoe), PAS par la clé « gpu » :
-	// avec deux cartes, le serveur y lirait une répartition des couches
-	// (--layer-split), un autre mode que celui mesuré.
 	if hasHelper {
 		args = setArg(args, "--expert-cache-device1", "auto")
 		if !hasArg(args, "--remote-expert-opt") {
 			args = append(args, "--remote-expert-opt")
 		}
 		delete(out, "gpu")
-		// réserve de VRAM posée par l'installeur : absente de la config mesurée,
-		// elle retire du cache d'experts à la principale
 		args = dropFlagValue(args, "--vram-reserve-mib")
-		// l'encodeur d'images sur la carte d'aide : la principale garde toute sa
-		// VRAM pour les experts (mesuré : -1,5 % au lieu de -3 % sur la principale)
 		if v, ok := out["vision"].(map[string]any); ok {
 			if n, err := strconv.Atoi(helper); err == nil {
 				v["cuda_device"] = n
 			}
 		}
 	}
-	// VRAM laissée libre sur la carte principale (écran, bureau) : posée après le
-	// mode d'aide, qui retire la réserve de l'installeur (#147).
 	if mib := moeDisplayReserve(cfg); mib > 0 {
 		args = setArg(args, "--vram-reserve-mib", strconv.Itoa(mib))
 	}
-	// Mode « peu de RAM » : l'installeur écrit --mmap-experts / --resident-experts.
-	// aidros applique à la place la variante mesurée avec la carte d'aide : le pack
-	// experts.bin mappé tel quel (STRATA_ARENA_MMAP, le système garde en cache ce
-	// que la RAM permet), sans part PCIe (le mappage n'en donne pas l'adresse GPU).
-	// Le moteur écrit experts.bin lui-même au premier démarrage s'il manque ;
-	// l'installeur a réservé sa place sur le disque.
 	env := map[string]any{}
 	if e, ok := out["env"].(map[string]any); ok {
 		env = e
 	}
-	// (experts de la carte d'aide hors RAM : propre au mode d'aide, d'où hasHelper,
-	// faux en partage des couches ; MOE_DROP y retombe sur le mmap ci-dessous)
 	if hasHelper && cfg["MOE_DROP"] == "1" && moeDropReady(args) {
-		// Les experts de la carte d'aide hors RAM, le reste verrouillé en RAM
-		// (moeDropFits) : la principale relit aussi par PCIe une part de ce qui
-		// lui manque (part automatique) ; la réserve de la carte d'aide est figée.
 		args = dropFlag(dropFlag(args, "--mmap-experts"), "--resident-experts")
 		args = dropFlagValue(args, "--pcie-frac")
 		delete(env, "STRATA_ARENA_MMAP")
 		env["STRATA_REMOTE_DROP"] = "1"
-		// ses experts sont relus de sa VRAM à la lecture d'un prompt, par les fils
-		// de copie : 8 fils et 32 tampons (le moteur en prendrait 32 et 128)
 		env["STRATA_STAGER_THREADS"] = "8"
 		env["STRATA_STAGER_RING"] = "32"
-		// sa VRAM libre réservée : 640 Mio (défaut 1024) = ~230 experts de plus hors
-		// RAM, l'encodeur d'images y tourne encore ; le moteur refuse moins de 512
 		env["STRATA_REMOTE_DROP_RESERVE_MIB"] = "640"
 	} else if cfg["MOE_MMAP"] == "1" || cfg["MOE_DROP"] == "1" || hasArg(args, "--mmap-experts") || hasArg(args, "--resident-experts") {
-		// (MOE_DROP sans experts.bin : ce lancement l'écrit, en mmap)
 		args = dropFlag(dropFlag(args, "--mmap-experts"), "--resident-experts")
 		args = setArg(args, "--pcie-frac", "0")
 		env["STRATA_ARENA_MMAP"] = "1"
@@ -1056,23 +799,16 @@ func moeBuildConfig(base map[string]any, cfg map[string]string, apiKey string) (
 		env[k] = v
 	}
 	if hasHelper {
-		// Lecture d'un prompt (moteur 1.1) : les experts que la carte d'aide garde
-		// sont calculés par elle au lieu d'être recopiés vers la principale par son
-		// lien PCIe (le chemin passe par la source « helper ») ; le chemin par blocs
-		// coûte alors moins cher, les ajouts courts n'en sont exclus que sous 48
-		// jetons. Mesuré : 100 nouveaux jetons 1,19 -> 0,85 s, 200 : 1,96 -> 1,12 s.
 		env["STRATA_PREFILL_HELPER_SOURCE"] = "1"
 		args = setArg(args, "--short-read", "48")
 	}
 	out["env"] = env
 	if ctx := strings.TrimSpace(cfg["CTX"]); ctx != "" {
-		// hors RAM, le cache KV verrouillé au-delà de moeDropMaxCtx ne tient plus
 		if n, err := strconv.Atoi(ctx); err == nil && n > moeDropMaxCtx && env["STRATA_REMOTE_DROP"] == "1" {
 			ctx = strconv.Itoa(moeDropMaxCtx)
 		}
 		args = setArg(args, "--max-context", ctx)
 	}
-	// réglages imposés par le preset (sinon : ceux de l'installeur)
 	if kv := strings.TrimSpace(cfg["MOE_KV"]); kv != "" {
 		args = setArg(args, "--kv", kv)
 	}
@@ -1082,7 +818,6 @@ func moeBuildConfig(base map[string]any, cfg map[string]string, apiKey string) (
 	if kr := strings.TrimSpace(cfg["MOE_KV_RESIDENT"]); kr != "" {
 		args = setArg(args, "--kv-resident", kr)
 	}
-	// lecture des images coupée dans les réglages : ni encodeur ni --vision
 	if cfg["MOE_VISION"] == "0" {
 		args = dropFlag(args, "--vision")
 		delete(out, "vision")
@@ -1100,8 +835,6 @@ func moeBuildConfig(base map[string]any, cfg map[string]string, apiKey string) (
 	return out, nil
 }
 
-// moeDropReady : le mode « experts de la carte d'aide hors RAM » lit les experts
-// dans experts.bin (écrit au premier lancement, en mmap) et demande notre moteur.
 func moeDropReady(args []string) bool {
 	pack := ""
 	for i := 0; i+1 < len(args); i++ {
@@ -1118,13 +851,6 @@ func moeDropReady(args []string) bool {
 	return moeEngineInstalled() == moeEngineAssetName()
 }
 
-// moeEngineMarker : le paquet dont vient le moteur installé.
-//
-// ⚠ Le nom d'AVANT est ADMIS, et le neuf gagne s'il existe. Ce marqueur est ÉCRIT par
-// l'installeur (backend_moe_windows.go, backend_moe_linux.go) et LU par moeEngineInstalled,
-// qui décide si le moteur est « déjà le bon ». Lire un seul nom ferait ressortir un moteur
-// posé comme absent à chaque lancement sur un poste d'avant — et ce n'est pas une erreur,
-// c'est un re-téléchargement silencieux, une fois par démarrage.
 func moeEngineMarker() string {
 	neuve := filepath.Join(moeEngineDir(), moteurInstalleMarqueur)
 	if !isFile(neuve) {
@@ -1140,13 +866,6 @@ func moeEngineInstalled() string {
 	return strings.TrimSpace(string(b))
 }
 
-// moeEnsureEngine : remplace un moteur installé d'une autre révision par celui
-// du paquet attendu (téléchargé et vérifié si besoin). En cas d'échec l'ancien
-// reste, et le mode qui demande le nouveau n'est pas activé (moeDropReady).
-
-// marqueurDejaLa : le marqueur existe sous l'UN de ses deux noms. Séparé en fonction
-// pour être joué par un filet : c'est LE geste que le renommage pouvait casser, et une
-// panne ici est silencieuse (le travail est refait, jamais signalé).
 func marqueurDejaLa(neuve, avant string) bool {
 	if isFile(neuve) || isFile(avant) {
 		return true
@@ -1163,24 +882,15 @@ func firstNonEmpty(v ...string) string {
 	return ""
 }
 
-// moeHelperOn : la carte d'aide existe et n'a pas été coupée dans les réglages
-// (MOE_HELPER=0 la coupe en gardant son index pour la remettre).
 func moeHelperOn(cfg map[string]string) bool {
 	h := strings.TrimSpace(cfg["MOE_HELPER_GPU"])
 	return h != "" && h != "-1" && cfg["MOE_HELPER"] != "0"
 }
 
-// moeLayerSplit : les deux cartes se partagent les COUCHES du modèle (clé de
-// preset MOE_SPLIT=layers) au lieu que la seconde n'aide que pour une part des
-// experts. Mesuré par un utilisateur sur deux RTX 3060 identiques (#121) : la
-// carte d'aide ne travaillait qu'à ~15 %, le partage des couches donnait +50 %
-// en génération. Sur deux cartes très différentes, le mode d'aide reste le
-// défaut mesuré ici : le partage est donc un choix, jamais imposé.
 func moeLayerSplit(cfg map[string]string) bool {
 	return moeHelperOn(cfg) && cfg["MOE_SPLIT"] == "layers"
 }
 
-// moeCudaDevices : ordre des cartes vu par le moteur, la principale en CUDA0.
 func moeCudaDevices(cfg map[string]string) string {
 	main := strings.TrimSpace(cfg["MOE_MAIN_GPU"])
 	if main == "" || main == "-1" {
@@ -1192,10 +902,6 @@ func moeCudaDevices(cfg map[string]string) string {
 	return main
 }
 
-// moePreflight : ce sans quoi le moteur MoE ne peut pas démarrer (sa config
-// d'installeur, lisible, et l'environnement Python à côté). Partagé par serveMoe
-// et par le pré-vol de `aidros start` / `aidros restart`, qui exigeait BIN et
-// MODEL : un preset MoE n'a ni l'un ni l'autre et était refusé.
 func moePreflight(cfg map[string]string) (string, map[string]any, error) {
 	if isStrataMoe(cfg) {
 		return moeStrataPreflight(cfg)
@@ -1218,9 +924,6 @@ func moePreflight(cfg map[string]string) (string, map[string]any, error) {
 	return path, base, nil
 }
 
-// serveMoe : la branche moteur MoE de `aidros serve`. Écrit la config finale à
-// côté de celle de l'installeur puis remplace le process par le serveur du moteur
-// (comme llama-server : systemd supervise directement le moteur).
 func serveMoe(cfg map[string]string) error {
 	if isStrataMoe(cfg) {
 		return serveStrataMoe(cfg)
@@ -1241,17 +944,13 @@ func serveMoe(cfg map[string]string) error {
 	}
 	srcDir := filepath.Dir(path)
 	py := moeVenvPython(srcDir)
-	// Tout ce qu'aidros lance porte le nom du moteur MoE d'Aidros : binaires,
-	// lanceur, config et journal (les noms d'origine restent dans le dossier
-	// d'installation, qu'ils ne quittent pas).
 	tag := moeConfigTag(path)
 	final["log"] = filepath.Join(moeHome(), aidrosMoeConfigPref+tag+".log")
 	if exe, ok := final["exe"].(string); ok {
 		final["exe"] = moeAlias(exe, aidrosAliasMoteur)
-		// le serveur lit la version du moteur dans BUILD.json, à côté du binaire
 		moeAlias(filepath.Join(filepath.Dir(exe), "BUILD.json"), "BUILD.json")
 	}
-	_ = os.Remove(strings.TrimSuffix(path, ".json") + "-ajean.json") // ancien emplacement
+	_ = os.Remove(strings.TrimSuffix(path, ".json") + "-ajean.json")
 	if v, ok := final["vision"].(map[string]any); ok {
 		if exe, ok := v["exe"].(string); ok {
 			v["exe"] = moeAlias(exe, aidrosAliasVision)
@@ -1282,25 +981,10 @@ func serveMoe(cfg map[string]string) error {
 	return execServer(prog, full)
 }
 
-// moeMigrate : un preset installé par une version précédente du moteur
-// (MOE_CONFIG dans moeHome()/ajean-moe-<ancienne>) passe à la version courante
-// au lancement, sans réinstaller : les modèles et packs (data/) servent tels
-// quels. Les sources de la version courante sont posées, l'environnement Python
-// de l'ancienne est repris par un lien quand les dépendances n'ont pas changé,
-// le moteur compilé est installé par moeEnsureEngine, la config de l'installeur
-// est recopiée avec ses chemins réécrits, et les presets qui la citaient comme la
-// config vivante pointent sur la nouvelle. En cas d'échec rien n'est réécrit :
-// l'ancienne version continue de tourner.
 func moeMigrate(cfg map[string]string) error {
 	old := strings.TrimSpace(cfg["MOE_CONFIG"])
 	oldDir := filepath.Dir(old)
 	newDir := moeSrcDir()
-	// La porte teste le PRÉFIXE du dossier des sources, et le lit via la MÊME
-	// constante que moeSrcDir() : les deux doivent dériver ensemble ou pas du tout.
-	// Renommer moeSrcDirNom sans toucher ici, et la porte ne reconnaîtrait plus
-	// l'installation d'avant — le moteur se re-téléchargerait en silence, sans une
-	// erreur. C'est le seul site où le nom d'hier de CE dossier est lu : le fichier
-	// qu'il désigne est celui que l'archive amont a posé.
 	if old == "" || oldDir == newDir || filepath.Dir(oldDir) != moeHome() || !strings.HasPrefix(filepath.Base(oldDir), moeSrcDirNom) {
 		return nil
 	}
@@ -1344,7 +1028,6 @@ func moeMigrate(cfg map[string]string) error {
 			return err
 		}
 	}
-	// les presets qui citent l'ancienne config, puis la config vivante
 	if list, _ := filepath.Glob(filepath.Join(presetsDir(), "*.env")); len(list) > 0 {
 		for _, p := range list {
 			b, err := os.ReadFile(p)
@@ -1362,7 +1045,6 @@ func moeMigrate(cfg map[string]string) error {
 	return nil
 }
 
-// moeConfigTag : le modèle d'une config de l'installeur (strata-swift-iq3_xxs.json → swift-iq3_xxs).
 func moeConfigTag(path string) string {
 	b := strings.TrimSuffix(filepath.Base(path), ".json")
 	if i := strings.Index(b, "-"); i >= 0 {
@@ -1371,20 +1053,12 @@ func moeConfigTag(path string) string {
 	return b
 }
 
-// moeVisionActive : le preset MoE actif lit les images (encodeur installé).
-//
 //lint:ignore U1000 sa logique est vivante, son appel ne l'est plus : backend_moe.go:509 (d.Vision = pc["MOE_VISION"] != "0") et backend_moe.go:1019 lisent la même clé avec la même condition. La fonction lit sa PROPRE config via ReadConfig() : elle ne peut pas servir un preset autre que celui du processus, ce que le panneau Appareil fait depuis.
 func moeVisionActive() bool {
 	cfg := ReadConfig()
 	return isMoeConfig(cfg) && cfg["MOE_VISION"] != "0"
 }
 
-// ---------------------------------------------------------------------------
-// API
-// ---------------------------------------------------------------------------
-
-// handleMoe (GET) : la machine, ce qui y tient, la recommandation par
-// version, et les modèles déjà installés (presets ENGINE=moe).
 func handleMoe(w http.ResponseWriter, r *http.Request) {
 	if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
 		handleStrataMoe(w, r)
@@ -1414,8 +1088,6 @@ func handleMoe(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	// chaque choix déjà installé est marqué : la fenêtre propose alors de
-	// l'activer au lieu de le réinstaller
 	for i := range fams {
 		for j := range fams[i].Fits {
 			id := moePresetName(fams[i].ID, fams[i].Fits[j].Quant.ID)
@@ -1430,31 +1102,20 @@ func handleMoe(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// moeSettingsReq : les réglages modifiables d'un modèle installé.
 type moeSettingsReq struct {
-	Preset string `json:"preset"`
-	Ctx    int    `json:"ctx"`
-	KV     string `json:"kv"`
-	Spec   int    `json:"spec"`
-	Vision bool   `json:"vision"`
-	Helper bool   `json:"helper"`
-	// Split : rôle de la seconde carte, « helper » (aide aux experts) ou
-	// « layers » (partage des couches). Vide = inchangé (anciens clients).
+	Preset      string `json:"preset"`
+	Ctx         int    `json:"ctx"`
+	KV          string `json:"kv"`
+	Spec        int    `json:"spec"`
+	Vision      bool   `json:"vision"`
+	Helper      bool   `json:"helper"`
 	Split       string `json:"split"`
 	VRAMReserve *int   `json:"vram_reserve_mib,omitempty"`
-	// Reserve : VRAM laissée libre sur la carte principale, en Mio (0 = aucune).
-	// Absent = inchangé (anciens clients).
-	Reserve *int `json:"reserve_mib"`
+	Reserve     *int   `json:"reserve_mib"`
 }
 
-// moeMaxReserveMiB : au-delà, il ne resterait presque rien pour les experts
-// sur une carte de 16 Go.
 const moeMaxReserveMiB = 8192
 
-// moeEffectiveCtx : le contexte que le moteur appliquera vraiment pour cette
-// config. En mode hors RAM (carte d'aide, MOE_DROP), moeBuildConfig le ramène à
-// moeDropMaxCtx ; la jauge et le compactage doivent voir la même limite.
-//
 //lint:ignore U1000 le garde est appliqué AILLEURS, plus en amont : backend_moe.go:1003-1004 ramène déjà ctx à moeDropMaxCtx quand STRATA_REMOTE_DROP=1, avant que la jauge ne voie la valeur. La jauge et le compactage (le but du correctif dc351f3 du 17/10) lisent donc la limite appliquée : la fonction reste exacte, mais personne ne l'appelle plus.
 func moeEffectiveCtx(cfg map[string]string, ctx int) int {
 	if isMoeConfig(cfg) && cfg["MOE_DROP"] == "1" && moeHelperOn(cfg) && !moeLayerSplit(cfg) && ctx > moeDropMaxCtx {
@@ -1463,9 +1124,6 @@ func moeEffectiveCtx(cfg map[string]string, ctx int) int {
 	return ctx
 }
 
-// moeDisplayReserve : VRAM à laisser libre sur la carte principale (MOE_VRAM_RESERVE,
-// en Mio), pour l'écran et les applications du bureau quand cette carte gère
-// aussi l'affichage (#147). 0 = aucune réserve imposée par aidros.
 func moeDisplayReserve(cfg map[string]string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(cfg["MOE_VRAM_RESERVE"]))
 	if err != nil || n <= 0 {
@@ -1474,16 +1132,13 @@ func moeDisplayReserve(cfg map[string]string) int {
 	return min(n, moeMaxReserveMiB)
 }
 
-// moeMaxCtx : contexte natif maximal de Qwen3.8 Flash Next.
 const moeMaxCtx = 262144
 
-// moeApplySettings réécrit les clés du preset (pure, testable).
 func moeApplySettings(content string, r moeSettingsReq) (string, error) {
 	if isStrataMoe(parseEnv(content)) {
 		return moeStrataSettings(content, r)
 	}
 	switch {
-	// contexte : de 32K au maximum du modèle (262 144), par pas de 4096
 	case r.Ctx < 32768 || r.Ctx > moeMaxCtx || r.Ctx%4096 != 0:
 		return "", fmt.Errorf("contexte hors limites : %d", r.Ctx)
 	case r.KV != "fp16" && r.KV != "int8":
@@ -1495,8 +1150,6 @@ func moeApplySettings(content string, r moeSettingsReq) (string, error) {
 	case r.Reserve != nil && (*r.Reserve < 0 || *r.Reserve > moeMaxReserveMiB):
 		return "", fmt.Errorf("réserve de VRAM hors limites : %d Mio", *r.Reserve)
 	}
-	// mode hors RAM (carte d'aide sans partage des couches) : le lancement ramène
-	// le contexte à moeDropMaxCtx ; le preset garde la valeur qui tourne
 	if parseEnv(content)["MOE_DROP"] == "1" && r.Helper && r.Split != "layers" && r.Ctx > moeDropMaxCtx {
 		r.Ctx = moeDropMaxCtx
 	}
@@ -1506,11 +1159,10 @@ func moeApplySettings(content string, r moeSettingsReq) (string, error) {
 		"MOE_HELPER": map[bool]string{true: "1", false: "0"}[r.Helper],
 	}
 	if r.Split != "" {
-		// « helper » est le défaut : la clé disparaît plutôt que d'être écrite
 		set["MOE_SPLIT"] = map[bool]string{true: "layers", false: ""}[r.Split == "layers"]
 	}
 	if r.Reserve != nil {
-		set["MOE_VRAM_RESERVE"] = "" // 0 : la clé disparaît
+		set["MOE_VRAM_RESERVE"] = ""
 		if *r.Reserve > 0 {
 			set["MOE_VRAM_RESERVE"] = strconv.Itoa(*r.Reserve)
 		}
@@ -1531,8 +1183,6 @@ func moeApplySettings(content string, r moeSettingsReq) (string, error) {
 	return strings.Join(lines, "\n") + "\n", nil
 }
 
-// moeSetEffort réécrit REASONING_EFFORT dans le contenu d'un preset (pure,
-// testable) ; vide = la clé disparaît (défaut du modèle).
 func moeSetEffort(content, eff string) string {
 	var lines []string
 	for _, l := range strings.Split(strings.TrimRight(content, "\n"), "\n") {
@@ -1547,9 +1197,6 @@ func moeSetEffort(content, eff string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// moePersistEffort inscrit le niveau de réflexion dans le preset MoE actif : le
-// raccourci du composeur n'écrit que la config vivante, et ce preset n'a pas
-// d'éditeur où le fixer. Sans cela le niveau repartait au défaut à chaque bascule.
 func moePersistEffort(eff string) {
 	if !isMoeConfig(ReadConfig()) {
 		return
@@ -1566,8 +1213,6 @@ func moePersistEffort(eff string) {
 	_ = os.WriteFile(path, []byte(moeSetEffort(string(b), eff)), 0o644)
 }
 
-// handleMoeSettings (POST) : enregistre les réglages d'un modèle installé ; s'il
-// est actif, la config est réappliquée et le moteur relancé.
 func handleMoeSettings(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		sendJSON(w, 405, map[string]any{"ok": false, "error": "POST attendu"})
@@ -1612,8 +1257,6 @@ func handleMoeSettings(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "restarted": restarted})
 }
 
-// handleMoeInstall (POST {family, quant}) : lance la tâche d'installation.
-// Une seule tâche à la fois, partagée avec llama.cpp (même suivi dans l'UI).
 func handleMoeInstall(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		sendJSON(w, 405, map[string]any{"ok": false, "error": "POST attendu"})

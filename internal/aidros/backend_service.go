@@ -12,32 +12,12 @@ import (
 	"time"
 )
 
-// backend_service.go — presets « Service système ».
-//
-// Un preset tourne de l'une de ces trois façons :
-//
-//	Local            llama.cpp livré avec Aidros charge un .gguf (MODEL=…)
-//	API              une API OpenAI-compatible distante (EXTERNAL=1)
-//	Service système  une COMMANDE au choix de l'utilisateur (vLLM, un autre
-//	                 llama-server, TabbyAPI, un script…) qui expose une API
-//	                 OpenAI sur cette machine (EXTERNAL=1 + SERVICE_CMD=…)
-//
-// Le service système reprend l'idée de la 0.19 (une ligne de commande, lancée
-// comme service, dont Aidros utilise l'API) sans sa machinerie : la commande est
-// lancée par le service moteur d'Aidros (ajean-engine → « aidros serve »), à la
-// place de llama-server. Démarrage avec la machine, relance en cas d'échec,
-// journal, boutons démarrer / arrêter : tout ce que ce service offre déjà sur
-// chaque système s'applique tel quel, et il n'y a toujours qu'un modèle en
-// mémoire à la fois. Côté chat, c'est une API comme une autre (EXTERNAL_URL,
-// EXTERNAL_MODEL, EXTERNAL_KEY), sauf qu'elle est locale : AJEAN attend qu'elle
-// réponde avant d'annoncer le modèle prêt.
 const (
-	svcKeyCmd     = "SERVICE_CMD"     // la commande, sur une ligne, comme dans un terminal
-	svcKeyWorkdir = "SERVICE_WORKDIR" // dossier de travail (vide = AJEAN_HOME)
-	svcKeyEnv     = "SERVICE_ENV"     // variables d'environnement : CLE=valeur CLE2="val eur"
+	svcKeyCmd     = "SERVICE_CMD"
+	svcKeyWorkdir = "SERVICE_WORKDIR"
+	svcKeyEnv     = "SERVICE_ENV"
 )
 
-// serviceCmdOf renvoie la commande du preset « Service système » ("" sinon).
 func serviceCmdOf(cfg map[string]string) string {
 	if !isExternalConfig(cfg) {
 		return ""
@@ -45,15 +25,10 @@ func serviceCmdOf(cfg map[string]string) string {
 	return strings.TrimSpace(cfg[svcKeyCmd])
 }
 
-// usesRemoteEndpoint : aucun processus local pour cette config (API distante).
-// C'est ce que les chemins « moteur local » doivent tester : un preset Service
-// système est externe pour le chat, mais il a bien un processus à lancer.
 func usesRemoteEndpoint(cfg map[string]string) bool {
 	return isExternalConfig(cfg) && serviceCmdOf(cfg) == ""
 }
 
-// presetServiceAction adapte une action du service moteur au preset actif : un
-// preset API n'a rien à lancer, démarrer ou redémarrer revient à arrêter.
 func presetServiceAction(action string) string {
 	if (action == "start" || action == "restart") && usesRemoteEndpoint(ReadConfig()) {
 		return "stop"
@@ -63,8 +38,6 @@ func presetServiceAction(action string) string {
 
 var rePortFlag = regexp.MustCompile(`^(?:--port|-p)(?:=(\d+))?$`)
 
-// portFromCommand lit le port d'écoute dans la commande (--port N, --port=N,
-// -p N). "" si elle n'en donne pas.
 func portFromCommand(cmd string) string {
 	toks := splitArgs(cmd)
 	for i, a := range toks {
@@ -84,8 +57,6 @@ func portFromCommand(cmd string) string {
 	return ""
 }
 
-// serviceURLFromCommand : adresse de l'API déduite de la commande, comme en
-// 0.19 (« vide = déduite de la commande »).
 func serviceURLFromCommand(cmd string) string {
 	if p := portFromCommand(cmd); p != "" {
 		return "http://127.0.0.1:" + p + "/v1"
@@ -93,9 +64,6 @@ func serviceURLFromCommand(cmd string) string {
 	return ""
 }
 
-// extBaseURL : l'adresse de l'API d'un preset externe. Pour un Service système
-// qui n'en donne pas, elle est déduite du port de sa commande : l'éditeur de
-// preset écrit les clés telles quelles, la déduction se fait donc à la lecture.
 func extBaseURL(cfg map[string]string) string {
 	if u := strings.TrimSpace(cfg[extKeyURL]); u != "" {
 		return u
@@ -106,8 +74,6 @@ func extBaseURL(cfg map[string]string) string {
 	return ""
 }
 
-// serviceKeyFromCommand : la clé passée au serveur par --api-key (ou
-// --api-key=…) dans la commande. "" si elle n'en donne pas.
 func serviceKeyFromCommand(cmd string) string {
 	toks := splitArgs(cmd)
 	for i, a := range toks {
@@ -121,8 +87,6 @@ func serviceKeyFromCommand(cmd string) string {
 	return ""
 }
 
-// extAPIKey : la clé d'un preset externe. Pour un Service sans clé saisie, celle
-// de sa commande : l'éditeur ne demande ni adresse ni clé pour un Service.
 func extAPIKey(cfg map[string]string) string {
 	if k := strings.TrimSpace(cfg[extKeyToken]); k != "" {
 		return k
@@ -133,7 +97,6 @@ func extAPIKey(cfg map[string]string) string {
 	return ""
 }
 
-// parseServiceEnv découpe SERVICE_ENV en paires CLE=valeur.
 func parseServiceEnv(s string) ([]string, error) {
 	var out []string
 	for _, kv := range splitArgs(s) {
@@ -146,7 +109,6 @@ func parseServiceEnv(s string) ([]string, error) {
 	return out, nil
 }
 
-// serviceProgram résout le programme de la commande (chemin absolu ou PATH).
 func serviceProgram(cmd string) (string, []string, error) {
 	args := splitArgs(cmd)
 	if len(args) == 0 {
@@ -159,9 +121,6 @@ func serviceProgram(cmd string) (string, []string, error) {
 	return bin, args, nil
 }
 
-// serveServiceCmd lance la commande du preset à la place de llama-server. Elle
-// remplace « aidros serve » (Unix) ou tourne comme son enfant (Windows) : le
-// service moteur la supervise exactement comme il supervise llama-server.
 func serveServiceCmd(cfg map[string]string, cmd string) error {
 	bin, args, err := serviceProgram(cmd)
 	if err != nil {
@@ -200,8 +159,6 @@ func serveServiceCmd(cfg map[string]string, cmd string) error {
 	return execServer(bin, args)
 }
 
-// serviceAPIAnswers : l'API du preset répond-elle (GET <racine>/health, ou
-// /v1/models pour un serveur sans /health) ?
 func serviceAPIAnswers(cfg map[string]string) bool {
 	api := strings.TrimSuffix(completionsURL(extBaseURL(cfg)), "/chat/completions")
 	if api == "" {
@@ -219,7 +176,7 @@ func serviceAPIAnswers(cfg map[string]string) bool {
 		}
 		resp, err := extHealthClient.Do(req)
 		if err != nil {
-			return false // le port n'écoute pas encore : chargement
+			return false
 		}
 		resp.Body.Close()
 		if resp.StatusCode == http.StatusOK {
@@ -229,21 +186,15 @@ func serviceAPIAnswers(cfg map[string]string) bool {
 	return false
 }
 
-// serviceCmdReady : le preset Service système est prêt quand son API répond.
 func serviceCmdReady(cfg map[string]string) bool {
 	return serviceCmdOf(cfg) != "" && serviceAPIAnswers(cfg)
 }
 
-// --- Modèle annoncé par le service -----------------------------------------
-
 var (
 	svcModelMu    sync.Mutex
-	svcModelCache = map[string]string{} // URL de l'API → premier modèle annoncé
+	svcModelCache = map[string]string{}
 )
 
-// serviceFirstModel renvoie le premier modèle annoncé par l'API (/v1/models),
-// pour un preset qui n'en nomme pas (« vide = le premier annoncé »). Gardé en
-// mémoire une fois obtenu ; "default" tant que l'API ne répond pas.
 func serviceFirstModel(cfg map[string]string) string {
 	api := strings.TrimSuffix(completionsURL(extBaseURL(cfg)), "/chat/completions")
 	if api == "" {

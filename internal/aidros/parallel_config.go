@@ -10,17 +10,8 @@ import (
 	"sync/atomic"
 )
 
-// parallelEnginePortDef : le port historique du moteur sur ce build. Il n'est
-// plus une constante gravée dans le marbre : deux installations côte à côte sur
-// la même machine doivent pouvoir avancer chacune de leur côté (l'étude du pont
-// Aidros↔Aidros butait là — tout était en dur, donc une seconde instance était
-// impossible). Le réglage se lit dans la base, la clé reste « PORT » comme
-// partout ailleurs.
 const parallelEnginePortDef = "18080"
 
-// parallelEnginePort : port du moteur MoE de CETTE instance. Relu à chaque appel
-// (le cache du store est invalidé par l'écriture d'un autre process), donc
-// modifiable sans recompiler.
 func parallelEnginePort() string {
 	if p := strings.TrimSpace(getStr(bkState, "parallel_engine_port")); p != "" {
 		if n, err := strconv.Atoi(p); err == nil && n >= 1025 && n <= 65534 {
@@ -35,10 +26,6 @@ func parallelEnginePort() string {
 	return parallelEnginePortDef
 }
 
-// portDeLInterface : le port où l'interface doit s'établir, par une seule voie
-// pour les deux builds. Précédence : $AIDROS_UI_PORT → $AJEAN_UI_PORT → la clé
-// parallel_ui_port → le défaut du build. AJEAN_UI_PORT reste LU : contrat
-// extérieur de nos lanceurs et des postes posés avant la campagne du 26/11.
 func portDeLInterface() string {
 	for _, cle := range []string{"AIDROS_UI_PORT", "AJEAN_UI_PORT"} {
 		if p := strings.TrimSpace(os.Getenv(cle)); p != "" {
@@ -60,10 +47,6 @@ const (
 	portDefautDuClassique = "8090"
 )
 
-// portDefautDeLInterface : le chiffre du build qui tourne, 18090 pour le
-// portable et 8090 pour l'entrée officielle. Les deux défauts se gardent :
-// c'est ce qui laisse une copie de réparation démarrer à côté de l'instance
-// vivante sans lui voler son interface.
 func portDefautDeLInterface() string {
 	if parallelBuild() {
 		return portDefautDuPortable
@@ -71,8 +54,6 @@ func portDefautDeLInterface() string {
 	return portDefautDuClassique
 }
 
-// portDeLInterfaceEnEntier : le même réglage en entier, pour les trois voies qui
-// posent une écoute. Un repli sur le défaut, jamais un zéro.
 func portDeLInterfaceEnEntier() int {
 	n, err := strconv.Atoi(portDeLInterface())
 	if err != nil || n <= 0 {
@@ -81,22 +62,14 @@ func portDeLInterfaceEnEntier() int {
 	return n
 }
 
-// portEcoule est le port où l'interface de CE processus s'est réellement posée.
 var portEcoule atomic.Int64
 
-// noteLePortEcoule enregistre l'adresse que net.Listen vient d'accepter : c'est
-// l'écouteur qui fait foi, pas le port qu'on lui avait demandé.
 func noteLePortEcoule(adresse net.Addr) {
 	if tcp, ok := adresse.(*net.TCPAddr); ok && tcp.Port > 0 {
 		portEcoule.Store(int64(tcp.Port))
 	}
 }
 
-// portAfficheDeLInterface : le port qu'un tiers doit frapper pour rejoindre
-// CETTE instance. L'écouteur d'abord ; le réglage seulement tant qu'aucune
-// écoute n'a été prise. Ni le registre ni le titre de la page ne nomment le
-// réglage : ils doivent dire où l'on tombe, sinon le Hub place du travail sur
-// une adresse que personne n'écoute.
 func portAfficheDeLInterface() int {
 	if n := portEcoule.Load(); n > 0 {
 		return int(n)
@@ -104,12 +77,6 @@ func portAfficheDeLInterface() int {
 	return portDeLInterfaceEnEntier()
 }
 
-// parallelLocalEnginePort : le port où le moteur de CETTE instance sert
-// réellement. La config porte un PORT (écrit à l'import d'un preset, ou par
-// ensureParallelEnginePort) ; c'est lui que lit LLMPort(), donc le proxy du pont
-// et le --port du lancement. parallelEnginePort() seul serait un réglage
-// d'instance qui peut ne pas coller à la config : le pont annoncerait alors un
-// port et en frapperait un autre.
 func parallelLocalEnginePort() string {
 	if p := strings.TrimSpace(ReadConfig()["PORT"]); p != "" {
 		if n, err := strconv.Atoi(p); err == nil && n > 0 {
@@ -119,10 +86,6 @@ func parallelLocalEnginePort() string {
 	return parallelEnginePort()
 }
 
-// ensureParallelEnginePort aligne la config sur le réglage d'instance. Sans ça,
-// un dossier sans preset importé a PORT vide → LLMPort() retombe sur 8080, un
-// port que nos garde-fous interdisent et que personne n'écoute. Un seul écrit,
-// idempotent.
 func ensureParallelEnginePort() error {
 	want := parallelEnginePort()
 	if strings.TrimSpace(ReadConfig()["PORT"]) == want {
@@ -131,13 +94,6 @@ func ensureParallelEnginePort() error {
 	return SetConfigKey("PORT", want)
 }
 
-// parallelEnginePortFor n'existe pas : un preset n'a PAS son mot à dire sur le
-// port du moteur. normalizeParallelConfig l'écrase par celui de l'instance, ce
-// qui maintient la garantie d'origine (un preset importé de la production ne
-// renvoie jamais le moteur d'essai vers 8080, ni vers un port voisin).
-
-// Presets imported from production must never redirect the test engine to
-// port 8080, including a late override hidden in EXTRA_ARGS.
 func parallelNetworkArgs(args []string) []string {
 	var out []string
 	for i := 0; i < len(args); i++ {
@@ -253,8 +209,6 @@ func normalizeParallelConfig(cfg map[string]string) (map[string]string, error) {
 	return next, nil
 }
 
-// Disk records use relative paths; runtime/UI callers get paths rebased on the
-// current data root. No dependency on the directory from which Windows starts.
 func resolveParallelConfig(cfg map[string]string) map[string]string {
 	next := make(map[string]string, len(cfg))
 	for k, v := range cfg {
@@ -269,8 +223,6 @@ func resolveParallelConfig(cfg map[string]string) map[string]string {
 	return next
 }
 
-// Existing shared binaries and weights may be read/executed, but management
-// operations can only change files physically inside this copy's data folder.
 func parallelWritablePath(path string) error {
 	return parallelPathUnder(AidrosHome(), path)
 }
@@ -320,8 +272,6 @@ func parallelPathUnder(base, path string) error {
 	}
 }
 
-// Give the already working API connection a real, editable preset. Do not
-// overwrite a user's local preset when the quick-connect form is used later.
 func saveParallelSharedPreset(cfg map[string]string) error {
 	id := getStr(bkState, "parallel_shared_preset")
 	if id != "" {

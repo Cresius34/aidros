@@ -1,10 +1,3 @@
-// backend_llamacpp_helpers.go : les 7 utilitaires que le reste du projet
-// reclame a backend_llamacpp.go et backend_prebuilt.go, supprimes par la
-// fusion amont 0.20.1. Deplaces ici au lieu de garder les 715 + 550 lignes
-// des deux fichiers : plus personne n appelle cmdLlamacpp, requireTools,
-// buildBackend ni prebuiltResolveBin (mesure : aucun appel dans l arbre).
-// Le GPU Cloud (Modal) n est pas repris : brique enterree par l amont, et ce
-// poste tourne sous ROCm gfx1201 local. Ses 4 references ont ete retirees.
 package aidros
 
 import (
@@ -16,8 +9,6 @@ import (
 	"strings"
 )
 
-// backendDir renvoie backends/<name>, en refusant tout nom qui s'échapperait du
-// dossier backends (../, chemin absolu…).
 func backendDir(name string) (string, error) {
 	name = sanitizeBackendName(name)
 	root, err := filepath.Abs(backendsDir())
@@ -36,40 +27,27 @@ func backendDir(name string) (string, error) {
 	return p, nil
 }
 
-// buildPlan capture les flags CMake adaptés à la machine courante.
 type buildPlan struct {
-	backend  string // "cuda" | "hip" | "metal" | "vulkan" | "cpu"
-	cudaArch string // ex. "120" ou "86;89" (vide => détection native par CMake)
-	cudaCXX  string // chemin de nvcc quand backend == cuda
-	cudaVer  string // version du toolkit retenu, ex. "12.8" (vide si inconnue)
-	// cudaArchUnsupported : le GPU détecté est plus vieux que ce que le SEUL
-	// toolkit CUDA installé sait compiler (typiquement un GPU Pascal/Volta avec
-	// CUDA 13, qui a supprimé ces archs). Le build CUDA est voué à casser sur le
-	// « simple test program » de CMake → buildLlamacpp avertit clairement au lieu
-	// de laisser nvcc échouer sans explication.
+	backend             string
+	cudaArch            string
+	cudaCXX             string
+	cudaVer             string
 	cudaArchUnsupported bool
-	flags               []string // flags -D… passés à `cmake -B build`
-	jobs                int      // parallélisme du build
-	gen                 string   // générateur CMake (-G), vide => défaut de la plateforme
-	genArch             string   // architecture du générateur (-A), ex. "x64" (VS uniquement)
-	forced              bool     // backend imposé par --backend (pas de conseil « GPU non utilisé »)
+	flags               []string
+	jobs                int
+	gen                 string
+	genArch             string
+	forced              bool
 }
 
 func defaultRepoDir() string {
 	return filepath.Join(backendsDir(), "llama.cpp")
 }
 
-// ---------------------------------------------------------------------------
-// Localisation du dépôt
-// ---------------------------------------------------------------------------
-
-// llamacppRepoDir resolves the llama.cpp checkout: derived from config BIN when
-// possible (so `update` targets whatever build the service actually runs),
-// otherwise the default under $AJEAN_HOME/backends/llama.cpp.
 func llamacppRepoDir() string {
 	if parallelBuild() {
 		return defaultRepoDir()
-	} // shared BIN is execution-only
+	}
 	if bin := ReadConfig()["BIN"]; bin != "" {
 		if real, err := filepath.EvalSymlinks(bin); err == nil {
 			bin = real
@@ -81,8 +59,6 @@ func llamacppRepoDir() string {
 	return defaultRepoDir()
 }
 
-// sanitizeBackendName réduit un nom à un identifiant de dossier sûr
-// ([a-z0-9._-]), pour qu'il ne puisse jamais s'échapper de backends/.
 func sanitizeBackendName(name string) string {
 	name = strings.ToLower(strings.TrimSpace(name))
 	var b strings.Builder
@@ -101,8 +77,6 @@ func sanitizeBackendName(name string) string {
 	return out
 }
 
-// findRepoRoot walks up from a binary path (…/build/bin/llama-server) looking
-// for the llama.cpp source root (a dir holding .git or CMakeLists.txt).
 func findRepoRoot(binPath string) string {
 	d := filepath.Dir(binPath)
 	for i := 0; i < 6; i++ {
@@ -118,8 +92,6 @@ func findRepoRoot(binPath string) string {
 	return ""
 }
 
-// downloadWithProgress télécharge url vers dest en journalisant la progression
-// par tranches de ~25 Mo.
 func downloadWithProgress(url, dest string, total int64, logf func(string)) error {
 	client := &http.Client{Timeout: 0}
 	resp, err := client.Get(url)

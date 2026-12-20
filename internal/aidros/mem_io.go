@@ -1,15 +1,5 @@
 package aidros
 
-// mem_io.go — couche d'accès transparente aux pages mémoire. C'est le SEUL
-// endroit qui sait si une page est chiffrée ou non : chat_memory.go passe par
-// ici et n'a jamais à s'en soucier.
-//
-// Choix d'implémentation : le NOM du fichier ne change pas (toujours foo.md).
-// C'est le CONTENU qui est chiffré en place, précédé d'un magic (voir
-// mem_crypto.go) qui rend chaque fichier auto-descriptif. Avantage : rien à
-// changer dans le listing, la recherche ou la validation de chemins — la
-// détection se fait sur le contenu, pas sur l'extension.
-
 import (
 	"errors"
 	"os"
@@ -17,11 +7,8 @@ import (
 	"strings"
 )
 
-// errMemLocked : page chiffrée alors que la mémoire est verrouillée (DEK absente).
 var errMemLocked = errors.New("page chiffrée, mémoire verrouillée")
 
-// memEncActive indique si le chiffrement de la mémoire est activé (réglage
-// MEM_ENCRYPTED). Indépendant de l'état verrouillé/déverrouillé.
 func memEncActive() bool {
 	switch strings.ToLower(strings.TrimSpace(ReadConfig()["MEM_ENCRYPTED"])) {
 	case "1", "on", "true", "yes", "oui":
@@ -30,10 +17,6 @@ func memEncActive() bool {
 	return false
 }
 
-// decodeMemContent transforme le contenu BRUT d'un fichier en texte lisible :
-//   - pas chiffré (pas de magic) : renvoyé tel quel.
-//   - chiffré + DEK en RAM : déchiffré.
-//   - chiffré + verrouillé : errMemLocked.
 func decodeMemContent(raw []byte) ([]byte, error) {
 	if !looksEncrypted(raw) {
 		return raw, nil
@@ -45,8 +28,6 @@ func decodeMemContent(raw []byte) ([]byte, error) {
 	return decPage(dek, raw)
 }
 
-// memReadPage lit une page par son nom et renvoie son texte clair. Erreur si le
-// fichier est absent, ou chiffré alors que la mémoire est verrouillée.
 func memReadPage(name string) ([]byte, error) {
 	p, err := safeMemPath(name)
 	if err != nil {
@@ -59,10 +40,6 @@ func memReadPage(name string) ([]byte, error) {
 	return decodeMemContent(raw)
 }
 
-// memPageText lit une page et renvoie (texte, lisible). Ne renvoie jamais
-// d'erreur : une page chiffrée non déchiffrable donne readable=false (utile pour
-// lister/chercher sans planter quand la mémoire est verrouillée).
-//
 //lint:ignore U1000 débranché CHEZ NOUS à la mémoire par projet, pas par l'amont : en v0.20.1 il était appelé deux fois par chat_memory.go (L98, L138, mesuré), aujourd'hui ces deux lignes appellent memPageTextIn(root, name), qui prend la racine du projet en argument. Cette version sans racine ne peut plus savoir dans quel projet lire ; elle reste pour les appelants hors projet.
 func memPageText(name string) (string, bool) {
 	b, err := memReadPage(name)
@@ -72,7 +49,6 @@ func memPageText(name string) (string, bool) {
 	return string(b), true
 }
 
-// For captured project snapshots; names come from ReadDir, not from a request.
 func memPageTextIn(root, name string) (string, bool) {
 	if filepath.Base(name) != name {
 		return "", false
@@ -89,10 +65,6 @@ func memPageTextIn(root, name string) (string, bool) {
 	return string(b), err == nil
 }
 
-// encodeMemContent prépare le contenu à écrire sur disque selon l'état du
-// chiffrement : chiffré si activé ET déverrouillé, clair sinon. Renvoie une
-// erreur si le chiffrement est activé mais la mémoire verrouillée (on refuse
-// alors d'écrire, plutôt que d'écrire en clair une donnée censée être chiffrée).
 func encodeMemContent(plain []byte) ([]byte, error) {
 	if !memEncActive() {
 		return plain, nil
@@ -104,9 +76,6 @@ func encodeMemContent(plain []byte) ([]byte, error) {
 	return encPage(dek, plain)
 }
 
-// writeMemFile écrit (crée ou remplace) une page de façon sûre : encode selon
-// l'état du chiffrement, garde un .bak de la version précédente, écrit de façon
-// atomique et vérifiée. Un échec laisse l'ancienne version intacte.
 func writeMemFile(name string, plain []byte) error {
 	p, err := safeMemPath(name)
 	if err != nil {
@@ -119,8 +88,6 @@ func writeMemFile(name string, plain []byte) error {
 	if err := os.MkdirAll(memoryDir(), 0o755); err != nil {
 		return err
 	}
-	// .bak de la version précédente (best-effort) : filet en cas de pépin juste
-	// après le rename.
 	if old, err := os.ReadFile(p); err == nil {
 		_ = memWriteFileAtomic(p+".bak", old, 0o600)
 	}

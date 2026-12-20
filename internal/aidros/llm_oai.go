@@ -8,33 +8,13 @@ import (
 	"strings"
 )
 
-// llm_oai.go — le reverse-proxy de la surface compatible OpenAI.
-//
-// Il logeait sous le relais « Ajean Link » et portait alors deux affaires : le
-// front TLS PUBLIC (<machine>.oai.ajean.link, terminé ici, clé privée qui ne
-// quitte jamais la machine, certificat Let's Encrypt posé à travers le tunnel)
-// et le proxy vers llama-server. Le relais est retiré, le front public avec :
-// il n'y a plus de tunnel pour l'héberger, et l'interface refusait l'interrupteur
-// tant que le lien n'était pas actif. Ne reste que le proxy.
-//
-// Il sert aujourd'hui le PONT Aidros↔Aidros (parallel_bridge.go:166), qui prête
-// le preset actif par la surface OpenAI. Le pont n'a jamais touché au TLS ni au
-// nom de domaine : il emprunte le routage /v1, rien d'autre.
-//
-// On NE touche PAS à l'en-tête Authorization : le client envoie la vraie clé
-// (.api_key), que llama-server valide lui-même (--api-key).
-
-// oaiHandler construit le reverse-proxy vers llama-server, restreint à la surface
-// compatible OpenAI.
 func oaiHandler() http.Handler {
 	llama := &url.URL{Scheme: "http", Host: fmt.Sprintf("127.0.0.1:%d", LLMPort())}
 	lp := &httputil.ReverseProxy{
-		FlushInterval: -1, // streaming SSE des complétions
+		FlushInterval: -1,
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(llama)
 			r.SetXForwarded()
-			// Host local : certains moteurs refusent (403) <machine>.oai.ajean.link, un nom qu'ils ne
-			// connaissent pas (protection DNS rebinding).
 			r.Out.Host = llama.Host
 		},
 	}
@@ -44,7 +24,7 @@ func oaiHandler() http.Handler {
 	ant := anthropicHandler()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if isAnthropicPath(p) { // Claude Code : traduit vers le preset actif
+		if isAnthropicPath(p) {
 			ant.ServeHTTP(w, r)
 			return
 		}

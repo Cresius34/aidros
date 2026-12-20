@@ -1,12 +1,3 @@
-// Moteur llama.cpp — il est LIVRÉ avec AJEAN, comme dans Ollama : une version
-// précise de llama.cpp, validée pour cette version d'AJEAN, installée toute
-// seule (au premier lancement, puis à chaque mise à jour d'AJEAN qui change de
-// version). L'utilisateur ne choisit pas de moteur et n'en met pas à jour.
-// Cette section montre donc seulement :
-//   - la version livrée et la variante installée (CUDA, Vulkan, Metal, CPU…),
-//   - la progression de l'installation automatique,
-//   - un geste de dépannage : « réparer » (retélécharger), et le choix d'une
-//     variante quand la détection automatique sert mal la machine.
 let engState = null, lcPoll = null, lcLogNext = 0;
 
 async function loadEngine(){
@@ -15,29 +6,21 @@ async function loadEngine(){
   engState = s;
   engRender(s);
 
-  // Job en cours (page rechargée pendant une installation) → on raccroche l'affichage.
   if(s.job && s.job.exists && s.job.running && !lcPoll){
     lcStartPolling();
   }
-  // Job terminé en erreur qu'on n'a pas encore montré (rechargement APRÈS coup,
-  // typiquement quand le service a redémarré) : on l'affiche sans polling.
   else if(s.job && s.job.exists && !s.job.running && !lcPoll && s.job.error && !lcEndShown){
     document.getElementById('lc-job').style.display = '';
     lcLogNext = 0;
     document.getElementById('lc-log').textContent = '';
     lcEndShown = true;
-    lcPollJob(true); // quiet : simple rattrapage, pas de toast ni de rechargement
+    lcPollJob(true); 
   }
   lcChipSync(s.job);
-  // Moteur absent et aucune installation en cours ni en échec affiché : on le dit
-  // par la pastille (elle ouvre la fenêtre du moteur, d'où on peut l'installer).
   if(!s.installed && !s.dev_bin && !(s.job && s.job.exists && (s.job.running || (s.job.error && !lcSeenEnd)))){
     const chip = document.getElementById('lc-chip');
     if(chip){ chip.hidden = false; chip.classList.add('failed'); chip.innerHTML = '<span class="lc-chip-x">!</span><span class="lc-chip-lbl"></span>'; chip.lastChild.textContent = t('engine.chip_missing'); }
   }
-  // Préchauffe la liste des cartes vues par le moteur : l'interroger prend 1 à
-  // 3 s (init CUDA/Vulkan), et sans ça l'encart « cartes graphiques » de
-  // l'éditeur apparaissait après coup, une fois le reste déjà affiché.
   if(s.installed && typeof prefetchGpuDevices === 'function') prefetchGpuDevices();
 }
 
@@ -56,7 +39,6 @@ function engRender(s){
     st.className = 'eng-state warn';
     st.textContent = t('engine.state_missing');
   }
-  // Choix de la variante : seulement quand la machine en a plusieurs.
   const wrap = document.getElementById('eng-variant-wrap'), sel = document.getElementById('eng-variant');
   const vs = s.variants || [];
   wrap.hidden = vs.length < 2;
@@ -68,8 +50,6 @@ function engRender(s){
   }
   document.getElementById('eng-repair').textContent = s.installed ? t('engine.repair') : t('engine.install_now');
   document.querySelector('.eng-card').classList.toggle('busy', !!running);
-  // Dossiers des moteurs d'avant la 0.20 : AJEAN ne s'en sert plus et ne les
-  // supprime pas de lui-même, il les signale.
   const leg = document.getElementById('eng-legacy');
   const list = s.legacy || [];
   leg.hidden = !list.length;
@@ -79,7 +59,6 @@ function engRender(s){
   }
 }
 
-// « réparer » : retélécharge le moteur de la version livrée.
 async function engRepair(){
   const installed = engState && engState.installed;
   if(installed && !await askConfirm(t('engine.repair_confirm'), {title:t('engine.repair_title'), okText:t('engine.repair')})) return;
@@ -88,8 +67,6 @@ async function engRepair(){
   lcStartPolling();
 }
 
-// Impose une variante sur cette machine (ou revient à l'automatique), puis
-// réinstalle le moteur dans cette variante.
 async function engSetVariant(v){
   const cur = (engState && engState.forced) || 'auto';
   if(v === cur) return;
@@ -102,10 +79,6 @@ async function engSetVariant(v){
   lcStartPolling();
 }
 
-// --- Pastille de rappel hors panneau ---------------------------------------
-// Le détail de l'installation vit dans le panneau latéral, qui est un tiroir
-// FERMÉ sur téléphone : après un rechargement, rien ne disait qu'une
-// installation tournait encore. La pastille le dit, et y ramène en un clic.
 let lcSeenEnd = false, lcEndShown = false;
 function lcChipLabel(action){
   return action === 'repair' ? t('engine.chip_repair') : t('engine.chip_install');
@@ -117,8 +90,6 @@ function lcChipSync(j){
   chip.hidden = false;
   chip.classList.toggle('failed', !j.running && !!j.error);
   if(j.running){
-    // Spinner posé une seule fois : réécrire innerHTML à chaque tick
-    // redémarrerait son animation (« saute »). On ne met à jour que le label.
     let lbl = chip.querySelector('.lc-chip-lbl');
     if(!lbl || !chip.querySelector('.lc-spin')){
       chip.innerHTML = '<span class="lc-spin"></span><span class="lc-chip-lbl"></span>';
@@ -130,11 +101,8 @@ function lcChipSync(j){
       + String(lcChipLabel(j.action) + ' ' + t('engine.interrupted')).replace(/[<>&]/g,'') + '</span>';
   }
 }
-// La fenêtre du moteur : version en place, journal de l'installation, réparer.
-// Elle ne s'ouvre que depuis la pastille : le moteur n'a plus de section au menu.
 function openEngine(){ showModal('eng-modal'); loadEngine(); }
 function closeEngine(){ hideModal('eng-modal'); }
-// Clic sur la pastille : ouvrir la fenêtre du moteur.
 function lcChipOpen(){
   openEngine();
   if(!document.getElementById('lc-chip').classList.contains('failed')) return;
@@ -142,14 +110,13 @@ function lcChipOpen(){
   lcChipSync(null);
 }
 
-// --- Progression de l'installation -----------------------------------------
 function lcBusy(on){ document.querySelector('.eng-card').classList.toggle('busy', on); }
 
 function lcStartPolling(){
   document.getElementById('lc-job').style.display = '';
   document.getElementById('lc-log').textContent = '';
   const dis = document.getElementById('lc-job-dismiss'); if(dis) dis.hidden = true;
-  const can = document.getElementById('lc-job-cancel'); if(can) can.hidden = true; // s'affiche au 1er poll « running »
+  const can = document.getElementById('lc-job-cancel'); if(can) can.hidden = true; 
   lcLogNext = 0;
   lcSeenEnd = false; lcEndShown = false;
   lcBusy(true);
@@ -172,9 +139,6 @@ async function lcPollJob(quiet){
   if(typeof j.next === 'number') lcLogNext = j.next;
   lcChipSync(j);
   if(j.running){
-    // Ne PAS recréer le spinner à chaque tick (1 s) : réécrire innerHTML
-    // redémarrerait l'animation CSS → le loading « saute ». On pose la structure
-    // une seule fois, puis on ne met à jour que le TEXTE de la phase.
     let txt = phaseEl.querySelector('.lc-phase-txt');
     if(!txt){
       phaseEl.innerHTML = '<span class="lc-spin"></span><span class="lc-phase-txt"></span>';
@@ -182,15 +146,13 @@ async function lcPollJob(quiet){
     }
     txt.textContent = j.phase || '…';
     const cancel = document.getElementById('lc-job-cancel');
-    if(cancel) cancel.hidden = false; // arrêt possible tant que ça tourne
+    if(cancel) cancel.hidden = false; 
     return;
   }
   if(lcPoll){ clearInterval(lcPoll); lcPoll = null; }
   lcBusy(false);
   const cancelBtn = document.getElementById('lc-job-cancel');
-  if(cancelBtn) cancelBtn.hidden = true; // job terminé → plus rien à arrêter
-  // Job terminé : le bouton « masquer » devient utile — il efface définitivement
-  // ce résultat pour qu'une erreur ne réapparaisse pas à chaque démarrage (#37).
+  if(cancelBtn) cancelBtn.hidden = true; 
   const dis = document.getElementById('lc-job-dismiss');
   if(dis) dis.hidden = false;
   if(j.error){
@@ -206,8 +168,6 @@ async function lcPollJob(quiet){
   if(!quiet) loadAll();
 }
 
-// Arrête l'installation en cours (téléchargement). Le polling continue et
-// affichera « annulée ».
 async function lcCancelJob(){
   if(!await askConfirm(t('engine.cancel_confirm'), {title:t('engine.cancel_title'), okText:t('engine.job_cancel'), danger:true})) return;
   const btn = document.getElementById('lc-job-cancel');
@@ -220,8 +180,6 @@ async function lcCancelJob(){
   if(btn){ btn.disabled = false; }
 }
 
-// Masque (efface) un job terminé : côté serveur l'entête persistée et le journal
-// sont supprimés, donc l'erreur en rouge ne revient plus au prochain démarrage.
 async function lcDismissJob(){
   try{
     const r = await jpost('/api/engine/job/dismiss', {});

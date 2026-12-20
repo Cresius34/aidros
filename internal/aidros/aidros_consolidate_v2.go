@@ -1,22 +1,5 @@
 package aidros
 
-// aidros_consolidate_v2.go — le sommeil, version 2.
-//
-// Constat sur une vraie mémoire (33 fiches, 190 000 caractères) : au-delà de
-// jeanConsolidateFullChars, la v1 ne donne que la LISTE des fiches. Le modèle ne
-// voit pas leur contenu, ne repère aucun doublon et finit avec 0 écriture alors
-// que quatre fiches parlent de la même newsletter.
-//
-// La v2 :
-//   - repère côté serveur les fiches qui se ressemblent (nom ou contenu) et les
-//     donne EN ENTIER, par groupes, avec la consigne de les traiter d'abord ;
-//   - donne aussi en entier les fiches changées depuis le dernier sommeil, dans
-//     un budget de caractères ;
-//   - laisse plus d'actions quand il y a des groupes à fusionner ;
-//   - est tout ou rien : un sommeil coupé (arrêt, panne, redémarrage) remet la
-//     mémoire telle qu'avant ;
-//   - note toujours son bilan dans le journal, même « rien à changer ».
-
 import (
 	"context"
 	"fmt"
@@ -28,14 +11,12 @@ import (
 )
 
 const (
-	aidrosSleepV2Budget  = 110000 // caractères de fiches donnés en entier au plus (~30 000 tokens)
-	aidrosSleepV2MaxIter = 60     // actions quand il y a des groupes à traiter
-	aidrosSleepNameSim   = 1      // mots de nom en commun pour rapprocher deux fiches
-	aidrosSleepBodySim   = 0.5    // part des mots de la petite fiche présents dans la grande
+	aidrosSleepV2Budget  = 110000
+	aidrosSleepV2MaxIter = 60
+	aidrosSleepNameSim   = 1
+	aidrosSleepBodySim   = 0.5
 )
 
-// jeanSleepCtxKey : le tour est un sommeil. Plus strict qu'une révision : aucun
-// fichier écrit (vu au banc : le sommeil « testait » l'outil d'écriture).
 type aidrosSleepCtxKey struct{}
 
 func isAidrosSleepCtx(ctx context.Context) bool {
@@ -43,8 +24,6 @@ func isAidrosSleepCtx(ctx context.Context) bool {
 	return v
 }
 
-// jeanSleepTimeout : durée max d'un sommeil. La v2 fait jusqu'à 60 actions à
-// ~30 s chacune sur un gros modèle : 15 min coupaient au milieu.
 func aidrosSleepTimeout() time.Duration {
 	if aidrosSleepV1 {
 		return 15 * time.Minute
@@ -52,10 +31,8 @@ func aidrosSleepTimeout() time.Duration {
 	return 40 * time.Minute
 }
 
-// jeanSleepV1 : force l'ancien sommeil (banc d'essai, comparaison).
 var aidrosSleepV1 = os.Getenv("AJEAN_JEAN_SLEEP_V1") != ""
 
-// Mots de nom trop généraux pour rapprocher deux fiches à eux seuls.
 var aidrosSleepNameStop = map[string]bool{"fiche": true, "jean": true, "aidros": true, "suivi": true, "etat": true, "lire": true, "note": true, "liste": true, "faire": true, "propre": true, "dernier": true, "envoi": true}
 
 func aidrosNameWords(name string) map[string]bool {
@@ -68,7 +45,6 @@ func aidrosNameWords(name string) map[string]bool {
 	return out
 }
 
-// jeanFicheGroups : les fiches qui se ressemblent, par groupes de 2 ou plus.
 func aidrosFicheGroups(fs []aidrosFiche) [][]aidrosFiche {
 	n := len(fs)
 	parent := make([]int, n)
@@ -115,8 +91,6 @@ func aidrosFicheGroups(fs []aidrosFiche) [][]aidrosFiche {
 			out = append(out, g)
 		}
 	}
-	// Les plus petits groupes d'abord : ils tiennent dans le budget et se
-	// fusionnent sûrement ; un énorme groupe passe après.
 	sort.Slice(out, func(a, b int) bool {
 		if len(out[a]) != len(out[b]) {
 			return len(out[a]) < len(out[b])
@@ -126,18 +100,12 @@ func aidrosFicheGroups(fs []aidrosFiche) [][]aidrosFiche {
 	return out
 }
 
-// jeanFicheLimit : taille max d'une fiche après écriture. Une fiche déjà plus
-// grande que la limite ordinaire (fruit d'une fusion) peut être retouchée ou
-// réécrite tant qu'elle ne grossit pas, sans dépasser la limite d'une fusion :
-// sinon même une retouche qui la raccourcit était refusée.
 func aidrosFicheLimit(current int) int {
 	return min(max(aidrosFicheMaxChars, current), jeanMergeMaxChars)
 }
 
 func aidrosFicheLen(f aidrosFiche) int { return len([]rune(f.Content)) }
 
-// jeanSleepV2Fiches écrit la partie FICHES du sommeil v2. Renvoie le nombre de
-// groupes donnés en entier.
 func aidrosSleepV2Fiches(b *strings.Builder, fs []aidrosFiche, usage map[string]*aidrosFicheUse) int {
 	userLoc := loc(defaultTaskTZ())
 	head := func(f aidrosFiche) string {
@@ -189,7 +157,6 @@ Expect at least one merge when two fiches describe the same thing; never merge n
 `)
 		b.WriteString(gb.String())
 	}
-	// Fiches changées depuis le dernier sommeil, dans ce qui reste du budget.
 	last, _ := aidrosMemTimes()
 	var recent []string
 	for _, f := range fs {
@@ -213,7 +180,6 @@ Expect at least one merge when two fiches describe the same thing; never merge n
 	return groups
 }
 
-// jeanSleepV2Prompt : la consigne v1 plus ce que Sillage a appris.
 func aidrosSleepV2Prompt() string {
 	p := aidrosConsolidatePrompt()
 	extra := `
@@ -225,9 +191,6 @@ Also:
 	return strings.Replace(p, "\nRules: never invent anything;", extra+"\nRules: never invent anything;", 1)
 }
 
-// jeanRollback remet la mémoire telle que dans snap : fichiers réécrits, fiches
-// créées pendant le sommeil retirées, fiches archivées pendant le sommeil
-// ressorties.
 func aidrosRollback(snap aidrosMemSnap) error {
 	aidrosMu.Lock()
 	defer aidrosMu.Unlock()
@@ -262,17 +225,11 @@ func aidrosRollback(snap aidrosMemSnap) error {
 	return nil
 }
 
-// jeanMergeMaxChars : une fusion peut dépasser la limite d'une fiche ordinaire
-// (vu au banc : la fiche principale à 16 600 car. ne pouvait recevoir aucune de
-// ses petites sœurs sous 20 000, le sommeil renonçait à fusionner).
 const (
 	jeanMergeMaxChars  = 32000
-	aidrosMergeWhenMax = 400 // la phrase « quand » d'une fiche fusionnée cumule les déclencheurs
+	aidrosMergeWhenMax = 400
 )
 
-// JeanMerge (outil jean_merge) : verse une fiche ENTIÈRE dans une autre, comme
-// nouvelle section, puis archive la source. Rien ne se perd ; un sommeil suivant
-// peut resserrer la section (jean_patch).
 func AidrosMerge(from, into string) (string, error) {
 	from, into = normFicheName(from), normFicheName(into)
 	if from == "" || into == "" || from == into {
@@ -295,8 +252,6 @@ func AidrosMerge(from, into string) (string, error) {
 		return "", err2
 	}
 	sf, df := parseFiche(from, src), parseFiche(into, dst)
-	// Les titres de la source descendent d'un niveau : ils deviennent des
-	// sous-sections de la nouvelle section.
 	var body strings.Builder
 	for _, l := range strings.Split(strings.TrimSpace(sf.Content), "\n") {
 		if strings.HasPrefix(l, "#") {
@@ -304,14 +259,11 @@ func AidrosMerge(from, into string) (string, error) {
 		}
 		body.WriteString(l + "\n")
 	}
-	// Titre court (le nom de la fiche absorbée), la phrase « quand » juste dessous.
 	sec := "\n\n## " + strings.ReplaceAll(from, "-", " ") + " (ex-fiche " + from + ")\n"
 	if sf.When != "" {
 		sec += "_Quand : " + sf.When + "_\n\n"
 	}
 	df.Content = strings.TrimSpace(df.Content) + sec + strings.TrimSpace(body.String())
-	// Les déclencheurs de la fiche absorbée rejoignent ceux de la référence : sinon
-	// la question qui menait à elle ne mène plus nulle part.
 	if sf.When != "" && !strings.Contains(df.When, sf.When) {
 		df.When = clipRunes(strings.TrimSpace(df.When)+" ; aussi : "+sf.When, aidrosMergeWhenMax)
 	}

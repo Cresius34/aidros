@@ -10,15 +10,6 @@ import (
 	"sync"
 )
 
-// chat_video.go — vidéos d'une conversation stockées PAR RÉFÉRENCE.
-//
-// Mêmes raisons que chat_images.go : une vidéo en base64 dans l'historique
-// pèse des Mo (et l'historique est réécrit à chaque fin de tour). On la range
-// UNE fois sur disque, sous AJEAN_HOME/chatvid/<empreinte>.<ext>, et
-// l'historique n'en garde que l'adresse « ajean-vid:<nom> ». Juste avant
-// l'envoi au modèle, expandVideoRefs remet les octets exacts : pour le
-// modèle, rien ne change. Mêmes octets, même empreinte → aucune copie en double.
-
 const vidRefScheme = "ajean-vid:"
 
 func chatVidDir() string { return filepath.Join(AidrosHome(), "chatvid") }
@@ -31,7 +22,6 @@ var vidExtByMime = map[string]string{
 	"video/x-msvideo":  ".avi",
 }
 
-// storeChatVideo range les octets d'une vidéo et renvoie sa référence.
 func storeChatVideo(b []byte, mime string) (string, error) {
 	ext := vidExtByMime[mime]
 	if ext == "" {
@@ -56,8 +46,6 @@ func storeChatVideo(b []byte, mime string) (string, error) {
 	return vidRefScheme + name, nil
 }
 
-// Cache des data-URL reconstituées : un tour d'agent renvoie tout l'historique à
-// CHAQUE étape, on ne relit pas le disque à chaque fois. Borné en taille.
 var (
 	vidCacheMu    sync.Mutex
 	vidCache      = map[string]string{}
@@ -105,7 +93,6 @@ func chatVideoDataURL(ref string) (string, bool) {
 	return u, true
 }
 
-// partVideoURL extrait la partie input_video d'un contenu multimodal.
 func partVideoURL(p map[string]any) (map[string]any, string) {
 	if p["type"] != "input_video" {
 		return nil, ""
@@ -121,8 +108,6 @@ func partVideoURL(p map[string]any) (map[string]any, string) {
 	return iv, u
 }
 
-// refVideosInMessages remplace EN PLACE les vidéos en base64 des messages par
-// des références (voir plus haut). Renvoie true si quelque chose a changé.
 func refVideosInMessages(msgs []Message) bool {
 	changed := false
 	for _, m := range msgs {
@@ -150,7 +135,6 @@ func refVideosInMessages(msgs []Message) bool {
 	return changed
 }
 
-// hasInlineVideos : au moins une vidéo encore en base64 dans ces messages ?
 func hasInlineVideos(msgs []Message) bool {
 	for _, m := range msgs {
 		for _, p := range contentParts(m.Content) {
@@ -162,9 +146,6 @@ func hasInlineVideos(msgs []Message) bool {
 	return false
 }
 
-// expandVideoRefs renvoie une COPIE des messages prête pour le modèle : chaque
-// référence de vidéo redevient sa data-URL. Les messages sans référence sont
-// partagés tels quels. Une vidéo introuvable devient une mention textuelle.
 func expandVideoRefs(msgs []Message) []Message {
 	out := msgs
 	copied := false
@@ -203,11 +184,6 @@ func expandVideoRefs(msgs []Message) []Message {
 	return out
 }
 
-// videoInputSupported : le moteur actif sait-il lire une partie input_video ?
-// Seul un llama.cpp local récent (option --video-fps, décodage par ffmpeg) le
-// fait. Une API externe IGNORE la partie sans erreur : le modèle ne
-// recevait que le texte et cherchait à voir la vidéo avec see_image. Résultat
-// mémoïsé par binaire (le --help coûte un lancement de processus).
 var videoInputSupported = func() bool {
 	cfg := ReadConfig()
 	if isExternalConfig(cfg) || strings.TrimSpace(cfg["MMPROJ"]) == "" {
@@ -228,10 +204,8 @@ var videoInputSupported = func() bool {
 	ok = ok && strings.Contains(h, "--video-fps")
 	videoCapCache.Store(key, ok)
 	return ok
-} // variable : remplaçable dans les tests
+}
 
-var videoCapCache sync.Map // "binaire\x00mtime" -> bool
+var videoCapCache sync.Map
 
-// videoFallbackNote : consigne quand le moteur ne lit pas la vidéo. Le fichier
-// reste utilisable : quelques images extraites avec ffmpeg, puis see_image.
 const videoFallbackNote = "Le moteur actif ne lit pas la vidéo directement. Pour en voir le contenu, extrais quelques images avec ffmpeg (par exemple `ffmpeg -i <vidéo> -vf fps=1 frame_%03d.jpg`) puis regarde-les avec see_image.\n"

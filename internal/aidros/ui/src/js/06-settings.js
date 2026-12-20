@@ -1,10 +1,3 @@
-// --- Réserve de hauteur des blocs peuplés par le réseau ---------------------
-// Ces blocs sont vides (ou réduits à « … ») tant que le serveur n'a pas répondu,
-// puis prennent leur vraie taille : tout le menu sautait alors d'un cran, ce qui
-// se voyait surtout sur les sections du bas (« Moteur »). On mémorise leur
-// hauteur d'une session à l'autre et on la réserve au démarrage ; la réserve
-// tombe dès que le vrai contenu est là (elle ne fait que TENIR la place, elle
-// n'affiche jamais rien de faux).
 const HRESERVE=['cfg','vram','ram-details','presets','internet-status','mcp-list'];
 function reserveHeights(){
   HRESERVE.forEach(id=>{
@@ -24,62 +17,33 @@ function releaseHeights(){
   HRESERVE.forEach(libereBloc);
 }
 document.addEventListener('DOMContentLoaded', reserveHeights);
-// Numéro (1-based) du preset vers lequel on bascule, tant que le serveur n'a pas
-// fini de redémarrer le service. Basculer prend plusieurs secondes : sans ça, la
-// liste restait FIGÉE sur l'ancien actif et on ne savait pas si le clic avait pris.
-// Voir switchTo() dans 07-models.js.
 let pendingPreset = 0;
-// Id du preset actuellement chargé dans le moteur (rempli par loadPresets). Sert au
-// modal d'édition : le bouton « bench » n'apparaît que pour ce preset (le bench
-// mesure le modèle chargé, pas un preset quelconque).
 let ACTIVE_PRESET_ID = '';
-// Dernière sélection PEINTE. La liste est redessinée à chaque rafraîchissement
-// (et il y en a beaucoup : sondage de bascule, loadAll…) ; sans ce repère, les
-// animations d'entrée (barre qui glisse, puce qui apparaît) repartaient à chaque
-// redessin et la puce semblait clignoter en boucle. On ne les rejoue que quand la
-// sélection CHANGE vraiment.
 let paintedSel = '';
 async function loadPresets(){
   const p=await jget('/api/presets');
-  // Bascule terminée : le preset visé est devenu l'actif, on éteint l'attente.
   if(pendingPreset && p[pendingPreset-1] && p[pendingPreset-1].active) pendingPreset = 0;
   const act = p.find(x=>x.active);
-  // Id du preset ACTIF (celui chargé dans le moteur) : le modal d'édition s'en sert
-  // pour n'afficher le bouton « bench » que là (le bench mesure le modèle chargé).
   ACTIVE_PRESET_ID = act ? act.id : '';
-  // Build via DOM (not string concat) so preset names can contain anything —
-  // spaces, accents, quotes, < > & — without breaking markup or handlers.
   const sp = document.getElementById('status-preset');
   sp.textContent = act ? act.name : '';
   sp.title = act ? t('settings.presets.active_title') : '';
   const cont=document.getElementById('presets');
   cont.innerHTML='';
   if(!p.length){ cont.innerHTML='<span class="muted">'+t('settings.presets.none')+'</span>'; return; }
-  // Signature de la sélection : quel preset est actif, et vers lequel on bascule.
   const sel = (act?act.id:'')+'|'+pendingPreset;
   const moved = sel !== paintedSel; paintedSel = sel;
   p.forEach((x,i)=>{
     const row=document.createElement('div');
     const pend = !x.active && pendingPreset===i+1;
     row.className='preset'+(x.active?' active':'')+(pend?' pending':'')+(moved?' sel-anim':'');
-    // Réordonnable à la souris (SortableJS, init plus bas). data-id sert à relire
-    // l'ordre après un déplacement.
     row.dataset.id = x.id;
-    // Guard : un glissement ne doit pas être pris pour un clic qui bascule le preset.
     row.onclick=()=>{ if(presetJustDragged) return; switchTo(i+1, x.name, x.id); };
     const info=document.createElement('div'); info.className='preset-info';
     const nm=document.createElement('div'); nm.className='preset-name';
-    // Puce de l'actif : un ÉLÉMENT rond en CSS, pas le caractère « ● ». Le glyphe
-    // est dessiné par la police du système — sur Windows il sortait plus petit et
-    // plus bas que sur macOS. Un disque CSS a la même taille et la même assiette
-    // partout.
-    // Puce réservée à l'actif POUR DE BON : pendant la bascule, seule la barre
-    // orange parle ; la puce apparaît quand la barre passe au blanc.
     if(x.active){ const d=document.createElement('i'); d.className='preset-dot'; nm.appendChild(d); }
     nm.appendChild(document.createTextNode(x.name)); nm.title=x.name;
-    // Second row: quant tag + bench perf, so the title row stays full-width.
     const meta=document.createElement('div'); meta.className='preset-meta';
-    // Preset externe : le modèle distant à la place des tags quant/ctx.
     if(x.external){
       if(x.model){
         const mt=document.createElement('span'); mt.className='ctag';
@@ -104,17 +68,6 @@ async function loadPresets(){
         meta.appendChild(c);
       }
     }
-    // Millésime du moteur MoE, en vert ou en rouge : « vert si endpoint = moteur
-    // installé, sinon rouge » (ordre de l'humain du 21/11). x.moteur n'existe que
-    // pour un preset MoE : un preset llama.cpp ou externe ne porte pas de pastille,
-    // une couleur sur un preset sans rapport ferait mentir la légende.
-    // Le titre porte l'avis complet, car la couleur seule ne dit pas QUOI — un
-    // refus qui ne nomme pas sa cause a coûté quatre tours chez la voisine (17/11).
-    // ⚠ x.moteur PEUT ÊTRE ABSENT avec un avis présent : quand la config du moteur
-    // est introuvable, AUCUN millésime n'est connu, seul l'avis existe. Le garde
-    // `if(x.moteur)` seul faisait alors disparaître la pastille, et un preset sans
-    // avis visible est le défaut trouvé le 21/11 sur l'installation réelle. Donc
-    // afficher aussi sur l'avis seul, et ne jamais écrire « moteur » tout court.
     if(x.moteur||x.moteur_avis){
       const mt=document.createElement('span');
       mt.className='mtag '+(x.moteur_ok?'ok':'err');
@@ -123,16 +76,12 @@ async function loadPresets(){
                            : (x.moteur_avis || t('settings.presets.moteur_avis'));
       meta.appendChild(mt);
     }
-    // Bench : local, ou moteur tiers lancé par ajean (le serveur n'en renvoie
-    // pas pour une simple API distante).
     if(x.bench){
       const bt=document.createElement('span'); bt.className='btag';
       bt.title=t('settings.presets.bench_title');
       bt.textContent=x.bench.prefill.toFixed(0)+'-'+x.bench.decode.toFixed(0)+' t/s';
       meta.appendChild(bt);
     }
-    // Pastille « capacités » à droite des autres tags : API externe (planète),
-    // vision (œil), raisonnement (ampoule), regroupées comme un seul tag.
     const caps=[], capTitle=[];
     if(x.external){
       caps.push('<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>');
@@ -155,84 +104,48 @@ async function loadPresets(){
     info.appendChild(nm);
     if(meta.children.length) info.appendChild(meta);
     const edit=document.createElement('button');
-    // Engrenage (et non plus un crayon) : la silhouette est ronde, donc elle se
-    // lit comme centrée dans son coin, là où le crayon penché tirait de travers.
     edit.className='preset-edit'; edit.title=t('settings.presets.edit_title');
     edit.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>';
-    // modèle du moteur MoE : sa propre fenêtre (réglages qui le concernent), pas l'éditeur llama.cpp
     edit.onclick=(e)=>{ e.stopPropagation(); x.moe ? openMoe(x.id) : openPreset(x.id); };
-    // Pas de poignée : la ligne entière est déplaçable, on attrape où on veut.
     row.appendChild(info); row.appendChild(edit);
     cont.appendChild(row);
   });
   initPresetSortable(cont);
 }
-// ─── Réordonnancement des presets (SortableJS) ───────────────────────────────
-// Glissement fluide (animation de poussée des voisins), ordre persisté côté
-// serveur (/api/presets/order). SortableJS est vendorisé dans l'UI (00-sortable).
 let presetJustDragged = false;
 let presetSortable = null;
 function initPresetSortable(cont){
-  if(typeof Sortable==='undefined') return; // lib absente : on garde la liste simple
-  // Une seule instance, attachée au conteneur (qui persiste entre les rendus).
+  if(typeof Sortable==='undefined') return; 
   if(presetSortable) return;
   presetSortable = Sortable.create(cont, {
     animation: 160,
     easing: 'cubic-bezier(.2,.7,.3,1)',
-    // forceFallback : Sortable gère lui-même le clone qui suit le curseur, au lieu
-    // de l'image native du navigateur (rendue semi-transparente, non stylable).
-    // Le clone (.preset-drag) reste donc PLEIN, comme la ligne d'origine.
     forceFallback: true,
     fallbackTolerance: 3,
-    // Clone posé sur <body> : dans la modale (ancêtre transformé), sa position fixe
-    // se calculait par rapport à la modale et il apparaissait loin du curseur.
     fallbackOnBody: true,
-    // Il faut MAINTENIR l'appui avant que le glissement démarre : sinon, sur mobile,
-    // un simple défilement attrapait un preset. Le délai ne s'applique qu'au toucher
-    // (souris immédiate), et un petit mouvement pendant le délai est toléré.
     delay: 220,
     delayOnTouchOnly: true,
     touchStartThreshold: 6,
-    ghostClass: 'preset-ghost',   // l'emplacement cible laissé dans la liste
-    chosenClass: 'preset-chosen', // l'élément saisi
-    dragClass: 'preset-drag',     // le clone plein qui suit le curseur
+    ghostClass: 'preset-ghost',   
+    chosenClass: 'preset-chosen', 
+    dragClass: 'preset-drag',     
     onStart(){ presetJustDragged = true; },
     onEnd(){
-      // Un léger délai pour que le clic de fin de drag ne bascule pas le preset.
       setTimeout(()=>{ presetJustDragged = false; }, 60);
       const ids=[...cont.children].map(r=>r.dataset.id).filter(Boolean);
-      // switchTo() bascule par POSITION (1-based) : après un glissement, les
-      // handlers onclick des lignes gardent leur ancienne position, alors que
-      // l'ordre serveur a changé — cliquer une ligne déplacée basculait donc vers
-      // le preset qui occupe désormais cette ancienne position. On re-rend la liste
-      // une fois le nouvel ordre persisté, pour que les onclick reprennent les bonnes
-      // positions.
       jpost('/api/presets/order', {ids}).then(()=>loadPresets()).catch(()=>{});
     },
   });
 }
-// « Mode agent » = accès machine + skills réunis en un seul interrupteur.
-// Quand il est actif, un « a » blanc apparaît en fondu devant « ajean » → « ajean ».
-// -- Seuil de compactage ----------------------------------------------------
-// Deux réglages qui se COMBINENT, comme côté serveur :
-//   seuil = min(frac% x fenetre , plafond en jetons), le tout ecrete par la
-//   marge de securite. Le pourcentage est le levier utile aux grandes fenetres
-//   (le plafond en jetons, lui, ne peut que compacter plus tot).
 let COMPACT_D = { compact_frac: 75, compact_max: 0, ctx_window: 0, compact_threshold: 0 };
 
 function compactFmt(n){ return (+n||0).toLocaleString('fr-FR'); }
 
-// La piste du curseur est dessinee en CSS via la variable --p.
 function paintCompactSlider(el){
   if(!el) return;
   el.style.setProperty('--p', ((el.value - el.min) / (el.max - el.min) * 100) + '%');
 }
 
-// Affiche, sans envoyer : le pourcentage, le seuil reel en jetons, et si la
-// marge de securite a rabaisse ce seuil (le cas a 95-100 %).
-// L'ordre des ecretements reproduit celui de compactThreshold() cote Go :
-// min(frac x fenetre, plafond) puis ecretement par la marge. Un ecart ici
-// afficherait un nombre different de celui qui est vraiment applique.
 function showCompactFrac(v){
   const sl = document.getElementById('compact-frac');
   paintCompactSlider(sl);
@@ -272,26 +185,20 @@ function setCompactUI(s){
   const cm = document.getElementById('compact-max');
   if(cm){
     const v = String(COMPACT_D.compact_max || 0);
-    // une valeur hors liste (reglee ailleurs, ou ancienne) : on l'ajoute en jetons exacts
     if(![...cm.options].some(o=>o.value===v)) cm.add(new Option(compactFmt(+v), v));
     cm.value = v; cm.disabled = s.compact === false;
   }
   showCompactFrac(sl ? sl.value : COMPACT_D.compact_frac);
 }
 
-// Le plafond en jetons ne peut que DESCENDRE sous le pourcentage : s'il est actif
-// et sous le seuil du curseur, il gagne, et le curseur ne fait plus rien. Le
-// signaler, sinon le reglage parait muet.
 function compactPlafondEcrase(){
   const win = +COMPACT_D.ctx_window || 0, max = +COMPACT_D.compact_max || 0;
   const frac = +document.getElementById('compact-frac')?.value || 75;
   if(!win || !max) return false;
   return max < Math.floor(win * frac / 100);
 }
-// --------------------------------------------------------------------------
 
 async function loadAgent(){
-  // MEM_VIEW_PROJECT (si posé) scope les pages + le mode mémoire sur un autre projet.
   const s=await jget('/api/agent' + (MEM_VIEW_PROJECT ? ('?project='+encodeURIComponent(MEM_VIEW_PROJECT)) : ''));
   const on = s.enabled;
   AGENT_ON = !!on;
@@ -305,10 +212,6 @@ async function loadAgent(){
   memPages = (s.pages || s.skills || []).slice().sort((a,b)=>a.name.localeCompare(b.name));
   memShown = MEM_PAGE;
   document.getElementById('mem-count').textContent = memPages.length ? String(memPages.length) : '';
-  // Barre de recherche visible seulement si beaucoup de pages. Si elle est masquée, on
-  // VIDE aussi son champ : sinon une requête tapée dans un projet fourni restait active
-  // (invisible) après bascule vers un projet à peu de notes, filtrant tout → « aucun
-  // résultat » sans que rien n'indique qu'un filtre est appliqué.
   const showMemSearch = memPages.length > MEM_PAGE;
   document.getElementById('mem-search-row').style.display = showMemSearch ? '' : 'none';
   if(!showMemSearch){ const ms=document.getElementById('mem-search'); if(ms) ms.value=''; }
@@ -316,40 +219,24 @@ async function loadAgent(){
   loadMemEnc();
 }
 
-// --- Chiffrement (mémoire + conversations) ----------------------------------
-let memUnlockDone=false; // tentative de déverrouillage déjà faite ce chargement
+let memUnlockDone=false; 
 async function loadMemEnc(){
   let h; try{ h=await jget('/api/mem/health'); }catch(e){ return; }
   const tog=document.getElementById('mem-enc-toggle'); if(!tog) return;
-  // La case n'est cochée QUE si TOUT est réellement chiffré (h.fully). Un
-  // chiffrement partiel/raté ou verrouillé-incomplet la laisse décochée : si elle
-  // est cochée, tu es sûr que c'est vraiment chiffré.
   tog.checked=!!h.fully;
-  // Aucun concept « verrouillé/déverrouillé » affiché : avoir accès à l'interface
-  // = clé d'accès fournie = mémoire ouverte. Le toggle seul dit si c'est chiffré.
-  // Résilience : si le drapeau MEM_ENCRYPTED a disparu (ex. effacé par un bug)
-  // mais qu'un coffre existe encore (vault_copies>0), on propose QUAND MÊME le
-  // déverrouillage au lieu de laisser la mémoire muette sans invite. Sinon l'IA
-  // se retrouve sans mémoire et rien ne demande la clé (incident du 2026-08-25).
   const flagLost = !h.encrypted && (h.vault_copies|0) > 0;
   if(((h.encrypted && h.locked) || flagLost) && !memUnlockDone){
     memUnlockDone=true;
-    // La clé de chiffrement = ta clé d'API (localStorage 'aidros-api-key'), qui ne vit
-    // que côté client. Le serveur ne la détient jamais (juste son empreinte). Même
-    // logique en local et sur ajean.link.
     const apiKey=localStorage.getItem('aidros-api-key')||'';
     if(apiKey){ const r=await jpost('/api/mem/unlock',{secret:apiKey}); if(r.ok){ loadMem(); return; } }
-    // Migration d'un ancien coffre (créé avec un mot de passe distinct) : on l'ouvre
-    // avec l'ancien secret retenu, puis on ajoute la clé d'API pour la suite.
     const legacy=localStorage.getItem('aidros-enc-key')||'';
     if(legacy && legacy!==apiKey){
       const r=await jpost('/api/mem/unlock',{secret:legacy});
       if(r.ok){ if(apiKey) await jpost('/api/mem/addkey',{secret:apiKey}); localStorage.removeItem('aidros-enc-key'); loadMem(); return; }
     }
-    // Boucle : une clé fausse redemande tout de suite (plus besoin de rafraîchir).
     while(true){
       const s=await askPrompt(t('settings.memory.unlock_prompt'),{title:t('settings.memory.unlock_title'),placeholder:t('settings.memory.unlock_placeholder')});
-      if(!s){ memUnlockDone=false; break; } // annulé : nouvelle tentative au prochain chargement
+      if(!s){ memUnlockDone=false; break; } 
       const r=await jpost('/api/mem/unlock',{secret:s});
       if(r.ok){ if(apiKey && s!==apiKey) await jpost('/api/mem/addkey',{secret:apiKey}); loadMem(); return; }
       await askAlert(t('settings.wrong_key'),{title:t('settings.refused_title')});
@@ -360,13 +247,8 @@ async function loadMemEnc(){
 async function toggleMemEncrypt(){
   const tog=document.getElementById('mem-enc-toggle');
   if(tog.checked){
-    // Cas « déjà chiffré mais pas complet » (ex. conversations à migrer, ou
-    // verrouillé) : on ne relance PAS un chiffrement, on complète en déverrouillant.
     let cur; try{ cur=await jget('/api/mem/health'); }catch(e){}
     if(cur && cur.encrypted){ memUnlockDone=false; await loadMemEnc(); return; }
-    // La clé d'API (clé de pilotage) EST la clé de chiffrement. Elle ne vit que
-    // sur cet appareil ; le serveur n'en a que l'empreinte → il ne peut pas ouvrir
-    // le coffre seul. Une seule clé pour l'accès ET le chiffrement.
     const apiKey=localStorage.getItem('aidros-api-key')||'';
     if(!apiKey){ await askAlert(t('settings.memory.api_key_required_msg'),{title:t('settings.memory.api_key_required_title')}); tog.checked=false; return; }
     const ok=await askConfirm(t('settings.memory.encrypt_confirm_msg'),{title:t('settings.memory.encrypt_confirm_title'),okText:t('settings.continue_ok')});
@@ -385,26 +267,14 @@ async function toggleMemEncrypt(){
     toast(t('settings.encryption_off')); loadMem();
   }
 }
-// Mémoire + accès internet sont des sous-réglages du mode agent : sans agent, ni
-// les outils mem_* ni les outils web ne sont fournis (voir globalCaps côté Go). On
-// grise donc ces blocs quand l'agent est off pour que l'UI ne mente pas.
 function setAgentGate(on){
   ['mem-block','net-block','cu-block','mcp-block'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.classList.toggle('gated', !on);
   });
-  // « Paramètres » n'a plus de wrapper gaté (la notification y cohabite mais reste
-  // toujours active) : on grise les lignes agent UNE PAR UNE via .agent-gated.
   document.querySelectorAll('.agent-gated').forEach(el=>el.classList.toggle('gated', !on));
 }
-// Liste mémoire scalable : recherche + rendu plafonné (les milliers de pages ne
-// déroulent plus une barre géante). memShown grimpe par paliers via « voir plus ».
 let memPages=[], memShown=0; const MEM_PAGE=50;
-// MEM_VIEW_PROJECT : slug d'un AUTRE projet dont on consulte la mémoire dans le hub
-// sans avoir basculé dessus (bouton « Voir la mémoire » du menu ⋯ d'un projet).
-// Vide = projet actif. Les appels mémoire (liste, lecture, mode, déplacement) y
-// ajoutent ?project=/from= pour cibler ce projet côté serveur.
 let MEM_VIEW_PROJECT='';
-// Suffixe de requête ?…&project=slug pour un GET (l'appelant a déjà un « ? »).
 function memProjQ(){ return MEM_VIEW_PROJECT ? ('&project='+encodeURIComponent(MEM_VIEW_PROJECT)) : ''; }
 function renderMemList(){
   const q=(document.getElementById('mem-search').value||'').trim().toLowerCase();
@@ -423,7 +293,6 @@ function renderMemList(){
     const nm=document.createElement('div'); nm.className='mem-item-name'; nm.textContent=x.name;
     main.appendChild(nm);
     if(x.desc){ const d=document.createElement('div'); d.className='mem-item-desc'; d.textContent=x.desc; main.appendChild(d); }
-    // Menu ⋮ (éditer / déplacer), même gabarit que les conversations et trackers.
     const menu=document.createElement('button'); menu.className='sess-menu-btn';
     menu.innerHTML=(typeof projDotsSvg==='function'?projDotsSvg():'⋮'); menu.title=t('projects.options');
     menu.setAttribute('aria-label',t('projects.options'));
@@ -439,7 +308,6 @@ function renderMemList(){
     list.appendChild(more);
   }
 }
-// Menu ⋮ d'une page mémoire : éditer / déplacer.
 function openMemMenu(anchor, x){
   popMenu(anchor, [
     {icon:'pencil', label:t('settings.memory.edit_btn'), run:()=>openMem(x.name)},
@@ -447,12 +315,8 @@ function openMemMenu(anchor, x){
   ], {side:'below'});
 }
 
-// Déplacer une note mémoire du projet actif vers un autre projet (issue #55).
-// Réutilise le sélecteur de projet du hub (pickProjectPop, 18-projects.js).
 async function moveMemUI(name, anchor){
   if(typeof pickProjectPop!=='function'){ toast(t('settings.memory.move_unavailable')); return; }
-  // Source = le projet actuellement consulté (vu ou actif). Le sélecteur exclut cette
-  // source ; le déplacement part de `from` côté serveur.
   const from = MEM_VIEW_PROJECT || (typeof ACTIVE_PROJECT!=='undefined'?ACTIVE_PROJECT:'');
   pickProjectPop(anchor, from, async(slug)=>{
     let r; try{ r = await jpost('/api/projects/move-mem', {name, slug, from}); }catch(_){ toast(t('settings.memory.network_error')); return; }
@@ -461,17 +325,13 @@ async function moveMemUI(name, anchor){
     loadAgent();
   });
 }
-// alias : plusieurs appelants rafraîchissent juste la liste des pages mémoire
 const loadMem = loadAgent;
-// Active l'agent de la machine (Projet / Rapide choisis alors qu'il est coupé).
-// Même confirmation que l'ancien interrupteur : c'est un accès shell complet.
 async function enableAgent(){
   if(!await askConfirm(t('settings.agent.enable_confirm_msg'), {title:t('settings.agent.enable_confirm_title'), okText:t('settings.agent.enable_ok'), danger:true})) return false;
   await jpost('/api/agent/toggle',{on:true});
   await loadAgent();
   return true;
 }
-// Pré-chauffage du prompt : réglage du serveur, commun à tous les appareils.
 async function togglePrewarm(){
   const cb=document.getElementById('prewarm-toggle');
   const r=await jpost('/api/agent/prewarm',{on:cb.checked});
@@ -483,9 +343,6 @@ async function toggleCompact(){
   const cm=document.getElementById('compact-max'); if(cm) cm.disabled=!on;
   const sl=document.getElementById('compact-frac'); if(sl) sl.disabled=!on;
 }
-// Plafond du seuil de compactage (#142) : 0 = le pourcentage du curseur (75 %
-// par defaut). Un plafond actif sous ce pourcentage gagne : le curseur ne fait
-// alors plus rien, on le dit au lieu de laisser le reglage paraitre muet.
 async function setCompactMax(){
   const on=document.getElementById('compact-toggle').checked;
   const max=+document.getElementById('compact-max').value;
@@ -494,21 +351,15 @@ async function setCompactMax(){
   if(r) setCompactUI(r);
   if(compactPlafondEcrase()) toast(t('agent.compact_max_plafond_actif'));
 }
-// Mode mémoire (4 états, par projet) — indépendant du mode agent. La description
-// de chaque mode vit désormais sous chaque option (voir .mem-opt-d dans le
-// template), plus dans une boîte séparée.
-// Coche la bonne option de la liste de modes (modal mémoire).
 function setMemModeUI(m){
   const r=document.querySelector('input[name="mem-mode-seg"][value="'+m+'"]');
   if(r) r.checked=true;
 }
-// mode passé par le segment cliqué ; à défaut on lit le segment coché.
 async function setMemMode(mode){
   if(!mode){ const r=document.querySelector('input[name="mem-mode-seg"]:checked'); mode=r?r.value:'always'; }
   const r=await jpost('/api/memory',{mode, project: MEM_VIEW_PROJECT||''});
   setMemModeUI(r.mode||mode);
 }
-// Accès internet : le moteur web intégré, rien à configurer, juste l'interrupteur.
 let internetOn=false;
 function renderInternet(s){
   internetOn = !!s.enabled;
@@ -517,15 +368,11 @@ function renderInternet(s){
   st.textContent=t('settings.internet.builtin_engine_status');
 }
 async function loadInternet(){ renderInternet(await jget('/api/internet')); }
-// Computer use : pilotage d'un navigateur de l'hôte (outils cu_*). La pastille ne
-// signale que l'anomalie — activé mais aucun navigateur détecté sur la machine.
 function renderComputer(s){
   const tg=document.getElementById('cu-toggle'); if(tg) tg.checked=!!s.enabled;
   if(s.enabled && !s.browser_ok) setBadge('cu-badge','warn','navigateur introuvable');
   else setBadge('cu-badge', null);
   const st=document.getElementById('cu-status'); if(!st) return;
-  // Le statut DÉPEND de l'interrupteur : décoché, on ne prétend surtout pas que
-  // c'est actif (sinon confusion). On indique juste si un navigateur est présent.
   if(!s.enabled){ st.textContent=s.browser_ok?'':t('settings.computer.no_browser_hint'); return; }
   if(!s.browser_ok){ st.textContent=t('settings.computer.no_browser'); return; }
   st.textContent=t('settings.computer.browser_ready')+(s.vision?'':(' · '+t('settings.computer.no_vision')));
@@ -535,7 +382,6 @@ async function toggleComputer(){
   const on=document.getElementById('cu-toggle').checked;
   renderComputer(await jpost('/api/computer',{on}));
 }
-// --- Accès OpenAI (endpoint /v1 + clé API des complétions) -----------------
 let OAI_KEY='', OAI_REVEAL=false;
 async function copyText(txt, msg){
   if(!txt){ toast(t('settings.copy.nothing')); return; }
@@ -543,7 +389,6 @@ async function copyText(txt, msg){
   catch(_){ const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
   toast(msg||t('settings.copy.copied'));
 }
-// Retour visuel d'un bouton copier : l'icône devient une coche un instant.
 const COPIED_SVG='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function flashCopied(btn){
   if(!btn || btn._copied) return;
@@ -565,14 +410,12 @@ function champCle(id, idOeil, idCopie, d, revel){
 }
 function renderApiKey(d){
   OAI_KEY = d.key || '';
-  // URL de l'endpoint : llama-server tourne sur d.port (≠ port de l'UI web).
   const host = d.host || location.hostname;
   document.getElementById('oai-url').value = 'http://'+host+':'+d.port+'/v1';
   champCle('oai-key', 'oai-key-eye', 'oai-key-copy', d, OAI_REVEAL);
   champCle('bridge-key', 'bridge-key-eye', 'bridge-key-copy', d, BRIDGE_REVEAL);
   OAI_SET = !!d.set;
 }
-// Menu ⋮ de la clé : générer, définir, et retirer quand une clé existe.
 let OAI_SET = false;
 function apiKeyMenu(anchor){
   popMenu(anchor, [
@@ -583,50 +426,27 @@ function apiKeyMenu(anchor){
   ].filter(Boolean), {side:'below'});
 }
 async function loadApiKey(){ renderApiKey(await jget('/api/apikey')); }
-// --- Export de la conversation ---------------------------------------------
-// Le modal d'export riche (format/portée/contenu) a été retiré : l'export se
-// fait par conversation depuis le hub Projets (téléchargement direct via
-// downloadExport, juste en dessous).
-// On passe par jfetch (et pas par un simple <a href>) pour deux raisons : la clé
-// de pilotage voyage dans un en-tête Authorization, qu'un lien ne porterait pas,
-// et le chemin de base change derrière le tunnel (/u/<id>).
 async function downloadExport(url){
   toast(t('settings.export.preparing'));
   try{
     const r = await jfetch(url);
     if(!r.ok){ toast(t('settings.error_prefix') + 'HTTP ' + r.status); return; }
-    // Derrière app.ajean.link, le proxy chiffré réemballe TOUTE réponse en JSON :
-    // un export Markdown revenait donc comme une chaîne JSON entre guillemets,
-    // échappements compris. On la déballe. En local, rien à faire — le type de
-    // contenu n'est pas du JSON, et un export JSON est déjà à sa place.
     let text = await r.text();
     if((r.headers.get('Content-Type')||'').includes('json')){
       try{ const v = JSON.parse(text); if(typeof v === 'string') text = v; }catch(_){}
     }
     const blob = new Blob([text]);
-    // Nom du fichier : celui proposé par le serveur (horodaté), à défaut un nom
-    // déduit du format DEMANDÉ — le type renvoyé ne dit plus rien derrière le
-    // tunnel, où tout arrive en application/json.
     const cd = r.headers.get('Content-Disposition') || '';
     const m = cd.match(/filename="([^"]+)"/);
     const name = m ? m[1] : 'ajean-conversation.' + (url.includes('format=json') ? 'json' : 'md');
-    // ⚠️ blobURL, surtout pas `url` : ce nom est déjà celui du paramètre, et le
-    // redéclarer ici mettrait la ligne `jfetch(url)` ci-dessus dans la zone morte
-    // du const — l'export échouerait avant même de partir.
     const blobURL = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = blobURL; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
-    // Révocation différée : Safari annule le téléchargement si l'URL disparaît
-    // dans la foulée du clic.
     setTimeout(()=>URL.revokeObjectURL(blobURL), 10000);
     toast(t('settings.export.exported_prefix') + name);
   }catch(e){ toast(t('settings.error_prefix') + e.message); }
 }
-// --- Écoute réseau du moteur (HOST + pare-feu) ------------------------------
-// Le retour d'utilisateur qui a motivé ce réglage : « à part le chat dans le
-// navigateur, impossible d'utiliser ton URL dans les logiciels en local ». Le
-// moteur écoutait sur 127.0.0.1 et rien ne le disait nulle part.
 function renderNetwork(st){
   if(!st) return;
   const cb = document.getElementById('lan-toggle');
@@ -638,12 +458,8 @@ function renderNetwork(st){
     warn.innerHTML = '<div class="muted" style="margin:0">'+t('settings.network.local_only_warning')+'</div>';
     return;
   }
-  // Exposé mais bloqué par le pare-feu : le cas le plus déroutant (« ça écoute
-  // partout » et pourtant rien ne passe). On donne la commande à coller.
   if(st.hint){
     warn.style.display = '';
-    // --err et non --warn : la palette est volontairement monochrome et --warn y
-    // est un gris, illisible comme alerte. Ici il y a une vraie action à faire.
     warn.innerHTML = '<div style="margin:0;color:var(--err)">⚠ '
       + escHtml(st.hint).replace(/\n/g,'<br>') + '</div>';
     return;
@@ -659,11 +475,9 @@ async function toggleLAN(){
   const r = await jpost('/api/network', {exposed:on});
   if(!r || !r.ok){ cb.checked = !on; toast(t('settings.error_prefix') + ((r&&r.error)||'')); return; }
   renderNetwork(r.status);
-  // llama-server ne lit --host qu'au lancement : sans redémarrage, l'interrupteur
-  // affiche un état que le moteur en cours ne respecte pas encore.
   if(await askConfirm(t('settings.network.restart_confirm_msg'),
                       {title: on ? t('settings.network.open_title') : t('settings.network.close_title'), okText:t('settings.network.restart_ok')})){
-    await act('restart'); // même chemin que les boutons du panneau Moteur
+    await act('restart'); 
   }
   loadApiKey();
 }
@@ -672,7 +486,7 @@ function toggleBridgeKeyReveal(){ BRIDGE_REVEAL=!BRIDGE_REVEAL; const inp=docume
 async function apiKeyAction(action){
   if(action==='clear' && !await askConfirm(t('settings.apikey.remove_confirm_msg'), {title:t('settings.apikey.remove_confirm_title'), okText:t('settings.apikey.remove_ok')})) return;
   if(action==='generate' && OAI_KEY && !await askConfirm(t('settings.apikey.regenerate_confirm_msg'), {title:t('settings.apikey.regenerate_confirm_title'), okText:t('settings.apikey.regenerate_ok')})) return;
-  OAI_REVEAL=(action==='generate'); // révèle la clé fraîche pour qu'on puisse la copier
+  OAI_REVEAL=(action==='generate'); 
   toast(t('settings.applying'));
   renderApiKey(await jpost('/api/apikey', {action}));
 }
@@ -686,17 +500,7 @@ async function toggleInternet(){
   const on=document.getElementById('internet-toggle').checked;
   renderInternet(await jpost('/api/internet',{enabled:on}));
 }
-// Navigateur des liens externes cliqués dans l'interface. Réglage partagé entre
-// appareils (/api/prefs) mais écrit à part de savePrefs() : celui-ci poste tout le
-// jeu connu à chaque changement de thème, et écraserait donc, sur un appareil au
-// localStorage vide, un choix fait depuis un autre appareil.
 const LINK_BROWSERS=['auto','chrome','edge','brave','chromium'];
-// Disponibilité réelle des navigateurs sur la machine : la liste propose les
-// cinq, mais seuls ceux qui sont installés doivent être choisissables. Sans ça
-// on offrait Brave à qui ne l'a pas — le choix ne cassait rien (le clic retombe
-// sur window.open) mais il mentait sur ce qui est possible ici.
-// « auto » n'est jamais grisé : il passe par le gestionnaire de l'OS, qui existe
-// toujours et couvre les navigateurs absents de cette liste.
 async function loadOpen(){
   try{
     const r=await jget('/api/open');
@@ -720,35 +524,19 @@ async function setLinkBrowser(v){
   toast(t('settings.link_browser_saved'));
 }
 async function loadAll(){
-  // Chaque chargeur est lance UNE fois, sous son nom : la promesse est gardee pour
-  // savoir lequel a fini. (Lancer deux fois vaudrait deux appels reseau.)
   const P={};
   const lance=(nom,f)=>{ if(!P[nom]) P[nom]=f(); return P[nom]; };
-  // Les dix-huit, dans le meme ordre qu'avant : rien n'est retire, rien n'est
-  // rendu plus lent. allSettled et pas all : un seul chargement en echec (acces
-  // distant coupe, cle API absente…) ne doit pas empecher la suite.
   const T=[loadStatus,loadTelemetry,loadCfg,loadPresets,loadAgent,loadInternet,loadComputer,loadMCP,loadApiKey,loadNetwork,loadPrefs,loadOpen,loadEngine,loadMoe,loadExl3,loadBridge,loadCluster,loadSemantic,loadTasks]
     .map(f=>lance(f.name,f));
-  // ⚠ LE DEFAUT QUE CA REPARAIT, mesure le 23/11 : la reserve de ces six blocs
-  // ne tombait qu'ici, donc quand les DIX-NEUF avaient fini. Or le plus lent,
-  // /api/moe a 2,396 s (les dix-huit autres a 0,079 s ou moins), ne peint aucun
-  // des six : il les retenait tous. Un bloc rend sa reserve des que le chargeur
-  // QUI LE PEINT a fini — le bloc est peuple, la place mesuree n'a plus a etre
-  // tenue. Les dix autres chargeurs travaillent pendant, sans otage.
   const HPROPRIETAIRE={cfg:'loadCfg',presets:'loadPresets','internet-status':'loadInternet','mcp-list':'loadMCP',vram:'loadTelemetry','ram-details':'loadTelemetry'};
   for(const id of HRESERVE){
     const p=P[HPROPRIETAIRE[id]];
-    if(!p) continue; // aucun proprietaire connu : releaseHeights garde le filet
-    // then sur les deux branches : un echec doit aussi rendre la main, c'est
-    // précisément le cas allSettled (acces distant coupe).
+    if(!p) continue; 
     p.then(()=>libereBloc(id),()=>libereBloc(id));
   }
   await Promise.allSettled(T);
-  releaseHeights(); // filet : ce qui reste, et la mesure pour la prochaine fois
+  releaseHeights(); 
 }
-// Démarrer / arrêter / redémarrer le moteur. On REMONTE l'erreur si le serveur répond
-// {ok:false} (issue #88 : avant, l'échec — ex. « Accès refusé » sur le log — était avalé
-// et l'UI affichait juste « start… » sans jamais dire pourquoi le moteur ne chargeait pas).
 async function act(a){
   toast(a+'…');
   let r;

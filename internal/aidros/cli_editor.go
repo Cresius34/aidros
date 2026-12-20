@@ -1,10 +1,5 @@
 package aidros
 
-// cli_editor.go : zone de saisie du chat terminal. Édition sur place (flèches,
-// mot à mot, début/fin), multi-ligne (Alt+Entrée, Ctrl+J ou « \ » en fin de
-// ligne), collage conservé tel quel, historique persistant et complétion des
-// commandes « / ». Une ligne d'aide discrète s'affiche sous la saisie.
-
 import (
 	"bufio"
 	"encoding/json"
@@ -18,26 +13,25 @@ import (
 type editResult int
 
 const (
-	editSubmit    editResult = iota
-	editEOF                  // Ctrl-D sur une saisie vide
-	editInterrupt            // Ctrl-C sur une saisie vide
+	editSubmit editResult = iota
+	editEOF
+	editInterrupt
 )
 
 type lineEditor struct {
-	out      io.Writer
-	keys     <-chan key
-	prompt   string // déjà colorée
-	cont     string // préfixe des lignes suivantes
-	hint     func(buf string) string
-	history  []string
-	histMax  int
-	histFile string
-	// completions : commandes « / » connues (pour Tab et la suggestion grisée).
+	out         io.Writer
+	keys        <-chan key
+	prompt      string
+	cont        string
+	hint        func(buf string) string
+	history     []string
+	histMax     int
+	histFile    string
 	completions []string
 
 	buf     []rune
 	cur     int
-	curRow  int // ligne (dans la zone) où se trouve le curseur à l'écran
+	curRow  int
 	histIdx int
 	draft   []rune
 }
@@ -86,7 +80,6 @@ func (e *lineEditor) addHistory(s string) {
 	}
 }
 
-// readLine affiche la zone de saisie (pré-remplie avec initial) et rend le texte.
 func (e *lineEditor) readLine(initial string) (string, editResult) {
 	e.buf = []rune(initial)
 	e.cur = len(e.buf)
@@ -97,7 +90,6 @@ func (e *lineEditor) readLine(initial string) (string, editResult) {
 	for k := range e.keys {
 		switch k.kind {
 		case keyEnter:
-			// « \ » en fin de ligne : continuation, comme un shell.
 			if e.cur == len(e.buf) && e.cur > 0 && e.buf[e.cur-1] == '\\' {
 				e.buf[e.cur-1] = '\n'
 				break
@@ -181,7 +173,6 @@ func (e *lineEditor) readLine(initial string) (string, editResult) {
 				fmt.Fprint(e.out, "\n")
 				return "", editInterrupt
 			}
-			// Ctrl-C sur une saisie non vide : on l'efface (comme un shell).
 			e.buf, e.cur = nil, 0
 		case keyCtrlD:
 			if len(e.buf) == 0 {
@@ -193,7 +184,6 @@ func (e *lineEditor) readLine(initial string) (string, editResult) {
 				e.buf = append(e.buf[:e.cur], e.buf[e.cur+1:]...)
 			}
 		case keyEsc:
-			// Échap : rien à annuler en saisie ; on retire juste la suggestion.
 		}
 		e.render(false)
 	}
@@ -229,8 +219,6 @@ func (e *lineEditor) historyStep(d int) {
 	e.cur = len(e.buf)
 }
 
-// ghost : complément unique de la commande « / » en cours (affiché grisé,
-// accepté par Tab ou →).
 func (e *lineEditor) ghost() string {
 	s := string(e.buf)
 	if e.cur != len(e.buf) || !strings.HasPrefix(s, "/") || strings.ContainsAny(s, " \n") {
@@ -275,7 +263,6 @@ func commonPrefix(a, b string) string {
 	return a[:i]
 }
 
-// layout découpe la saisie en lignes d'écran et situe le curseur.
 func (e *lineEditor) layout(width int, withGhost bool) (rows []string, curRow, curCol int) {
 	row := strings.Builder{}
 	row.WriteString(e.prompt)
@@ -326,8 +313,6 @@ func (e *lineEditor) layout(width int, withGhost bool) (rows []string, curRow, c
 	return rows, curRow, curCol
 }
 
-// render redessine la zone de saisie. final=true : dernier rendu avant envoi
-// (sans suggestion ni ligne d'aide, curseur laissé en fin de texte).
 func (e *lineEditor) render(final bool) {
 	width := termWidth()
 	rows, curRow, curCol := e.layout(width, !final)

@@ -1,19 +1,5 @@
 package aidros
 
-// chat_pages.go — conversation SANS FIN (mode Jean) : le journal d'affichage ne
-// grossit pas indéfiniment.
-//
-// Le journal (Log) d'une conversation est réécrit en entier à chaque sauvegarde et
-// recopié à chaque abonnement. Pour une conversation qui ne se termine jamais, on
-// le borne : au-delà de pageKeepTurns échanges, la partie ancienne part dans des
-// PAGES (bucket bkChatPages, clé « <conv>/<premier seq>/<échanges> »), écrites une seule fois
-// puis plus jamais relues sauf quand l'utilisateur remonte le fil. Le fil vivant
-// reste petit : sauvegarde, chargement et rejeu gardent la même vitesse au bout
-// d'un an qu'au premier jour.
-//
-// Côté interface, remonter le fil charge les échanges précédents par lots
-// (handleChatOlder), d'abord depuis le journal vivant, puis depuis les pages.
-
 import (
 	"bytes"
 	"fmt"
@@ -27,27 +13,22 @@ import (
 
 const (
 	bkChatPages   = "chatpages"
-	pageKeepTurns = 120 // échanges gardés dans le journal vivant
-	pageMinTurns  = 40  // on ne découpe que par lots d'au moins autant d'échanges
-	olderMaxTurns = 50  // plafond d'un lot demandé par l'interface
+	pageKeepTurns = 120
+	pageMinTurns  = 40
+	olderMaxTurns = 50
 )
 
-// paged : conversations dont le journal est découpé en pages (celles sans fin).
 func paged(convID string) bool { return convIDAdmis(convID) }
 
-// pageKey : le premier seq (sur 10 chiffres, pour que l'ordre des clés soit
-// chronologique) et le nombre d'échanges, lisible sans ouvrir la page.
 func pageKey(convID string, firstSeq, turns int) string {
 	return fmt.Sprintf("%s/%010d/%d", convID, firstSeq, turns)
 }
 
-// pageTurns lit le nombre d'échanges inscrit dans une clé de page.
 func pageTurns(key string) int {
 	n, _ := strconv.Atoi(key[strings.LastIndexByte(key, '/')+1:])
 	return n
 }
 
-// userTurnStarts renvoie les index des événements qui ouvrent un échange.
 func userTurnStarts(log []LogEvent) []int {
 	var out []int
 	for i, ev := range log {
@@ -58,10 +39,6 @@ func userTurnStarts(log []LogEvent) []int {
 	return out
 }
 
-// pageOutLocked déplace la partie ancienne du journal vers une page quand il dépasse
-// pageKeepTurns + pageMinTurns échanges (on découpe par lots, pas à chaque tour).
-// Verrou de la conversation détenu par l'appelant. Sans effet si la page ne peut
-// pas être écrite (mémoire chiffrée verrouillée) : le journal reste entier.
 func (c *Conversation) pageOutLocked() {
 	if !paged(c.ID) {
 		return
@@ -81,7 +58,6 @@ func (c *Conversation) pageOutLocked() {
 	c.Log = append([]LogEvent(nil), c.Log[cut:]...)
 }
 
-// pageKeys : clés des pages d'une conversation, de la plus ancienne à la plus récente.
 func pageKeys(convID string) []string {
 	var keys []string
 	for _, nom := range tousLesNomsDeConv(convID) {
@@ -113,16 +89,12 @@ func pageSeq(key string) int64 {
 	return n
 }
 
-// deletePages supprime toutes les pages d'une conversation (suppression de celle-ci).
 func deletePages(convID string) {
 	for _, k := range pageKeys(convID) {
 		_ = putBytes(bkChatPages, k, nil)
 	}
 }
 
-// olderEvents renvoie les `turns` derniers échanges strictement avant le seq
-// `before`, et le nombre d'échanges encore plus anciens. Lit le journal vivant,
-// puis les pages, de la plus récente à la plus ancienne, jusqu'à en avoir assez.
 func (c *Conversation) olderEvents(convID string, before, turns int) ([]LogEvent, int, error) {
 	c.mu.Lock()
 	if convID != "" && convID != c.ID {
@@ -160,12 +132,10 @@ func (c *Conversation) olderEvents(convID string, before, turns int) ([]LogEvent
 		more = len(starts) - turns
 		evs = evs[cut:]
 	}
-	// Échanges des pages pas encore lues : comptés d'après leur clé.
 	more += pagedTurns(keys)
 	return evs, more, nil
 }
 
-// pagedTurns : nombre total d'échanges rangés dans ces pages.
 func pagedTurns(keys []string) int {
 	n := 0
 	for _, k := range keys {
@@ -174,8 +144,6 @@ func pagedTurns(keys []string) int {
 	return n
 }
 
-// handleChatOlder (GET ?before=<seq>&turns=<n>&conv=<id>) : un lot d'échanges plus
-// anciens de la conversation active, prêts à rejouer (même format que le flux).
 func handleChatOlder(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	before, _ := strconv.Atoi(q.Get("before"))
@@ -195,8 +163,6 @@ func handleChatOlder(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "events": coalesceReplay(evs, 0), "more": more, "before": first})
 }
 
-// fullLog : le journal COMPLET (pages + journal vivant), pour l'export. Le reste du
-// code ne lit que le journal vivant, borné.
 func (c *Conversation) fullLog() []LogEvent {
 	c.mu.Lock()
 	id := c.ID

@@ -20,36 +20,6 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-// Premier lancement sous Windows.
-//
-// Avant : double-cliquer ajean-windows-amd64.exe déclenchait une installation
-// SILENCIEUSE (copie du binaire dans %ProgramData%\ajean\bin, ajout au PATH) dont
-// l'utilisateur ne voyait rien — cmdApp appelait cmdInstall sans console pour en
-// afficher la sortie. D'où la confusion légitime : est-ce que ça installe ou est-ce
-// que ça lance ? Et surtout, deux copies du binaire coexistaient (celle du Bureau,
-// qui tourne, et celle installée) : « mettre à jour » ne touchait que celle lancée,
-// tandis que le raccourci et le PATH pointaient sur l'autre, restée en arrière.
-//
-// Maintenant, deux cas seulement :
-//
-//  1. AJEAN n'est pas installé. On installe, sans demander : rester à
-//     l'emplacement du fichier téléchargé ne donne pas une installation
-//     utilisable, la question n'avait donc qu'une réponse. Copie + PATH +
-//     raccourcis, un message qui dit ce qui a été fait, et on démarre depuis la
-//     copie installée.
-//
-//  2. AJEAN est déjà installé. Le fichier téléchargé se comporte en installeur de
-//     mise à jour, avec trois situations bien distinctes (voir runAsInstaller) :
-//     plus récent et application arrêtée, on remplace et on démarre, sans un mot ;
-//     plus récent mais application EN COURS, on demande s'il faut la fermer pour
-//     appliquer la mise à jour, sans quoi le nouveau binaire serait écrit sans
-//     que rien ne change à l'écran ; plus ancien que la version installée, on
-//     avertit et on laisse choisir entre démarrer et fermer, plutôt que d'imposer
-//     une régression silencieuse.
-//
-// Dans les deux cas il n'existe au final qu'UN binaire qui compte, à un
-// emplacement connu, et c'est celui que le bouton de mise à jour modifie.
-
 const (
 	mbYesNo        = 0x00000004
 	mbIconQuestion = 0x00000020
@@ -67,11 +37,6 @@ var (
 	pVerQueryValueW          = verDLL.NewProc("VerQueryValueW")
 )
 
-// messageBox pose une question ou donne une information à l'utilisateur. Elle
-// passe par la boîte de dialogue MODERNE de Windows (taskDialog), nette à toutes
-// les échelles d'écran ; l'ancienne MessageBox, floue et datée sur un écran à
-// 150 ou 200 %, ne sert plus que de repli. Le premier paragraphe du texte devient
-// le titre de la boîte, le reste son contenu.
 func messageBox(text, title string, flags uintptr) int {
 	if r, ok := taskDialog(text, title, flags); ok {
 		return r
@@ -82,12 +47,7 @@ func messageBox(text, title string, flags uintptr) int {
 	return int(r)
 }
 
-// appFirstRun prépare le dossier de données et, si le binaire lancé n'est pas
-// celui installé, propose l'installation. Renvoie true si l'app a été relancée
-// depuis la copie installée (l'appelant doit alors rendre la main immédiatement).
 func appFirstRun() bool {
-	// Le dossier de données et config.env sont indispensables pour que l'UI
-	// s'ouvre : on les crée sans rien demander, ils ne surprennent personne.
 	_ = provisionDataDir()
 
 	exe, err := os.Executable()
@@ -95,15 +55,7 @@ func appFirstRun() bool {
 		return false
 	}
 	target := installedExePath()
-	// canonPath des DEUX côtés : si l'égalité rate parce que les chemins sont
-	// écrits différemment (forme courte 8.3, casse, lien), l'application installée
-	// se prend pour une copie téléchargée et se relance… en boucle infinie.
 	if canonPath(exe) == canonPath(target) {
-		// On EST l'application installée. On en profite pour garantir que les
-		// raccourcis existent : sans ça, quelqu'un qui perd son raccourci ne
-		// retrouve plus AJEAN, et n'a aucune raison de relancer le fichier
-		// téléchargé (qu'il a souvent supprimé) pour le récupérer. En tâche de
-		// fond, l'appel PowerShell ne doit pas retarder le démarrage.
 		go ensureShortcuts(target)
 		return false
 	}
@@ -111,30 +63,13 @@ func appFirstRun() bool {
 		return runAsInstaller(target)
 	}
 
-	// Première installation. On ne demande PAS l'autorisation : il n'y a rien à
-	// arbitrer. Rester à l'emplacement du fichier téléchargé ne donne pas une
-	// installation utilisable (pas de raccourci, rien dans le PATH, et une
-	// application qui disparaît le jour où l'on vide son dossier de
-	// téléchargements). Poser une question dont une seule réponse mène quelque
-	// part, c'est faire porter à l'utilisateur un choix qui n'existe pas.
-	//
-	// On l'informe en revanche de ce qui vient d'être fait : il a double-cliqué
-	// un fichier, autant dire où le programme s'est installé et qu'il peut
-	// supprimer ce qu'il a téléchargé.
 	if _, err := installSelf(filepath.Dir(target)); err != nil {
-		// Échec le plus courant : pas les droits sur %ProgramData%. AJEAN reste
-		// parfaitement utilisable depuis son emplacement actuel, le dossier de
-		// données étant ailleurs — on démarre donc au lieu d'abandonner.
 		messageBox("Installation impossible\n\n"+err.Error()+"\n\n"+uiBadgeLabel+" va démarrer depuis l'emplacement actuel.", uiBadgeLabel, mbIconInfo)
 		return false
 	}
 	_, _ = addToUserPath(filepath.Dir(target))
 	shortcuts := ensureShortcuts(target)
 
-	// Le nom vient de uiBadgeLabel, la source unique (parallel_profile.go:92) :
-	// la boîte de dialogue, l'infobulle de l'icône et le nom du .lnk portent le
-	// même texte. Écrire « AJEAN » ici l'aurait laissée seule à contredire
-	// l'application qu'elle vient d'installer.
 	messageBox(uiBadgeLabel+" est installé\n\n"+target+"\n\n"+shortcuts+
 		"\n\nL'application va démarrer. Vous pouvez supprimer le fichier téléchargé.",
 		uiBadgeLabel, mbIconInfo)
@@ -142,7 +77,6 @@ func appFirstRun() bool {
 	return launch(target)
 }
 
-// exeSelf renvoie le chemin réel du binaire en cours (liens résolus).
 func exeSelf() string {
 	p, err := os.Executable()
 	if err != nil {
@@ -154,9 +88,6 @@ func exeSelf() string {
 	return p
 }
 
-// sameFile dit si deux fichiers ont exactement le même contenu. Taille d'abord :
-// deux binaires qui diffèrent ont presque toujours des tailles différentes, et
-// c'est immédiat, là où le hachage lit 15 Mo.
 func sameFile(a, b string) bool {
 	if a == "" || b == "" {
 		return false
@@ -187,52 +118,21 @@ func hashFile(p string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// allowForeground : le processus qui vient d'être cliqué a le droit de passer au
-// premier plan ; celui qu'il lance en arrière-plan ne l'a pas, et Windows se
-// contente alors de faire clignoter sa fenêtre dans la barre des tâches. On le
-// lui transmet avant de le lancer, pour que la fenêtre d'Aidros s'affiche pour de
-// bon après une installation ou une mise à jour.
-func allowForeground() { u32s.NewProc("AllowSetForegroundWindow").Call(^uintptr(0)) } // ASFW_ANY
+func allowForeground() { u32s.NewProc("AllowSetForegroundWindow").Call(^uintptr(0)) }
 
-// launch démarre la copie installée et demande à l'appelant de rendre la main.
-// Renvoie false si le lancement échoue, auquel cas l'exécutable courant prend le
-// relais : mieux vaut démarrer depuis le mauvais dossier que pas du tout.
 func launch(target string) bool {
-	// « app » est passé EXPLICITEMENT plutôt que de compter sur la détection du
-	// mode application. Celle-ci répond à une seule question — « ai-je été
-	// double-cliqué ? » — en regardant qui partage notre console. Un processus
-	// lancé sans console du tout (relance après mise à jour) ne peut pas y
-	// répondre, et se serait retrouvé à afficher l'aide au lieu de démarrer.
-	// hideCmd : le binaire est en sous-système console, donc Windows allouerait
-	// une console à l'enfant et on verrait une fenêtre noire apparaître. Comme
-	// « app » est passé explicitement, l'absence de console ne gêne pas la
-	// détection du mode application.
 	allowForeground()
 	cmd := hideCmd(exec.Command(target, "app"))
 	cmd.Dir = filepath.Dir(target)
 	return cmd.Start() == nil
 }
 
-// runAsInstaller : AJEAN est déjà installé et on exécute une AUTRE copie (le
-// fichier fraîchement téléchargé). Le fichier joue alors le rôle d'installeur de
-// mise à jour. Trois situations, trois comportements distincts, parce qu'elles
-// n'appellent pas la même décision de l'utilisateur.
 func runAsInstaller(target string) bool {
 	installed := binaryVersion(target)
-	// Version illisible (binaire antérieur aux ressources de version, fichier
-	// tronqué par une copie interrompue) : on la traite comme ANCIENNE, donc
-	// remplaçable. La traiter comme « égale » condamnait ces installations à ne
-	// plus jamais se mettre à jour en lançant le fichier téléchargé, sans que
-	// rien ne le signale.
 	cmp := 1
 	if installed != "" {
 		cmp = semver.Compare(ensureV(Version), ensureV(installed))
 	}
-	// Même numéro de version ne veut pas dire même binaire : une préversion
-	// republiée en garde le sien. Sans cette comparaison des fichiers, relancer
-	// le nouveau téléchargement démarrait simplement l'ancienne copie installée,
-	// sans rien remplacer et sans rien dire. On traite alors ce cas comme une
-	// mise à jour ordinaire.
 	if cmp == 0 && !sameFile(exeSelf(), target) {
 		cmp = 1
 	}
@@ -240,36 +140,28 @@ func runAsInstaller(target string) bool {
 
 	switch {
 	case cmp < 0:
-		// Le fichier lancé est PLUS ANCIEN que la version installée. Le remplacer
-		// serait une régression silencieuse, et démarrer sans rien dire laisserait
-		// croire qu'on utilise la version qu'on vient de télécharger.
 		if messageBox(
 			"Démarrer "+uiBadgeLabel+" "+installed+" ?\n\n"+
 				"Une version plus récente que ce fichier ("+Version+") est déjà installée sur cet ordinateur. Rien ne sera remplacé.\n\n"+
 				"Non ferme simplement cette fenêtre.",
 			uiBadgeLabel, mbYesNo|mbIconQuestion) != idYes {
-			return true // rien à faire, on quitte sans démarrer
+			return true
 		}
 		ensureShortcuts(target)
 		return launch(target)
 
 	case cmp > 0 && len(running) > 0:
-		// Mise à jour disponible, mais AJEAN tourne. Écrire le nouveau binaire
-		// sans redémarrer ne changerait RIEN à ce que l'utilisateur a sous les
-		// yeux : l'onglet qui s'ouvrirait serait servi par l'ancienne version. On
-		// pose donc la seule question qui compte.
 		question := "Mettre à jour " + uiBadgeLabel + " en version " + Version + " ?\n\n" +
 			uiBadgeLabel + " est en cours d'exécution (version " + verLabel(installed) + "). Il sera fermé, mis à jour, puis relancé.\n\n" +
 			"Non garde la version actuelle."
 		if installed == Version {
-			// Même numéro, fichier différent (préversion republiée, build de test).
 			question = "Remplacer " + uiBadgeLabel + " " + Version + " par ce fichier ?\n\n" +
 				uiBadgeLabel + " est en cours d'exécution, dans une autre copie de la version " + Version + ". Il sera fermé, remplacé, puis relancé.\n\n" +
 				"Non garde la copie actuelle."
 		}
 		if messageBox(question, "Mise à jour d'"+uiBadgeLabel, mbYesNo|mbIconQuestion) != idYes {
 			ensureShortcuts(target)
-			return launch(target) // l'instance en cours reprend la main (port occupé)
+			return launch(target)
 		}
 		stopProcesses(running)
 		if err := replaceInstalled(target); err != nil {
@@ -280,19 +172,15 @@ func runAsInstaller(target string) bool {
 		return launch(target)
 
 	case cmp > 0:
-		// Mise à jour, application arrêtée : rien à décider, on remplace et on
-		// démarre. C'est le cas courant et il doit rester muet.
 		_ = replaceInstalled(target)
 		ensureShortcuts(target)
 		return launch(target)
 	}
 
-	// Même version (ou version installée illisible) : on démarre l'installée.
 	ensureShortcuts(target)
 	return launch(target)
 }
 
-// verLabel évite d'afficher un numéro de version vide dans une boîte de dialogue.
 func verLabel(v string) string {
 	if v == "" {
 		return "inconnue"
@@ -300,33 +188,20 @@ func verLabel(v string) string {
 	return v
 }
 
-// replaceInstalled écrase le binaire installé par celui qu'on exécute. Le
-// renommage préalable en .old permet de remplacer un exécutable encore ouvert
-// (même mécanique que replaceBinary pour `aidros update`).
 func replaceInstalled(target string) error {
 	removeOldBinaries(target)
-	old, err := renameAside(target) // nom unique, cf. renameAside
+	old, err := renameAside(target)
 	if err != nil {
 		return err
 	}
 	if _, err := installSelf(filepath.Dir(target)); err != nil {
-		_ = os.Rename(old, target) // rollback
+		_ = os.Rename(old, target)
 		return err
 	}
-	_ = os.Remove(old) // échoue tant que l'ancien tourne ; nettoyé au prochain lancement
+	_ = os.Remove(old)
 	return nil
 }
 
-// runningPIDs liste les processus qui exécutent exactement ce fichier. On compare
-// le CHEMIN, pas le nom : tuer par nom d'image (« ajean.exe ») emporterait aussi
-// le processus courant et toute autre copie sans rapport.
-//
-// La comparaison se fait ICI, sur des chemins canonisés, et non dans le script
-// PowerShell : Windows expose le même fichier sous plusieurs écritures (forme
-// courte 8.3 « ADMINI~1 » contre « Administrateur », casse variable, liens). Un
-// simple -ieq entre chaînes rate alors l'instance en cours, et on remplace le
-// binaire en croyant l'application arrêtée : elle continue de tourner en
-// ancienne version, sans que rien ne l'indique. Constaté sur banc d'essai.
 func runningPIDs(target string) []int {
 	want := canonPath(target)
 	ps := `Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
@@ -354,9 +229,6 @@ func runningPIDs(target string) []int {
 	return pids
 }
 
-// canonPath ramène un chemin Windows à une écriture unique et comparable :
-// résolution des liens et de la forme courte 8.3 quand le fichier existe, puis
-// minuscules (le système de fichiers est insensible à la casse).
 func canonPath(p string) string {
 	p = strings.TrimSpace(p)
 	if p == "" {
@@ -368,9 +240,6 @@ func canonPath(p string) string {
 	return strings.ToLower(filepath.Clean(p))
 }
 
-// stopProcesses arrête les instances listées, puis laisse le port se libérer :
-// sans cette attente, l'instance qu'on relance trouve son port encore occupé et
-// se contente d'ouvrir le navigateur sur une application en train de mourir.
 func stopProcesses(pids []int) {
 	for _, pid := range pids {
 		if p, err := os.FindProcess(pid); err == nil {
@@ -378,7 +247,7 @@ func stopProcesses(pids []int) {
 		}
 	}
 	port := portDeLInterfaceEnEntier()
-	for i := 0; i < 40; i++ { // jusqu'à ~4 s
+	for i := 0; i < 40; i++ {
 		if !portBusy(port) {
 			return
 		}
@@ -395,17 +264,6 @@ func portBusy(port int) bool {
 	return false
 }
 
-// binaryVersion lit la version dans les ressources du fichier (VS_VERSIONINFO,
-// posées par goversioninfo, cf cmd/aidros/versioninfo.json), comme le fait
-// l'onglet « Détails » des propriétés Windows.
-//
-// ⚠️ NE PAS remplacer par un `aidros version` exécuté : le binaire est compilé en
-// sous-système GUI, il s'attache à la console du parent et n'écrit RIEN dans un
-// tuyau. La sortie capturée est vide, donc la comparaison de versions échouerait
-// toujours en silence et la mise à jour ne se ferait jamais (vérifié).
-//
-// Renvoie "" si la ressource est absente ou illisible : on s'abstient alors de
-// remplacer quoi que ce soit.
 func binaryVersion(path string) string {
 	p, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
@@ -432,8 +290,6 @@ func binaryVersion(path string) string {
 		info.FileVersionMS>>16, info.FileVersionMS&0xffff, info.FileVersionLS>>16)
 }
 
-// vsFixedFileInfo : bloc racine de VS_VERSIONINFO. Seuls les champs de version
-// nous intéressent, mais la structure doit être complète pour l'alignement.
 type vsFixedFileInfo struct {
 	Signature        uint32
 	StrucVersion     uint32
@@ -450,27 +306,8 @@ type vsFixedFileInfo struct {
 	FileDateLS       uint32
 }
 
-// nomRaccourci : le NOM DU FICHIER .lnk, donc le texte que Windows affiche sur le
-// Bureau et dans le menu Démarrer (l'explorateur masque l'extension). Il vient de
-// uiBadgeLabel, la même source que l'infobulle de l'icône système
-// (sys_marque_os.go:42) : une seule source pour un seul nom.
-//
-// Le libellé AU SURVOL, lui, reste posé en littéral par le script : il est gardé
-// tel quel par TestLibelleRaccourciPorteUnNom, qui compte ses DEUX occurrences
-// (réparation de l'existant + création). Ne pas le rendre dynamique ici.
 func nomRaccourci() string { return uiBadgeLabel + ".lnk" }
 
-// ensureShortcuts garantit qu'un raccourci portant le NOM DU PRODUIT existe dans le menu
-// Démarrer et sur le Bureau, et qu'il pointe sur le bon exécutable. Appelée à
-// CHAQUE lancement du fichier téléchargé, pas seulement à l'installation :
-// un raccourci perdu (nettoyage, migration de profil, dossier Démarrer
-// réorganisé) rendait l'application introuvable alors qu'elle était installée.
-// Les raccourcis manquants sont recréés ; ceux qui existent sont laissés tels
-// quels, pour ne pas défaire un déplacement volontaire.
-//
-// Le raccourci du menu Démarrer va dans « Programmes », l'endroit où Windows
-// range les applications installées et où la recherche du menu Démarrer va
-// chercher.
 func ensureShortcuts(target string) string {
 	ps := fmt.Sprintf(`$t=%s
 $w=New-Object -ComObject WScript.Shell
@@ -548,20 +385,9 @@ Write-Output ($done -join ';')`, psQuote(target), psQuote(nomRaccourci()))
 	if err != nil || strings.TrimSpace(string(out)) == "" {
 		return "(raccourcis non créés — lancez " + uiBadgeLabel + " depuis " + target + ")"
 	}
-	// Le texte cite le NOM DU FICHER .lnk posé, pas un nom écrit à la main : cette
-	// phrase atterrit dans la boîte de dialogue qui suit l'installation. Un
-	// « Raccourci « AJEAN » ajouté » sous-entendrait au poste que l'icône porte ce
-	// nom, alors qu'il porte désormais celui de uiBadgeLabel.
 	return "Raccourci « " + uiBadgeLabel + " » ajouté au menu Démarrer et au Bureau."
 }
 
-// removeShortcuts efface les raccourcis posés par ensureShortcuts. Renvoie true
-// si au moins un a été supprimé. Balaie aussi l'ancien emplacement (racine du
-// menu Démarrer, utilisé jusqu'en 0.6.11) pour ne pas laisser d'orphelin.
-//
-// Balaie les DEUX noms : un poste installé d'avant porte « AJEAN.lnk », un poste
-// installé d'après porte « Aidros.lnk ». N'en chercher qu'un laisserait un
-// orphelin sur le Bureau de l'un ou de l'autre.
 func removeShortcuts() bool {
 	nomC, nomV := nomRaccourci(), "AJEAN.lnk"
 	ps := fmt.Sprintf(`$n=0

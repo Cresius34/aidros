@@ -1,12 +1,3 @@
-// dictation.go : dictée vocale du chat. Le navigateur enregistre le micro, AJEAN
-// relaie l'audio vers une API de transcription compatible OpenAI
-// (POST {url}/audio/transcriptions), par exemple Whisper chez Groq, et renvoie le
-// texte, qui est inséré dans le champ de saisie.
-//
-// Réglages rangés dans l'état d'Aidros (bkState), comme ceux de l'ancienne voix :
-// la clé ne repart jamais vers le navigateur (seulement « clé enregistrée »).
-// L'audio passe en JSON base64 : c'est ce que le chiffrement de bout en bout
-// d'app.ajean.link sait transporter.
 package aidros
 
 import (
@@ -25,7 +16,7 @@ import (
 const (
 	sttDefaultURL   = "https://api.groq.com/openai/v1"
 	sttDefaultModel = "whisper-large-v3-turbo"
-	sttMaxAudio     = 20 << 20 // limite de taille de fichier chez Groq (offre gratuite : 25 Mo)
+	sttMaxAudio     = 20 << 20
 )
 
 var sttClient = &http.Client{Timeout: 120 * time.Second}
@@ -49,8 +40,6 @@ func readSTTCfg() sttCfg {
 	}
 }
 
-// /api/stt/settings : GET = réglages (sans la clé) ; POST = enregistre.
-// Clé : vide = inchangée, "-" = effacée.
 func handleSTTSettings(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var b struct {
@@ -84,7 +73,6 @@ func handleSTTSettings(w http.ResponseWriter, r *http.Request) {
 		"has_key": c.key != "", "default_url": sttDefaultURL, "default_model": sttDefaultModel})
 }
 
-// /api/stt : {audio: base64, mime} -> {text}
 func handleSTT(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		sendJSON(w, 405, map[string]any{"error": "POST attendu"})
@@ -157,7 +145,6 @@ func handleSTT(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"text": strings.TrimSpace(tr.Text)})
 }
 
-// sttExt : extension attendue par l'API (elle devine le format au nom du fichier).
 func sttExt(mime string) string {
 	m := strings.ToLower(mime)
 	switch {
@@ -175,8 +162,6 @@ func sttExt(mime string) string {
 	return "webm"
 }
 
-// /api/stt/models : {url, key} -> {models: [...]}. Lit {url}/models de l'API.
-// Clé vide = celle déjà enregistrée. Les modèles audio passent en premier.
 func handleSTTModels(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		URL string `json:"url"`

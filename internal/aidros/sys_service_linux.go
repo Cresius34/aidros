@@ -11,13 +11,10 @@ import (
 	"time"
 )
 
-// serviceAction wraps `systemctl <action> <svc>` with passwordless sudo where
-// it makes sense, and prints a follow-up status check after start/restart.
 func serviceAction(action string) error {
 	if parallelBuild() {
 		return parallelServiceAction(action)
 	}
-	// API Externe : aucun moteur local (arrêt). GPU Cloud : relais local vers le GPU.
 	action = presetServiceAction(action)
 	svc := serviceName()
 	needsRoot := action == "start" || action == "stop" || action == "restart" || action == "enable" || action == "disable"
@@ -47,8 +44,6 @@ func serviceAction(action string) error {
 	return nil
 }
 
-// unitState renvoie ActiveState et SubState de l'unité (« activating » /
-// « auto-restart » par exemple).
 func unitState(svc string) (active, sub string) {
 	out, _ := exec.Command("systemctl", "show", svc, "-p", "ActiveState", "-p", "SubState").Output()
 	for _, line := range strings.Split(string(out), "\n") {
@@ -66,15 +61,6 @@ func unitState(svc string) (active, sub string) {
 	return
 }
 
-// checkStarted attend que l'unité se stabilise, puis dit la vérité.
-//
-// ⚠️ « activating » n'est PAS un succès : avec Restart=on-failure, un moteur qui
-// meurt au démarrage repasse en boucle par activating (SubState auto-restart).
-// L'ancien test l'acceptait, et `aidros start` répondait « [ok] activating » sur
-// un service qui ne démarrerait jamais — d'où des rapports « aidros start dit ok
-// mais ajean test ne répond pas ». On distingue donc le SubState, et on laisse
-// au moteur le temps de charger un gros modèle (il reste en activating, mais
-// PAS en auto-restart).
 func checkStarted(svc string) error {
 	var state, sub string
 	for i := 0; i < 5; i++ {
@@ -85,11 +71,10 @@ func checkStarted(svc string) error {
 			return nil
 		}
 		if state == "failed" || sub == "auto-restart" {
-			break // inutile d'attendre : il boucle sur un échec
+			break
 		}
 	}
 	if state == "activating" && sub != "auto-restart" {
-		// Chargement en cours (un gros .gguf prend des minutes) : légitime.
 		fmt.Printf("%s %s: démarrage en cours (chargement du modèle) — %s pour suivre\n",
 			green("[ok]"), svc, bold("aidros logs"))
 		return nil
@@ -114,7 +99,6 @@ func serviceLogs() error {
 	return cmd.Run()
 }
 
-// serviceIsActive reports whether the systemd unit is currently running.
 func serviceIsActive() bool {
 	if parallelBuild() {
 		return parallelEngineActive()
@@ -123,8 +107,6 @@ func serviceIsActive() bool {
 	return strings.TrimSpace(string(out)) == "active"
 }
 
-// serviceLogTail renvoie les n dernières lignes du journal du service (pour
-// l'UI web). Linux : journalctl.
 func serviceLogTail(n int) string {
 	if parallelBuild() {
 		return parallelEngineLogTail(n)
@@ -136,9 +118,6 @@ func serviceLogTail(n int) string {
 	return string(out)
 }
 
-// unitAction lance `systemctl <action> <unit>` sur une AUTRE unité que le
-// moteur (service externe d'un preset, voir backend_extservice.go), via sudo -n
-// quand on n'est pas root : sudoers doit l'autoriser explicitement.
 func unitAction(unit, action string) error {
 	args := []string{action, unit}
 	bin := "systemctl"
@@ -153,14 +132,6 @@ func unitAction(unit, action string) error {
 	return nil
 }
 
-// waitGPUsReleased attend (au plus `max`) que les process `pids` (ceux de
-// l'unité qu'on vient d'arrêter) n'occupent plus les GPU NVIDIA. `systemctl
-// stop` rend la main dès que le process principal est mort, mais le pilote peut
-// libérer la VRAM une seconde plus tard : un moteur lancé dans cet intervalle
-// mourait sur « cudaMalloc failed: out of memory ». On ne regarde QUE ces
-// process : un autre programme GPU permanent (génération d'images…) faisait
-// sinon attendre le délai entier à chaque bascule. Sans `pids` connus, on
-// attend qu'aucun process n'occupe les GPU. Sans nvidia-smi, on ne fait rien.
 func waitGPUsReleased(pids []int, max time.Duration) {
 	if _, err := exec.LookPath("nvidia-smi"); err != nil {
 		return
@@ -190,8 +161,6 @@ func waitGPUsReleased(pids []int, max time.Duration) {
 	}
 }
 
-// unitPIDs : les process de l'unité systemd (son cgroup), relevés AVANT son
-// arrêt pour que waitGPUsReleased sache lesquels attendre. nil si inconnu.
 func unitPIDs(unit string) []int {
 	out, err := exec.Command("systemctl", "show", unit, "-p", "ControlGroup", "--value").Output()
 	cg := strings.TrimSpace(string(out))
@@ -214,7 +183,6 @@ func unitPIDs(unit string) []int {
 	return nil
 }
 
-// unitActiveState : ActiveState d'une autre unité (service externe de preset).
 func unitActiveState(unit string) string {
 	a, _ := unitState(unit)
 	return a

@@ -1,17 +1,3 @@
-// 03g-side-sections.js — sections du menu latéral : mémoire de l'état
-// ouvert/fermé, filtre de recherche et « tout replier ».
-//
-// · Mémoire : chaque <details> de #side-main porte un id ; son état est rangé
-//   dans localStorage (aidros-side-open) à chaque bascule, et relu au
-//   chargement. Les attributs `open` du gabarit ne sont que l'état par défaut.
-// · Filtre : la saisie ne garde que les lignes dont le texte correspond (sans
-//   tenir compte des accents ni de la casse) et ouvre leurs sections. Un titre
-//   de section ou une étiquette de groupe qui correspond garde tout son
-//   contenu. Pendant le filtrage, rien n'est mémorisé : à l'effacement, chaque
-//   section retrouve l'état d'avant.
-// · Le filtre MASQUE par une classe (.flt-hide), jamais par l'attribut hidden :
-//   celui-ci appartient à l'application (#bridge-details se montre seul quand
-//   /api/bridge répond), le filtre ne doit pas le défaire.
 const SIDE_OPEN_KEY = 'aidros-side-open';
 let SIDE_FILTER_SNAPSHOT = null;
 function sideSections(){
@@ -27,8 +13,6 @@ function sideSaveOpen(){
 function sideNorm(s){
   return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
-// Texte visible d'un élément, SANS les infobulles d'aide (.tip) : elles sont
-// longues et feraient correspondre presque tout.
 function sideText(el){
   let out = '';
   const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
@@ -61,11 +45,10 @@ function sideFilter(q){
   main.classList.add('filtering');
   let any = false;
   sideSections().forEach(d=>{
-    if(d.hidden) return; // section que l'application n'affiche pas
+    if(d.hidden) return; 
     const sum = d.querySelector(':scope>summary');
     let found = sum && hit(sum);
     if(!found){
-      // Une étiquette de groupe qui correspond garde la carte qui la suit.
       const keep = new Set();
       d.querySelectorAll('.subhead').forEach(h=>{
         if(!hit(h)) return;
@@ -86,7 +69,6 @@ function sideFilter(q){
         const n = h.nextElementSibling;
         if(!n || !n.classList.contains('slist') || n.classList.contains('flt-hide')) h.classList.add('flt-hide');
       });
-      // Groupe (outils de l'IA) devenu vide, et contenu hors carte (avis, notes).
       d.querySelectorAll('.gated-group').forEach(g=>{ if(!g.querySelector('.slist:not(.flt-hide)')) g.classList.add('flt-hide'); });
       [...d.children].forEach(c=>{
         if(c === sum || c.matches('.slist,.subhead,.gated-group,#voice-block')) return;
@@ -112,7 +94,6 @@ function sideFoldAll(){
       const st = JSON.parse(localStorage.getItem(SIDE_OPEN_KEY) || 'null');
       if(st && typeof st === 'object') sideSections().forEach(d=>{ if(d.id in st) d.open = !!st[d.id]; });
     }catch(_){}
-    // « toggle » ne remonte pas : on l'écoute en capture sur le conteneur.
     main.addEventListener('toggle', e=>{
       if(e.target && e.target.parentElement === main) sideSaveOpen();
     }, true);

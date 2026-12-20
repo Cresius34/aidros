@@ -1,17 +1,5 @@
 package aidros
 
-// web_search_engines.go — web_search sans clé : les pages de résultats de
-// moteurs publics, l'un après l'autre quand l'un échoue.
-//
-// Mesuré depuis une IP de datacenter française (2026-10) :
-// DuckDuckGo bloque 8 requêtes en 6 s pendant environ 2 minutes (HTTP 202 et un
-// captcha) ; Bing ne bloque jamais mais, après environ 25 requêtes en 10
-// minutes, ne répond plus que sur le premier mot (10 résultats qui ont l'air
-// bons : « rust tokio select example » donnait le jeu Rust) ; Brave donne les
-// meilleurs extraits et répond 429 après environ 7 requêtes en 5 minutes ;
-// Yahoo coupe les connexions en rafale ; Wikipédia répond toujours, sur ce qui
-// est encyclopédique. Chaque moteur garde son propre rythme pour tout le process.
-
 import (
 	"context"
 	"encoding/base64"
@@ -32,12 +20,11 @@ import (
 )
 
 const (
-	searchEnough     = 3 // moins de résultats que ça : on complète avec le moteur suivant
+	searchEnough     = 3
 	searchTimeout    = 10 * time.Second
-	searchSnippetMax = 400 // les réponses en ligne de Brave sont longues
+	searchSnippetMax = 400
 )
 
-// Les pages des moteurs (variables pour les tests) ; wikiSearchURL prend la langue.
 var (
 	bingSearchURL  = "https://www.bing.com/search"
 	braveSearchURL = "https://search.brave.com/search"
@@ -45,19 +32,16 @@ var (
 	wikiSearchURL  = "https://%s.wikipedia.org/w/rest.php/v1/search/page"
 )
 
-// searchBlocked : le moteur a refusé la requête (contrôle anti-robot, limite de
-// débit, résultats qui ignorent la requête) ; il est mis de côté un moment.
 type searchBlocked struct{ why string }
 
 func (b *searchBlocked) Error() string { return b.why }
 
 var errSearchResting = errors.New("mis de côté")
 
-// searchEngine : un moteur et son rythme, partagés par toutes les requêtes.
 type searchEngine struct {
 	name   string
-	gap    time.Duration // au moins ce délai entre deux requêtes
-	cool   time.Duration // durée de mise de côté après un refus
+	gap    time.Duration
+	cool   time.Duration
 	search func(ctx context.Context, q string, limit int) ([]searchResult, error)
 
 	mu          sync.Mutex
@@ -72,13 +56,10 @@ var (
 	wikiEngine  = &searchEngine{name: "Wikipédia", cool: time.Minute, search: wikiEngineSearch}
 )
 
-// searchChain : les moteurs dans l'ordre où on les interroge (variable pour les tests).
 var searchChain = func() []*searchEngine {
 	return []*searchEngine{ddgEngine, bingEngine, braveEngine, yahooEngine, wikiEngine}
 }
 
-// turn attend le prochain créneau libre du moteur : les requêtes passent chacune
-// leur tour (borné par ctx). errSearchResting si le moteur est mis de côté.
 func (e *searchEngine) turn(ctx context.Context) error {
 	e.mu.Lock()
 	now := time.Now()
@@ -98,7 +79,7 @@ func (e *searchEngine) turn(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			e.mu.Lock()
-			if e.last.Equal(at) { // le créneau est rendu, sauf si une requête a pris le suivant
+			if e.last.Equal(at) {
 				e.last = before
 			}
 			e.mu.Unlock()
@@ -108,7 +89,7 @@ func (e *searchEngine) turn(ctx context.Context) error {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if time.Now().Before(e.until) { // une requête passée avant celle-ci a été refusée
+	if time.Now().Before(e.until) {
 		return errSearchResting
 	}
 	return nil
@@ -122,8 +103,6 @@ func (e *searchEngine) rest(d time.Duration) {
 	}
 }
 
-// query interroge le moteur à son tour ; un refus le met de côté pour sa durée,
-// une panne (pas de réponse à temps, erreur serveur) pour une minute.
 func (e *searchEngine) query(ctx context.Context, q string, limit int) ([]searchResult, error) {
 	if err := e.turn(ctx); err != nil {
 		return nil, err
@@ -145,8 +124,6 @@ func (e *searchEngine) query(ctx context.Context, q string, limit int) ([]search
 	return nil, err
 }
 
-// multiSearch cherche q en passant d'un moteur au suivant tant qu'il y a moins
-// de searchEnough résultats. from : les moteurs qui ont apporté des résultats.
 func multiSearch(q string, limit int) (results []searchResult, from []string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -189,8 +166,6 @@ func multiSearch(q string, limit int) (results []searchResult, from []string, er
 	return results, from, nil
 }
 
-// searchReason : pourquoi un moteur a échoué, en quelques mots (les erreurs
-// brutes citaient l'URL de la requête et la phrase système de Windows).
 func searchReason(err error) string {
 	var b *searchBlocked
 	var ue *url.Error
@@ -207,7 +182,6 @@ func searchReason(err error) string {
 	return err.Error()
 }
 
-// searchURLKey : deux liens vers la même page sont un seul résultat.
 func searchURLKey(u string) string {
 	u = strings.ToLower(u)
 	u, _, _ = strings.Cut(u, "#")
@@ -215,7 +189,6 @@ func searchURLKey(u string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(u, "www."), "/")
 }
 
-// searchGet : la page d'un moteur ; une page refusée est un blocage.
 func searchGet(ctx context.Context, u string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
@@ -244,8 +217,6 @@ func searchGet(ctx context.Context, u string) (string, error) {
 	return string(b), nil
 }
 
-// ddgEngineSearch : le lecteur DuckDuckGo existant (goSearch), son contrôle
-// anti-robot compté comme un blocage.
 func ddgEngineSearch(ctx context.Context, q string, limit int) ([]searchResult, error) {
 	rs, err := goSearch(q, limit)
 	if err != nil && strings.Contains(err.Error(), "anti-bot") {
@@ -270,9 +241,6 @@ func clipSearchSnippet(s string) string {
 	return string([]rune(s)[:searchSnippetMax]) + " …"
 }
 
-// searchLayout : comment lire la page de résultats d'un moteur. Chaque résultat
-// est le texte d'une marque de début à la suivante : apparier par position
-// décalait tous les résultats dès qu'un seul n'avait pas d'extrait.
 type searchLayout struct {
 	start, link, snippet *regexp.Regexp
 	unwrap               func(string) string
@@ -322,7 +290,6 @@ var bingLayout = searchLayout{
 	unwrap:  bingLink,
 }
 
-// bingLink : les liens de Bing passent par /ck/a?…&u=a1<l'URL en base64>.
 func bingLink(h string) string {
 	p, err := url.Parse(h)
 	if err != nil || !strings.HasSuffix(p.Host, "bing.com") || p.Path != "/ck/a" {
@@ -348,7 +315,7 @@ func bingEngineSearch(ctx context.Context, q string, limit int) ([]searchResult,
 		return nil, &searchBlocked{"contrôle anti-robot"}
 	}
 	rs := bingLayout.parse(reSearchNoise.ReplaceAllString(body, ""), limit)
-	if len(rs) == 0 { // la page a changé de forme : le flux RSS a les mêmes résultats
+	if len(rs) == 0 {
 		if feed, err := searchGet(ctx, bingSearchURL+"?format=rss&q="+url.QueryEscape(q)); err == nil {
 			rs = bingRSS(feed, limit)
 		}
@@ -379,11 +346,6 @@ func bingRSS(feed string, limit int) []searchResult {
 	return out
 }
 
-// searchDegraded : des résultats qui ne couvrent aucun mot de la requête sauf le
-// premier, comme Bing en donne quand il a vu trop de requêtes. Un des mots après
-// le premier doit apparaître dans au moins 3 résultats (titre, extrait ou lien).
-// Mesuré : un Bing dégradé faisait 0 sur 10 sur 6 requêtes, un Bing
-// normal 10 sur 10.
 func searchDegraded(q string, rs []searchResult) bool {
 	ws := webSplitWords(q)
 	if len(ws) < 3 || len(rs) == 0 {
@@ -438,7 +400,6 @@ var yahooLayout = searchLayout{
 	skip:    func(l string) bool { return strings.Contains(l, "/cbclk") || strings.Contains(l, "bing.com/aclick") },
 }
 
-// yahooLink : les liens de Yahoo passent par r.search.yahoo.com/…/RU=<l'URL échappée>/RK=….
 func yahooLink(h string) string {
 	if m := reYahooLink.FindStringSubmatch(h); m != nil {
 		if u, err := url.QueryUnescape(m[1]); err == nil {
@@ -451,7 +412,7 @@ func yahooLink(h string) string {
 func yahooEngineSearch(ctx context.Context, q string, limit int) ([]searchResult, error) {
 	u := yahooSearchURL + "?p=" + url.QueryEscape(q)
 	body, err := searchGet(ctx, u)
-	if err != nil && strings.Contains(err.Error(), "EOF") && ctx.Err() == nil { // une rafale coupe la connexion : encore une fois
+	if err != nil && strings.Contains(err.Error(), "EOF") && ctx.Err() == nil {
 		body, err = searchGet(ctx, u)
 	}
 	if err != nil {
@@ -460,7 +421,6 @@ func yahooEngineSearch(ctx context.Context, q string, limit int) ([]searchResult
 	return yahooLayout.parse(reSearchNoise.ReplaceAllString(body, ""), limit), nil
 }
 
-// wikiEngineSearch : Wikipédia en français, puis en anglais quand il y a trop peu.
 func wikiEngineSearch(ctx context.Context, q string, limit int) ([]searchResult, error) {
 	var out []searchResult
 	var failed error

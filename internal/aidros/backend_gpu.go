@@ -9,23 +9,12 @@ import (
 	"strings"
 )
 
-// backend_gpu.go — sélection du/des GPU utilisés par llama-server.
-//
-//	aidros gpu           liste les GPU et montre la sélection courante
-//	aidros gpu 1         n'utilise que le GPU d'index 1
-//	aidros gpu 0 1       utilise les GPU 0 et 1
-//	aidros gpu all       réinitialise (tous les GPU visibles)
-//
-// La sélection est stockée dans config.env sous CUDA_VISIBLE_DEVICES ; backend_serve.go
-// l'exporte (avec CUDA_DEVICE_ORDER=PCI_BUS_ID pour que les index correspondent
-// à ceux affichés par nvidia-smi).
-
 type gpuInfo struct {
 	Index    int
 	Name     string
-	MemTotal string // en MiB
+	MemTotal string
 	MemUsed  string
-	Cap      string // compute capability
+	Cap      string
 }
 
 func cmdGPU(args []string) error {
@@ -36,7 +25,6 @@ func cmdGPU(args []string) error {
 	case "all", "reset", "none", "auto":
 		return gpuSet("")
 	}
-	// Sinon : une liste d'index (« 1 », « 0 1 », « 0,1 »).
 	gpus, err := detectGPUs()
 	if err != nil {
 		return err
@@ -63,7 +51,6 @@ func cmdGPU(args []string) error {
 	return gpuSet(strings.Join(idx, ","))
 }
 
-// gpuList affiche les GPU détectés et marque ceux actuellement sélectionnés.
 func gpuList() error {
 	gpus, err := detectGPUs()
 	if err != nil {
@@ -106,8 +93,6 @@ func gpuList() error {
 	return nil
 }
 
-// gpuSet writes (or clears) CUDA_VISIBLE_DEVICES in config.env then offers a
-// restart so the change takes effect.
 func gpuSet(value string) error {
 	if err := SetConfigKey("CUDA_VISIBLE_DEVICES", value); err != nil {
 		return err
@@ -126,14 +111,8 @@ func gpuSet(value string) error {
 	return serviceAction("restart")
 }
 
-// detectGPUs queries nvidia-smi for the list of NVIDIA GPUs.
 func detectGPUs() ([]gpuInfo, error) {
 	if !hasTool("nvidia-smi") {
-		// Sur une machine AMD, `aidros gpu` (qui écrit CUDA_VISIBLE_DEVICES) n'a de
-		// toute façon aucun effet : le choix de carte AMD passe par --device du
-		// preset, réglable dans l'éditeur de modèle de l'UI web (issue #49). On le
-		// dit clairement plutôt que « uniquement sur NVIDIA », qui laissait croire
-		// qu'Aidros ne gère pas du tout le GPU AMD (alors que l'inférence tourne bien).
 		if hasTool("rocm-smi") || hasTool("amd-smi") || isDir("/opt/rocm") {
 			return nil, fmt.Errorf("GPU AMD détecté : la sélection de carte se fait dans l'UI web " +
 				"(éditeur de modèle → « cartes graphiques »), pas via `aidros gpu` — cette commande ne pilote que CUDA_VISIBLE_DEVICES (NVIDIA)")

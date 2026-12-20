@@ -1,24 +1,3 @@
-// verify-i18n checks internal/aidros/ui/src/js/00a-i18n-data.js for completeness:
-// every language block must have exactly the same set of keys as fr (the
-// source language). Run it after editing a translation, before opening a PR.
-//
-//	go run ./tools/verify-i18n
-//
-// It also flags a second, sneakier problem: a value that was never actually
-// translated — left identical to the fr reference — instead of just missing.
-// This slips past the key-completeness check because the key IS present.
-// It happened for real during this project's original French extraction:
-// several section titles (Device, Tasks, Link, Engine, Settings…) got copied
-// straight from the English-labeled source HTML into the "fr" slot verbatim.
-// Some identical values are legitimate on purpose — this app borrows plenty
-// of English tech words into its French text (preset, backend, session,
-// vision…) — those are listed in knownLoanwords below. Anything else that
-// matches fr exactly is printed as a warning worth a human glance; it is
-// NOT treated as a failure, since a translator may legitimately decide a
-// new term is a fine loanword in their language too.
-//
-// Exit code 0 = all languages complete (loanword warnings don't affect this).
-// Non-zero = a key is missing or extra somewhere; details printed to stdout.
 package main
 
 import (
@@ -30,18 +9,9 @@ import (
 
 const dataFile = "internal/aidros/ui/src/js/00a-i18n-data.js"
 
-// Matches "lang: {" at the start of a language block, and a top-level "key": "value" line.
 var reLangStart = regexp.MustCompile(`(?m)^(\w+):\s*\{\s*$`)
 var reEntry = regexp.MustCompile(`(?m)^\s*"((?:[^"\\]|\\.)*)":\s*"((?:[^"\\]|\\.)*)",?\s*$`)
 
-// knownLoanwords lists keys where every language is allowed to legitimately
-// keep the same value as fr — technical jargon, acronyms, product/algorithm
-// names, or short words this app already borrows from English into French
-// on purpose (preset, backend, session…). Vetted by hand against the fr
-// dictionary's own established vocabulary when this list was built — see
-// the commit that introduced it. Add to this list when a translator makes a
-// deliberate, reviewed call to keep a term as a loanword in their language;
-// don't add to it just to silence a warning without checking.
 var knownLoanwords = map[string]bool{
 	"agent.title": true, "api.title": true, "attach.too_big_max": true,
 	"settings.title": true, "projects.new_project_button": true,
@@ -81,10 +51,6 @@ var knownLoanwords = map[string]bool{
 	"uikit.ok": true,
 }
 
-// reWordy matches a value worth flagging when unchanged from fr: at least two
-// letters, so pure punctuation/numbers/symbols (like " — maximum " fragments
-// or "…") don't trigger false positives on their own — those are caught
-// separately if they also contain real words.
 var reWordy = regexp.MustCompile(`\p{L}{2,}`)
 
 func main() {
@@ -171,9 +137,6 @@ func main() {
 			}
 		}
 
-		// Second pass: values present but identical to fr and not a known
-		// loanword — likely just never translated. Warning only, not a
-		// failure (see doc comment above).
 		var suspicious []string
 		langVals := values[lang]
 		for k := range keys {

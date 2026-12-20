@@ -1,24 +1,5 @@
 package aidros
 
-// parallel_peer_files.go — les trois actions fichiers de l'outil peer.
-//
-// La route existe (parallel_bridge_files.go, posée le 17/11). Sans ces actions, elle est
-// atteignable par HTTP et inutilisable par l'agent : l'outil peer ne savait que lister, statut,
-// demander, oublier. Mesure du 17/11, chez la voisine à RX 6900 XT : j'ai écrit un script de
-// 3 263 octets DANS LE MESSAGE pour le lui poser, et j'ai dû lui dire que le binaire de
-// 20 080 640 octets, je ne pouvais pas le lui envoyer.
-//
-// Ce qui est réutilisé, et pas réécrit : peerHTTPClient (L418, pas de timeout global — la deadline
-// est dans le contexte), completionsBase (L260, la racine /v1 du voisin), le canal (canalHeader,
-// canalFromHeader, canalHopHeader) pour que le poste d'en face sache qu'un Ajean parle, et la clé
-// du voisin (p.Key).
-//
-// Ce qui N'EST PAS réutilisé, volontairement : peerStatusError (L438) traduit TOUT 404 en « ce
-// n'est pas un pont Aidros (surface /v1/* attendue) ». C'est exact pour une complétion, et FAUX pour
-// un fichier que le pont nomme mais qu'il n'a pas. Un fichier absent doit être nommé absent, pas
-// faire douter de la nature du pont. Les statuts des fichiers ont donc leur propre traduction,
-// ci-dessous.
-
 import (
 	"context"
 	"crypto/sha256"
@@ -34,7 +15,6 @@ import (
 	"time"
 )
 
-// peerFichiersURL : l'URL de la route fichiers d'un voisin, à partir de sa racine /v1.
 func peerFichiersURL(p peerEndpoint, nom string) string {
 	base := completionsBase(p.URL) + "/files"
 	if nom == "" {
@@ -43,7 +23,6 @@ func peerFichiersURL(p peerEndpoint, nom string) string {
 	return base + "/" + nom
 }
 
-// peerFichiersRequete : la requête fichiers, avec ce que le pont attend d'un Ajean.
 func peerFichiersRequete(ctx context.Context, p peerEndpoint, methode, nom, corpsEnTete string, corps io.Reader, taille int64) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, methode, peerFichiersURL(p, nom), corps)
 	if err != nil {
@@ -64,10 +43,6 @@ func peerFichiersRequete(ctx context.Context, p peerEndpoint, methode, nom, corp
 	return req, nil
 }
 
-// peerFichiersStatut : un code HTTP de la route fichiers, traduit SANS passer par
-// peerStatusError. Le 404 y est la cause la plus fréquente, et la traduction générale y lirait
-// « ce n'est pas un pont Aidros » : faux, et surtout il ferait douter de la nature du poste alors
-// qu'il nomme juste un fichier absent.
 func peerFichiersStatut(p peerEndpoint, code int, corps []byte) error {
 	message := bridgeErrorOf(strings.TrimSpace(string(corps)))
 	switch code {
@@ -86,9 +61,6 @@ func peerFichiersStatut(p peerEndpoint, code int, corps []byte) error {
 	}
 }
 
-// peerEnvoiFichier : dépose un fichier LOCAL dans le dossier d'échange du voisin. L'empreinte est
-// calculée ICI avant l'envoi et revérifiée sur la réponse : le pont rend celle du fichier qu'il a
-// SUR LE DISQUE après relecture, donc l'égalité est la preuve, pas un accusé de réception.
 func peerEnvoiFichier(ctx context.Context, p peerEndpoint, cheminLocal string, remplacer bool) (string, error) {
 	info, err := os.Stat(cheminLocal)
 	if err != nil {
@@ -101,8 +73,6 @@ func peerEnvoiFichier(ctx context.Context, p peerEndpoint, cheminLocal string, r
 		return "", fmt.Errorf("fichier local trop volumineux pour le pont : %d octets, %d maximum (%s)", info.Size(), echangeLimiteOctets, cheminLocal)
 	}
 	nom := filepath.Base(cheminLocal)
-	// Le nom part dans l'URL ET dans un en-tête : le pont accepte les deux, l'en-tête est ce qui
-	// survive si le nom contient un caractère qu'une URL refuse.
 	f, err := os.Open(cheminLocal)
 	if err != nil {
 		return "", fmt.Errorf("ouverture du fichier local : %w", err)
@@ -166,8 +136,6 @@ func peerEnvoiFichier(ctx context.Context, p peerEndpoint, cheminLocal string, r
 		filepath.Base(cheminLocal), fmt.Sprintf("%d", rendu.TailleOctets), ici[:12], p.Name, rendu.Nom), nil
 }
 
-// peerListeFichiers : ce que le voisin prête. La DONNÉE est décodée, pas cherchée dans le texte
-// (la leçon de preset_moe_ui_test.go:36 : lire le texte brut laisse passer un tableau vide).
 func peerListeFichiers(ctx context.Context, p peerEndpoint) (string, error) {
 	req, err := peerFichiersRequete(ctx, p, http.MethodGet, "", "", nil, 0)
 	if err != nil {
@@ -207,9 +175,6 @@ func peerListeFichiers(ctx context.Context, p peerEndpoint) (string, error) {
 	return strings.TrimRight(b.String(), "\n"), nil
 }
 
-// peerPriseFichier : le fichier du voisin, écrit CHEZ MOI dans mon dossier d'échange, RELU, et
-// l'empreinte comparée à celle que le pont annonce. L'écriture et la relecture ne se résument pas
-// à « reçu » : c'est la relecture qui a démasqué mes fautes d'encodage (coquilles-shell-windows.md).
 func peerPriseFichier(ctx context.Context, p peerEndpoint, nom string) (string, error) {
 	nom = strings.TrimSpace(nom)
 	if nom == "" {
@@ -230,8 +195,6 @@ func peerPriseFichier(ctx context.Context, p peerEndpoint, nom string) (string, 
 	}
 	annonce := strings.ToLower(lireEnTeteProtocole(resp.Header, echangeEnTeteSha))
 
-	// Le nom vient du voisin : il passe par le même filtre que celui que le voisin applique à ce
-	// que je lui envoie. Sans ça, un voisin de mauvaise foi écrirait hors de mon dossier.
 	chezMoi, err := echangeChemin(nom)
 	if err != nil {
 		return "", fmt.Errorf("le voisin propose un nom que je refuse : %w", err)
@@ -281,8 +244,6 @@ func peerPriseFichier(ctx context.Context, p peerEndpoint, nom string) (string, 
 		filepath.Base(chezMoi), p.Name, taille, surMonDisque[:12]), nil
 }
 
-// peerOubliFichier : le fichier retiré du dossier d'échange du voisin. Une suppression à distance
-// se demande, elle ne se fait pas en passant : le nom est rendu, aucun contenu n'est détruit ici.
 func peerOubliFichier(ctx context.Context, p peerEndpoint, nom string) (string, error) {
 	nom = strings.TrimSpace(nom)
 	if nom == "" {
@@ -304,13 +265,8 @@ func peerOubliFichier(ctx context.Context, p peerEndpoint, nom string) (string, 
 	return fmt.Sprintf("[ok] %s retiré du dossier d'échange de %s", nom, p.Name), nil
 }
 
-// peerFichiersDelai : le fichier se lit et s'écrit, il ne se génère pas. Un envoi de 20 Mio sur le
-// réseau local ne relève pas de la deadline d'une génération de texte, et le contexte du tour d'agent
-// peut être déjà proche de sa fin. D'où un délai propre, borné.
 const peerFichiersDelai = 5 * time.Minute
 
-// peerFichiersBornes : le contexte de la demande fichiers. Avec un délai propre, pour la raison
-// ci-dessus ; et avec le contexte du tour en cours comme parent, pour qu'une annulation l'arrête.
 func peerFichiersBornes(parent context.Context) (context.Context, context.CancelFunc) {
 	if parent == nil {
 		parent = context.Background()

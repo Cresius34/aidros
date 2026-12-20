@@ -12,12 +12,6 @@ import (
 	"time"
 )
 
-// web_external.go — endpoints /api/preset/external/* : lire, enregistrer et
-// tester un preset « externe » (API OpenAI-compatible distante). L'UI les pilote
-// depuis la modale ouverte par le bouton wifi, à gauche du « + » des presets.
-
-// handlePresetExternal renvoie les champs d'un preset externe pour préremplir la
-// modale d'édition. id vide = nouveau preset (champs vides).
 func handlePresetExternal(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.URL.Query().Get("id"))
 	if id == "" {
@@ -34,18 +28,14 @@ func handlePresetExternal(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 400, map[string]any{"error": "pas un preset externe"})
 		return
 	}
-	// La clé n'est PAS renvoyée en clair : on signale seulement sa présence, pour
-	// que la modale montre « clé enregistrée » sans l'exposer. Un ré-enregistrement
-	// sans toucher au champ clé la conserve (voir handlePresetExternalSave).
 	sendJSON(w, 200, map[string]any{
-		"id":     id,
-		"name":   presetDisplayName(content, id),
-		"url":    strings.TrimSpace(cfg[extKeyURL]),
-		"model":  strings.TrimSpace(cfg[extKeyModel]),
-		"ctx":    strings.TrimSpace(cfg["CTX"]),
-		"vision": strings.TrimSpace(cfg[extKeyVision]) == "1",
-		"hasKey": strings.TrimSpace(cfg[extKeyToken]) != "",
-		// Service système : la commande lancée par Aidros (vide = simple API).
+		"id":      id,
+		"name":    presetDisplayName(content, id),
+		"url":     strings.TrimSpace(cfg[extKeyURL]),
+		"model":   strings.TrimSpace(cfg[extKeyModel]),
+		"ctx":     strings.TrimSpace(cfg["CTX"]),
+		"vision":  strings.TrimSpace(cfg[extKeyVision]) == "1",
+		"hasKey":  strings.TrimSpace(cfg[extKeyToken]) != "",
 		"service": serviceCmdOf(cfg) != "",
 		"cmd":     strings.TrimSpace(cfg[svcKeyCmd]),
 		"workdir": strings.TrimSpace(cfg[svcKeyWorkdir]),
@@ -53,26 +43,20 @@ func handlePresetExternal(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// externalSaveReq : payload de la modale externe. `key` vide sur une ÉDITION
-// conserve la clé existante (voir keyTouched) ; sur une création, absence de clé
-// = pas d'authentification.
 type externalSaveReq struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
 	URL        string `json:"url"`
 	Model      string `json:"model"`
 	Key        string `json:"key"`
-	Ctx        string `json:"ctx"`        // taille de contexte (clé CTX), optionnelle
-	Vision     bool   `json:"vision"`     // le modèle distant accepte les images
-	KeyTouched bool   `json:"keyTouched"` // l'utilisateur a modifié le champ clé
-	Effort     string `json:"effort"`     // niveau de réflexion (test de connexion)
-	// Service système : une commande lancée par AJEAN, qui expose l'API sur cette
-	// machine. URL vide = déduite du port de la commande ; modèle vide = le
-	// premier annoncé par l'API.
-	Service bool   `json:"service"`
-	Cmd     string `json:"cmd"`
-	Workdir string `json:"workdir"`
-	Env     string `json:"env"`
+	Ctx        string `json:"ctx"`
+	Vision     bool   `json:"vision"`
+	KeyTouched bool   `json:"keyTouched"`
+	Effort     string `json:"effort"`
+	Service    bool   `json:"service"`
+	Cmd        string `json:"cmd"`
+	Workdir    string `json:"workdir"`
+	Env        string `json:"env"`
 }
 
 var reCmdNewline = regexp.MustCompile(`[ \t]*\r?\n[ \t]*`)
@@ -90,7 +74,7 @@ func handlePresetExternalSave(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "nom requis"})
 		return
 	}
-	req.Cmd = strings.TrimSpace(reCmdNewline.ReplaceAllString(req.Cmd, " ")) // collée sur plusieurs lignes : une seule
+	req.Cmd = strings.TrimSpace(reCmdNewline.ReplaceAllString(req.Cmd, " "))
 	if req.Service {
 		if req.Cmd == "" {
 			sendJSON(w, 400, map[string]any{"ok": false, "error": "commande requise"})
@@ -118,8 +102,6 @@ func handlePresetExternalSave(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "modèle requis"})
 		return
 	}
-	// Clé : sur une édition sans toucher au champ, on relit la clé déjà stockée
-	// pour ne pas l'effacer (la modale ne la reçoit jamais en clair).
 	key := req.Key
 	if req.ID != "" && !req.KeyTouched {
 		if content, err := ReadPreset(req.ID); err == nil {
@@ -127,8 +109,6 @@ func handlePresetExternalSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	content := externalPresetContent(req.URL, req.Model, key, req.Ctx, req.Vision)
-	// Réglages de MACHINE repris dans le preset : sans eux, la bascule vers ce
-	// preset effaçait BIN de la config vive (voir externalMachineKeys).
 	content = externalPresetWithMachine(content, externalMachineKeys(req.ID))
 	if req.Service {
 		m := parseEnv(content)
@@ -141,7 +121,6 @@ func handlePresetExternalSave(w http.ResponseWriter, r *http.Request) {
 		}
 		content = formatEnv(m)
 	}
-	// EXTERNAL_SERVICE n'a pas de champ dans la modale : une édition le conserve.
 	if req.ID != "" {
 		if old, err := ReadPreset(req.ID); err == nil {
 			if svc := strings.TrimSpace(parseEnv(old)[extKeyService]); svc != "" {
@@ -157,9 +136,6 @@ func handlePresetExternalSave(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "id": newID, "name": req.Name, "url": req.URL})
 }
 
-// handlePresetExternalTest tente un appel de complétion minimal vers l'endpoint
-// saisi, pour valider URL + modèle + clé avant d'enregistrer. Sur une édition
-// sans clé fournie, on réutilise la clé stockée.
 func handlePresetExternalTest(w http.ResponseWriter, r *http.Request) {
 	var req externalSaveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -193,8 +169,6 @@ func handlePresetExternalTest(w http.ResponseWriter, r *http.Request) {
 		"max_tokens": 1,
 		"stream":     false,
 	}
-	// Le niveau de réflexion du preset part avec le test : c'est le moyen de
-	// savoir, avant de discuter, si ce fournisseur l'accepte.
 	withReasoning := false
 	for k, v := range reasoningParams(req.URL, req.Effort) {
 		payload[k] = v
@@ -230,8 +204,6 @@ func handlePresetExternalTest(w http.ResponseWriter, r *http.Request) {
 	code, msg, err := post()
 	reasoningIgnored := false
 	if err == nil && withReasoning && reasoningRefusal(code) {
-		// Refus : la même requête sans le niveau de réflexion dit si c'est lui
-		// que le fournisseur n'accepte pas.
 		refusal := msg
 		stripReasoning(payload)
 		if code, msg, err = post(); err == nil && code == http.StatusOK {
@@ -254,9 +226,6 @@ func handlePresetExternalTest(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// extractAPIError sort le champ error.message d'une réponse d'erreur au format
-// OpenAI ({"error":{"message":"…"}}), pour un message lisible plutôt que le JSON
-// brut. Renvoie "" si le format ne correspond pas.
 func extractAPIError(b []byte) string {
 	var e struct {
 		Error struct {
@@ -269,9 +238,6 @@ func extractAPIError(b []byte) string {
 	return ""
 }
 
-// handlePresetExternalModels : les modèles que l'API saisie annonce (GET
-// <base>/models), pour que l'éditeur de preset propose une liste plutôt qu'un
-// identifiant à recopier. Liste vide ou erreur : l'éditeur garde la saisie libre.
 func handlePresetExternalModels(w http.ResponseWriter, r *http.Request) {
 	var req externalSaveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -296,9 +262,6 @@ type extModelsError string
 
 func (e extModelsError) Error() string { return string(e) }
 
-// externalModels interroge <base>/models et renvoie les identifiants, triés et
-// sans doublon. Accepte la forme OpenAI ({"data":[{"id":…}]}), un tableau nu,
-// et la forme {"models":[{"id"|"name":…}]} de quelques serveurs.
 func externalModels(ctx context.Context, base, key string) ([]string, error) {
 	api := strings.TrimSuffix(completionsURL(base), "/chat/completions")
 	if api == "" {

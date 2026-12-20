@@ -1,8 +1,5 @@
 package aidros
 
-// Portable supervisor for the test copy, behind the official start/stop and
-// preset handlers. Only process handles created by THIS app are controlled:
-// no global service, foreign PID file, port occupant or API engine is adopted.
 import (
 	"errors"
 	"fmt"
@@ -16,7 +13,7 @@ import (
 type parallelEngineProcess struct {
 	cmd  *exec.Cmd
 	done chan struct{}
-	err  error // published by closing done
+	err  error
 }
 
 var parallelEngine struct {
@@ -25,11 +22,6 @@ var parallelEngine struct {
 	p       *parallelEngineProcess
 }
 
-// Le journal du moteur côté portable. Il s'appelait « ajean-embedding-test.log »
-// (ordre de l'humain du 26/11 : « même ajean-engine.log doit changer de nom à sa
-// génération »). Comme le journal du job d'installation, DEUX chemins : écrire
-// sous le nom d'aujourd'hui, lire le neuf sinon l'ancien. Mesuré sur la machine
-// du développement, ce fichier pesait 18 334 019 o : c'est le journal qui grossit.
 func parallelEngineLogEcrire() string {
 	ecrire, _ := journalMoteurSous(aidrosEngineTestLogNom, ajeanEngineTestLogAvant)
 	return ecrire
@@ -87,10 +79,6 @@ func parallelServiceAction(action string) error {
 	if _, err := normalizeParallelConfig(ReadConfig()); err != nil {
 		return err
 	}
-	// La config doit porter le port que le moteur va réellement écouter. Sans
-	// ça, un dossier sans preset importé a PORT vide : le moteur est lancé avec
-	// --port 18080 mais LLMPort() répond 8080, et tout ce qui parle au moteur en
-	// local (sonde, pont, page Moteur) frappe une porte vide.
 	if err := ensureParallelEnginePort(); err != nil {
 		return err
 	}
@@ -128,11 +116,10 @@ func parallelServiceAction(action string) error {
 	case <-p.done:
 		return fmt.Errorf("le moteur du TEST s’est arrêté (%v) : %s", p.err, parallelEngineLogTail(12))
 	case <-time.After(300 * time.Millisecond):
-		return nil // loading, not proof of readiness
+		return nil
 	}
 }
 
-// Caller holds control. Never read a PID from disk or stop an occupied port.
 func stopParallelEngine() error {
 	parallelEngine.Lock()
 	p := parallelEngine.p
@@ -143,8 +130,6 @@ func stopParallelEngine() error {
 	select {
 	case <-p.done:
 	default:
-		// Process.Kill uses the owned OS handle. The serve child's bound job
-		// object (Windows) also closes its llama-server subtree on termination.
 		if err := p.cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
 			return err
 		}

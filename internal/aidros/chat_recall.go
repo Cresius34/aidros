@@ -12,57 +12,28 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
-// chat_recall.go — mémoire longue de la conversation.
-//
-// Le compactage résume les vieux tours pour libérer la fenêtre, mais un résumé
-// perd forcément du détail (un gros code, une longue page web). Plutôt que de le
-// perdre pour de bon, on ARCHIVE chaque gros bloc AVANT de le compacter, sous un
-// identifiant court et stable (r7, r42…). Le résumé cite l'id à la place du bloc
-// (« code du jeu fourni → recall:r7 »), et le modèle peut le rappeler VERBATIM
-// quand il en a besoin :
-//
-//	recall(id)            → ramène le bloc exact, tel qu'il était.
-//	recall_search(query)  → retrouve un bloc (et son id) par mots-clés, même très
-//	                        ancien et disparu du résumé courant.
-//
-// L'archive est GLOBALE (un compteur monotone via bbolt NextSequence), pas liée
-// à une conversation : un id ne pointe jamais que vers un seul bloc, pour
-// toujours. Elle vit sur disque (bucket bkRecall) donc survit aux redémarrages
-// et au multi-appareils. Le contexte, lui, ne porte que les ids ENCORE cités par
-// le résumé courant : sa taille reste plate même sur une conversation infinie,
-// pendant que l'archive grossit tranquillement sur disque (bon marché).
-
 const (
-	// Un bloc du torse plus long que ça (en caractères) est archivé et remplacé
-	// par son id. En dessous, le résumé le porte très bien tout seul : pas la peine
-	// de créer un id pour trois lignes.
-	recallArchiveMinLen = 800
-	// Longueur de l'extrait de tête laissé au résumeur pour un bloc archivé : de
-	// quoi le résumer fidèlement, le reste étant récupérable par recall.
+	recallArchiveMinLen  = 800
 	recallSummaryHeadLen = 400
-	// Nombre de résultats par défaut / max pour recall_search.
-	recallSearchDefault = 5
-	recallSearchMax     = 20
+	recallSearchDefault  = 5
+	recallSearchMax      = 20
 )
 
-// recallBlock est un bloc archivé, adressable par son id.
 type recallBlock struct {
-	ID      string `json:"id"`      // "r<seq>"
-	Seq     uint64 `json:"seq"`     // séquence brute (tri, clé)
-	Label   string `json:"label"`   // libellé court lisible (rôle + première ligne)
-	Role    string `json:"role"`    // rôle d'origine (tool/user/assistant)
-	Content string `json:"content"` // contenu VERBATIM
-	Created int64  `json:"created"` // unix, pour un éventuel ménage futur
+	ID      string `json:"id"`
+	Seq     uint64 `json:"seq"`
+	Label   string `json:"label"`
+	Role    string `json:"role"`
+	Content string `json:"content"`
+	Created int64  `json:"created"`
 }
 
-// recallKey encode une séquence en clé bbolt triable (big-endian).
 func recallKey(seq uint64) []byte {
 	k := make([]byte, 8)
 	binary.BigEndian.PutUint64(k, seq)
 	return k
 }
 
-// recallIDToSeq lit "r<n>" → n. Tolère un id sans préfixe et les espaces.
 func recallIDToSeq(id string) (uint64, bool) {
 	s := strings.TrimSpace(id)
 	s = strings.TrimPrefix(s, "r")
@@ -80,9 +51,6 @@ type recallArchiveInput struct {
 	Content string
 }
 
-// archiveRecallBlocks écrit tous les blocs d'une compaction dans une seule
-// transaction. Les ids sont alloués par NextSequence, et leur ordre correspond
-// à celui des blocs fournis.
 func archiveRecallBlocks(blocks []recallArchiveInput) ([]recallEntry, error) {
 	if len(blocks) == 0 {
 		return nil, nil
@@ -126,10 +94,8 @@ func archiveRecallBlocks(blocks []recallArchiveInput) ([]recallEntry, error) {
 	return entries, nil
 }
 
-// recallArchive : écriture des archives d'une compaction (remplaçable en test).
 var recallArchive = archiveRecallBlocks
 
-// recallGet ramène un bloc par son id. false si l'id est mal formé ou absent.
 func recallGet(id string) (recallBlock, bool) {
 	seq, ok := recallIDToSeq(id)
 	if !ok {
@@ -148,11 +114,6 @@ func recallGet(id string) (recallBlock, bool) {
 	return blk, found
 }
 
-// recallSearch cherche dans toute l'archive par recouvrement de mots-clés.
-// Score = nombre de termes distincts de la requête présents dans (libellé +
-// contenu), le libellé comptant double (un mot du titre est plus signifiant).
-// Simple, lexical, zéro dépendance — l'issue de secours pour un bloc sorti du
-// résumé courant. À égalité, le plus RÉCENT d'abord (seq décroissante).
 func recallSearch(query string, limit int) []recallBlock {
 	terms := recallTokens(query)
 	if len(terms) == 0 {
@@ -208,8 +169,6 @@ func recallSearch(query string, limit int) []recallBlock {
 	return out
 }
 
-// recallTokens éclate une chaîne en un ensemble de mots-clés minuscules (>= 2
-// caractères), en coupant sur tout ce qui n'est ni lettre ni chiffre.
 func recallTokens(s string) map[string]struct{} {
 	out := map[string]struct{}{}
 	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
@@ -222,8 +181,6 @@ func recallTokens(s string) map[string]struct{} {
 	return out
 }
 
-// recallLabel fabrique un libellé court et lisible pour un bloc, à partir de son
-// rôle (préfixé du nom d'outil quand on le connaît) et de sa première ligne.
 func recallLabel(role, toolName, content string) string {
 	head := ""
 	for _, line := range strings.Split(content, "\n") {
@@ -245,7 +202,6 @@ func recallLabel(role, toolName, content string) string {
 	return tag + ": " + head
 }
 
-// toolRecall ramène un bloc archivé pour le modèle (outil recall).
 func toolRecall(args map[string]any) string {
 	id, _ := args["id"].(string)
 	if strings.TrimSpace(id) == "" {
@@ -258,7 +214,6 @@ func toolRecall(args map[string]any) string {
 	return fmt.Sprintf("[%s — %s, rappelé verbatim]\n%s", blk.ID, blk.Label, blk.Content)
 }
 
-// toolRecallSearch retrouve des blocs par mots-clés (outil recall_search).
 func toolRecallSearch(args map[string]any) string {
 	q, _ := args["query"].(string)
 	if strings.TrimSpace(q) == "" {
@@ -281,7 +236,6 @@ func toolRecallSearch(args map[string]any) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// recallSnippet renvoie un extrait d'une ligne, borné, pour l'aperçu de recherche.
 func recallSnippet(s string, n int) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if r := []rune(s); len(r) > n {
@@ -290,10 +244,6 @@ func recallSnippet(s string, n int) string {
 	return s
 }
 
-// withRecallTools : recall et recall_search ne servent qu'une fois le fil
-// compacté avec des blocs archivés. Avant, leurs deux schémas pesaient ~220
-// tokens à chaque requête pour rien. Le compactage réécrit de toute façon le
-// début du contexte : les ajouter à ce moment ne casse aucun cache.
 func withRecallTools(tools []Tool, msgs []Message) []Tool {
 	for _, m := range msgs {
 		if m.Role == "user" {
@@ -311,7 +261,6 @@ func withRecallTools(tools []Tool, msgs []Message) []Tool {
 	return out
 }
 
-// recallTool / recallSearchTool : schémas annoncés au modèle en mode agent.
 func recallTool() Tool {
 	return Tool{
 		Type: "function",

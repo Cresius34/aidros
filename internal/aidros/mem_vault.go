@@ -1,14 +1,5 @@
 package aidros
 
-// mem_vault.go — le keyvault : la DEK de la mémoire, wrappée par une ou
-// plusieurs KEK (mot de passe, clé de récupération, mot de passe app), et gardée
-// en RAM le temps d'une session déverrouillée.
-//
-// Le keyvault est le POINT DE DÉFAILLANCE UNIQUE : le perdre = perdre la
-// mémoire. Il est donc écrit en TROIS copies indépendantes, chacune suffisante
-// seule, et contient plusieurs wraps indépendants de la même DEK. Perdre le mot
-// de passe n'est pas fatal tant qu'il reste la clé de récupération.
-
 import (
 	"crypto/subtle"
 	"encoding/base32"
@@ -22,14 +13,11 @@ import (
 	"sync"
 )
 
-// Types de wrap. Chaque wrap re-chiffre la MÊME DEK sous une KEK différente.
 const (
-	wrapPassword = "password" // mot de passe mémoire choisi par l'utilisateur
-	wrapRecovery = "recovery" // clé de récupération (secours anti-perte)
+	wrapPassword = "password"
+	wrapRecovery = "recovery"
 )
 
-// checkPlain est le témoin scellé par la DEK dans le keyvault : le déballer
-// prouve que la DEK reconstituée est la bonne (détecte un wrap corrompu).
 var checkPlain = []byte("ajean-memoire-ok-v1")
 
 type kekParams struct {
@@ -41,54 +29,43 @@ type kekParams struct {
 type vaultWrap struct {
 	Kind  string    `json:"kind"`
 	Label string    `json:"label"`
-	Salt  string    `json:"salt"` // base64 du sel Argon2id propre à ce wrap
+	Salt  string    `json:"salt"`
 	KDF   kekParams `json:"kdf"`
-	Box   string    `json:"box"` // base64 de gcmSeal(KEK, DEK, aad)
+	Box   string    `json:"box"`
 }
 
 type keyVault struct {
 	V     int         `json:"v"`
-	Check string      `json:"check"` // base64 de gcmSeal(DEK, checkPlain)
+	Check string      `json:"check"`
 	Wraps []vaultWrap `json:"wraps"`
 }
 
 func vaultWrapAAD(kind string) []byte { return []byte("ajean-vault/" + kind) }
 
-// --- Emplacements du keyvault (3 copies indépendantes) -----------------------
-
-// Le keyvault est GLOBAL (une seule DEK pour la mémoire de TOUS les projets) : il
-// vit à la racine de AJEAN_HOME, pas dans le dossier d'un projet. L'ancien
-// emplacement (memory/.keyvault) est migré par ensureDefaultProject.
 func vaultPathPrimary() string { return filepath.Join(AidrosHome(), ".keyvault") }
 func vaultPathBackup() string  { return filepath.Join(AidrosHome(), ".keyvault.bak") }
 
 const vaultDBKey = "mem_keyvault"
 
-// --- État en RAM de la DEK ----------------------------------------------------
-
 var (
 	memKeyMu sync.RWMutex
-	memDEK   []byte // nil = mémoire verrouillée
+	memDEK   []byte
 )
 
-// memUnlocked indique si la DEK est chargée en RAM (mémoire déverrouillée).
 func memUnlocked() bool {
 	memKeyMu.RLock()
 	defer memKeyMu.RUnlock()
 	return memDEK != nil
 }
 
-// memLocked : mémoire chiffrée MAIS verrouillée (DEK absente).
 func memLocked() bool { return memEncActive() && !memUnlocked() }
 
-// setMemDEK charge la DEK en RAM (copie défensive).
 func setMemDEK(dek []byte) {
 	memKeyMu.Lock()
 	memDEK = append([]byte(nil), dek...)
 	memKeyMu.Unlock()
 }
 
-// clearMemDEK purge la DEK de la RAM (verrouille la mémoire).
 func clearMemDEK() {
 	memKeyMu.Lock()
 	for i := range memDEK {
@@ -99,7 +76,6 @@ func clearMemDEK() {
 	clearEmbeddingCache()
 }
 
-// currentDEK renvoie la DEK en RAM, ou une erreur si la mémoire est verrouillée.
 func currentDEK() ([]byte, error) {
 	memKeyMu.RLock()
 	defer memKeyMu.RUnlock()
@@ -109,11 +85,6 @@ func currentDEK() ([]byte, error) {
 	return append([]byte(nil), memDEK...), nil
 }
 
-// --- Construction et manipulation du keyvault --------------------------------
-
-// newVault crée un keyvault autour d'une DEK fraîche : aucun wrap encore, mais
-// le témoin est posé. Renvoie aussi la DEK en clair (à garder en RAM, jamais sur
-// disque).
 func newVault() (*keyVault, []byte, error) {
 	dek, err := randBytes(memDEKLen)
 	if err != nil {
@@ -126,9 +97,6 @@ func newVault() (*keyVault, []byte, error) {
 	return &keyVault{V: 1, Check: base64.StdEncoding.EncodeToString(check)}, dek, nil
 }
 
-// addSecretWrap (ou remplace) un wrap de la DEK sous un secret (mot de passe ou
-// clé de récupération). kind identifie le wrap ; un même kind+label écrase le
-// précédent (rotation de mot de passe = re-wrap, sans toucher aux pages).
 func (v *keyVault) addSecretWrap(dek []byte, kind, label, secret string) error {
 	salt, err := randBytes(memSaltLen)
 	if err != nil {
@@ -157,9 +125,6 @@ func (v *keyVault) addSecretWrap(dek []byte, kind, label, secret string) error {
 	return nil
 }
 
-// unlockWith tente de reconstituer la DEK à partir d'un secret : essaie chaque
-// wrap, et ne renvoie la DEK que si le témoin la valide. Renvoie le kind du wrap
-// qui a marché (utile pour l'UI).
 func (v *keyVault) unlockWith(secret string) ([]byte, string, error) {
 	if len(v.Wraps) == 0 {
 		return nil, "", errors.New("keyvault sans aucun wrap")
@@ -176,7 +141,7 @@ func (v *keyVault) unlockWith(secret string) ([]byte, string, error) {
 		kek := deriveKEK(secret, salt, w.KDF.T, w.KDF.M, w.KDF.P)
 		dek, err := gcmOpen(kek, box, vaultWrapAAD(w.Kind))
 		if err != nil {
-			continue // mauvais secret pour ce wrap, on essaie le suivant
+			continue
 		}
 		if err := v.validate(dek); err != nil {
 			continue
@@ -186,7 +151,6 @@ func (v *keyVault) unlockWith(secret string) ([]byte, string, error) {
 	return nil, "", errors.New("secret incorrect (aucun wrap ne correspond)")
 }
 
-// validate confirme qu'une DEK candidate ouvre bien le témoin du keyvault.
 func (v *keyVault) validate(dek []byte) error {
 	check, err := base64.StdEncoding.DecodeString(v.Check)
 	if err != nil {
@@ -211,11 +175,6 @@ func (v *keyVault) hasKind(kind string) bool {
 	return false
 }
 
-// --- Persistance redondée -----------------------------------------------------
-
-// saveVault écrit le keyvault dans ses TROIS copies. Réussit si AU MOINS une
-// copie a pu être écrite (on ne veut jamais bloquer sur une copie inaccessible),
-// mais renvoie l'erreur agrégée sinon.
 func saveVault(v *keyVault) error {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -248,9 +207,6 @@ func saveVault(v *keyVault) error {
 	return nil
 }
 
-// loadVault lit le keyvault depuis la première copie valide (primaire, backup,
-// db), puis RÉPARE silencieusement les copies manquantes/corrompues à partir de
-// celle qui a marché. Renvoie (nil, nil) si aucun keyvault n'existe encore.
 func loadVault() (*keyVault, error) {
 	sources := []func() ([]byte, error){
 		func() ([]byte, error) { return os.ReadFile(vaultPathPrimary()) },
@@ -265,7 +221,7 @@ func loadVault() (*keyVault, error) {
 	}
 	var found *keyVault
 	anyPresent := false
-	healthy := 0 // nb de copies présentes ET valides
+	healthy := 0
 	for _, src := range sources {
 		b, err := src()
 		if err != nil || len(b) == 0 {
@@ -287,38 +243,25 @@ func loadVault() (*keyVault, error) {
 		}
 		return nil, nil
 	}
-	// Ré-harmonise UNIQUEMENT si une des trois copies manque ou est corrompue :
-	// sinon loadVault (appelé à chaque sondage de santé) réécrirait le disque en
-	// boucle pour rien.
 	if healthy < 3 {
 		_ = saveVault(found)
 	}
 	return found, nil
 }
 
-// vaultExists indique si un keyvault est présent (mémoire chiffrée configurée).
 func vaultExists() bool {
 	v, _ := loadVault()
 	return v != nil
 }
 
-// removeVault efface les trois copies du keyvault (après un déchiffrement complet
-// où il n'a plus lieu d'être).
 func removeVault() {
 	os.Remove(vaultPathPrimary())
 	os.Remove(vaultPathBackup())
 	putBytes(bkState, vaultDBKey, nil)
 }
 
-// --- Clé de récupération ------------------------------------------------------
-
-// recoveryEnc : base32 Crockford (32 caractères, sans les ambigus I/L/O/U),
-// pour une saisie humaine sans confusion.
 var recoveryEnc = base32.NewEncoding("0123456789ABCDEFGHJKMNPQRSTVWXYZ").WithPadding(base32.NoPadding)
 
-// newRecoveryKey génère une clé de récupération lisible : 20 octets aléatoires,
-// encodés en groupes de 4 (ex. ABCD-EFGH-JKMN-...). C'est un SECRET fort, à
-// noter hors ligne ; il rouvre la mémoire même si le mot de passe est perdu.
 func newRecoveryKey() (string, error) {
 	raw, err := randBytes(20)
 	if err != nil {
@@ -335,8 +278,6 @@ func newRecoveryKey() (string, error) {
 	return b.String(), nil
 }
 
-// normalizeRecovery met une clé de récupération saisie sous forme canonique
-// (majuscules, sans séparateurs) pour la dérivation de KEK.
 func normalizeRecovery(s string) string {
 	s = strings.ToUpper(strings.TrimSpace(s))
 	s = strings.NewReplacer("-", "", " ", "", "\t", "").Replace(s)

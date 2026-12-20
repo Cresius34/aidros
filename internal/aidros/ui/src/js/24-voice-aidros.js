@@ -1,18 +1,6 @@
-// ===== Mode vocal de Jean ====================================================
-// Un bouton micro sur la scène de Jean ouvre une conversation à voix haute, mains
-// libres : on parle, une courte pause suffit pour envoyer, Jean répond et sa
-// réponse est lue dès la première phrase écrite (sans attendre la fin). Parler
-// pendant qu'il parle le coupe : il se tait et écoute.
-//
-// Rien de nouveau côté conversation : le texte dicté part par send() (09-stream.js)
-// avec window.VOICE_SEND, donc mémoire, outils et fil restent ceux de Jean. La
-// transcription et la voix passent par /api/voice/* (voice.go), relayés vers le
-// serveur audio.cpp de la machine. La réponse lue est celle que le fil affiche.
 (()=>{
   let enabled=false, on=false, btn=null, pill=null, sens=2, silenceMs=800;
   let ctx=null, stream=null, srcNode=null, proc=null;
-  // listen = attend la parole ; rec = enregistre ; stt = transcription ;
-  // wait = Jean réfléchit ; speak = Jean parle.
   let state='off';
   let floor=0.006, pre=[], frames=[], loudMs=0, speechMs=0, silMs=0, recMs=0, lastNudge=0;
   let turn=null, queue=[], playing=false, gen=0, tickTimer=0, deafUntil=0;
@@ -21,7 +9,6 @@
 
   const MIC='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 
-  // ---- interface ------------------------------------------------------------
   function build(){
     const main=document.querySelector('.main'); if(!main) return;
     btn=document.createElement('button'); btn.type='button'; btn.className='jst-voice'; btn.innerHTML=MIC;
@@ -30,7 +17,6 @@
     pill=document.createElement('div'); pill.className='jst-voice-st';
     pill.onclick=interrupt;
     main.appendChild(pill);
-    // Capture : le toucher qui interrompt Jean n'ouvre pas en plus la saisie.
     document.addEventListener('pointerdown', e=>{
       if(!on || !document.body.classList.contains('aidros-mode') || (btn && btn.contains(e.target))) return;
       if(interrupt()){ e.preventDefault(); e.stopPropagation(); }
@@ -46,10 +32,8 @@
     if(pill){ pill.textContent=on && msg ? t(msg) : ''; pill.classList.toggle('in', !!(on && msg)); }
   }
 
-  // ---- micro ----------------------------------------------------------------
   async function start(){
     if(on) return;
-    // Dans le geste (iOS) : contexte audio et lecteur débloqués avant tout await.
     try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(_){ toast(t('aidros.voice_unsupported')); return; }
     ctx.resume().catch(()=>{});
     player.src=SILENT; player.play().catch(()=>{});
@@ -59,7 +43,7 @@
     srcNode=ctx.createMediaStreamSource(stream);
     proc=ctx.createScriptProcessor(2048, 1, 1);
     proc.onaudioprocess=onAudio;
-    srcNode.connect(proc); proc.connect(ctx.destination); // sans sortie, onaudioprocess ne tourne pas
+    srcNode.connect(proc); proc.connect(ctx.destination); 
     on=true; pre=[]; frames=[]; loudMs=0; floor=0.006;
     texts(); setState('listen');
     tickTimer=setInterval(tick, 200);
@@ -82,11 +66,7 @@
     const f=new Float32Array(x);
     let s=0; for(let i=0;i<f.length;i++) s+=f[i]*f[i];
     const rms=Math.sqrt(s/f.length), ms=f.length/ctx.sampleRate*1000;
-    // Jean parle (ou vient de parler) : le micro capte sa propre voix par le
-    // haut-parleur, l'anti-écho du navigateur ne la retire pas. On n'écoute pas :
-    // pour l'interrompre, on touche l'écran (interrupt).
     if(state==='speak' || playing || Date.now()<deafUntil){ pre=[]; loudMs=0; return; }
-    // Sensibilité réglable (Paramètres > Voix) : faible = il faut parler plus fort.
     const thr=sens===1 ? Math.max(floor*4, 0.022) : sens===3 ? Math.max(floor*2.2, 0.009) : Math.max(floor*3, 0.014);
     const loud=rms>thr;
     if(state==='listen' || state==='wait'){
@@ -120,7 +100,6 @@
     if(!text || !/[\p{L}\d]/u.test(text)){ setState(turn ? 'wait' : 'listen'); return; }
     say(text);
   }
-  // 16 kHz mono, 16 bits : ce qu'attend la transcription, et 3x plus léger.
   function encodeWav(fr, rate){
     const n=fr.reduce((a,f)=>a+f.length, 0), all=new Float32Array(n);
     let o=0; for(const f of fr){ all.set(f, o); o+=f.length; }
@@ -143,7 +122,6 @@
     return btoa(bin);
   }
 
-  // ---- envoi et lecture de la réponse ---------------------------------------
   function say(text){
     const input=document.getElementById('input'); if(!input) return;
     input.value=text;
@@ -153,10 +131,6 @@
     send();
     setState('wait');
   }
-  // Ce qui se dit du tour : dans l'ordre du fil, les phrases d'outil (« Je cherche
-  // la météo… », la description que Jean donne à chaque appel) et le texte de ses
-  // bulles, sans code, tableaux ni images. Une phrase d'outil est complète dès
-  // qu'elle s'affiche ; le texte, lui, s'écrit encore.
   function segments(){
     const chat=document.getElementById('chat'); if(!chat) return [];
     const all=[...chat.querySelectorAll(':scope > .msg.user, :scope > .msg.assistant:not(.typing), :scope > .msg.tool')];
@@ -175,9 +149,6 @@
     }
     return out;
   }
-  // Découpe en phrases sur un texte aplati : le fil se reformate pendant l'écriture
-  // (Markdown, paragraphes), donc on compte des PHRASES lues, pas une position dans
-  // le texte (une position décalée faisait sauter des morceaux de phrase).
   function sentencesOf(full){
     const flat=full.replace(/\s+/g, ' ').trim();
     const done=[]; const re=/[^.!?…]+?(?:[.!?…]+["»”)]*)(?=\s|$)/g; let m, end=0;
@@ -188,8 +159,6 @@
     if(!on || !turn) return;
     const done=!busy && !(typeof PENDS!=="undefined" && PENDS.length) && Date.now()-turn.at>1500;
     const segs=segments();
-    // Liste des choses prêtes à dire. Le dernier bloc de texte en cours d'écriture
-    // garde sa dernière phrase en réserve (« 3. », « M. » peuvent encore s'allonger).
     const ready=[];
     segs.forEach((sg, k)=>{
       if(sg.tool){ if(sg.text) ready.push({tool:true, text:sg.text}); return; }
@@ -215,14 +184,10 @@
     if(!/[\p{L}\d]/u.test(clean)) return;
     if(tool){
       if(!/[.!?…]$/.test(clean)) clean+='.';
-      // Outils enchaînés plus vite qu'il ne parle : on ne garde que le plus récent
-      // pas encore lu (sinon il raconte avec un temps de retard).
       queue=queue.filter(it=>!it.tool || it.cur);
       queue.push({text:clean, p:null, tool:true});
       pump(); return;
     }
-    // Morceaux de taille raisonnable : la première phrase part vite, les suivantes
-    // se regroupent (moins d'appels, intonation plus naturelle).
     const last=queue[queue.length-1];
     if(last && !last.p && !last.tool && (last.text+' '+clean).length<220) last.text+=' '+clean;
     else queue.push({text:clean, p:null});
@@ -239,7 +204,6 @@
   }
   async function pump(){
     const g=gen;
-    // Le morceau suivant se prépare pendant que le précédent est lu.
     for(const it of queue.slice(0, 2)) if(!it.p) it.p=fetchTts(it.text, g);
     if(playing || !queue.length) return;
     playing=true;
@@ -258,7 +222,6 @@
     if(queue.length) pump();
     else if(state==='speak') setState(turn ? 'wait' : 'listen');
   }
-  // Toucher l'écran pendant qu'il parle : il se tait (et arrête d'écrire).
   function interrupt(){
     if(!on || !(state==='speak' || playing)) return false;
     stopSpeech(); turn=null; if(busy) stopGen();
@@ -278,13 +241,10 @@
     document.body.classList.toggle('voice-ready', enabled);
     if(!enabled && on) stop();
   }
-  // ---- démarrage --------------------------------------------------------------
   async function init(){
     build();
     await refresh();
-    // Réglages modifiés (25-voice-settings.js) : pris en compte sans recharger.
     window.addEventListener('voice-settings', refresh);
-    // Mode Jean quitté : la conversation vocale s'arrête (micro rendu).
     new MutationObserver(()=>{ if(on && !document.body.classList.contains('aidros-mode')) stop(); texts(); })
       .observe(document.body, {attributes:true, attributeFilter:['class']});
   }

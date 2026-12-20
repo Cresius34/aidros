@@ -1,16 +1,5 @@
 package aidros
 
-// tasks_cron.go — planification des tâches, résolution à la minute. Deux formes :
-//
-//   - Intervalle : "@every <durée>" (ex. "@every 2h", "@every 30m"), parsé par
-//     time.ParseDuration, borné à ≥ 1 minute.
-//   - Cron : 5 champs "min hour dom month dow" avec *, listes a,b, plages a-b et
-//     pas */n (ex. "0 9 * * 1-5" = 9h du lundi au vendredi).
-//
-// Aucune dépendance externe : Go n'a pas de lib cron et on n'en ajoute pas pour
-// si peu. nextAfter avance minute par minute jusqu'au prochain match — largement
-// assez rapide pour une poignée de tâches évaluées une fois par minute.
-
 import (
 	"fmt"
 	"strconv"
@@ -18,15 +7,8 @@ import (
 	"time"
 )
 
-// minInterval borne la fréquence : sous la minute, le scheduler (ticker 60 s) ne
-// pourrait de toute façon pas suivre, et une tâche qui lance une inférence toutes
-// les quelques secondes n'a pas de sens.
 const minInterval = time.Minute
 
-// loc résout un fuseau IANA (ex. « Europe/Paris »). Vide ou introuvable → heure
-// locale du serveur. Nécessaire parce que le serveur tourne souvent en UTC : sans
-// ça, « tous les jours à 23h » et les expressions cron se calculeraient en UTC et
-// se déclencheraient à la mauvaise heure pour l'utilisateur.
 func loc(tz string) *time.Location {
 	if tz == "" {
 		return time.Local
@@ -38,14 +20,6 @@ func loc(tz string) *time.Location {
 	return l
 }
 
-// nextAfter renvoie le prochain instant (strictement après `from`) où `schedule`
-// se déclenche, dans le fuseau tz. Erreur si le schedule est invalide.
-//
-// Formes acceptées :
-//   - "@every 30m" / "@every 2h" : intervalle glissant depuis `from`.
-//   - "@every 1d@23:00" : tous les N jours, ancré à une heure de la journée.
-//   - "@once 2026-10-01 16:54" : une seule fois, à cette date et heure murale.
-//   - expression cron 5 champs.
 func nextAfter(schedule, tz string, from time.Time) (time.Time, error) {
 	s := strings.TrimSpace(schedule)
 	if s == "" {
@@ -67,13 +41,10 @@ func nextAfter(schedule, tz string, from time.Time) (time.Time, error) {
 	return nextCron(s, tz, from)
 }
 
-// nextEvery gère les intervalles « @every … », avec ou sans ancre horaire.
 func nextEvery(spec, tz string, from time.Time) (time.Time, error) {
 	durPart, timePart, hasTime := strings.Cut(spec, "@")
 	durPart = strings.TrimSpace(durPart)
 
-	// Jours : time.ParseDuration ne connaît pas « d ». On les gère à part, ce qui
-	// permet aussi l'ancre horaire (« tous les N jours à HH:MM »).
 	if n, ok := cutSuffix(durPart, "d"); ok {
 		days, err := strconv.Atoi(n)
 		if err != nil || days < 1 {
@@ -105,7 +76,6 @@ func nextEvery(spec, tz string, from time.Time) (time.Time, error) {
 	return from.Add(d), nil
 }
 
-// parseHHMM lit « 23:00 » / « 9:30 » en heures/minutes.
 func parseHHMM(s string) (int, int, error) {
 	hs, ms, ok := strings.Cut(strings.TrimSpace(s), ":")
 	if !ok {
@@ -119,7 +89,6 @@ func parseHHMM(s string) (int, int, error) {
 	return h, m, nil
 }
 
-// cutSuffix : strings.CutSuffix (Go 1.20+) réécrit pour rester lisible ici.
 func cutSuffix(s, suffix string) (string, bool) {
 	if strings.HasSuffix(s, suffix) {
 		return s[:len(s)-len(suffix)], true
@@ -127,30 +96,22 @@ func cutSuffix(s, suffix string) (string, bool) {
 	return "", false
 }
 
-// isOnce : tâche à exécution unique (« @once … »), désactivée après son passage.
 func isOnce(schedule string) bool { return strings.HasPrefix(strings.TrimSpace(schedule), "@once") }
 
-// validateSchedule vérifie qu'un schedule est acceptable, sans calculer de date.
 func validateSchedule(schedule, tz string) error {
 	_, err := nextAfter(schedule, tz, time.Now())
 	return err
 }
 
-// cronSpec = les 5 champs compilés en ensembles de valeurs autorisées.
 type cronSpec struct {
 	min, hour, dom, month, dow map[int]bool
 }
 
-// nextCron parse une expression cron 5 champs et cherche le prochain match à la
-// minute, en partant de la minute qui suit `from`. Une borne (~366 j) évite une
-// boucle infinie sur une expression jamais satisfiable (ex. « 31 février »).
 func nextCron(expr, tz string, from time.Time) (time.Time, error) {
 	spec, err := parseCron(expr)
 	if err != nil {
 		return time.Time{}, err
 	}
-	// On repart de la minute suivante, dans le fuseau visé (l'heure murale de
-	// l'expression cron est celle de l'utilisateur, pas celle du serveur).
 	t := from.In(loc(tz)).Truncate(time.Minute).Add(time.Minute)
 	limit := t.Add(366 * 24 * time.Hour)
 	for ; t.Before(limit); t = t.Add(time.Minute) {
@@ -188,7 +149,6 @@ func parseCron(expr string) (cronSpec, error) {
 	if s.month, err = parseField(f[3], 1, 12); err != nil {
 		return cronSpec{}, fmt.Errorf("champ mois : %w", err)
 	}
-	// Jour de la semaine : 0 ET 7 valent dimanche. On normalise 7 → 0.
 	if s.dow, err = parseField(f[4], 0, 7); err != nil {
 		return cronSpec{}, fmt.Errorf("champ jour-semaine : %w", err)
 	}
@@ -198,8 +158,6 @@ func parseCron(expr string) (cronSpec, error) {
 	return s, nil
 }
 
-// parseField compile un champ cron (*, a, a-b, a,b, */n, a-b/n) en l'ensemble des
-// valeurs autorisées dans [lo, hi].
 func parseField(field string, lo, hi int) (map[int]bool, error) {
 	out := map[int]bool{}
 	for _, part := range strings.Split(field, ",") {
@@ -255,8 +213,6 @@ func atoiRange(s string, lo, hi int) (int, error) {
 	return v, nil
 }
 
-// cutPrefix reconnaît le préfixe "@every" (insensible à la casse) et renvoie le
-// reste. strings.CutPrefix existe (Go 1.20+) mais est sensible à la casse.
 func cutPrefix(s, prefix string) (string, bool) {
 	if len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix) {
 		return s[len(prefix):], true

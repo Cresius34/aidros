@@ -1,6 +1,3 @@
-// aidros — single-binary LLM server manager + web UI for llama.cpp deployments.
-// Point d'entrée réel : Main(), appelé par cmd/aidros (les métadonnées Windows
-// .syso/go:generate vivent là-bas, dans le dossier du package main).
 package aidros
 
 import (
@@ -10,57 +7,16 @@ import (
 	"strings"
 )
 
-// Version est NOTRE millésime, plus celui de l'amont. La scission est actée le
-// 21/11 : v1.0.x de nathaninline est un projet SANS ANCRÊTRE COMMUN avec nous
-// (racine sans parent, historique réécrit, 689 fichiers qui ne se recouvrent
-// pas), et ses étiquettes v1.0.0→v1.0.10 vivent dans notre dépôt local sans
-// être nos ancêtres. Reprendre sa base (« 0.20.1 ») n'a plus de sens : la base
-// est la nôtre.
-//
-// La forme est à TROIS chiffres depuis la campagne du 24/11, et le cran
-// de correctif vit ICI, plus dans buildFlavorSuffix. La raison est mesurée dans
-// le code qui décide : sys_update.go:190 compare l'étiquette publiée à
-// semver.Canonical(ensureV(Version)) — JAMAIS à displayVersion(). Une base à
-// deux chiffres canonise donc en « v1.1.0 » : publier v1.2.0 laissait
-// Compare > 0 pour toujours, la mise à jour s'offrant en boucle à un binaire
-// qui reste à « 1.1 ». C'est le défaut de 0.8.0, que version_test.go existe
-// pour empêcher, revenu par l'autre bout.
-//
-// LE CHIFFRE DU MILIEU MONTE, sur arbitrage de l'humain (24/11 pour 1.2.0,
-// 30/11 pour 1.3.0). La règle des trois nombres tient — Majeur.fonction.correction —,
-// le cran du milieu nomme la fonction touchée en profondeur, pas un correctif de
-// plus.
-//
-// Jamais QUATRE chiffres : "1.3.0" + ".4" rendrait « 1.3.0.4 », que
-// semver.IsValid refuse (mesuré avec tools/sonde-semver, la sonde versionnée) ;
-// sys_update.go:185 rend alors l'erreur « tag de release inattendu » et il ne
-// se propose plus jamais rien, silencieusement. Le nom du patch ne figure
-// toujours pas dans le millésime (ordre de l'humain du 21/11) : il vit dans
-// l'étiquette git.
 const Version = "2.3.5"
 
-// Main est le vrai main() du binaire (cmd/aidros ne fait que l'appeler).
 func Main() {
 	if parallelBuild() {
 		mustExit(initParallelProfile())
 	}
-	// Rattache la console du terminal parent si on est lancé depuis un shell
-	// (Windows : binaire GUI). Retourne false au double-clic (aucune console) →
-	// on bascule alors sur l'expérience « application ». Hors Windows : toujours
-	// true. À faire AVANT toute écriture.
 	haveConsole := setupConsole()
 
-	// Nettoie un éventuel binaire .old laissé par une mise à jour Windows.
 	cleanupOldBinary()
 
-	// Renomme les fichiers et dossiers qui portent encore le nom d'avant (ordre de
-	// l'humain du 26/11 : « faire un renommage des ancienne version nominative vers
-	// la nouvelle au lancement de l'exe »). Placé ICI, après le placement
-	// d'AJEAN_HOME par initParallelProfile (parallel_profile.go:202) et avant la
-	// première ouverture de la base : le build portable passe par cette même ligne,
-	// mustExit n'interrompt que sur erreur. Une erreur de renommage se dit,
-	// l'application démarre quand même — les chemins de lecture admettent l'ancien
-	// nom (dbPath, aidrosDir).
 	if n, err := migrateNomsMarque(); n > 0 || err != nil {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "[marque] renommage au lancement : %v (l'application démarre malgré tout)\n", err)
@@ -70,11 +26,6 @@ func Main() {
 		}
 	}
 
-	// La CLÉ bbolt de la conversation du mode, que migrate_noms ne sait pas
-	// déplacer (il ne connaît que les fichiers). Placée ici, après les renommages
-	// et avant LoadConversation (web_server.go:91) : le fil vivant et l'archive sont
-	// lus sous le nom neuf dès la première lecture, et persist() réécrit le fil
-	// vivant avec son id normalisé.
 	if n, err := migreCleConversationMarque(); n > 0 || err != nil {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "[marque] déplacement de la clé de conversation : %v (l'application démarre malgré tout)\n", err)
@@ -114,11 +65,6 @@ func Main() {
 			return
 		}
 	}
-	// Double-clic sur le binaire (aucun argument, aucune console rattachée) → on
-	// lance l'expérience « application » (UI web + navigateur + icône tray) plutôt
-	// que d'afficher l'aide. Le binaire étant compilé en sous-système GUI, il n'y a
-	// AUCUNE console à ce stade (donc plus de fenêtre noire). Lancé depuis un shell,
-	// `aidros` sans argument garde son comportement d'aide.
 	if noArgs && !haveConsole {
 		mustExit(cmdApp(args))
 		return
@@ -127,9 +73,6 @@ func Main() {
 	case "app":
 		mustExit(cmdApp(args))
 	case "start", "restart":
-		// Un moteur sans BIN ni MODEL démarre, meurt, et systemd le relance en
-		// boucle : l'utilisateur ne voyait qu'un « activating » rassurant et un
-		// /health muet. On le dit AVANT de lancer le service.
 		mustExit(preflightEngine())
 		mustExit(serviceAction(cmd))
 	case "stop", "status", "enable", "disable":
@@ -154,13 +97,13 @@ func Main() {
 		mustExit(cmdChat(args))
 	case "export":
 		mustExit(cmdExport(args))
-	case "dialog-test": // banc d'essai de la boîte de dialogue de mise à jour (Windows)
+	case "dialog-test":
 		mustExit(cmdDialogTest(args))
-	case "window-icon": // banc d'essai de l'icône de fenêtre (Windows)
+	case "window-icon":
 		mustExit(cmdWindowIcon(args))
-	case "cu-probe": // banc d'essai des outils du navigateur, sans modèle
+	case "cu-probe":
 		mustExit(cmdCUProbe(args))
-	case "jean-sleep-test": // banc d'essai du sommeil, sur une copie de la mémoire
+	case "jean-sleep-test":
 		mustExit(cmdAidrosSleepTest(args))
 	case "web":
 		mustExit(cmdWeb(args))
@@ -187,8 +130,6 @@ func Main() {
 	case "engine":
 		mustExit(cmdEngine(args))
 	case "llamacpp":
-		// Avant la 0.20 : install / update / uninstall d'un llama.cpp au choix.
-		// Le moteur est désormais livré avec Aidros ; on renvoie vers « engine ».
 		fmt.Fprintf(os.Stderr, "%s « aidros llamacpp » n'existe plus : le moteur llama.cpp est livré avec Aidros et s'installe seul. Voir %s.\n\n",
 			yellow("[info]"), bold("aidros engine"))
 		mustExit(cmdEngine(nil))
@@ -197,8 +138,6 @@ func Main() {
 	case "where":
 		mustExit(cmdWhere(args))
 	case restartArg:
-		// Sous-commande interne, absente de l'aide : l'accompagnateur détaché qui
-		// attend la fermeture de l'app puis la relance.
 		mustExit(cmdRestartAfterUpdate(args))
 	case "install":
 		mustExit(cmdInstall(args))
@@ -290,46 +229,20 @@ func mustExit(err error) {
 	}
 }
 
-// Les deux noms de la variable qui dit où vivent les données. AIDROS_HOME est celui
-// d'aujourd'hui, écrit par NOUS partout où l'on pose ; AJEAN_HOME reste LU, car c'est
-// un CONTRAT EXTÉRIEUR : la variable est posée par l'humain lui-même (mesuré chez Bekka :
-// variable User ET Machine), et par les postes installés avant la campagne du 26/11. La
-// retirer rendrait chaque poste amnésique — sa racine, donc sa mémoire.
-//
-// ⚠ Le bloc d'environnement du noyau est INSENSIBLE À LA CASSE : « ajean_home » et
-// « AJEAN_HOME » sont la même entrée. Les deux ORTHOGRAPHES AIDROS_HOME et AJEAN_HOME
-// sont en revanche deux entrées DISTINCTES qui coexistent (mesuré le 26/11 : PowerShell
-// rend les deux valeurs l'une et l'autre). L'ordre ci-dessous décide donc CHEZ L'HUMAIN,
-// sur chaque plateforme : le neuf gagne, c'est le sens d'une bascule.
 const (
-	aidrosHomeEnv  = "AIDROS_HOME"
-	ajeanHomeAvant = "AJEAN_HOME"
-	// Le nom neuf du service moteur. Son nom d'avant se lit dans AJEAN_SERVICE, que les
-	// postes installés posent eux-mêmes et que l'installateur écrivait.
+	aidrosHomeEnv        = "AIDROS_HOME"
+	ajeanHomeAvant       = "AJEAN_HOME"
 	aidrosServiceEnv     = "AIDROS_SERVICE"
 	ajeanServiceAvant    = "AJEAN_SERVICE"
 	ajeanServiceNomAvant = "ajean-engine"
 
-	// Le FICHIER /etc/default/<nom>, la racine des données pour les invocations root.
-	// Ce que NOUS écrivons passe au nom neuf (l'ordre du 26/11, et le commentaire de
-	// l'installeur le disait déjà avant que le code ne le fasse) ; ce que NOUS lisons
-	// admet les deux — readEtcDefault les parcourt dans cet ordre. Un poste installé
-	// d'avant garde son fichier tel quel et retrouve sa racine.
 	aidrosDefautChemin = "/etc/default/aidros"
 	ajeanDefautAvant   = "/etc/default/ajean"
 
-	// Le nom d'unité qu'un service EXTERNE de preset doit porter pour être pilotable
-	// (EXTERNAL_SERVICE, voir backend_extservice.go). Le NEUF d'abord, l'ANCIEN encore
-	// admis : la valeur est saisie dans un preset, et un preset écrit d'avant pointe
-	// une unité qui s'appelle encore « ajean-… » sur le disque.
 	aidrosUnitePrefixe = "aidros-"
 	ajeanUniteAvant    = "ajean-"
 )
 
-// AjeanHome resolves the data directory.
-// Précédence : $AIDROS_HOME → $AJEAN_HOME → /etc/default/aidros → /etc/default/ajean
-// (unix) → défaut plateforme. Les deux noms à chaque étage : un poste d'avant ne porte
-// que ceux-là, et rien ne le préviendrait qu'il vient de perdre sa racine.
 func AidrosHome() string {
 	if h := os.Getenv(aidrosHomeEnv); h != "" {
 		return h
@@ -343,10 +256,6 @@ func AidrosHome() string {
 	return defaultAidrosHome()
 }
 
-// readEtcDefault lit la racine des données dans /etc/default/aidros, puis dans
-// /etc/default/ajean — le fichier que l'installeur d'avant écrivait. Quiet on errors.
-// Les DEUX fichiers et les DEUX clés : un poste installé d'avant ne porte que le nom
-// d'hier, et l'installeur d'aujourd'hui peut n'en toucher aucun des deux.
 func readEtcDefault() string {
 	for _, chemin := range []string{"/etc/default/aidros", "/etc/default/ajean"} {
 		if h := lireDefautSous(chemin); h != "" {
@@ -356,9 +265,6 @@ func readEtcDefault() string {
 	return ""
 }
 
-// lireDefautSous lit la racine des données dans un fichier, sous le nom neuf d'abord
-// puis sous celui d'hier : un fichier écrit par l'installeur d'avant ne porte que ce
-// dernier, et il n'a rien qui le lui dise.
 func lireDefautSous(chemin string) string {
 	b, err := os.ReadFile(chemin)
 	if err != nil {
@@ -382,41 +288,16 @@ func lireDefautSous(chemin string) string {
 	return ""
 }
 
-// Arborescence de $AJEAN_HOME. Elle tient en six dossiers, et rien d'autre :
-// tout le reste (config, préférences, conversation, clés, drapeaux) vit dans la
-// base bddtchat.db — voir store.go.
 func backendsDir() string { return filepath.Join(AidrosHome(), "backends") }
 func binDir() string      { return filepath.Join(AidrosHome(), "bin") }
 func presetsDir() string  { return filepath.Join(AidrosHome(), "presets") }
 
-// memoryDir est le dossier mémoire du projet ACTIF (memory/<slug>). Tout le code
-// mémoire passe par ici : il hérite du cloisonnement par projet sans le savoir.
 func memoryDir() string    { return projectMemoryDir(activeProjectSlug()) }
 func modelsDir() string    { return filepath.Join(AidrosHome(), "models") }
 func workspaceDir() string { return filepath.Join(AidrosHome(), "workspace") }
 
-// scriptsDir est le dossier des scripts de l'agent : à côté de memory/presets,
-// HORS du workspace. Le workspace est un bac à sable jetable (clones, tests) qu'un
-// nettoyage peut raser ; les scripts qu'on veut CONSERVER vivent ici, protégés par
-// guardDestructive (voir chat_scripts.go) contre toute suppression récursive.
 func scriptsDir() string { return filepath.Join(AidrosHome(), "scripts") }
 
-// serviceName est le nom de l'unité qui exécute llama-server. Son pendant est
-// aidrosUnitName (« aidros-ui », « ajean-ui » avant la campagne du 26/11), qui
-// sert l'interface.
-//
-// Le nom de CE service : « aidros-engine ». La variable qui le porte se lit sous les
-// DEUX noms, et le nom d'hier reste le repli — c'est le nom que les postes installés
-// avant la campagne posent eux-mêmes, et celui que leurs unités systemd, launchd et
-// Windows portent SUR LE DISQUE. Le retirer laisserait un poste installé sans service :
-// l'unité existerait, le binaire ne la nommerait plus.
-//
-// ⚠ Mesuré ce 26/11, la variable ne vit pas qu'en os.Getenv (mon commit du pont disait
-// le contraire, je l'avais recopié sans relire) : elle est aussi la CLÉ du fichier
-// /etc/default/*, la clé du dictionnaire EnvironmentVariables de la plist launchd, le
-// jeton ${AJEAN_HOME}/ gravé dans chaque preset .env portable, et une CLÉ DE CONFIG en
-// bbolt lue par migrate_019.go:265. Les surfaces que NOUS écrivons passent au nom neuf ;
-// celles que NOUS lisons admettent les deux ; la valeur d'avant en base reste lue.
 func serviceName() string {
 	if n := os.Getenv(aidrosServiceEnv); n != "" {
 		return n
@@ -427,17 +308,6 @@ func serviceName() string {
 	return ajeanServiceNomAvant
 }
 
-// Les JOURNAUX du moteur. Ordre de l'humain du 26/11 : « même ajean-engine.log
-// doit changer de nom à sa génération ». Ces deux noms sont écrits EN DUR dans
-// NOTRE code et écrits par NOUS : ils ne dérivent pas de serviceName(), donc ils
-// ne portent AUCUN contrat extérieur — les renommer ne parle pas une langue que
-// les postes ne parleraient pas.
-//
-// Ce qui DERIVE de serviceName() (sys_service_windows.go:44/:53/:60,
-// sys_service_darwin.go:49/:161, sys_install_darwin.go:54) reste à son nom :
-// ces chemins-là suivent AJEAN_SERVICE, la variable que les postes installés
-// posent eux-mêmes. Les renommer, c'est la tranche « home et service », celle où
-// l'humain a dit « on reliera les postes à nouveau » — pas celle-ci.
 const (
 	aidrosEngineLogNom  = "aidros-engine.log"
 	ajeanEngineLogAvant = "ajean-engine.log"
@@ -448,13 +318,6 @@ const (
 	ajeanEngineTestLogAvant = "ajean-embedding-test.log"
 )
 
-// journalMoteurSous rend DEUX chemins : celui d'ÉCRITURE — toujours le nom
-// d'aujourd'hui, c'est ça « changer de nom à sa génération » — et celui de
-// LECTURE, le neuf s'il existe, sinon celui d'hier. Patron de dbPath
-// (store.go:83) : un poste qui n'a pas encore basculé doit retrouver ses lignes,
-// pas repartir d'un journal vide. La migration du lancement renomme le fichier ;
-// si elle échoue (journal tenu ouvert par une instance qui tourne, droits), la
-// lecture retombe sur l'ancien et l'application démarre.
 func journalMoteurSous(nouveau, avant string) (ecrire, lire string) {
 	ecrire = filepath.Join(AidrosHome(), nouveau)
 	lire = ecrire
@@ -466,12 +329,6 @@ func journalMoteurSous(nouveau, avant string) (ecrire, lire string) {
 	return ecrire, lire
 }
 
-// journalMoteurDesDeuxNoms rend les DEUX chemins, pour les nettoyages :
-// lcResetLog, appelée par lcDismiss (le bouton « masquer ») et par le démarrage
-// d'un job. Effacer un seul nom laisserait l'autre en vie, et la tolérance de
-// lecture le retrouverait : c'est exactement l'issue #37 qui revenait — l'erreur
-// rouge d'une tentative ratée ressuscitée à chaque démarrage faute d'avoir
-// effacé un fichier de côté.
 func journalMoteurDesDeuxNoms(nouveau, avant string) []string {
 	return []string{
 		filepath.Join(AidrosHome(), nouveau),
@@ -479,8 +336,6 @@ func journalMoteurDesDeuxNoms(nouveau, avant string) []string {
 	}
 }
 
-// Color helpers (ANSI). Disabled when stdout is not a TTY.
-// NO_COLOR (convention no-color.org) coupe les couleurs même dans un terminal.
 var colorOn = isTerminal() && os.Getenv("NO_COLOR") == ""
 
 func col(code, s string) string {

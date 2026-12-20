@@ -2,9 +2,6 @@
 
 package aidros
 
-// backend_moe_linux.go : préparation du moteur MoE sous Linux — le binaire de
-// la release (moteur compilé par nous, patch remote-drop inclus).
-
 import (
 	"archive/zip"
 	"io"
@@ -13,11 +10,8 @@ import (
 	"strconv"
 )
 
-// moeEngineDir : le dossier où le moteur attend — engine-cuda12/ sous Linux
-// (release CUDA 12).
 func moeEngineDir() string { return filepath.Join(moeSrcDir(), "engine-cuda12") }
 
-// moePrepareEngine : pose le moteur de la release dans engine-cuda12/.
 func moePrepareEngine() error {
 	if moeEngineInstalled() == moeEngineAsset {
 		return nil
@@ -57,7 +51,6 @@ func moePrepareEngine() error {
 			_ = os.Remove(tmp)
 			return err
 		}
-		// rename : remplace le binaire même s'il tourne encore
 		if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
 			return err
 		}
@@ -65,7 +58,6 @@ func moePrepareEngine() error {
 	return os.WriteFile(moeEngineMarker(), []byte(moeEngineAsset+"\n"), 0o644)
 }
 
-// moeEnsureEngine : la porte d'entrée commune (appelée par serveMoe).
 func moeEnsureEngine() error {
 	if moeEngineInstalled() == moeEngineAsset {
 		return nil
@@ -77,8 +69,6 @@ func moeEnsureEngine() error {
 	return moePrepareEngine()
 }
 
-// moeRunInstaller : l'installeur du moteur sous Linux — setup.sh crée le venv
-// puis y relance setup.py (Python 3.10+ et venv vérifiés par moeDetect).
 func moeRunInstaller(family, quant string, env moeEnv, pre string) error {
 	args := []string{"setup.sh", "--setup", "--yes", "--no-start", "--no-browser",
 		"--family", family, "--model", quant,
@@ -87,39 +77,15 @@ func moeRunInstaller(family, quant string, env moeEnv, pre string) error {
 		"--data-dir", moeDataDir(),
 		"--gpu", strconv.Itoa(env.Main),
 	}
-	// Le mode « peu de RAM » est décidé et appliqué par aidros (MOE_MMAP, voir
-	// moeBuildConfig) : l'installeur tourne en mode normal, sans réserver sa
-	// propre variante (qui ne voit pas un experts.bin déjà présent).
 	args = append(args, "--low-ram", "off")
 	return runStepEnv("installation du moteur", moeSrcDir(),
 		"CUDA_DEVICE_ORDER=PCI_BUS_ID\x00PYTHONUNBUFFERED=1", "bash", args...)
 }
 
-// moeVenvPython : le Python de l'environnement du moteur, dans ses sources.
 func moeVenvPython(srcDir string) string { return filepath.Join(srcDir, ".venv", "bin", "python") }
 
-// aidrosLanceurMoteur : le nom NEUF du lanceur. Seule cette plateforme l'écrit,
-// seule cette plateforme le nomme — ailleurs, la constante serait inutilisée à la
-// compilation (le piège que le dépôt marque //lint:ignore U1000).
 const aidrosLanceurMoteur = "aidros-moe"
 
-// moeWriteLauncher : le lanceur moeHome()/aidros-moe (sh) que aidros serve exécute.
-// Renvoie (programme, args) — le sh passe ses args à server.py via "$@", et args
-// est SANS le programme (c'est serveMoe qui le pose en tête, comme pour
-// llama-server).
-//
-// Le nom est passé au neuf (27/11), SANS migration et SANS nettoyage. Mesuré avant
-// d'écrire : ce fichier est RÉÉCRIT à chaque lancement et AUCUNE unité systemd ne le
-// nomme — ExecStart vaut « <exe> serve » (sys_install_linux.go:72), c'est donc aidros
-// qui le relance, jamais l'unité ; et `git log --all -S "ajean-moe"` sur les trois
-// fichiers d'installation ne rend AUCUN commit, l'unité ne l'a jamais nommé.
-//
-// L'ancien porte encore le nom d'hier sur un poste installé d'avant, et on le laisse
-// en place : il est inerte (plus personne ne l'écrit ni ne le relit), et le SUPPRIMER
-// serait un geste sur la donnée de l'humain que git ne peut pas couvrir — un
-// ExecStart qu'il aurait câblé lui-même, à la main, dans une unité qui n'est pas dans
-// le dépôt. Un fichier de deux lignes qui ne coûte rien, contre un fichier que
-// l'humain attendait : le rapport n'est pas bon.
 func moeWriteLauncher(srcDir, py string) (string, []string, error) {
 	p := filepath.Join(moeHome(), aidrosLanceurMoteur)
 	body := "#!/bin/sh\n# Aidros MoE : serveur du moteur MoE d'Aidros (lancé par aidros serve)\n" +
@@ -133,9 +99,6 @@ func moeWriteLauncher(srcDir, py string) (string, []string, error) {
 	return p, nil, nil
 }
 
-// moeAlias : un lien moeHome()/bin/<name> vers un binaire du moteur, recréé à
-// chaque lancement ; le process apparaît sous ce nom. En cas d'échec, le chemin
-// d'origine.
 func moeAlias(target, name string) string {
 	dir := filepath.Join(moeHome(), "bin")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

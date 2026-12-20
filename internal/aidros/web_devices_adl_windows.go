@@ -1,24 +1,5 @@
 //go:build windows
 
-// web_devices_adl_windows.go — température GPU AMD réelle sous Windows, via
-// l'ADL (AMD Display Library, atiadlxx.dll) chargée directement en mémoire.
-//
-// Pourquoi : aucun compteur de performance Windows (WMI/perfmon) n'expose la
-// température d'un GPU — c'est une donnée que même le Gestionnaire des tâches
-// ne lit que depuis une API DirectX privée ajoutée pour lui (Windows 11
-// 22H2+), hors de portée d'un simple appel PowerShell (voir
-// windowsAdapterStats dans web_devices.go, qui gère VRAM/utilisation par ce
-// biais mais pas la température). L'ADL, elle, est l'API officielle qu'AMD
-// fournit pour ça — les mêmes fonctions qu'utilisent GPU-Z, HWiNFO, etc.
-// Layout des structures vérifié contre le header public d'AMD
-// (github.com/GPUOpen-LibrariesAndSDKs/display-library, adl_structures.h /
-// adl_defines.h), pas deviné : les fonctions ADL/ADL2 utilisées ici plantent
-// silencieusement (ou renvoient n'importe quoi) si la moindre structure a la
-// mauvaise taille, donc pas de place pour l'approximation.
-//
-// Best-effort total : n'importe quelle étape qui échoue (DLL absente, init
-// ADL en erreur, capteur non supporté) rend juste "pas de température", jamais
-// une erreur qui remonterait à l'appelant.
 package aidros
 
 import (
@@ -43,33 +24,21 @@ var (
 )
 
 const (
-	adlVendorAMD      = 1002 // PCI vendor ID
+	adlVendorAMD      = 1002
 	adlPMLogMaxSensor = 256
-	adlSensorHotspot  = 27 // ADL_PMLOG_TEMPERATURE_HOTSPOT
-	adlSensorEdge     = 8  // ADL_PMLOG_TEMPERATURE_EDGE
+	adlSensorHotspot  = 27
+	adlSensorEdge     = 8
 )
 
 func adlMallocCallback(size uintptr) uintptr {
-	ret, _, _ := adlProcLocalAlloc.Call(0 /* LMEM_FIXED */, size)
+	ret, _, _ := adlProcLocalAlloc.Call(0, size)
 	return ret
 }
 
-// adlMallocCallbackPtr is the ONE native function pointer ADL's malloc
-// callback ever uses, for the lifetime of the process. syscall.NewCallback
-// hands out a fixed-size, never-freed slot each time it's called (~2000 per
-// process on this Go runtime) — calling it fresh inside adlAMDHotspotTempC on
-// every invocation exhausted that table after enough polls of /api/vram (the
-// UI hits it periodically) and crashed the whole ajean-ui process with an
-// access violation deep inside the DLL call. sync.OnceValue makes the actual
-// syscall.NewCallback call happen exactly once, no matter how many times
-// adlAMDHotspotTempC runs.
 var adlMallocCallbackPtr = sync.OnceValue(func() uintptr {
 	return syscall.NewCallback(adlMallocCallback)
 })
 
-// adlAdapterInfo mirrors ADL's AdapterInfo struct (adl_structures.h) exactly:
-// every field is either a 4-byte int or a fixed byte array, so there's no
-// hidden padding to get wrong on a 64-bit build.
 type adlAdapterInfo struct {
 	Size           int32
 	AdapterIndex   int32
@@ -88,15 +57,12 @@ type adlAdapterInfo struct {
 	OSDisplayIndex int32
 }
 
-// adlPMLogStartInput mirrors ADLPMLogStartInput.
 type adlPMLogStartInput struct {
 	Sensors    [adlPMLogMaxSensor]uint16
 	SampleRate uint32
 	Reserved   [15]int32
 }
 
-// adlPMLogStartOutput mirrors ADLPMLogStartOutput (a pointer-sized union
-// followed by reserved ints — the union collapses to 8 bytes on x64).
 type adlPMLogStartOutput struct {
 	LoggingAddress uintptr
 	Reserved       [14]int32
@@ -107,46 +73,17 @@ type adlSingleSensorData struct {
 	Value     int32
 }
 
-// adlPMLogDataOutput mirrors ADLPMLogDataOutput: a leading size field, then
-// an array indexed DIRECTLY by ADL_PMLOG_SENSORS id (not a sparse id/value
-// list) — sensors[adlSensorHotspot] is the hotspot reading, no scanning needed.
 type adlPMLogDataOutput struct {
 	Size    int32
 	Sensors [adlPMLogMaxSensor]adlSingleSensorData
 }
 
-// adlCallMu serializes EVERY call into atiadlxx.dll. Required, not defensive
-// paranoia: a concurrent-load test (50-80 requests in parallel against
-// /api/vram, which is what a UI that polls this endpoint actually produces)
-// crashed the whole ajean-ui process with an access violation inside the DLL
-// — ajean's HTTP server runs each request on its own goroutine, so two
-// requests landing on adlAMDHotspotTempC at the same instant is the normal
-// case, not a rare edge case. AMD's ADL predates Go/goroutines by a decade
-// and gives no documented thread-safety guarantee; holding this lock for the
-// DLL's full create→query→destroy sequence is the only way to guarantee it's
-// never entered from two goroutines at once. The calls inside are fast
-// (single-digit ms), so serializing them isn't a meaningful bottleneck even
-// under the same load that used to crash it.
 var adlCallMu sync.Mutex
 
-// adlAMDHotspotTempC returns the junction/hotspot temperature (°C) of the
-// first present AMD adapter ADL reports, and whether a real reading was
-// obtained. On a machine with more than one physical AMD GPU this only ever
-// reports the first one — ADL enumerates one entry per display OUTPUT, not
-// per physical card, so reliably telling two real cards apart would need
-// deduplicating by bus/device/function, not attempted here since it's not
-// this machine's situation.
 func adlAMDHotspotTempC() (temp int, ok bool) {
 	adlCallMu.Lock()
 	defer adlCallMu.Unlock()
 
-	// Ceinture-bretelles : adlDLL.Load() garantit que la DLL existe, PAS que
-	// chacune de ces fonctions y est présente. Sur une atiadlxx.dll très ancienne
-	// à qui manquerait une des API ADL2 récentes (ex. ADL2_New_QueryPMLogData_Get),
-	// LazyProc.Call panique (mustFind). On récupère et on rend « pas de
-	// température » plutôt que de laisser remonter la panique. Enregistré avant
-	// les defer de destroy ci-dessous, donc il s'exécute APRÈS eux (LIFO) et
-	// récupère la panique une fois le nettoyage ADL fait.
 	defer func() {
 		if recover() != nil {
 			temp, ok = 0, false
@@ -190,10 +127,6 @@ func adlAMDHotspotTempC() (temp int, ok bool) {
 	}
 	defer adlProcMain2Destroy.Call(ctx)
 
-	// Ask for the hotspot + edge sensors; 0 (ADL_SENSOR_MAXTYPES) terminates
-	// the requested list. Errors here are ignored on purpose: on this driver,
-	// a repeat Start (logging already active from a previous call) errors out
-	// while the query still returns live data just fine.
 	var start adlPMLogStartInput
 	start.Sensors[0] = adlSensorHotspot
 	start.Sensors[1] = adlSensorEdge

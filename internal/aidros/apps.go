@@ -1,22 +1,5 @@
 package aidros
 
-// apps.go — les « apps » : petites applications (HTML + CSS + JS) que l'IA crée
-// à la demande (« crée-moi une app qui… ») et que l'utilisateur ouvre depuis
-// l'écran Applications. Une app n'a aucun réseau : elle récupère ses données par
-// des SCRIPTS que l'IA écrit pour elle, rangés avec l'app.
-//
-// Zone dédiée, hors du workspace jetable (comme scripts/) :
-//
-//	AJEAN_HOME/apps/<id>/
-//	  app.json            nom, description, icône, version courante, historique
-//	  versions/<n>/       index.html, style.css, app.js (jamais modifiés ensuite)
-//	  scripts/            scripts de l'app (lancés par ajean.scripts.run)
-//	  data/               dossier de travail des scripts + storage.json
-//
-// Ce dossier est « tool-only » (voir toolOnlyDirs) : bash/write/edit n'y touchent
-// pas, tout passe par l'outil `app` et l'API /api/apps. Un ménage du workspace ne
-// peut donc pas effacer une app.
-
 import (
 	"bytes"
 	"context"
@@ -38,17 +21,15 @@ import (
 const (
 	appMaxApps      = 100
 	appMaxVersions  = 30
-	appMaxCodeBytes = 256 << 10 // HTML + CSS + JS d'une version
+	appMaxCodeBytes = 256 << 10
 	appMaxScript    = 128 << 10
 	appMaxScripts   = 30
-	appMaxStorage   = 1 << 20 // storage.json d'une app
-	appScriptMaxOut = 1 << 20 // sortie standard rendue à l'app
+	appMaxStorage   = 1 << 20
+	appScriptMaxOut = 1 << 20
 	appScriptTO     = 60 * time.Second
 	appScriptMaxTO  = 300 * time.Second
 )
 
-// appsMu sérialise les écritures (création, version, scripts, storage) : deux
-// tours concurrents ne doivent pas se marcher dessus sur app.json.
 var appsMu sync.Mutex
 
 func appsDir() string { return filepath.Join(AidrosHome(), "apps") }
@@ -56,14 +37,13 @@ func appsDir() string { return filepath.Join(AidrosHome(), "apps") }
 var appIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 var appScriptRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,47}\.(py|js|sh|ps1|bat|cmd)$`)
 
-// AppMeta est le contenu de app.json.
 type AppMeta struct {
 	ID          string       `json:"id"`
 	Name        string       `json:"name"`
 	Description string       `json:"description,omitempty"`
-	Icon        string       `json:"icon,omitempty"` // un emoji
-	Version     int          `json:"version"`        // version courante
-	Last        int          `json:"last"`           // dernier numéro attribué
+	Icon        string       `json:"icon,omitempty"`
+	Version     int          `json:"version"`
+	Last        int          `json:"last"`
 	Versions    []AppVersion `json:"versions"`
 	Created     int64        `json:"created"`
 	Updated     int64        `json:"updated"`
@@ -76,7 +56,6 @@ type AppVersion struct {
 	At   int64  `json:"at"`
 }
 
-// AppCode est le code d'une version.
 type AppCode struct {
 	HTML string `json:"html"`
 	CSS  string `json:"css"`
@@ -130,7 +109,6 @@ func writeFileAtomicApp(path string, b []byte) error {
 	return os.Rename(tmp, path)
 }
 
-// listApps renvoie toutes les apps, les plus récemment modifiées d'abord.
 func listApps() []AppMeta {
 	ents, _ := os.ReadDir(appsDir())
 	out := []AppMeta{}
@@ -165,8 +143,6 @@ var (
 	appCloseTagRe    = regexp.MustCompile(`(?i)</\s*(script|style)`)
 )
 
-// validateAppCode contrôle une version avant enregistrement. Les messages sont
-// écrits pour que l'IA puisse corriger d'elle-même.
 func validateAppCode(c *AppCode) error {
 	if strings.TrimSpace(c.HTML) == "" && strings.TrimSpace(c.JS) == "" {
 		return errors.New("l'app est vide : fournis au moins html ou js")
@@ -188,7 +164,6 @@ func validateAppCode(c *AppCode) error {
 
 func appNow() int64 { return time.Now().UnixMilli() }
 
-// createApp crée une app et sa version 1. id dérivé du nom (unique).
 func createApp(name, desc, icon string, c *AppCode, note string) (*AppMeta, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -230,8 +205,6 @@ func createApp(name, desc, icon string, c *AppCode, note string) (*AppMeta, erro
 	return m, nil
 }
 
-// saveAppVersion écrit une nouvelle version (numéro suivant le dernier), la rend
-// courante, et élague les plus anciennes au-delà de appMaxVersions. appsMu tenu.
 func saveAppVersion(m *AppMeta, c *AppCode, note string) error {
 	d, err := appDir(m.ID)
 	if err != nil {
@@ -259,14 +232,13 @@ func saveAppVersion(m *AppMeta, c *AppCode, note string) error {
 	return writeAppMeta(m)
 }
 
-// AppPatch décrit une modification : parties entières et/ou retouches ciblées.
 type AppPatch struct {
 	HTML, CSS, JS *string
 	Edits         []AppEdit
 }
 
 type AppEdit struct {
-	Part string `json:"part"` // html | css | js
+	Part string `json:"part"`
 	Old  string `json:"old"`
 	New  string `json:"new"`
 }
@@ -327,7 +299,6 @@ func updateApp(id string, p AppPatch, note string) (*AppMeta, error) {
 	return m, nil
 }
 
-// setAppMeta change nom / description / icône sans créer de version.
 func setAppMeta(id string, name, desc, icon *string) (*AppMeta, error) {
 	appsMu.Lock()
 	defer appsMu.Unlock()
@@ -386,7 +357,6 @@ func countAppOpen(id string) {
 	}
 }
 
-// appIcon garde un emoji court (l'icône de la tuile). Vide → icône par défaut.
 func appIcon(s string) string {
 	s = strings.TrimSpace(s)
 	if s == "" || len(s) > 32 || strings.ContainsAny(s, "<>\"'&") {
@@ -394,8 +364,6 @@ func appIcon(s string) string {
 	}
 	return s
 }
-
-// ---------- scripts ----------
 
 func appScriptPath(id, name string) (string, error) {
 	if !appScriptRe.MatchString(name) {
@@ -471,8 +439,6 @@ func deleteAppScript(id, name string) error {
 	return nil
 }
 
-// appScriptCmd construit la commande qui lance le script selon son extension,
-// SANS shell : le chemin est un argument, aucune interprétation possible.
 func appScriptCmd(ctx context.Context, path string) *exec.Cmd {
 	win := runtime.GOOS == "windows"
 	var cmd *exec.Cmd
@@ -493,17 +459,16 @@ func appScriptCmd(ctx context.Context, path string) *exec.Cmd {
 		}
 	case ".bat", ".cmd":
 		cmd = exec.CommandContext(ctx, "cmd", "/C", path)
-	default: // .sh
+	default:
 		cmd = exec.CommandContext(ctx, "bash", path)
 	}
 	return hideCmd(cmd)
 }
 
-// AppRunResult est ce que reçoit l'app (et l'IA via script_test).
 type AppRunResult struct {
 	OK        bool   `json:"ok"`
 	Exit      int    `json:"exit"`
-	Data      any    `json:"data,omitempty"` // stdout lu comme JSON quand c'en est
+	Data      any    `json:"data,omitempty"`
 	Stdout    string `json:"stdout"`
 	Stderr    string `json:"stderr,omitempty"`
 	Error     string `json:"error,omitempty"`
@@ -531,9 +496,6 @@ func (c *capBuf) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// runAppScript lance un script de l'app. L'entrée (JSON) arrive sur stdin et
-// dans la variable AJEAN_APP_INPUT ; jamais dans la ligne de commande. Le script
-// tourne dans le dossier data/ de l'app (AJEAN_APP_DATA).
 func runAppScript(parent context.Context, id, name string, input any, timeout time.Duration) AppRunResult {
 	start := time.Now()
 	res := func(r AppRunResult) AppRunResult { r.Ms = time.Since(start).Milliseconds(); return r }
@@ -568,13 +530,8 @@ func runAppScript(parent context.Context, id, name string, input any, timeout ti
 	cmd.Dir = data
 	files, _ := appFilesDir(id)
 	_ = os.MkdirAll(files, 0o755)
-	// Les scripts d'une app lisent leur dossier dans AIDROS_APP_FILES. AJEAN_APP_* reste
-	// pose a cote : une app ecrite avant la campagne du 26/11 a son script EN BASE, qui
-	// lit le nom d'hier — le retirer la casserait sans un mot.
 	cmd.Env = append(os.Environ(), "AIDROS_APP_ID="+id, "AIDROS_APP_DATA="+data, "AIDROS_APP_FILES="+files,
 		"AJEAN_APP_ID="+id, "AJEAN_APP_DATA="+data, "AJEAN_APP_FILES="+files, "PYTHONIOENCODING=utf-8")
-	// Une variable d'environnement de plus de 128 Ko fait échouer le lancement
-	// sous Linux (E2BIG) : au-delà, l'entrée n'arrive que par stdin.
 	if len(in) <= 32<<10 {
 		cmd.Env = append(cmd.Env, "AJEAN_APP_INPUT="+string(in))
 	}
@@ -610,8 +567,6 @@ func runAppScript(parent context.Context, id, name string, input any, timeout ti
 	return res(r)
 }
 
-// ---------- storage ----------
-
 func appStoragePath(id string) (string, error) {
 	d, err := appDir(id)
 	if err != nil {
@@ -633,7 +588,6 @@ func readAppStorage(id string) (map[string]json.RawMessage, error) {
 	return m, nil
 }
 
-// appStorageOp applique get/set/delete/list au storage de l'app.
 func appStorageOp(id, op, key string, value json.RawMessage, prefix string) (any, error) {
 	if _, err := readAppMeta(id); err != nil {
 		return nil, err
@@ -684,9 +638,6 @@ func appStorageOp(id, op, key string, value json.RawMessage, prefix string) (any
 	return nil, fmt.Errorf("opération inconnue : %s", op)
 }
 
-// appNearHint : quand une retouche ne trouve pas son extrait, montre où se
-// trouve sa première ligne dans le code actuel (souvent un espace ou une
-// indentation qui diffère), pour corriger sans relire toute la partie.
 func appNearHint(code, old string) string {
 	first := ""
 	for _, l := range strings.Split(old, "\n") {
@@ -719,18 +670,10 @@ func appNearHint(code, old string) string {
 	return " Sa première ligne n'existe pas non plus : relis la partie (action=read, part=…)."
 }
 
-// ---------- fichiers ----------
-//
-// Fichiers d'une app (photos, PDF produits, exports…) : data/files/ de l'app.
-// L'app les écrit et les relit par le pont (ajean.files, en morceaux pour
-// passer le relais ajean.link), ses scripts les trouvent dans AIDROS_APP_FILES.
-// C'est ce qui évite de faire transiter des images en base64 dans l'entrée JSON
-// d'un script, et qui permet de télécharger ou partager un PDF produit.
-
 const (
-	appMaxFile       = 50 << 20  // un fichier
-	appMaxFilesTotal = 500 << 20 // tous les fichiers d'une app
-	appFileChunk     = 4 << 20   // un morceau lu ou écrit par le pont
+	appMaxFile       = 50 << 20
+	appMaxFilesTotal = 500 << 20
+	appFileChunk     = 4 << 20
 )
 
 var appFileRe = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{N} _.,()'+-]{0,119}$`)
@@ -779,8 +722,6 @@ func listAppFiles(id string) []AppFile {
 	return out
 }
 
-// writeAppFileChunk écrit un morceau : offset 0 (re)crée le fichier, sinon le
-// morceau doit suivre exactement la fin actuelle.
 func writeAppFileChunk(id, name string, offset int64, b []byte) (int64, error) {
 	if _, err := readAppMeta(id); err != nil {
 		return 0, err
@@ -831,7 +772,6 @@ func writeAppFileChunk(id, name string, offset int64, b []byte) (int64, error) {
 	return offset + int64(len(b)), nil
 }
 
-// readAppFileChunk lit au plus length octets à partir de offset.
 func readAppFileChunk(id, name string, offset, length int64) ([]byte, int64, error) {
 	p, err := appFilePath(id, name)
 	if err != nil {

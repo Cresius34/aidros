@@ -1,13 +1,5 @@
 package aidros
 
-// mem_snapshots.go — filet de sécurité local : des copies horodatées du dossier
-// memory/, indépendantes du chiffrement et du relais. Un bug qui corromprait la
-// mémoire courante se rejoue depuis un snapshot antérieur, même pour un
-// utilisateur non abonné.
-//
-// Les snapshots copient TELS QUELS les fichiers de memory/ (clairs ou chiffrés,
-// keyvault compris) : ce sont des copies fidèles, jamais une transformation.
-
 import (
 	"fmt"
 	"os"
@@ -17,27 +9,21 @@ import (
 	"time"
 )
 
-// Nombre de snapshots conservés (rotation). Au-delà, les plus anciens sont
-// purgés — sauf ceux marqués « pré-bascule », gardés plus longtemps.
 const memSnapshotsKept = 20
 
 func snapshotsRoot() string { return filepath.Join(AidrosHome(), "backups", "memory") }
 
-// MemSnapshot décrit une copie horodatée.
 type MemSnapshot struct {
-	ID     string    `json:"id"`     // nom de dossier (horodaté)
-	Reason string    `json:"reason"` // pourquoi elle a été prise
+	ID     string    `json:"id"`
+	Reason string    `json:"reason"`
 	When   time.Time `json:"when"`
-	Pages  int       `json:"pages"` // nb de fichiers .md/.md.enc
+	Pages  int       `json:"pages"`
 }
 
-// snapshotMemory prend une copie du dossier memory/. reason est un libellé court
-// (ex. "auto", "avant-chiffrement"). Renvoie l'ID de la copie. Ne fait rien (ID
-// vide) si le dossier mémoire est absent ou vide.
 func snapshotMemory(reason string) (string, error) {
 	entries, err := os.ReadDir(memoryDir())
 	if err != nil || len(entries) == 0 {
-		return "", nil // rien à sauvegarder
+		return "", nil
 	}
 	id := time.Now().UTC().Format("20060102-150405") + "-" + sanitizeReason(reason)
 	dst := filepath.Join(snapshotsRoot(), id)
@@ -46,7 +32,7 @@ func snapshotMemory(reason string) (string, error) {
 	}
 	for _, e := range entries {
 		if e.IsDir() {
-			continue // memory/ est plat ; on ignore un éventuel sous-dossier
+			continue
 		}
 		src := filepath.Join(memoryDir(), e.Name())
 		b, err := os.ReadFile(src)
@@ -61,7 +47,6 @@ func snapshotMemory(reason string) (string, error) {
 	return id, nil
 }
 
-// listSnapshots renvoie les snapshots existants, du plus récent au plus ancien.
 func listSnapshots() []MemSnapshot {
 	entries, err := os.ReadDir(snapshotsRoot())
 	if err != nil {
@@ -88,10 +73,6 @@ func listSnapshots() []MemSnapshot {
 	return out
 }
 
-// restoreSnapshot remplace le contenu de memory/ par celui d'un snapshot. Pour
-// ne rien perdre en cas d'erreur, on prend D'ABORD un snapshot de sécurité de
-// l'état courant, puis on écrit chaque fichier de façon vérifiée avant de retirer
-// les fichiers surnuméraires.
 func restoreSnapshot(id string) error {
 	src := filepath.Join(snapshotsRoot(), filepath.Base(id))
 	entries, err := os.ReadDir(src)
@@ -118,7 +99,6 @@ func restoreSnapshot(id string) error {
 		}
 		restored[e.Name()] = true
 	}
-	// Retire de memory/ ce qui n'est pas dans le snapshot (fichiers apparus après).
 	if cur, err := os.ReadDir(memoryDir()); err == nil {
 		for _, f := range cur {
 			if !f.IsDir() && !restored[f.Name()] {
@@ -129,8 +109,6 @@ func restoreSnapshot(id string) error {
 	return nil
 }
 
-// pruneSnapshots garde les memSnapshotsKept plus récents, en conservant en plus
-// tous les snapshots « avant-* » (pris avant une opération sensible).
 func pruneSnapshots() {
 	all := listSnapshots()
 	if len(all) <= memSnapshotsKept {
@@ -139,7 +117,7 @@ func pruneSnapshots() {
 	kept := 0
 	for _, s := range all {
 		if strings.Contains(s.Reason, "avant") {
-			continue // on garde les snapshots de sécurité
+			continue
 		}
 		kept++
 		if kept > memSnapshotsKept {
@@ -147,8 +125,6 @@ func pruneSnapshots() {
 		}
 	}
 }
-
-// --- Petits utilitaires d'ID --------------------------------------------------
 
 func sanitizeReason(reason string) string {
 	reason = strings.ToLower(strings.TrimSpace(reason))
@@ -167,7 +143,6 @@ func sanitizeReason(reason string) string {
 }
 
 func reasonOf(id string) string {
-	// format : 20060102-150405-<reason>
 	parts := strings.SplitN(id, "-", 3)
 	if len(parts) == 3 {
 		return parts[2]

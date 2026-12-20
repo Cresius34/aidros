@@ -1,9 +1,5 @@
 package aidros
 
-// apps_tool.go — l'outil `app` du modèle : créer, modifier, relire les apps et
-// leurs scripts (voir apps.go). Aucune action ne supprime une app : c'est un
-// geste de l'utilisateur, dans l'écran Applications.
-
 import (
 	"context"
 	"encoding/json"
@@ -46,8 +42,6 @@ func appTool() Tool {
 	}
 }
 
-// appToolLabel : « action cible » (cible = nom, sinon id, puis le script),
-// le même texte pendant la frappe (appStreamLabel) et à la fin.
 func appToolLabel(args map[string]any) string {
 	return appLabelOf(str(args["action"]), str(args["name"]), str(args["id"]), str(args["script"]))
 }
@@ -66,13 +60,10 @@ func appLabelOf(act, name, id, script string) string {
 	return strings.TrimSpace(act + " " + tgt)
 }
 
-// appStreamLabel : libellé pendant que le modèle écrit encore les arguments.
 func appStreamLabel(raw string) string {
 	return appLabelOf(previewArg(raw, "action"), previewArg(raw, "name"), previewArg(raw, "id"), previewArg(raw, "script"))
 }
 
-// appBodyKey : la partie en cours de frappe (html, css, js, script, retouche),
-// c'est-à-dire la dernière clé de contenu apparue dans les arguments.
 func appBodyKey(raw string) string {
 	best, at := "", -1
 	for _, k := range []string{"html", "css", "js", "content", "new"} {
@@ -83,7 +74,6 @@ func appBodyKey(raw string) string {
 	return best
 }
 
-// appDiff : ce qu'une écriture de l'outil app a changé, pour la bulle.
 func appDiff(args map[string]any) (lines []DiffLine, added, removed int) {
 	switch strings.ToLower(str(args["action"])) {
 	case "script_write":
@@ -161,13 +151,10 @@ Pass them in create/update as scripts:[{name, content, input}] (or script_write 
 7. The app's saved data (what ajean.storage holds: agenda entries, lists…) is yours to read and fill: data_get (id, optional key) shows it, data_set (id, key, input = the JSON value, null deletes the key) writes it. To add or fix entries, read the key, change the value and write it back. Never change the code or add a seed just to put data in, and never look for the data on disk.`
 }
 
-// toolApp exécute l'outil `app`.
 func toolApp(ctx context.Context, args map[string]any) string {
 	act := strings.ToLower(strings.TrimSpace(str(args["action"])))
 	id := strings.TrimSpace(str(args["id"]))
 	errf := func(e error) string { return "[erreur] " + e.Error() }
-	// Les scripts du create s'écrivent {name, content} : le modèle réutilise
-	// volontiers name pour script_* au lieu de script. On l'accepte.
 	if strings.HasPrefix(act, "script_") && str(args["script"]) == "" && appScriptRe.MatchString(str(args["name"])) {
 		args["script"] = args["name"]
 	}
@@ -248,9 +235,6 @@ func toolApp(ctx context.Context, args map[string]any) string {
 			}
 		}
 		var p AppPatch
-		// from_dir : les parties viennent du dossier de travail (action export),
-		// où l'IA a édité et testé le code avec file et bash. Pas de 60 Ko de JS
-		// dans les arguments (lent, et parfois tronqué).
 		if b, _ := args["from_dir"].(bool); b {
 			dir := appDevDir(ctx, id)
 			for _, f := range []string{"index.html", "style.css", "app.js"} {
@@ -271,7 +255,6 @@ func toolApp(ctx context.Context, args map[string]any) string {
 			if p.HTML == nil && p.CSS == nil && p.JS == nil {
 				return errf(fmt.Errorf("dossier %s vide ou absent : fais d'abord action=export", dir))
 			}
-			// Scripts du dossier qui diffèrent de ceux de l'app : réécrits et lancés.
 			ents, _ := os.ReadDir(filepath.Join(dir, "scripts"))
 			var sc []any
 			for _, e := range ents {
@@ -423,7 +406,6 @@ func toolApp(ctx context.Context, args map[string]any) string {
 	return "[erreur] action inconnue : " + act + " (guide, list, read, create, update, check, export, script_write, script_edit, script_read, script_delete, script_test, data_get, data_set)"
 }
 
-// appScriptReport : résultat d'un script, court et lisible pour l'IA.
 func appScriptReport(r AppRunResult) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "ok: %v · exit: %d · %d ms\n", r.OK, r.Exit, r.Ms)
@@ -432,8 +414,6 @@ func appScriptReport(r AppRunResult) string {
 	}
 	if r.Data != nil {
 		b.WriteString("stdout est du JSON valide (data).\n")
-		// Le script a tourné mais dit lui-même avoir échoué : à signaler, l'IA
-		// lisait « ok: true » et passait à la suite.
 		if m, ok := r.Data.(map[string]any); ok {
 			if v, has := m["ok"]; has && v == false {
 				b.WriteString("⚠ le script répond ok:false : sa source de données a échoué.\n")
@@ -453,10 +433,6 @@ func appScriptReport(r AppRunResult) string {
 	return b.String()
 }
 
-// appAfterWrite : après create/update, le harnais fait le travail de test que
-// l'IA faisait à la main. Il écrit et lance les scripts passés dans le même
-// appel, contrôle le JS, puis rend l'app dans un Chrome headless avec ses vrais
-// scripts. Le rapport tient en quelques lignes.
 func appAfterWrite(ctx context.Context, id string, args map[string]any, c *AppCode) string {
 	var b strings.Builder
 	if list, ok := args["scripts"].([]any); ok {
@@ -488,23 +464,15 @@ func appAfterWrite(ctx context.Context, id string, args map[string]any, c *AppCo
 	return b.String()
 }
 
-// appDevDir : dossier de travail d'une app (action export), dans le workspace
-// de l'espace courant. Jetable : la vraie app reste dans apps/.
 func appDevDir(ctx context.Context, id string) string {
 	return filepath.Join(spaceWorkspace(ctx), "apps-dev", id)
 }
 
-// appWrites retient l'heure des dernières versions de chaque app, pour
-// appDeliverNudge.
 var appWrites = struct {
 	mu sync.Mutex
 	at map[string][]time.Time
 }{at: map[string][]time.Time{}}
 
-// appDeliverNudge : vécu sur un scanner de documents, l'IA a produit version
-// sur version pendant des heures (en peaufinant un algorithme) sans jamais
-// montrer l'app. Au-delà de 4 versions en une heure, le résultat de l'outil le
-// lui rappelle.
 func appDeliverNudge(id string) string {
 	appWrites.mu.Lock()
 	defer appWrites.mu.Unlock()
@@ -522,11 +490,8 @@ func appDeliverNudge(id string) string {
 	return fmt.Sprintf("\n\n⚠ %d versions de cette app en moins d'une heure. Arrête ici : si l'app fonctionne, présente-la à l'utilisateur et demande-lui de l'essayer. Améliore ensuite d'après ce qu'il constate, pas avant.", len(keep))
 }
 
-// appDataMax borne ce que data_get renvoie d'un coup au modèle.
 const appDataMax = 12000
 
-// appDataGet lit les données enregistrées de l'app (ajean.storage) : une clé,
-// ou toutes si elles tiennent, sinon la liste des clés et leur taille.
 func appDataGet(id, key string) string {
 	if _, err := readAppMeta(id); err != nil {
 		return "[erreur] " + err.Error()
@@ -560,7 +525,6 @@ func appDataGet(id, key string) string {
 	return b.String()
 }
 
-// appDataSet écrit une clé (input = la valeur JSON) ; input null = suppression.
 func appDataSet(id, key string, args map[string]any) string {
 	v, has := args["input"]
 	if !has {
@@ -576,7 +540,6 @@ func appDataSet(id, key string, args map[string]any) string {
 		}
 		return "[ok] clé « " + key + " » déjà absente"
 	}
-	// Valeur passée en texte JSON (« {"events":[…]} ») : on la prend telle quelle.
 	var raw json.RawMessage
 	if sv, ok := v.(string); ok && strings.ContainsAny(strings.TrimSpace(sv + " ")[:1], "{[") && json.Valid([]byte(sv)) {
 		raw = json.RawMessage(sv)

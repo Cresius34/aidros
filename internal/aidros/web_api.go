@@ -1,5 +1,3 @@
-// web_api.go — handlers REST /api/* (statut, config, presets, modèles,
-// mémoire, agent, clés, bench…) du serveur web local.
 package aidros
 
 import (
@@ -16,11 +14,6 @@ import (
 	"time"
 )
 
-// procBoot marque l'instant de démarrage de CE process (celui qui sert l'UI et
-// détient le coffre mémoire déchiffré en RAM). Exposé dans /api/status : quand le
-// navigateur voit cette valeur changer, c'est que le serveur a redémarré et que
-// le coffre s'est reverrouillé — il relance alors le déverrouillage automatique
-// sans qu'on ait à rafraîchir la page. Voir loadStatus côté UI.
 var procBoot = time.Now().UnixMilli()
 
 func assembleAvis(avis ...string) string {
@@ -37,8 +30,6 @@ func handlePing(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "service": "aidros", "version": displayVersion()})
 }
 
-// handleStatus reports service state cross-platform via serviceIsActive
-// (systemd sous Linux, supervision par PID-file sous Windows — voir sys_service_*.go).
 func handleStatus(w http.ResponseWriter, r *http.Request) {
 	active := serviceIsActive()
 	state := "inactive"
@@ -48,15 +39,8 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 	health := false
 	if active {
 		health = healthCheck()
-		// Moteur prêt : on pré-chauffe le préfixe (système + outils) pour que le
-		// premier message d'une conversation ne paie plus son préfill. Détaché :
-		// la construction du préfixe peut sonder MCP/Crawl4AI, elle n'a rien à
-		// faire dans le temps de réponse de /api/status.
 		go LLMPrewarm(health)
 	}
-	// Preset externe : pas de service llama-server local, mais le chat est prêt
-	// (il tape vers l'API distante). On l'annonce « actif/prêt » pour que l'UI
-	// débloque la saisie au lieu d'afficher un moteur éteint indéfiniment.
 	external := externalActive()
 	cloudErr := ""
 	if external {
@@ -64,32 +48,15 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 		state = "active"
 		health = true
 
-		// Moteur tiers lancé par aidros (EXTERNAL_SERVICE) : « prêt » seulement
-		// quand son API répond, sinon l'UI annonçait prêt pendant les 1-2 min de
-		// chargement du modèle.
 		if cfg := ReadConfig(); externalServiceOf(cfg) != "" {
 			health, cloudErr = externalServiceReady(cfg)
 		}
 	}
-	ctx := ctxWindow() // contexte réellement appliqué par le moteur
-	// Si le modèle n'est pas prêt, on regarde POURQUOI : une tentative de
-	// chargement qui a échoué (souvent un modèle incompatible avec le moteur)
-	// doit être signalée clairement plutôt que de laisser un « chargement… »
-	// perpétuel / un crash-loop muet.
+	ctx := ctxWindow()
 	loadErr := cloudErr
 	if !health && !external {
 		loadErr = modelLoadError()
 	}
-	// Le millésime du preset ACTIF, en avertissement visible depuis que la garde du
-	// préflight ne refuse plus (ordre de l'humain du 21/11 : « prévoir avertissement
-	// + millésime sur presets en vert si endpoint = moteur installé sinon rouge »).
-	// Baisser une garde sans la rendre lisible aurait été pire qu'un refus : un
-	// refus nommait le problème, un silence l'enterre. La voisine a passé des
-	// dizaines de tours sur « Strata est HS » alors que son preset pointait un
-	// millésime que son exe ne pouvait pas voir, et l'interface ne dit le millésime
-	// NULLE PART (elle affiche le # NAME du fichier, pas son contenu).
-	// Coût : deux petits JSON lus par tour de sondage, même ordre de grandeur que
-	// modelLoadError() juste au-dessus, qui relit la fin du journal du service.
 	engineWarn := ""
 	if id := activePresetID(); id != "" {
 		if content, err := ReadPreset(id); err == nil {
@@ -106,40 +73,29 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	warn := assembleAvis(appWarning(), engineWarn, rocmWindowsAProposer())
 	sendJSON(w, 200, map[string]any{
-		"state":      state,
-		"active":     active,
-		"health":     health,
-		"port":       LLMPort(),
-		"ctx":        ctx,
-		"version":    displayVersion(),
-		"warn":       warn,                             // ex. App Translocation macOS, millésime MoE divergent — vide si tout va bien
-		"load_error": loadErr,                          // modèle qui ne charge pas (incompat moteur…) — vide sinon
-		"boot":       procBoot,                         // empreinte de démarrage du process (détecte un redémarrage côté UI)
-		"preset":     activePresetID(),                 // id du preset actif : un autre appareil a pu basculer, l'UI se resynchronise sans reload (voir loadStatus)
-		"external":   external,                         // preset actif = API OpenAI-compatible distante (pas de moteur local)
-		"service":    serviceCmdOf(ReadConfig()) != "", // preset actif = Â« Service systÃ¨me Â» (commande lancÃ©e par AJEAN)
-		"ui":         uiBuildID(),                      // empreinte de l interface servie : si elle change, la page ouverte est pÃ©rimÃ©e et se recharge
-		// Anciens drapeaux --mlock/--no-mmap présents alors que le moteur attend
-		// --load-mode (llama.cpp récent) : l'UI propose un bouton de mise à jour.
-		// Le serveur démarre quand même (traduits au lancement) — c'est un nettoyage.
+		"state":              state,
+		"active":             active,
+		"health":             health,
+		"port":               LLMPort(),
+		"ctx":                ctx,
+		"version":            displayVersion(),
+		"warn":               warn,
+		"load_error":         loadErr,
+		"boot":               procBoot,
+		"preset":             activePresetID(),
+		"external":           external,
+		"service":            serviceCmdOf(ReadConfig()) != "",
+		"ui":                 uiBuildID(),
 		"migrate_load_flags": loadFlagsNeedMigration(),
 	})
 }
 
-// modelLoadError inspecte la fin du journal du service et renvoie un message
-// clair quand la DERNIÈRE tentative de chargement du modèle s'est soldée par un
-// échec. Le cas le plus courant : un GGUF dont le format de quantification n'est
-// pas reconnu par le moteur (BIN) sélectionné — typiquement un modèle ternaire
-// qui exige un fork de llama.cpp. Renvoie "" quand le dernier chargement a
-// réussi ou qu'aucune tentative n'est visible (évite les faux positifs sur un
-// service simplement arrêté).
 func modelLoadError() string {
 	log := serviceLogTail(200)
 	if log == "" {
 		return ""
 	}
 	lines := strings.Split(log, "\n")
-	// On ne considère que ce qui suit la DERNIÈRE tentative de chargement.
 	start := 0
 	for i, l := range lines {
 		if strings.Contains(l, "loading model") || strings.Contains(l, "load_model") {
@@ -176,9 +132,6 @@ func modelLoadError() string {
 	if loaded {
 		return ""
 	}
-	// La ligne d'erreur du moteur lui-même (mémoire insuffisante, argument
-	// inconnu, bibliothèque manquante, moteur impossible à installer…) : on la
-	// montre telle quelle plutôt qu'un « chargement… » sans fin.
 	detail := engineErrorFromLog(strings.Join(lines[start:], "\n"))
 	if reason == "" {
 		if detail == "" {
@@ -186,10 +139,6 @@ func modelLoadError() string {
 		}
 		return "Le moteur s'est arrêté : " + detail
 	}
-	// Message PRÉCIS selon la cause : n'affirmer l'incompatibilité que quand le
-	// journal la montre vraiment (quant/architecture). Un échec générique de
-	// chargement peut avoir bien d'autres causes (mémoire, fichier, tenseur) — on
-	// renvoie alors vers le journal plutôt que d'accuser à tort le moteur.
 	switch reason {
 	case "loadmode-flags":
 		return "La nouvelle version de llama.cpp a remplacé --mlock / --no-mmap par --load-mode. " +
@@ -208,10 +157,6 @@ func modelLoadError() string {
 	}
 }
 
-// handleServiceLog (GET /api/service/log) : dernières lignes du journal du
-// service, pour que l'UI puisse montrer POURQUOI le modèle ne se charge pas
-// (fichier .gguf illisible, VRAM insuffisante, bibliothèque manquante…) au lieu
-// d'un « chargement… » perpétuel sans explication.
 func handleServiceLog(w http.ResponseWriter, r *http.Request) {
 	n := 80
 	if v := r.URL.Query().Get("n"); v != "" {
@@ -220,14 +165,9 @@ func handleServiceLog(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	log := serviceLogTail(n)
-	// "error" : les lignes d'erreur du moteur relevées dans ce journal, pour que
-	// l'UI affiche la cause sans obliger à lire les 80 lignes (voir engine_status.go).
 	sendJSON(w, 200, map[string]any{"log": log, "error": engineErrorFromLog(log)})
 }
 
-// vramGPUs échantillonne les GPU (VRAM utilisée/totale, util, température). Extrait
-// de handleVram pour être réutilisé tel quel par /api/telemetry : nvidia-smi
-// d'abord, repli amd-smi, puis rocm-smi, puis --list-devices Vulkan.
 func vramGPUs() []map[string]any {
 	vramMu.Lock()
 	defer vramMu.Unlock()
@@ -239,11 +179,6 @@ func vramGPUs() []map[string]any {
 	return vramCache
 }
 
-// Cache court PARTAGÉ du relevé GPU : chaque onglet ouvert (PC, téléphone…) sonde
-// toutes les 3 s, et un relevé peut coûter cher (sous Windows non-NVIDIA : un
-// llama-server --list-devices + un PowerShell). Sans ça, N appareils = N relevés,
-// et un relevé plus long que 3 s empilait les requêtes. Le mutex fait aussi
-// attendre les appels concurrents au lieu de lancer des relevés en parallèle.
 var (
 	vramMu    sync.Mutex
 	vramCache []map[string]any
@@ -254,9 +189,6 @@ func sampleVramGPUs() []map[string]any {
 	if gpuTelemetryOff() {
 		return []map[string]any{}
 	}
-	// Mac Apple Silicon : mémoire unifiée lue via ioreg (voir sys_gpu_apple.go).
-	// Avant les replis ci-dessous, qui sur Metal donnaient une barre à zéro à vie
-	// et relançaient un llama-server toutes les 3 s.
 	if apple := appleGPUs(); len(apple) > 0 {
 		return apple
 	}
@@ -267,26 +199,16 @@ func sampleVramGPUs() []map[string]any {
 	if err == nil {
 		gpus = append(gpus, cartesDeNvidiaSmi(out)...)
 	}
-	// Aucune carte NVIDIA (nvidia-smi absent ou muet) → on tente amd-smi, pour que
-	// les GPU AMD apparaissent aussi dans l'UI (issue #32). Mélanger les deux
-	// n'aurait pas de sens sur les rares machines mixtes : nvidia-smi prime, on ne
-	// bascule sur AMD que s'il n'a rien donné.
 	if len(gpus) == 0 {
 		if amd := amdVramGPUs(); len(amd) > 0 {
 			gpus = amd
 		}
 	}
-	// Toujours rien ? Beaucoup d'installations ROCm n'ont que `rocm-smi` (pas
-	// `amd-smi`) : dernier repli pour que la carte AMD apparaisse quand même dans
-	// l'UI au lieu d'un « (pas de GPU) » trompeur (issue #49).
 	if len(gpus) == 0 {
 		if amd := rocmVramGPUs(); len(amd) > 0 {
 			gpus = amd
 		}
 	}
-	// Toujours rien ? Sous Windows, amd-smi/rocm-smi ne sont jamais lancés
-	// (UAC en rafale, issue #259) : dernier repli via --list-devices du moteur
-	// (Vulkan), qui voit ces cartes sans outil externe. Voir vulkanVramGPUs.
 	if len(gpus) == 0 {
 		if vk := vulkanVramGPUs(); len(vk) > 0 {
 			gpus = vk
@@ -327,10 +249,6 @@ func handleVram(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, vramGPUs())
 }
 
-// handleTelemetry regroupe les jauges matérielles (VRAM + RAM) en UN seul appel,
-// pour que l'UI ne sonde plus deux endpoints séparés à intervalle rapproché.
-// Forme et unités identiques à /api/vram et /api/ram (conservés pour les serveurs
-// anciens et le repli côté UI) : {vram: [...], ram: {used, total}}.
 func handleTelemetry(w http.ResponseWriter, r *http.Request) {
 	used, total := ramUsageMB()
 	gpus := vramGPUs()
@@ -340,10 +258,6 @@ func handleTelemetry(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleRam renvoie la RAM système {used, total} en Mo (mêmes unités que
-// /api/vram → l'UI divise par 1024 pour des Gio). La mesure est spécifique à
-// l'OS (ramUsageMB : /proc/meminfo sous Linux, sysctl+vm_stat sur macOS,
-// GlobalMemoryStatusEx sous Windows). total=0 → l'UI masque le bloc.
 func handleRam(w http.ResponseWriter, r *http.Request) {
 	used, total := ramUsageMB()
 	sendJSON(w, 200, map[string]any{"used": used, "total": total})
@@ -353,20 +267,6 @@ func handleConfigEnv(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, ReadConfig())
 }
 
-// handleReasoning (POST {effort}) change l'effort de réflexion de la config
-// ACTIVE à chaud : REASONING_EFFORT est relu par applySampling à chaque tour, il
-// prend donc effet dès le prochain message, sans redémarrage du moteur. C'est le
-// raccourci du composeur (à côté du bouton « postes distants ») pour ajuster le
-// niveau sans rouvrir l'éditeur de preset.
-//
-// La valeur n'a d'effet réel que si le moteur tourne avec --jinja ; on ne montre
-// le raccourci côté UI que lorsque le preset a déjà défini un effort (donc --jinja
-// posé), et on n'ajoute rien ici — écrire --jinja imposerait un redémarrage, tout
-// l'intérêt du raccourci étant justement de l'éviter.
-//
-// Effort accepté : "" (défaut du modèle), off (preset API ou Service), low,
-// medium, high, xhigh. Une valeur
-// inconnue est refusée pour ne pas glisser n'importe quoi dans chat_template_kwargs.
 func handleReasoning(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Effort string `json:"effort"`
@@ -386,27 +286,10 @@ func handleReasoning(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	// Le raccourci du composeur n'écrit que la config VIVANTE. Sans la seconde
-	// écriture, un preset MoE qui ne porte pas REASONING_EFFORT repartait au
-	// défaut à chaque bascule : la clé n'est PAS dans preservedKeys (mesuré,
-	// backend_presets.go:281-284 — MEM_MODE, CUDA_VISIBLE_DEVICES, HOST,
-	// MEM_ENCRYPTED, COMPACT, COMPACT_MAX, COMPACT_FRAC, MACHINES).
-	// Cette liste est lue ICI à chaque fois qu'on s'en sert : BACKUP_AUTO y
-	// figurait encore le 22/11 et en est sorti avec le relais ; laisser la
-	// phrase d'hier aurait fait croire à un réglage vivant.
-	// Ce rétabli-là avait SAUTÉ à la fusion 0.20.0 : en v0.18.17 ce même
-	// handleReasoning appelait moePersistEffort juste après SetConfigKey
-	// (web_api.go:340, mesuré), et la campagne de rétablis du 15/11 (93c24d0) a
-	// rendu les autres ponts sans celui-ci.
 	moePersistEffort(eff)
 	sendJSON(w, 200, map[string]any{"ok": true, "effort": eff})
 }
 
-// handleModels lists *.gguf files (size in bytes) for the preset editor's model
-// picker, dans AJEAN_HOME ET dans les dossiers supplémentaires déclarés (disque
-// externe…). "value" est ce qu'il faut écrire dans MODEL= : un simple nom de
-// fichier pour AJEAN_HOME (compatibilité avec l'existant), le chemin complet
-// pour un dossier externe.
 func handleModels(w http.ResponseWriter, r *http.Request) {
 	out := []map[string]any{}
 	seen := map[string]bool{}
@@ -421,9 +304,6 @@ func handleModels(w http.ResponseWriter, r *http.Request) {
 			if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".gguf") {
 				continue
 			}
-			// Modèle découpé : seule la première tranche est un modèle lançable, les
-			// suivantes sont ouvertes par llama-server tout seul. Les lister toutes
-			// donnait trois entrées pour un modèle, dont deux qui échouent au démarrage.
 			if isFollowerShard(e.Name()) {
 				continue
 			}
@@ -445,9 +325,6 @@ func handleModels(w http.ResponseWriter, r *http.Request) {
 				"name": e.Name(), "size": size, "value": value,
 				"path": full, "dir": dir, "home": isHome,
 			}
-			// Taille annoncée = la famille entière, et on signale les tranches
-			// manquantes : un modèle incomplet démarre puis meurt sur un tenseur
-			// introuvable, autant le voir avant de le sélectionner.
 			if _, total, ok := shardInfo(e.Name()); ok {
 				m["shards"] = total
 				m["size"] = shardFamilySize(dir, e.Name())
@@ -472,8 +349,6 @@ func handlePresets(w http.ResponseWriter, r *http.Request) {
 	for _, p := range list {
 		item := map[string]any{"id": p.ID, "name": p.Name, "active": p.Active}
 		if content, err := ReadPreset(p.ID); err == nil {
-			// Preset externe : on l'étiquette pour que l'UI l'affiche avec l'icône
-			// wifi et le nom du modèle distant, au lieu des tags quant/ctx/moteur.
 			if cfg := parseEnv(content); isExternalConfig(cfg) {
 				item["external"] = true
 				if m := strings.TrimSpace(cfg[extKeyModel]); m != "" {
@@ -483,31 +358,14 @@ func handlePresets(w http.ResponseWriter, r *http.Request) {
 					item["vision"] = true
 				}
 				if serviceCmdOf(cfg) != "" {
-					item["service"] = true // « Service système » : une commande locale
+					item["service"] = true
 				}
 			} else if cfg := parseEnv(content); isMoeConfig(cfg) {
-				// moteur MoE : reglages dans sa propre fenêtre, pas l'editeur llama.cpp
 				item["moe"] = true
 				if cfg["MOE_VISION"] != "0" {
 					item["vision"] = true
 				}
-				// LE MILLÉSIME, en vert ou en rouge (ordre de l'humain du 21/11).
-				// Ce champ est la réponse au piège du 17/11 : l'interface affiche le
-				// # NAME du fichier preset, pas son contenu, et le millésime ne se lit
-				// que dans MOE_CONFIG / MOE_PYTHON / MOE_SOURCE. Deux presets GYRO-S
-				// chez la voisine, un seul pointait le bon ; elle a renommé le mauvais,
-				// et quatre tours y sont passés.
 				if isStrataMoe(cfg) {
-					// ⚠ LE GARDE ÉTAIT `mv != ""` SEUL, et il jetait l'avis (mesuré
-					// le 21/11 sur l'installation réelle, invisible à mes filets qui
-					// jouaient vert, rouge et llama.cpp — jamais moteur illisible).
-					// strataMillésimeDuMoteur rend un AVIS NON VIDE avec un millésime
-					// VIDE quand la config du moteur est introuvable : le preset ne
-					// rendait donc AUCUNE clé. Ni vert, ni rouge, ni la cause. Exacte
-					// reproduction du piège que cette greffe vient fermer : un refus
-					// qui ne nomme pas sa cause (17/11, quatre tours chez la voisine).
-					// D'où : rendre dès qu'UN des deux parle, et ne pas rendre un
-					// millésime vide qui s'afficherait « moteur » tout court.
 					if mv, ok, avis := strataMillésimePreset(cfg); mv != "" || avis != "" {
 						if mv != "" {
 							item["moteur"] = mv
@@ -519,8 +377,6 @@ func handlePresets(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			} else if name := removedEngine(parseEnv(content)); name != "" {
-				// Preset d'un moteur retiré en 0.20 : l'UI le montre grisé, avec
-				// la raison, au lieu de le laisser échouer au lancement.
 				item["removed_engine"] = name
 			}
 			ext := isExternalConfig(parseEnv(content))
@@ -533,9 +389,6 @@ func handlePresets(w http.ResponseWriter, r *http.Request) {
 			if r := presetReasoning(content); reasoningActive(r) && !ext {
 				item["reasoning"] = strings.ToLower(r)
 			}
-			// Vision : le preset charge un projecteur multimodal (MMPROJ) → il sait
-			// recevoir des images. L'UI affiche un œil pour le repérer sans ouvrir
-			// les options (issue #35).
 			if strings.TrimSpace(parseEnv(content)["MMPROJ"]) != "" && !ext {
 				item["vision"] = true
 			}
@@ -552,8 +405,6 @@ func handlePresets(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, out)
 }
 
-// handlePresetsOrder enregistre l'ordre d'affichage des presets (drag & drop de
-// l'UI). On stocke la liste d'IDs telle quelle ; ListPresets s'en sert ensuite.
 func handlePresetsOrder(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs []string `json:"ids"`
@@ -583,19 +434,9 @@ func handlePreset(w http.ResponseWriter, r *http.Request) {
 	if parallelBuild() {
 		content = withDisplayName(formatEnv(resolveParallelConfig(parseEnv(content))), presetDisplayName(content, id))
 	}
-	// UNE seule réponse. La ligne du dessous venait de la fusion 0.20.1 (4ecd150,
-	// 14/11) ; en rétablissant le champ « sysprompt » le 15/11 (e9ece17), j'ai
-	// AJOUTÉ cet envoi sans retirer l'autre : /api/preset rendait DEUX objets
-	// JSON collés, et tout client strict la rejetait — « invalid character '{'
-	// after top-level value » en Go, « Extra data » pour json.loads côté Python
-	// (tools/embedding-test/smoke_portable.py:128 lit cette route), et
-	// response.json() côté navigateur. La carte du preset se charge par ici
-	// (ui/src/js/07-models.js:86, getUrl:'/api/preset').
 	sendJSON(w, 200, map[string]any{"id": id, "name": presetDisplayName(content, id), "content": content, "sysprompt": presetSysPrompt(id)})
 }
 
-// presetSaveReq is the preset editor payload. `id` identifies an existing
-// preset to update ("" creates a new one); `name` is the display name.
 type presetSaveReq struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -603,13 +444,10 @@ type presetSaveReq struct {
 	DeleteModel bool   `json:"deleteModel"`
 }
 
-// saveReq is the skill editor payload (skills keep name-as-identity + rename).
 type saveReq struct {
 	Name    string `json:"name"`
 	Old     string `json:"old"`
 	Content string `json:"content"`
-	// Project : projet ciblé (vide = actif). Permet d'éditer/supprimer une page
-	// mémoire d'un autre projet depuis la vue « Voir la mémoire ».
 	Project string `json:"project"`
 }
 
@@ -619,8 +457,6 @@ func handlePresetSave(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	// Preset actif modifié : la config vivante tourne encore l'ancienne version.
-	// On le signale pour que l'UI propose de l'appliquer (#176).
 	wasActive := false
 	if req.ID != "" {
 		if list, err := ListPresets(); err == nil {
@@ -655,8 +491,6 @@ func handlePresetDelete(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	// Capture the referenced model before the preset file disappears, so we can
-	// optionally delete the .gguf alongside it.
 	model := ""
 	if req.DeleteModel {
 		if content, err := ReadPreset(req.ID); err == nil {
@@ -667,11 +501,9 @@ func handlePresetDelete(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	deletePresetSysPrompt(req.ID) // nettoie le prompt système associé
+	deletePresetSysPrompt(req.ID)
 	modelDeleted, modelErr := "", ""
 	if req.DeleteModel && model != "" {
-		// Le moteur vient peut-être d'être arrêté (preset actif) : Windows garde le
-		// fichier verrouillé un instant après la fin du processus, on réessaie.
 		var err error
 		for i := 0; i < 8; i++ {
 			if err = deleteModelFile(model); err == nil {
@@ -688,14 +520,7 @@ func handlePresetDelete(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "modelDeleted": modelDeleted, "modelError": modelErr})
 }
 
-// handleAgent renvoie l'état du mode agent ET la liste des pages mémoire (que
-// l'IA gère via les outils mem_*) — un seul aller-retour pour l'UI. La clé
-// "skills" est conservée en miroir de "pages" pour l'ancien portail ajean.link.
 func handleAgent(w http.ResponseWriter, r *http.Request) {
-	// ?project=<slug> : consulter la mémoire d'un AUTRE projet que l'actif, sans y
-	// basculer (bouton « Voir la mémoire » du menu ⋯ d'un projet). Vide/inconnu =
-	// projet actif. Seuls les champs mémoire (pages + mode) sont scopés ; le reste
-	// (agent/compact) est machine-global.
 	var out []map[string]any
 	var mode string
 	memScope(r.URL.Query().Get("project"), func() {
@@ -708,15 +533,10 @@ func handleAgent(w http.ResponseWriter, r *http.Request) {
 		out = []map[string]any{}
 	}
 	sendJSON(w, 200, map[string]any{"enabled": agentEnabled(), "compact": compactEnabled(), "compact_max": compactMaxTokens(),
-		// le pourcentage réglé, la fenêtre du modèle et le seuil qui en sort :
-		// l'interface affiche ces trois nombres ensemble, sinon le réglage est opaque.
 		"compact_frac": compactFracPercent(), "ctx_window": ctxWindow(), "compact_threshold": compactThreshold(),
 		"prewarm": prewarmEnabled(), "mem_mode": mode, "computer": computerUseEnabled(), "pages": out, "skills": out})
 }
 
-// memScope exécute fn dans le contexte mémoire d'un projet donné (pour voir/éditer
-// la mémoire d'un AUTRE projet que l'actif sans basculer dessus). slug vide ou
-// inconnu = projet actif (aucun override).
 func memScope(slug string, fn func()) {
 	slug = strings.TrimSpace(slug)
 	if slug == "" || !projectExists(slug) {
@@ -726,13 +546,7 @@ func memScope(slug string, fn func()) {
 	withProject(slug, fn)
 }
 
-// handleMemoryMode lit/écrit le mode mémoire (off / ondemand / always / search).
-//
-//	GET  → {mode} du projet actif
-//	POST {mode} → persiste le mode mémoire DU PROJET ACTIF (off/ondemand/always/search)
 func handleMemoryMode(w http.ResponseWriter, r *http.Request) {
-	// project (query en GET, corps en POST) : cibler un AUTRE projet que l'actif
-	// (vue « Voir la mémoire »). Vide/inconnu = projet actif.
 	proj := strings.TrimSpace(r.URL.Query().Get("project"))
 	if r.Method == http.MethodPost {
 		var req struct {
@@ -743,7 +557,6 @@ func handleMemoryMode(w http.ResponseWriter, r *http.Request) {
 		if req.Project != "" {
 			proj = strings.TrimSpace(req.Project)
 		}
-		// normalizeMemMode valide et ramène toute entrée inconnue à "always".
 		m := normalizeMemMode(req.Mode)
 		var err error
 		memScope(proj, func() { err = setMemMode(m) })
@@ -757,11 +570,6 @@ func handleMemoryMode(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "mode": mode})
 }
 
-// handleCompactToggle active/désactive le compactage automatique du contexte
-// (config.env COMPACT). On=compacte (défaut), off=jamais. « max » (facultatif)
-// règle le plafond du seuil en jetons (COMPACT_MAX, 0 = aucun) ; « frac »
-// (facultatif) règle le pourcentage de la fenêtre où l'on compacte
-// (COMPACT_FRAC, 0 = le défaut de 75 %) ; absents, ils ne sont pas touchés.
 func handleCompactToggle(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		On   bool `json:"on"`
@@ -809,7 +617,6 @@ func handleCompactToggle(w http.ResponseWriter, r *http.Request) {
 		"compact_frac": compactFracPercent(), "ctx_window": ctxWindow(), "compact_threshold": compactThreshold()})
 }
 
-// handlePrewarmToggle : interrupteur « pré-chauffage du prompt » (Paramètres).
 func handlePrewarmToggle(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		On bool `json:"on"`
@@ -834,10 +641,6 @@ func handleAgentToggle(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "enabled": agentEnabled()})
 }
 
-// handleComputer pilote le computer use (pilotage d'un navigateur de l'hôte).
-//
-//	GET  → {enabled, browser, browser_ok, vision}
-//	POST {on} → active/désactive (et ferme le navigateur quand on coupe).
 func handleComputer(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var req struct {
@@ -862,9 +665,6 @@ func handleComputer(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleAPIKey expose et pilote la clé d'accès à l'endpoint compatible OpenAI
-// (llama-server /v1). GET renvoie l'état ; POST {action:"generate"|"set"|"clear",
-// key?} l'écrit puis redémarre le service (llama-server lit --api-key au lancement).
 func handleAPIKey(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var req struct {
@@ -891,7 +691,6 @@ func handleAPIKey(w http.ResponseWriter, r *http.Request) {
 			sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
-		// La clé n'est appliquée qu'au (re)démarrage de llama-server.
 		if serviceIsActive() {
 			_ = serviceAction("restart")
 		}
@@ -904,15 +703,9 @@ func handleAPIKey(w http.ResponseWriter, r *http.Request) {
 		"masked": maskAPIKey(k),
 		"port":   LLMPort(),
 		"host":   hôteAnnoncéDeLEndpoint(),
-		// « oai_public » et « machine » sont retirés : l'accès OpenAI PUBLIC
-		// était <machine>.oai.ajean.link, servi par le relais. L'interface ne
-		// lit plus ni l'un ni l'autre depuis le retrait.
 	})
 }
 
-// localIP best-effort renvoie l'IPv4 LAN primaire de la machine (l'IP source du
-// trafic sortant), ou "localhost" à défaut. Sert à annoncer l'endpoint OpenAI
-// avec une adresse correcte sur le réseau local.
 func localIP() string {
 	conn, err := net.Dial("udp", "8.8.8.8:80")
 	if err != nil {
@@ -925,23 +718,10 @@ func localIP() string {
 	return "localhost"
 }
 
-// handleInternet pilote l'accès web de l'IA (moteur intégré).
-//
-//	GET  → {enabled}
-//	POST {enabled} → l'interrupteur.
 func handleInternet(w http.ResponseWriter, r *http.Request) {
-	// Toujours actif depuis la 0.20 : un POST (ancienne interface) est sans effet.
 	sendJSON(w, 200, map[string]any{"ok": true, "enabled": internetEnabled()})
 }
 
-// ─── Serveurs MCP ────────────────────────────────────────────────────────────
-//
-// Gestion des serveurs MCP depuis l'UI. Même modèle de protection que le reste
-// de /api/* : la clé web est le seul garde. Un serveur MCP stdio exécute du code
-// arbitraire sur l'hôte, au même titre que l'outil `bash` du mode agent — donc
-// réservé de fait au propriétaire de la machine qui détient la clé.
-
-// mcpSaveReq est le payload d'ajout/édition d'un serveur MCP.
 type mcpSaveReq struct {
 	Name    string            `json:"name"`
 	Command string            `json:"command"`
@@ -952,8 +732,6 @@ type mcpSaveReq struct {
 	Enabled *bool             `json:"enabled"`
 }
 
-// handleMCP renvoie l'état de tous les serveurs MCP configurés (connexion tentée
-// pour ceux activés → l'UI voit l'état réel + les outils découverts).
 func handleMCP(w http.ResponseWriter, r *http.Request) {
 	list, err := MCPStatus()
 	if err != nil {
@@ -963,7 +741,6 @@ func handleMCP(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "servers": list})
 }
 
-// handleMCPSave ajoute ou remplace un serveur MCP.
 func handleMCPSave(w http.ResponseWriter, r *http.Request) {
 	var req mcpSaveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -986,12 +763,10 @@ func handleMCPSave(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	// Renvoie l'état à jour (avec tentative de connexion) pour un retour immédiat.
 	list, _ := MCPStatus()
 	sendJSON(w, 200, map[string]any{"ok": true, "servers": list})
 }
 
-// handleMCPDelete retire un serveur MCP.
 func handleMCPDelete(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name string `json:"name"`
@@ -1007,7 +782,6 @@ func handleMCPDelete(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleMCPToggle active/désactive un serveur MCP.
 func handleMCPToggle(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name string `json:"name"`
@@ -1025,7 +799,6 @@ func handleMCPToggle(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "servers": list})
 }
 
-// handleMCPTool masque/démasque un outil précis d'un serveur.
 func handleMCPTool(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name string `json:"name"`
@@ -1044,8 +817,6 @@ func handleMCPTool(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "servers": list})
 }
 
-// handleMCPTest force une reconnexion d'un serveur et renvoie son état (bouton
-// « tester/rafraîchir » de l'UI).
 func handleMCPTest(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name string `json:"name"`
@@ -1063,7 +834,6 @@ func handleMCPTest(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "servers": list})
 }
 
-// handleMCPTimeoutsGET renvoie les délais MCP configurés (secondes).
 func handleMCPTimeouts(w http.ResponseWriter, r *http.Request) {
 	t := LoadMCPTimeouts()
 	sendJSON(w, 200, map[string]any{
@@ -1073,15 +843,12 @@ func handleMCPTimeouts(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleMCPTimeoutsSave enregistre les délais MCP (secondes) et invalide les
-// sessions pour que le nouveau délai s'applique au prochain appel.
 func handleMCPTimeoutsSave(w http.ResponseWriter, r *http.Request) {
 	var req MCPTimeouts
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	// Bornes raisonnables : 1 s à 3600 s (1 h).
 	if req.Connect < 1 || req.Connect > 3600 {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "connect : 1 à 3600 s"})
 		return
@@ -1094,7 +861,6 @@ func handleMCPTimeoutsSave(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	// Invalide toutes les sessions : le délai de connexion change.
 	servers, _ := LoadMCPConfig()
 	for name := range servers {
 		mcpInvalidate(name)
@@ -1106,9 +872,6 @@ func handleMCPTimeoutsSave(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleMem / handleMemSave / handleMemDelete : éditeur web des pages mémoire
-// (memory/<nom>.md). Payload partagé saveReq (name/old/content) ; "name" = nom
-// de fichier de la page.
 func handleMem(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(r.URL.Query().Get("name"))
 	if name == "" {
@@ -1154,17 +917,10 @@ func handleMemDelete(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// --- Chiffrement de la mémoire -----------------------------------------------
-
-// handleMemHealth renvoie l'état de santé (chiffré ? verrouillé ? pages lisibles ?
-// copies du keyvault, snapshots…). Sans secret, sûr à appeler à tout moment.
 func handleMemHealth(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, memHealth())
 }
 
-// handleMemEncrypt active le chiffrement. Le corps porte le mot de passe mémoire.
-// La réponse contient la CLÉ DE RÉCUPÉRATION, à afficher UNE fois : elle n'est
-// jamais reconsultable ensuite.
 func handleMemEncrypt(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Password string `json:"password"`
@@ -1178,7 +934,6 @@ func handleMemEncrypt(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "recovery": rec, "health": memHealth()})
 }
 
-// handleMemDecrypt remet la mémoire en clair (exige d'être déverrouillé).
 func handleMemDecrypt(w http.ResponseWriter, r *http.Request) {
 	if err := DisableMemEncryption(); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -1187,8 +942,6 @@ func handleMemDecrypt(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "health": memHealth()})
 }
 
-// handleMemUnlock déverrouille la mémoire : accepte le mot de passe OU la clé de
-// récupération (on tente les deux formes). Charge la DEK en RAM.
 func handleMemUnlock(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Secret string `json:"secret"`
@@ -1205,7 +958,6 @@ func handleMemUnlock(w http.ResponseWriter, r *http.Request) {
 	}
 	dek, kind, err := v.unlockWith(req.Secret)
 	if err != nil {
-		// La clé de récupération se saisit avec tirets/espaces : on retente normalisée.
 		if d2, k2, e2 := v.unlockWith(normalizeRecovery(req.Secret)); e2 == nil {
 			dek, kind, err = d2, k2, e2
 		}
@@ -1215,25 +967,17 @@ func handleMemUnlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setMemDEK(dek)
-	resumeMemMigration()             // si une migration attendait le déverrouillage
-	reloadEncryptedStores()          // recharge la conversation chiffrée en RAM
-	startSlimArchives()              // allègement des anciennes conversations (attendait la clé)
-	startHistSearchBackfill()        // index plein-texte des archives (attendait la clé), #98
-	go aidrosConsolidateArmAtStart() // une consolidation empêchée par le verrou (#159)
-	// Migration douce : chiffre les conversations restées en clair (ex. mémoire
-	// activée avant que le chiffrement des conversations existe). Idempotent :
-	// n'encode que ce qui ne l'est pas encore.
+	resumeMemMigration()
+	reloadEncryptedStores()
+	startSlimArchives()
+	startHistSearchBackfill()
+	go aidrosConsolidateArmAtStart()
 	if memEncActive() && memUnlocked() {
 		_ = reencryptChatStores()
 	}
 	sendJSON(w, 200, map[string]any{"ok": true, "kind": kind, "health": memHealth()})
 }
 
-// handleMemAddKey ajoute un nouveau wrap au coffre DÉJÀ OUVERT (DEK en RAM), sans
-// re-chiffrer. Sert à la migration douce : quand on déverrouille avec l'ancien
-// mot de passe, le client ajoute la clé d'API comme wrap pour que le
-// déverrouillage automatique marche ensuite. Zéro-connaissance préservé : le
-// serveur ne stocke pas ce secret, il ne fait que l'enfermer dans le coffre.
 func handleMemAddKey(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Secret string `json:"secret"`
@@ -1254,7 +998,7 @@ func handleMemAddKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, _, e := v.unlockWith(req.Secret); e == nil {
-		sendJSON(w, 200, map[string]any{"ok": true}) // déjà un wrap pour ce secret
+		sendJSON(w, 200, map[string]any{"ok": true})
 		return
 	}
 	if err := v.addSecretWrap(dek, wrapPassword, "clé d'api", req.Secret); err != nil {
@@ -1268,13 +1012,11 @@ func handleMemAddKey(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleMemLock purge la DEK de la RAM (reverrouille sans redémarrer).
 func handleMemLock(w http.ResponseWriter, r *http.Request) {
 	clearMemDEK()
 	sendJSON(w, 200, map[string]any{"ok": true, "health": memHealth()})
 }
 
-// handleMemSnapshots : GET liste les snapshots, POST {id} en restaure un.
 func handleMemSnapshots(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var req struct {
@@ -1291,11 +1033,6 @@ func handleMemSnapshots(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "snapshots": listSnapshots()})
 }
 
-// handleLoadFlagsMigrate (POST /api/loadflags/migrate) : réécrit les anciens
-// drapeaux de chargement mémoire (--mlock / --no-mmap) en --load-mode dans la
-// config active ET le preset d'origine, puis redémarre le moteur. Déclenché par
-// le bouton « Mettre à jour les flags » de l'UI quand la nouvelle version de
-// llama.cpp a changé ces options.
 func handleLoadFlagsMigrate(w http.ResponseWriter, r *http.Request) {
 	extra, err := migrateLoadFlags()
 	if err != nil {
@@ -1312,11 +1049,6 @@ func handleLoadFlagsMigrate(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleSwitch(w http.ResponseWriter, r *http.Request) {
-	// id = identité stable du preset (nom de fichier). Le numéro seul est
-	// dangereux : si la liste a changé depuis l'affichage (réordonnée, preset
-	// ajouté ou supprimé depuis un autre appareil), la même position désigne un
-	// AUTRE preset, et on chargeait le mauvais (déjà vu : un preset GPU cloud
-	// facturé à la place du local). n reste accepté pour les anciens clients.
 	var req struct {
 		N  int    `json:"n"`
 		ID string `json:"id"`
@@ -1358,14 +1090,6 @@ func handleSwitch(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "preset": nom})
 }
 
-// switchToPresetByID applique le preset désigné par son identifiant et lance le
-// redémarrage en arrière-plan. C'est le corps de handleSwitch, extrait pour que
-// le pont puisse basculer un preset SANS repasser par l'interface — et sans
-// dupliquer la logique, qui a ses pièges (preset externe = on ARRÊTE le moteur
-// au lieu de le relancer, preset position = dangereux).
-//
-// L'erreur rendue est celle qu'un appelant distant doit entendre : « introuvable
-// » si l'id n'est pas dans la liste, jamais un chemin reconstitué à l'aveugle.
 func switchToPresetByID(id string) (string, error) {
 	list, err := ListPresets()
 	if err != nil {
@@ -1379,22 +1103,11 @@ func switchToPresetByID(id string) (string, error) {
 	return "", fmt.Errorf("preset introuvable (supprimé ou renommé ?)")
 }
 
-// switchToPresetByPath écrit config.env TOUT DE SUITE (c'est lui qui décide du
-// preset actif), puis rend la main — le redémarrage du service part en
-// arrière-plan. Passer par SwitchToPreset bloquait la réponse pendant tout
-// l'arrêt de llama-server plus les 2 s de vérification de checkStarted : côté
-// UI, le clic paraissait mou et la sélection ne bougeait qu'au bout de plusieurs
-// secondes, pour rien.
 func switchToPresetByPath(targetPath string) (string, error) {
 	if err := applyPresetFile(targetPath); err != nil {
 		return "", err
 	}
 	fmt.Printf("%s config.env <- %s\n", green("[ok]"), filepath.Base(targetPath))
-	// Preset externe : aucun moteur local à (re)démarrer — il n'a pas de MODEL et
-	// crash-looperait. On ARRÊTE plutôt le llama-server encore en vie pour libérer
-	// la VRAM, puisque le chat part désormais vers l'API distante.
-	// Preset API : aucun processus local, on arrête le moteur. (Un preset Service
-	// système passe par le redémarrage normal : le service moteur lance sa commande.)
 	if usesRemoteEndpoint(ReadConfig()) {
 		go func() {
 			if serviceIsActive() {
@@ -1402,8 +1115,6 @@ func switchToPresetByPath(targetPath string) (string, error) {
 					fmt.Printf("%s arrêt du moteur après bascule externe: %v\n", red("[ERREUR]"), err)
 				}
 			}
-			// Moteur tiers du preset (EXTERNAL_SERVICE) : démarré APRÈS l'arrêt
-			// du moteur local, qui libère les GPU.
 			if err := syncExternalService(ReadConfig()); err != nil {
 				fmt.Printf("%s service externe: %v\n", red("[ERREUR]"), err)
 			}
@@ -1412,7 +1123,6 @@ func switchToPresetByPath(targetPath string) (string, error) {
 	}
 	fmt.Println(dim("[info] redémarrage du service..."))
 	go func() {
-		// Arrête d'abord un éventuel moteur tiers du preset précédent.
 		if err := syncExternalService(ReadConfig()); err != nil {
 			fmt.Printf("%s service externe: %v\n", red("[ERREUR]"), err)
 		}
@@ -1423,11 +1133,6 @@ func switchToPresetByPath(targetPath string) (string, error) {
 	return presetDisplayNameOf(targetPath), nil
 }
 
-// presetDisplayNameOf : le nom à rendre à l'appelant. handleSwitch rendait
-// target.Name, venu de la liste ; ici on n'a que le chemin, et # NAME= est la
-// seule source fiable (c'est aussi ce que l'UI affiche, d'où le piège du 17/11
-// où le nom affiché ne disait pas le millésime). En cas de lecture impossible,
-// le nom du fichier vaut mieux que rien : il est au moins vérifiable sur disque.
 func presetDisplayNameOf(path string) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -1436,10 +1141,6 @@ func presetDisplayNameOf(path string) string {
 	return presetDisplayName(string(b), strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
 }
 
-// svcHandler returns an HTTP handler that triggers a start/stop/restart through
-// the cross-platform serviceAction (systemd sous Linux, supervision PID-file
-// sous Windows — voir sys_service_*.go). C'est ce qui permet à un client distant
-// de relancer AJEAN.
 func svcHandler(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		err := serviceAction(action)
@@ -1451,11 +1152,6 @@ func svcHandler(action string) http.HandlerFunc {
 	}
 }
 
-// handleChat is the SSE proxy with tool-calling. The HTTP handler writes raw
-// data: lines matching what the embedded JS expects (delta.content,
-// delta.reasoning_content, delta.tool_used).
-// handleBench runs `runBench` synchronously. Long enough (~30-60s) that we
-// rely on the client side to show a spinner / disable the button.
 func handleBench(w http.ResponseWriter, r *http.Request) {
 	nPrompt, nPredict := 2000, 300
 	if v := r.URL.Query().Get("prompt"); v != "" {
@@ -1476,13 +1172,10 @@ func handleBench(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "result": res})
 }
 
-// handleBenchProgress : avancement du test en cours (prefill, tokens générés).
 func handleBenchProgress(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, benchProgressGet())
 }
 
-// handleBenchLast returns the most recent persisted benchmark, or {ok:false}
-// when none has been run yet.
 func handleBenchLast(w http.ResponseWriter, r *http.Request) {
 	sb := loadLastBench()
 	if sb == nil {
@@ -1492,60 +1185,24 @@ func handleBenchLast(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "result": sb.Result, "model": sb.Model, "at": sb.At})
 }
 
-// chatReq est le corps d'une requête de chat (commun au chat clair et au chat E2E).
-//
-// `messages` et `ctx_used`, que les clients envoyaient du temps où l'historique
-// vivait dans le navigateur, ont été RETIRÉS : depuis que la conversation est
-// possédée par le serveur (chat_conversation.go), plus personne ne les lisait.
-// Les garder laissait croire qu'un client pouvait encore imposer son historique
-// ou son décompte de contexte. Un client qui les envoie encore n'est pas gêné :
-// le décodeur JSON ignore les champs qu'il ne connaît pas.
 type chatReq struct {
-	Temperature float64 `json:"temperature"`
-	// Surcharges par requête, portées par les agents ajean.link qui ont leurs
-	// propres interrupteurs. nil = on prend la configuration de la machine.
-	// ⚠️ Elles ne peuvent que RESTREINDRE, jamais rallumer (voir capsFromBody).
-	// Tools/Skills : rétro-compat des anciens clients relais.
-	Agent  *bool `json:"agent"`
-	Tools  *bool `json:"tools"`
-	Skills *bool `json:"skills"`
-	// Surcharge par requête de l'accès internet (outils web).
-	Internet *bool `json:"internet"`
-	// Surcharge par requête du computer use (outils cu_*).
-	Computer *bool `json:"computer"`
-	// Fast = mode rapide : le tour tourne comme « aidros chat » (prompt court,
-	// bash/write/edit seulement, ni mémoire, ni projet, ni web). Voir capsFromBody.
-	Fast bool `json:"fast"`
-	// Raw = mode « Modèle de base » : modèle nu, sans agent, outils, mémoire ni
-	// prompt système (comme un llama-server direct). Voir capsFromBody.
-	Raw bool `json:"raw"`
-	// Mode = mode de chat demandé (fast / project / base). La conversation garde
-	// celui de son premier message (voir Conversation.lockMode).
-	Mode string `json:"mode"`
-	// TZ = fuseau IANA du navigateur (« Europe/Paris »), retenu pour dater ce que
-	// le modèle planifie ou note. Voir rememberUserTZ.
-	TZ string `json:"tz"`
-	// Message = texte du tour à lancer (/api/chat/send) ; From = dernier Seq déjà
-	// vu par le client (le flux d'abonnement rejoue Log[From:] puis suit le direct).
-	Message string `json:"message"`
-	// Tail (flux d'abonnement) : nombre de derniers ÉCHANGES à rejouer au
-	// chargement ; 0 = tout. nil = ancien client, qui ne sait pas afficher le
-	// bouton « messages précédents » : il reçoit toujours tout (voir historyCut).
-	Tail *int `json:"tail"`
-	From int  `json:"from"`
-	// ConvID = id de la conversation actuellement AFFICHÉE par le client (reçu au
-	// dernier caught_up/reset du flux). Renvoyé à chaque (re)abonnement pour que le
-	// serveur détecte qu'un AUTRE appareil a changé de conversation/projet entre-temps
-	// et ordonne un reset avant de rejouer — sinon deux fils fusionnaient à l'écran.
-	ConvID string `json:"conv_id"`
-	// Files = chemins relatifs des fichiers déposés juste avant par
-	// /api/chat/upload ("uploads/rapport.pdf"). Ils sont annoncés au modèle en
-	// tête du message (voir attachNote) ; le contenu, lui, reste sur le disque et
-	// n'entre dans le contexte que si le modèle décide de le lire.
-	Files []string `json:"files"`
+	Temperature float64  `json:"temperature"`
+	Agent       *bool    `json:"agent"`
+	Tools       *bool    `json:"tools"`
+	Skills      *bool    `json:"skills"`
+	Internet    *bool    `json:"internet"`
+	Computer    *bool    `json:"computer"`
+	Fast        bool     `json:"fast"`
+	Raw         bool     `json:"raw"`
+	Mode        string   `json:"mode"`
+	TZ          string   `json:"tz"`
+	Message     string   `json:"message"`
+	Tail        *int     `json:"tail"`
+	From        int      `json:"from"`
+	ConvID      string   `json:"conv_id"`
+	Files       []string `json:"files"`
 }
 
-// presetContentOrEmpty : contenu d'un preset, "" s'il est illisible.
 func presetContentOrEmpty(id string) string {
 	c, _ := ReadPreset(id)
 	return c

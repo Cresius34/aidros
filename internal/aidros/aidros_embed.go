@@ -1,25 +1,5 @@
 package aidros
 
-// aidros_embed.go : recherche PAR LE SENS dans le journal de Jean.
-//
-// Pourquoi : jean_search ne trouvait un souvenir que si la requête reprenait ses
-// mots. Mesuré sur un vrai journal (543 entrées, 60 questions reformulées comme
-// on se souvient vaguement) : 43 % des souvenirs dans les 5 premiers résultats
-// par mots, 93 % par le sens avec une requête en phrase.
-//
-// Comment : le modèle d'embeddings est EMBD EmbeddingGemma 2 Q8_0 (~310 Mo), le
-// même que celui de la mémoire sémantique — un seul modèle pour les deux
-// recherches, un seul téléchargement, un seul espace vectoriel. Il tourne dans
-// un llama-server à part, SUR LE PROCESSEUR (aucune carte : elles sont au
-// modèle de chat). Chaque entrée du journal reçoit un vecteur, rangé à côté de
-// son mois (embed-AAAA-MM.txt, chiffré comme la mémoire), quantifié en int8.
-// La recherche compare la requête aux vecteurs ; la recherche par mots ne sert
-// plus qu'en appoint et en secours (moteur arrêté, mémoire verrouillée…).
-//
-// Garde-fous : le moteur ne démarre qu'avec assez de RAM libre, s'arrête sous un
-// seuil, s'éteint après une période sans usage, et l'indexation n'avance que
-// quand aucune réponse n'est en cours (le modèle de chat garde la mémoire vive).
-
 import (
 	"bytes"
 	"context"
@@ -43,41 +23,21 @@ import (
 )
 
 const (
-	// C'est EMBD, le modèle de la mémoire sémantique : un seul modèle
-	// d'embeddings pour tout l'appareil (journal de Jean + mémoire), donc un
-	// seul téléchargement et un seul espace vectoriel. Le nom, la taille et
-	// l'empreinte viennent de la fiche officielle ggml-org/embeddinggemma-2-GGUF
-	// à la révision pinée ; ils correspondent au fichier que pose la mémoire
-	// (data/models/embeddinggemma-2-Q8_0.gguf).
 	aidrosEmbedModelFile = "embeddinggemma-2-Q8_0.gguf"
 	aidrosEmbedModelURL  = "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/" +
 		"bfcd298762cc34d0357ece5ebdd31791a3a374d8/" + aidrosEmbedModelFile
 	aidrosEmbedModelSize = 309855456
 	aidrosEmbedModelSHA  = "2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135"
-	// jeanEmbedTag identifie l'espace des vecteurs : en changer (autre modèle,
-	// autre préfixe) invalide l'index, reconstruit tout seul. Le passage de
-	// EmbeddingGemma 300M à EmbeddingGemma 2 change l'espace : cet identifiant
-	// change avec, l'ancien index est abandonné et refait.
-	aidrosEmbedTag = "egemma2-q8-v1"
-	// jeanEmbedDims : la largeur d'un vecteur d'EMBD. Vérifiée à chaque réponse
-	// du moteur (voir jeanEmbedVecs) : c'est ce qui empêche un autre modèle de
-	// remplir silencieusement l'index avec des vecteurs d'un autre espace.
-	jeanEmbedDims       = 768
-	aidrosEmbedDocChars = 1200 // une entrée au-delà est tronquée (le début porte le sujet)
-	aidrosEmbedBatch    = 8
-	aidrosEmbedStartMB  = 1500 // RAM disponible requise pour démarrer le moteur
-	aidrosEmbedStopMB   = 700  // en dessous, le moteur est arrêté
-	// ⚠ time.Duration(0), pas 0 nu : une constante non typée devient un `int`, et
-	// le filet du veilleur la rend avec %s — vet tombe sur le format, et la
-	// comparaison des deux voies (mem_embedding_veilleur_test.go:139) perd son sens.
-	jeanEmbedIdle     = time.Duration(0) // 0 = jamais pour inactivité : voir mem_embedding_backend.go:415
-	aidrosEmbedPrefix = "embed-"
+	aidrosEmbedTag       = "egemma2-q8-v1"
+	jeanEmbedDims        = 768
+	aidrosEmbedDocChars  = 1200
+	aidrosEmbedBatch     = 8
+	aidrosEmbedStartMB   = 1500
+	aidrosEmbedStopMB    = 700
+	jeanEmbedIdle        = time.Duration(0)
+	aidrosEmbedPrefix    = "embed-"
 )
 
-// jeanEmbedModelPath : là où est EMBD. D'abord le chemin que la mémoire
-// sémantique a configuré (ainsi, un EG2 placé ailleurs sert aux deux), puis
-// l'endroit habituel. Jean ne choisit jamais un autre modèle : le nom du
-// fichier est fixé, seul le dossier suit la configuration.
 func jeanEmbedModelPath() string {
 	if p := strings.TrimSpace(readEmbeddingConfig().Model); filepath.Base(p) == aidrosEmbedModelFile {
 		if fi, err := os.Stat(p); err == nil && !fi.IsDir() && fi.Size() == aidrosEmbedModelSize {
@@ -87,16 +47,6 @@ func jeanEmbedModelPath() string {
 	return filepath.Join(modelsDir(), aidrosEmbedModelFile)
 }
 
-// aidrosEmbedKey : réglage de l'appareil (bucket état), ACTIF par défaut : la
-// recherche par le sens retrouve deux fois plus de souvenirs que par mots, et
-// ses garde-fous (RAM, inactivité, jamais pendant une réponse) la rendent sans
-// risque. Seul un « 0 » enregistré (coupé dans le panneau) la désactive.
-//
-// La clé s'appelait « jean_embed » ; elle est lue sous les deux noms (getStrLa).
-// Le défaut propre de CETTE clé, mesuré : elle gouverne l'encodeur des souvenirs.
-// Perdre la valeur par un renommage sans branche de lecture ne fait pas rougir
-// l'application, ça la fait revenir au sens large — deux fois moins de souvenirs
-// retrouvés, sans un mot. Figée dans TestPairesDeNomsMarque.
 const (
 	aidrosEmbedKey    = "aidros_embed"
 	jeanEmbedKeyAvant = "jean_embed"
@@ -125,33 +75,24 @@ func aidrosEmbedDocText(e aidrosEntry) string {
 }
 func aidrosEmbedQueryText(q string) string { return "task: search result | query: " + q }
 
-// ---- le moteur ---------------------------------------------------------------
-
 type aidrosEmbedProc struct {
 	mu      sync.Mutex
 	cmd     *exec.Cmd
 	port    int
 	lastUse time.Time
-	err     string    // dernière raison d'indisponibilité, pour l'interface
-	until   time.Time // pas de nouvel essai avant (échec, RAM)
+	err     string
+	until   time.Time
 }
 
 var aidrosEmbedEngine aidrosEmbedProc
 
-// jeanEmbedTestPort : tests seulement, un faux moteur d'embeddings déjà prêt.
 var aidrosEmbedTestPort int
 
-// jeanEmbedBin : le llama-server de l'ENCODEUR de la mémoire sémantique, en
-// priorité : même programme, même version, donc les mêmes vecteurs pour le
-// journal et pour la mémoire. Vient ensuite un précompilé, puis le BIN de la
-// config. Un llama.cpp récent sait servir EmbeddingGemma.
 func jeanEmbedBin() string {
 	exe := "llama-server"
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
 	}
-	// 1) celui que la mémoire sémantique a choisi (data/state.json, bucket
-	// memory_embeddings, ou MEMORY_EMBED_BIN du preset).
 	if b := strings.TrimSpace(readEmbeddingConfig().Bin); isFile(b) && strings.EqualFold(filepath.Base(b), exe) {
 		return b
 	}
@@ -164,7 +105,7 @@ func jeanEmbedBin() string {
 func availRAMMB() int {
 	used, total := ramUsageMB()
 	if total == 0 {
-		return -1 // inconnu : on ne bloque pas
+		return -1
 	}
 	return total - used
 }
@@ -178,7 +119,6 @@ func freePort() (int, error) {
 	return l.Addr().(*net.TCPAddr).Port, nil
 }
 
-// running : port du moteur s'il tourne déjà (sans rien démarrer).
 func (p *aidrosEmbedProc) running() (int, bool) {
 	if aidrosEmbedTestPort > 0 {
 		return aidrosEmbedTestPort, true
@@ -192,8 +132,6 @@ func (p *aidrosEmbedProc) running() (int, bool) {
 	return 0, false
 }
 
-// ensure démarre le moteur au besoin et renvoie son port (bloquant : jusqu'à
-// 90 s au démarrage à froid, réservé à l'indexeur en arrière-plan).
 func (p *aidrosEmbedProc) ensure() (int, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -223,16 +161,10 @@ func (p *aidrosEmbedProc) ensure() (int, error) {
 		return fail(err.Error(), time.Minute)
 	}
 	threads := max(1, min(4, runtime.NumCPU()/4))
-	// Les mêmes réglages de fond que l'encodeur de la mémoire (embeddingArgs) :
-	// même modèle, même mise en pooled. "--pooling mean" est lu dans le fichier
-	// du modèle (gemma-embedding2.pooling_type = 1) mais il est dit ici aussi,
-	// pour qu'un llama.cpp qui ne le lirait pas ne change pas silencieusement
-	// l'espace vectoriel.
 	cmd := exec.Command(bin, "-m", jeanEmbedModelPath(), "--embedding", "--pooling", "mean", "-ngl", "0",
 		"-c", "2048", "-b", "2048", "-ub", "2048", "-np", "1", "-t", strconv.Itoa(threads),
 		"--host", "127.0.0.1", "--port", strconv.Itoa(port))
 	cmd.Dir = filepath.Dir(bin)
-	// Aucune carte : elles appartiennent au modèle de chat.
 	cmd.Env = append(os.Environ(), "CUDA_VISIBLE_DEVICES=", "HIP_VISIBLE_DEVICES=-1", "ROCR_VISIBLE_DEVICES=-1", "GGML_VK_VISIBLE_DEVICES=")
 	aidrosEmbedSysProc(cmd)
 	hideCmd(cmd)
@@ -262,7 +194,6 @@ func (p *aidrosEmbedProc) ensure() (int, error) {
 	return fail("le moteur d'embeddings ne répond pas", 5*time.Minute)
 }
 
-// watch arrête le moteur s'il manque de RAM ou s'il ne sert plus.
 func (p *aidrosEmbedProc) watch(cmd *exec.Cmd) {
 	for {
 		time.Sleep(2 * time.Second)
@@ -271,8 +202,6 @@ func (p *aidrosEmbedProc) watch(cmd *exec.Cmd) {
 			p.mu.Unlock()
 			return
 		}
-		// ⚠ La comparaison n'est pas optionnelle : `time.Since(...) > 0` serait VRAI
-		// aussitôt, et la garde levée tuerait le moteur à son premier battement.
 		idle := jeanEmbedIdle > 0 && time.Since(p.lastUse) > jeanEmbedIdle
 		p.mu.Unlock()
 		if a := availRAMMB(); a >= 0 && a < aidrosEmbedStopMB {
@@ -301,10 +230,6 @@ func (p *aidrosEmbedProc) stopFor(why string, wait time.Duration) {
 	}
 }
 
-// jeanEmbed calcule les vecteurs (normalisés) de textes déjà préfixés. Le moteur
-// est démarré s'il est arrêté (il s'éteint après jeanEmbedIdle) : ~2 s à froid.
-// La recherche n'attend que jusqu'à l'échéance de ctx ; au-delà, le démarrage
-// continue en fond et la recherche par mots répond pour cette fois.
 func aidrosEmbed(ctx context.Context, texts []string) ([][]float32, error) {
 	port, ok := aidrosEmbedEngine.running()
 	if !ok {
@@ -348,10 +273,6 @@ func aidrosEmbed(ctx context.Context, texts []string) ([][]float32, error) {
 	}
 	vs := make([][]float32, len(out.Data))
 	for i, d := range out.Data {
-		// Même garde-fou que l'encodeur de la mémoire : EMBD fait 768 dimensions.
-		// Un autre modèle répondrait avec un nombre de dimensions différent, ou
-		// des valeurs non finies, et l'index se remplirait de vecteurs faux sans
-		// une seule erreur visible.
 		if len(d.Embedding) != jeanEmbedDims {
 			return nil, fmt.Errorf("embeddings : %d dimensions pour le souvenir %d (768 attendues avec EMBD)", len(d.Embedding), i+1)
 		}
@@ -391,12 +312,6 @@ func dotVec(a, b []float32) float32 {
 	}
 	return s
 }
-
-// ---- l'index -----------------------------------------------------------------
-//
-// Un fichier par mois du journal (seul le mois en cours change) :
-//   ligne 1 : « jean-embed <tag> »
-//   puis    : « <id> <base64(échelle float32 + composantes int8)> »
 
 func aidrosEmbedFile(journal string) string {
 	return aidrosEmbedPrefix + strings.TrimSuffix(strings.TrimPrefix(journal, "journal-"), ".md") + ".txt"
@@ -439,7 +354,7 @@ func parseEmbedIndex(s string) map[string][]float32 {
 	out := map[string][]float32{}
 	lines := strings.Split(s, "\n")
 	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "jean-embed "+aidrosEmbedTag {
-		return out // autre modèle (ou vide) : à reconstruire
+		return out
 	}
 	for _, l := range lines[1:] {
 		if id, b64, ok := strings.Cut(strings.TrimSpace(l), " "); ok {
@@ -465,7 +380,6 @@ func formatEmbedIndex(m map[string][]float32) string {
 	return b.String()
 }
 
-// Cache des vecteurs en mémoire vive, par fichier d'index.
 var aidrosEmbedCache struct {
 	sync.Mutex
 	files map[string]map[string][]float32
@@ -482,14 +396,13 @@ func aidrosEmbedLoad(file string) map[string][]float32 {
 	}
 	s, err := aidrosRead(file)
 	if err != nil {
-		return nil // mémoire verrouillée : pas d'index
+		return nil
 	}
 	m := parseEmbedIndex(s)
 	aidrosEmbedCache.files[file] = m
 	return m
 }
 
-// jeanJournalMonths : les mois du journal présents, du plus ancien au plus récent.
 func jeanJournalMonths() []string {
 	ents, _ := os.ReadDir(aidrosDir())
 	var out []string
@@ -502,12 +415,10 @@ func jeanJournalMonths() []string {
 	return out
 }
 
-// jeanEmbedIndexOnce ajoute les vecteurs manquants, au plus `budget` entrées.
-// Renvoie le nombre d'entrées indexées (0 = tout est à jour ou rien n'a pu l'être).
 func aidrosEmbedIndexOnce(ctx context.Context, budget int) (int, error) {
 	done := 0
 	months := jeanJournalMonths()
-	for k := len(months) - 1; k >= 0 && done < budget; k-- { // le mois en cours d'abord
+	for k := len(months) - 1; k >= 0 && done < budget; k-- {
 		jm := months[k]
 		aidrosMu.Lock()
 		s, err := aidrosRead(jm)
@@ -529,7 +440,7 @@ func aidrosEmbedIndexOnce(ctx context.Context, budget int) (int, error) {
 		changed := false
 		for len(todo) > 0 && done < budget {
 			if aidrosEmbedBusy() {
-				break // une réponse est en cours : on reprendra plus tard
+				break
 			}
 			n := min(aidrosEmbedBatch, len(todo), budget-done)
 			texts := make([]string, n)
@@ -569,8 +480,6 @@ func aidrosEmbedSave(file string, idx map[string][]float32) {
 	}
 }
 
-// jeanEmbedBusy : une réponse est en cours de génération (le modèle de chat a
-// besoin de la RAM et du processeur ; l'indexation attend).
 func aidrosEmbedBusy() bool {
 	c := conv
 	if c == nil {
@@ -581,26 +490,18 @@ func aidrosEmbedBusy() bool {
 	return c.Generating
 }
 
-// ---- l'indexeur en arrière-plan ------------------------------------------------
-
 var aidrosEmbedKickCh = make(chan struct{}, 1)
 var aidrosEmbedLoopOnce sync.Once
 
-// jeanEmbedKick signale qu'il y a peut-être de quoi indexer (nouvelle entrée,
-// démarrage, réglage activé). Sans effet si la recherche par le sens est coupée.
 func aidrosEmbedKick() {
 	if !aidrosEmbedEnabled() {
 		return
 	}
-	// Actif par défaut : le modèle se télécharge tout seul, mais seulement quand
-	// Jean a déjà un journal (on ne prend pas 310 Mo à qui ne s'en sert pas — et
-	// rien du tout si la mémoire sémantique l'a déjà installé), et pas plus d'une
-	// tentative par heure après un échec.
 	if !isFile(jeanEmbedModelPath()) {
 		aidrosEmbedDL.Lock()
 		retry := aidrosEmbedDL.err == "" || time.Since(aidrosEmbedDL.tried) > time.Hour
 		aidrosEmbedDL.Unlock()
-		if retry && len(jeanJournalMonths()) > 0 && !testing.Testing() { // jamais depuis les tests
+		if retry && len(jeanJournalMonths()) > 0 && !testing.Testing() {
 			jeanEmbedDownload()
 		}
 		return
@@ -614,7 +515,7 @@ func aidrosEmbedKick() {
 
 func aidrosEmbedLoop() {
 	for range aidrosEmbedKickCh {
-		time.Sleep(3 * time.Second) // laisser la fin de tour se poser
+		time.Sleep(3 * time.Second)
 		for aidrosEmbedEnabled() {
 			if aidrosEmbedBusy() {
 				time.Sleep(10 * time.Second)
@@ -623,8 +524,6 @@ func aidrosEmbedLoop() {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			n, err := aidrosEmbedIndexOnce(ctx, 64)
 			cancel()
-			// Le journal d'abord (petit, ce dont le rappel a le plus besoin), puis
-			// les fichiers de Jean, quelques-uns à la fois (aidros_files.go).
 			if err == nil && n == 0 {
 				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 				n, err = aidrosFilesIndexOnce(ctx, aidrosFilesBudget)
@@ -637,9 +536,6 @@ func aidrosEmbedLoop() {
 	}
 }
 
-// ---- la recherche ---------------------------------------------------------------
-
-// jeanJournalVecs : les vecteurs de toutes les entrées indexées du journal, par id.
 func aidrosJournalVecs() map[string][]float32 {
 	vecs := map[string][]float32{}
 	for _, m := range jeanJournalMonths() {
@@ -654,8 +550,6 @@ func aidrosJournalVecs() map[string][]float32 {
 	return vecs
 }
 
-// jeanQueryVec : le vecteur d'une requête, nil si la recherche par le sens est
-// coupée ou que le moteur ne répond pas dans les 10 s (démarrage à froid compris).
 func aidrosQueryVec(query string) []float32 {
 	if !aidrosEmbedEnabled() {
 		return nil
@@ -669,9 +563,6 @@ func aidrosQueryVec(query string) []float32 {
 	return vs[0]
 }
 
-// jeanSemanticRank classe tout le journal par proximité de sens avec le vecteur
-// q d'une requête. nil si q manque ou l'index est vide : le classement par mots
-// prend alors seul le relais.
 func aidrosSemanticRank(q []float32, all []aidrosEntry) ([]int, map[int]float32) {
 	if q == nil || len(all) == 0 {
 		return nil, nil
@@ -689,27 +580,25 @@ func aidrosSemanticRank(q []float32, all []aidrosEntry) ([]int, map[int]float32)
 		}
 	}
 	sort.SliceStable(ids, func(a, b int) bool { return cos[ids[a]] > cos[ids[b]] })
-	aidrosEmbedKick() // des entrées sans vecteur ? on rattrape en fond
+	aidrosEmbedKick()
 	return ids, cos
 }
 
-// ---- état et réglage (interface) -------------------------------------------------
-
 type aidrosEmbedStatus struct {
 	Enabled bool   `json:"enabled"`
-	Model   bool   `json:"model"`   // modèle téléchargé
-	Running bool   `json:"running"` // moteur en marche
+	Model   bool   `json:"model"`
+	Running bool   `json:"running"`
 	Indexed int    `json:"indexed"`
 	Total   int    `json:"total"`
 	Error   string `json:"error,omitempty"`
-	Loading bool   `json:"loading,omitempty"` // téléchargement en cours
+	Loading bool   `json:"loading,omitempty"`
 }
 
 var aidrosEmbedDL struct {
 	sync.Mutex
 	running bool
 	err     string
-	tried   time.Time // dernière tentative (une par heure au plus après un échec)
+	tried   time.Time
 }
 
 func aidrosEmbedState() aidrosEmbedStatus {
@@ -746,10 +635,6 @@ func aidrosEmbedState() aidrosEmbedStatus {
 	return st
 }
 
-// jeanEmbedDownload : amener EMBD là où Jean le lit (une fois), puis lancer
-// l'indexation. Jean ne télécharge rien si le fichier existe déjà : ni quand la
-// mémoire sémantique l'a déjà installé (c'est le même), ni quand son propre
-// téléchargement est en place.
 func jeanEmbedDownload() {
 	aidrosEmbedDL.Lock()
 	if aidrosEmbedDL.running {
@@ -778,9 +663,6 @@ func jeanEmbedDownload() {
 			}
 		}
 		if err == nil {
-			// Le fichier vient de Hugging Face sans garantie d'intégrité : on
-			// vérifie l'empreinte publiée avant de le mettre en place, sinon un
-			// modèle tronqué ou différent ferait des vecteurs faux et silencieux.
 			if sum, e := sha256File(tmp); e != nil {
 				err = fmt.Errorf("vérification du modèle : %w", e)
 			} else if !strings.EqualFold(sum, aidrosEmbedModelSHA) {
@@ -801,18 +683,11 @@ func jeanEmbedDownload() {
 	}()
 }
 
-// jeanEmbedModelReady : le fichier est-il présent au bon endroit et de la taille
-// annoncée ? La taille suffit pour ACCEPTER un modèle déjà installé (c'est le
-// fichier que lit la mémoire sémantique : elle a fait sa propre vérification à
-// l'installation). Le SHA n'est exigé que du fichier que Jean télécharge
-// lui-même, dans jeanEmbedDownload : sans lui, un téléchargement tronqué ou
-// détourné produirait des vecteurs faux et silencieux.
 func jeanEmbedModelReady(path string) bool {
 	fi, err := os.Stat(path)
 	return err == nil && !fi.IsDir() && fi.Size() == aidrosEmbedModelSize
 }
 
-// handleAidrosEmbed : GET → état ; POST {on} → active (télécharge au besoin) ou coupe.
 func handleAidrosEmbed(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var req struct {

@@ -1,13 +1,5 @@
 package aidros
 
-// web_images : la recherche d'images DuckDuckGo, pendant de web_search. Sans
-// elle, « montre-moi des photos de X » obligeait le modèle à ouvrir des pages
-// dans le navigateur et à en renvoyer des captures (lent, et des images de
-// pages au lieu de photos).
-//
-// DuckDuckGo sert les images par i.js, qui exige un jeton « vqd » lu dans la
-// page de recherche. Même client HTTP que le moteur web intégré.
-
 import (
 	"context"
 	"encoding/json"

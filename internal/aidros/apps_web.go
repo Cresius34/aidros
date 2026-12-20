@@ -1,13 +1,5 @@
 package aidros
 
-// apps_web.go — API des apps pour l'écran Applications et le pont des apps.
-//
-// L'app tourne dans une iframe sandbox SANS origine (srcdoc construit par la
-// page) : elle ne peut appeler aucune de ces routes elle-même. C'est la page
-// Aidros qui relaie ses demandes (ajean.scripts.run, storage, ai) en précisant
-// l'id de l'app ouverte ; une app ne peut donc lancer que les scripts de son
-// propre dossier, avec une entrée JSON passée sur stdin.
-
 import (
 	"context"
 	"encoding/base64"
@@ -33,7 +25,6 @@ func appErr(w http.ResponseWriter, code int, err error) {
 	sendJSON(w, code, map[string]any{"error": err.Error()})
 }
 
-// handleAppSub : /api/apps/<id>[/<action>].
 func handleAppSub(w http.ResponseWriter, r *http.Request) {
 	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/apps/"), "/")
 	parts := strings.SplitN(rest, "/", 2)
@@ -52,7 +43,7 @@ func handleAppSub(w http.ResponseWriter, r *http.Request) {
 	}
 	var body map[string]json.RawMessage
 	if r.Method == http.MethodPost {
-		r.Body = http.MaxBytesReader(w, r.Body, 12<<20) // morceaux de fichiers (4 Mo en base64)
+		r.Body = http.MaxBytesReader(w, r.Body, 12<<20)
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			sendJSON(w, http.StatusBadRequest, map[string]any{"error": "JSON invalide"})
 			return
@@ -71,14 +62,14 @@ func handleAppSub(w http.ResponseWriter, r *http.Request) {
 		return &s
 	}
 	switch act {
-	case "": // GET : fiche + versions + scripts
+	case "":
 		m, err := readAppMeta(id)
 		if err != nil {
 			appErr(w, http.StatusNotFound, err)
 			return
 		}
 		sendJSON(w, http.StatusOK, map[string]any{"app": m, "scripts": listAppScripts(id)})
-	case "code": // code d'une version (0 = courante) ; open=true compte une ouverture
+	case "code":
 		m, err := readAppMeta(id)
 		if err != nil {
 			appErr(w, http.StatusNotFound, err)
@@ -179,14 +170,10 @@ func handleAppSub(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// appAIMu : un seul appel d'IA d'app à la fois (le moteur local n'a souvent
-// qu'un emplacement ; deux apps en parallèle se gêneraient).
 var appAIMu sync.Mutex
 
 const appAIMaxIn = 100 << 10
 
-// handleAppAI : ajean.ai.complete. Le modèle actif répond SANS aucun outil :
-// il ne peut que rendre du texte, jamais agir.
 func handleAppAI(w http.ResponseWriter, r *http.Request, id string, body map[string]json.RawMessage) {
 	if _, err := readAppMeta(id); err != nil {
 		appErr(w, http.StatusNotFound, err)

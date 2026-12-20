@@ -1,13 +1,3 @@
-// dbreloc — utilitaire ponctuel : rend portable une base bddtchat.db copiée.
-//
-// Dans la version parallèle (BuildFlavor embedding-test), parallelHome() est
-// <dossier de l'exe>\data, et les clés MOE_CONFIG / MOE_SOURCE / MOE_PYTHON /
-// MEMORY_EMBED_* doivent y être relatives pour qu'une copie de l'installation
-// fonctionne où qu'elle soit posée. Une base recopiée telle quelle garde les
-// chemins absolus de l'installation d'origine : ce programme les convertit.
-//
-// Usage : dbreloc <chemin de la base> [--write]
-// Sans --write : lecture seule, affiche le diagnostic.
 package main
 
 import (
@@ -26,8 +16,6 @@ var relocKeys = []string{
 	"BIN", "MODEL", "MMPROJ", "MODEL_DRAFT",
 }
 
-// racineData : pour un exe posé à la racine du dossier d'installation, la base
-// vit dans <dossier>\data\bddtchat.db -> la racine des données est son dossier parent.
 func racineData(dbFile string) string {
 	return filepath.Dir(dbFile)
 }

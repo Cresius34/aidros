@@ -1,9 +1,5 @@
 package aidros
 
-// Vignettes des images du fil (voir handleChatFile, paramètre thumb). Une
-// vignette est calculée une fois par fichier et par taille, puis gardée en
-// mémoire tant que le fichier ne change pas (date et taille).
-
 import (
 	"bytes"
 	"fmt"
@@ -16,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	_ "image/gif" // décodeurs enregistrés pour image.Decode
+	_ "image/gif"
 	_ "image/png"
 )
 
 const (
-	thumbMaxSourceBytes = 40 << 20 // au-delà, pas de vignette : le client prendra l'original
+	thumbMaxSourceBytes = 40 << 20
 	thumbCacheMax       = 300
 )
 
@@ -36,9 +32,6 @@ var (
 	thumbCache = map[string]thumbEntry{}
 )
 
-// chatThumb renvoie une vignette JPEG dont le grand côté vaut px (borné
-// 64..1600). Erreur si le fichier n'est pas une image décodable ici (webp…) :
-// le client se rabat alors sur l'original.
 func chatThumb(path string, st os.FileInfo, px int) ([]byte, string, error) {
 	if px < 64 {
 		px = 64
@@ -71,7 +64,6 @@ func chatThumb(path string, st os.FileInfo, px int) ([]byte, string, error) {
 	if b := src.Bounds(); b.Dx() > px || b.Dy() > px {
 		src = scaleDownToMax(src, px)
 	}
-	// Fond blanc sous la transparence : en JPEG elle deviendrait noire.
 	flat := image.NewRGBA(src.Bounds())
 	draw.Draw(flat, flat.Bounds(), &image.Uniform{C: color.White}, image.Point{}, draw.Src)
 	draw.Draw(flat, flat.Bounds(), src, src.Bounds().Min, draw.Over)
@@ -83,7 +75,7 @@ func chatThumb(path string, st os.FileInfo, px int) ([]byte, string, error) {
 
 	thumbMu.Lock()
 	if len(thumbCache) >= thumbCacheMax {
-		for k := range thumbCache { // éviction grossière : la place compte plus que l'ordre
+		for k := range thumbCache {
 			delete(thumbCache, k)
 			if len(thumbCache) < thumbCacheMax/2 {
 				break

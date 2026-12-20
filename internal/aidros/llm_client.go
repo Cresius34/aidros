@@ -20,8 +20,6 @@ import (
 	"unicode/utf8"
 )
 
-// Message is one entry in the chat history sent to llama.cpp.
-// `Content` may be nil when an assistant message only contains tool_calls.
 type Message struct {
 	Role       string     `json:"role"`
 	Content    any        `json:"content,omitempty"`
@@ -30,8 +28,6 @@ type Message struct {
 }
 
 type ToolCall struct {
-	// Index : position de l'appel dans un flux (delta OpenAI). Absent des
-	// messages de l'historique (nil → omis).
 	Index    *int         `json:"index,omitempty"`
 	ID       string       `json:"id"`
 	Type     string       `json:"type"`
@@ -52,10 +48,6 @@ type ToolFunction struct {
 	Parameters  any    `json:"parameters"`
 }
 
-// Tool definitions: OpenAI-shaped function schemas advertised to the model when
-// the agent mode is on. The memory tools (mem_*) let the model keep persistent
-// Markdown notes across sessions; bash is its real access to the machine.
-
 func memSearchTool() Tool {
 	return Tool{
 		Type: "function",
@@ -74,15 +66,6 @@ func memSearchTool() Tool {
 	}
 }
 
-// memGrepTool : le nom que le modèle réclame de lui-même. Le groupe `web` compte
-// une action `grep` (web_grep) ; celle de `memory` manquait, et le modèle calque
-// dessus — `mem_grep` cité 6 fois dans le journal du moteur (75 % des appels
-// refusés, mesure du 2026-11-01). Strata 0.1.54 rejette dans SON parseur un nom
-// qu'on ne lui a pas déclaré : la réinjection lui rendait la liste, il réécrivait
-// les mêmes noms (mesuré : deux refus, `mem_grep, web_foo` à chaque fois). Donc
-// réparer le nom ne suffisait pas — il faut LE DÉCLARER. Exécution = mem_search
-// (le besoin est bien de retrouver du texte en mémoire) ; le schéma reste
-// volontairement court, chaque schéma se paie à chaque tour (cf. promptCharBudget).
 func memGrepTool() Tool {
 	return Tool{
 		Type: "function",
@@ -207,10 +190,6 @@ func memDeleteTool() Tool {
 	}
 }
 
-// trackerTool : UN seul outil pour les données datées qui s'accumulent (compteurs,
-// relevés, journaux). Piloté par `action`. La navigation est hiérarchique et vit
-// dans les RÉPONSES (vue d'ensemble → année → mois → événements), jamais tout d'un
-// coup — voir tracker.go.
 func trackerTool() Tool {
 	return Tool{
 		Type: "function",
@@ -286,46 +265,17 @@ func bashTool() Tool {
 	}
 }
 
-// Caps are the per-request capabilities (tool access) for a chat turn. They let
-// a caller (e.g. an ajean.link agent with its own tools/skills toggles) scope
-// what the model can do for this conversation, instead of always inheriting the
-// machine's global config. Use globalCaps() to fall back to the global config.
 type Caps struct {
-	// Agent = mode agent actif : un seul interrupteur qui débloque TOUS les
-	// outils de l'IA (shell + skills). Un skill est un outil comme un autre.
-	Agent bool
-	// Internet = accès web actif (moteur intégré) : ajoute
-	// les outils web_search/web_open/web_read/web_grep. Requiert aussi Agent.
-	Internet bool
-	// Mem = mode d'accès à la mémoire persistante (off / ondemand / always),
-	// indépendant du mode agent. Voir MemMode.
-	Mem MemMode
-	// ComputerUse = pilotage d'un navigateur de la machine hôte (outils cu_*).
-	// Requiert aussi Agent (mêmes actions réelles que bash). Voir computer_use.go.
+	Agent       bool
+	Internet    bool
+	Mem         MemMode
 	ComputerUse bool
-	// Terminal = chat en ligne de commande (aidros chat) : outils réduits à
-	// bash/write/edit dans le dossier courant, prompt court façon pi, sans
-	// mémoire, projets, tâches ni web. Voir cli_chat.go.
-	Terminal bool
-	// Web = ce mode « terminal » tourne dans l'interface web (mode rapide) : même
-	// outillage, seul le prompt ne parle plus d'un terminal. Voir capsFromBody.
-	Web bool
-	// Jean = mode « Jean » (assistant personnel) : mémoire propre à ce mode, hors
-	// projets (profil toujours injecté, fiches, journal cherchable). Voir
-	// aidros_memory.go.
-	Aidros bool
+	Terminal    bool
+	Web         bool
+	Aidros      bool
 }
 
-// globalCaps reads the machine-wide config — the default when a request doesn't
-// specify its own capabilities.
 func globalCaps() Caps {
-	// Le prompt système (chat_tools.go) et les outils fournis (EnabledTools) sont
-	// gouvernés par la MÊME condition — sinon le prompt promet web_search alors que
-	// l'outil n'existe pas, et le modèle le tape en bash (command not found).
-	// Mémoire et accès internet sont des sous-réglages du mode agent (cf. UI web) :
-	// sans agent, on ne fournit NI les outils mem_*, NI les outils web. Ça garde le
-	// prompt système et les outils cohérents avec l'interface (blocs grisés quand
-	// l'agent est off) — l'IA en chat pur répond sans mémoire ni web.
 	agent := agentEnabled()
 	if !agent {
 		return Caps{Agent: false, Internet: false, Mem: MemOff}
@@ -333,15 +283,8 @@ func globalCaps() Caps {
 	return Caps{Agent: true, Internet: internetEnabled(), Mem: memMode(), ComputerUse: computerUseEnabled()}
 }
 
-// InjectSkills prepends context system messages to msgs: the decisive-agent
-// preamble + machine briefing (when tools are enabled) and the lightweight
-// skills directory (when skills are enabled). Merges with an existing system
-// message if present.
 func InjectSkills(msgs []Message, caps Caps) []Message {
 	var parts []string
-	// Decisive-agent preamble (anti-loop) — only when the model actually has
-	// tools, otherwise it nudges a plain chat model to "call tools" it doesn't
-	// have, which leaks malformed tool-call text into the answer.
 	if bp := baseSystemPrompt(caps); bp != "" {
 		parts = append(parts, bp)
 	}
@@ -352,8 +295,6 @@ func InjectSkills(msgs []Message, caps Caps) []Message {
 		return msgs
 	}
 	prefix := strings.Join(parts, "\n\n")
-	// Le nom du projet part dans un system à part, marqué : normalizeSystemMessages le
-	// sort du bloc système (voir isProjectSystem), avec le contexte projet et l'index.
 	if caps.Mem != MemOff {
 		msgs = append([]Message{{Role: "system", Content: activeProjectPrefix + ": **" + projectName(activeProjectSlug()) + "**."}}, msgs...)
 	}
@@ -365,27 +306,6 @@ func InjectSkills(msgs []Message, caps Caps) []Message {
 	return append([]Message{{Role: "system", Content: prefix}}, msgs...)
 }
 
-// normalizeSystemMessages garantit un UNIQUE message system, en tête de séquence.
-// Certains gabarits de chat (Qwen3.x notamment) rejettent tout message system
-// ailleurs qu'en position 0, ou en plusieurs exemplaires, avec « System message
-// must be at the beginning » (500 côté llama-server, issue #26). Or la boucle
-// d'agent peut en insérer un plus loin : la relance « n'appelle plus d'outil »
-// (voir plus bas) l'ajoute en fin de séquence, et le résumé de compaction
-// (chat_compact.go) en insère un aussi. On fusionne donc tous les system en un
-// seul, placé au début, juste avant l'envoi.
-//
-// La séquence renvoyée est une COPIE : l'historique d'origine garde sa forme pour
-// l'affichage, la persistance et la compaction. Un modèle qui accepte le system
-// n'importe où n'est pas gêné par un system en tête, donc la normalisation est
-// sûre pour tous.
-//
-// Ce qui dépend du PROJET (nom, description, index mémoire) ne va PAS dans ce bloc
-// mais en tête du premier message utilisateur. Sur un modèle hybride (Qwen3.5+,
-// couches récurrentes), llama.cpp ne sait reprendre un prompt qu'à un point de
-// sauvegarde, et il n'en pose qu'au DÉBUT des messages utilisateur. Laissé dans le
-// system, le contexte projet faisait diverger le prompt au milieu du bloc : changer
-// de projet recalculait tout (≈8 s pour 5k tokens). Au début du 1er message user, la
-// divergence tombe pile sur un point de sauvegarde, après le système commun.
 func normalizeSystemMessages(msgs []Message) []Message {
 	var sys, proj []string
 	sawSystem := false
@@ -404,23 +324,17 @@ func normalizeSystemMessages(msgs []Message) []Message {
 				}
 				continue
 			}
-			// Contenu system non textuel (cas théorique) : on le préserve tel quel
-			// plutôt que de le perdre.
 		}
 		rest = append(rest, m)
 	}
-	// Aucun message system du tout : rien à réordonner, on rend l'entrée telle quelle.
 	if !sawSystem {
 		return msgs
 	}
 	if len(proj) > 0 {
 		if !prependToFirstUser(rest, strings.Join(proj, "\n\n")) {
-			// Pas encore de message user (cas théorique) : on les garde en system.
 			sys = append(sys, proj...)
 		}
 	}
-	// Des system existaient mais tous vides : on les a retirés (un system vide en
-	// position non-nulle casserait tout autant), sans en réinsérer.
 	if len(sys) == 0 {
 		return rest
 	}
@@ -429,11 +343,8 @@ func normalizeSystemMessages(msgs []Message) []Message {
 	return append(out, rest...)
 }
 
-// activeProjectPrefix marque le message système qui nomme le projet actif.
 const activeProjectPrefix = "Active project"
 
-// isProjectSystem : message système propre au projet actif (nom, description,
-// index mémoire, trackers), à sortir du bloc système commun (voir normalizeSystemMessages).
 func isProjectSystem(m Message) bool {
 	s, ok := m.Content.(string)
 	if !ok || m.Role != "system" {
@@ -446,8 +357,6 @@ func isProjectSystem(m Message) bool {
 		porteLeBlocMemoire(s)
 }
 
-// prependToFirstUser place ctx en tête du premier message user de msgs (modifié en
-// place : msgs est déjà une copie). Renvoie false s'il n'y a aucun message user.
 func prependToFirstUser(msgs []Message, ctx string) bool {
 	block := "<project_context>\n" + ctx + "\n</project_context>\n\n"
 	for i, m := range msgs {
@@ -470,7 +379,6 @@ func prependToFirstUser(msgs []Message, ctx string) bool {
 	return false
 }
 
-// EnabledTools returns the tools to advertise on the next inference call.
 func EnabledTools(caps Caps) []Tool {
 	tools := []Tool{}
 	if caps.Terminal {
@@ -488,28 +396,12 @@ func EnabledTools(caps Caps) []Tool {
 	}
 	if caps.Agent {
 		tools = append(tools, bashTool(), writeTool(), editTool())
-		// Tâches planifiées : l'IA peut se donner elle-même des rappels/veilles
-		// récurrents et les gérer. Réservé au mode agent (une tâche sans outils
-		// pour agir n'aurait rien à livrer).
 		tools = append(tools, taskListTool(), taskCreateTool(), taskUpdateTool(), taskDeleteTool())
-		// Apps : l'IA crée de petites applications (et leurs scripts) que
-		// l'utilisateur ouvre dans l'écran Applications. Voir apps.go.
 		tools = append(tools, appTool())
-		// Mémoire longue de la conversation : rappeler un bloc archivé au compactage
-		// (recall) ou le retrouver par mots-clés (recall_search). Réservé au mode
-		// agent — le compactage n'injecte les ids rappelables que là (voir
-		// compactSummaryUserMsg). Voir chat_recall.go.
 		tools = append(tools, recallTool(), recallSearchTool())
-		// Le canal Aidros↔Aidros : parler à UNE AUTRE IA du réseau local, par-dessus
-		// le pont. Annoncé seulement si l'installation est portable ET qu'au moins
-		// un voisin est déclaré — proposer un outil sans destinataire ferait croire
-		// au modèle qu'il a un interlocuteur qu'il n'a pas.
 		if parallelBuild() && peerConfigured() {
 			tools = append(tools, peerTool())
 		}
-		// Voir une image/vidéo du disque : seulement quand la vision est réellement
-		// active (projecteur MMPROJ). Sinon l'outil ne pourrait que renvoyer une
-		// erreur, et l'annoncer ferait croire au modèle qu'il a des yeux qu'il n'a pas.
 		if visionEnabled() {
 			tools = append(tools, seeImageTool())
 			if videoInputSupported() {
@@ -517,110 +409,53 @@ func EnabledTools(caps Caps) []Tool {
 			}
 		}
 	}
-	// Mémoire = axe indépendant du mode agent : les outils mem_* sont fournis dès
-	// que le mode mémoire n'est pas « off » (que l'agent soit actif ou non).
 	if caps.Mem != MemOff {
 		tools = append(tools, memSearchTool(), memGrepTool(), memReadTool(), memAddTool(), memEditTool(), memDeleteTool())
-		// Trackers (3ᵉ type de mémoire : données datées qui s'accumulent). Même axe que
-		// la mémoire (persistant, par projet), donc fourni dès que la mémoire est ON.
 		tools = append(tools, trackerTool())
 	}
-	// Mode Jean : ses outils mémoire propres (profil, fiches, journal) remplacent mem_*.
 	if caps.Aidros {
 		tools = append(tools, aidrosTools()...)
 	}
-	// Outils web : seulement si le mode agent ET l'accès internet sont actifs.
-	// caps.Internet intègre déjà la joignabilité (globalCaps / override web_server.go),
-	// donc prompt et outils restent cohérents — pas de web_search halluciné.
 	if caps.Agent && caps.Internet {
 		tools = append(tools, webSearchTool(), webImagesTool(), webOpenTool(), webReadTool(), webGrepTool())
 	}
-	// Outils computer use : pilotage d'un navigateur de la machine hôte. Comme
-	// bash, actions réelles → réservé au mode agent (voir computer_use.go).
 	if caps.Agent && caps.ComputerUse {
 		tools = append(tools, computerUseTools()...)
 	}
-	// Outils MCP : serveurs tiers configurés par le propriétaire de la machine.
-	// Comme bash, ils exécutent du code arbitraire côté hôte → réservés au mode
-	// agent. La découverte est paresseuse et cachée (voir mcp_client.go).
 	if caps.Agent {
 		tools = append(tools, mcpTools()...)
 	}
 	return tools
 }
 
-// StreamEvent is what a ChatCallback receives for each piece of streamed output.
-// Exactly one of {Content, Reasoning, ToolUsed, Stats, Err, DropReasoning} is set
-// per call.
 type StreamEvent struct {
-	Content   string
-	Reasoning string
-	ToolUsed  *ToolUsedEvent
-	Stats     *StatsEvent
-	Err       error
-	// DropReasoning demande à l'UI de retirer la dernière bulle de raisonnement :
-	// le modèle a « pensé sans agir » et on relance le tour, ce raisonnement-là
-	// est mort-né et ne doit pas rester à l'écran (sinon double raisonnement).
+	Content       string
+	Reasoning     string
+	ToolUsed      *ToolUsedEvent
+	Stats         *StatsEvent
+	Err           error
 	DropReasoning bool
-	// Compacting signale une compaction déclenchée EN COURS DE TOUR (boucle
-	// d'outils) : true à l'entrée du résumé, false à la sortie. Même bannière que
-	// la compaction proactive de début de tour, qui elle est émise directement par
-	// Conversation.generate. nil = l'événement ne parle pas de compaction.
-	Compacting *bool
-	// NewHistory publie la vue modèle APRÈS une compaction faite en cours de tour.
-	// Sans elle la compaction est perdue : l'appelant reconstruit l'historique en
-	// ajoutant les messages du tour à sa copie d'AVANT compaction, donc le fil
-	// complet revient et le tour suivant re-déborde aussitôt (43% → 92% en un
-	// message). Cette liste contient DÉJÀ tout le tour en cours : l'appelant doit
-	// REMPLACER son historique par elle (préfixe système injecté retiré), pas l'y
-	// ajouter.
-	NewHistory []Message
+	Compacting    *bool
+	NewHistory    []Message
 }
 type ToolUsedEvent struct {
-	Name   string
-	Desc   string // mode Jean : ce que l'IA dit faire avec cet appel (chat_tool_desc.go)
-	Label  string // user-visible summary (skill name or the command)
-	Result string // tool output (stdout/stderr/exit for run_shell, skill body for read_skill)
-	Done   bool   // false = call announced (command only); true = result is ready
-	Typing bool   // true = command still being written (partial), no spinner yet
-	// Body : contenu en cours d'écriture par un outil d'écriture (write/edit,
-	// mem_add/mem_edit), diffusé ligne à ligne pendant que le modèle le tape,
-	// pour que la bulle se remplisse en direct au lieu de rester figée puis de
-	// s'ouvrir d'un coup. Transitoire : seul Diff (état final) est rejoué.
-	Body string
-	// Diff : lignes ajoutées/retirées quand l'outil a MODIFIÉ quelque chose
-	// (edit, mem_add, mem_edit). L'UI les affiche en vert (+) et rouge (-).
-	Diff []DiffLine
-	// Added / Removed : nombre RÉEL de lignes ajoutées / retirées. Diff est
-	// tronqué pour l'affichage, on ne peut donc pas recompter à partir de lui.
+	Name           string
+	Desc           string
+	Label          string
+	Result         string
+	Done           bool
+	Typing         bool
+	Body           string
+	Diff           []DiffLine
 	Added, Removed int
-	// ArgToks : nombre CUMULÉ de tokens que le modèle a produits pour écrire les
-	// ARGUMENTS de cet appel (le code d'un write/edit, la commande d'un bash…). Ces
-	// tokens sont générés par le modèle au même titre que le raisonnement ou la
-	// réponse, mais n'étaient comptés nulle part dans le compteur du bas. On envoie
-	// le CUMUL (pas un incrément) pour que le replay — qui ne garde que l'événement
-	// final de chaque outil — retrouve le total exact. Le client fait la différence
-	// par bulle (voir handleDelta). 0 = rien à compter.
-	ArgToks int
-	// ResultChars : taille RÉELLE du résultat (en runes), même quand Result n'en
-	// porte qu'un APERÇU. Sert au compteur « ~N tok » de la bulle, qui affichait
-	// sinon toujours la taille de l'aperçu (issue #83 : « 3003 »).
-	ResultChars int
-	// ResultID : identifiant (voir saveToolResult) permettant à l'UI de CHARGER le résultat
-	// complet à la demande via /api/chat/tool-result — le flux ne transporte que
-	// l'aperçu (léger), le reste n'est chargé qu'au clic sur « voir plus ». Vide =
-	// Result est déjà complet (rien à charger).
-	ResultID string
-	// Shot : identifiant de la capture du navigateur prise après une action
-	// browser_* (en mémoire vive), pour l'aperçu en direct. Voir cu_autoshot.go.
-	Shot string
+	ArgToks        int
+	ResultChars    int
+	ResultID       string
+	Shot           string
 }
 
-// toolPreviewChars borne l'aperçu de résultat d'outil envoyé à l'UI. Le résultat
-// complet reste côté serveur (conv.Messages) et se charge à la demande.
 const toolPreviewChars = 1600
 
-// toolResultPreview renvoie (aperçu, taille réelle en runes, coupé?).
 func toolResultPreview(s string) (string, int, bool) {
 	r := []rune(s)
 	if len(r) <= toolPreviewChars {
@@ -629,11 +464,6 @@ func toolResultPreview(s string) (string, int, bool) {
 	return string(r[:toolPreviewChars]), len(r), true
 }
 
-// fillToolResult pose sur l'événement l'aperçu envoyé à l'UI, la taille réelle
-// (pour le compteur ~N tok) et, si le résultat est coupé, l'id qui permet de
-// charger le reste à la demande (voir tool_results.go). Si l'enregistrement
-// échoue, on envoie le résultat entier (il reste borné par les plafonds propres
-// à chaque outil).
 func fillToolResult(ev *ToolUsedEvent, result string) *ToolUsedEvent {
 	prev, n, cut := toolResultPreview(result)
 	ev.ResultChars = n
@@ -647,45 +477,7 @@ func fillToolResult(ev *ToolUsedEvent, result string) *ToolUsedEvent {
 	return ev
 }
 
-// Le résultat d'outil est désormais envoyé INTÉGRALEMENT à l'UI (parité avec ce
-// que le modèle reçoit, déjà borné par les plafonds propres à chaque outil : MCP,
-// shell, web…). La bulle affiche donc le VRAI volume (~N tok) et l'UI replie les
-// longs résultats derrière un bouton « voir plus » (cf. 08-chat-render.js), au
-// lieu de tronquer à 12000 caractères et d'afficher toujours ~3003 tok (issue #83).
-
-// dedupableTool indique si un appel RIGOUREUSEMENT identique (même outil, mêmes
-// arguments) doit être court-circuité au lieu d'être rejoué. Vrai pour les outils
-// où un ré-appel identique n'a pas de sens ou produit une fausse erreur (rejouer
-// une écriture déjà appliquée → « old introuvable »).
-//
-// FAUX pour bash : relancer la MÊME commande est un usage courant et légitime —
-// l'IA crée un fichier, le lance, le modifie, puis le RELANCE avec la même ligne ;
-// le résultat change parce que le fichier a changé. La dédup la bloquait par un
-// « [déjà fait] » exaspérant. bash a des effets de bord : on le laisse toujours
-// s'exécuter.
-//
-// FAUX aussi pour tout le computer use (cu_*) et see_image :
-//   - leur résultat dépend de l'ÉTAT VIVANT de la page (un browser_snapshot/browser_screenshot
-//     sans argument renvoie forcément la même clé de dédup à chaque fois, alors que
-//     la page a changé) — les dédupliquer figeait l'IA sur un vieux cliché ;
-//   - surtout, browser_screenshot et see_image portent leur IMAGE dans un message à part
-//     (visionImg), que le chemin de dédup ne rejoue PAS : l'IA recevait « [déjà fait] »
-//     SANS l'image et tournait en boucle (vécu sur le test de navigation). Ces outils ont des
-//     effets de bord (naviguer, cliquer, taper) : on les exécute toujours.
-//
-// FAUX également pour la lecture d'un état VIVANT (mem_read, mem_search, recall,
-// task_list, tracker, inspect — voir repeat_exempt.go) : la source change sous
-// les pieds de l'appel (mem_edit puis mem_read, task_create puis task_list). Le
-// rappel mémorisé y devient faux, et l'escalade de repeatedCallResult finit par
-// ne plus rien rendre du tout alors que le stockage sur disque est intact (mesuré
-// le 2026-10-20 : « rappel trop demandé » au 3ᵉ appel identique sur mem_read).
-// Ces outils n'écrivent rien : les rejouer ne produit ni doublon ni fausse erreur.
-//
-// Les ÉCRITURES (write, edit, mem_add, mem_edit, mem_delete, task_*) restent
-// dédupliquées : elles seules ont besoin du court-circuit.
 func dedupableTool(name string) bool {
-	// app : l'état change entre deux appels identiques (read après update,
-	// script_test après script_write) ; un vieux résultat trompait l'IA.
 	if name == "bash" || name == "app" || name == "see_image" || name == "see_video" {
 		return false
 	}
@@ -695,47 +487,15 @@ func dedupableTool(name string) bool {
 	return !strings.HasPrefix(name, "browser_")
 }
 
-// callMemo : résultat déjà rendu pour une clé d'appel, avec l'ère du contexte au
-// moment où il a été obtenu (cf. dedupStillHolds).
 type callMemo struct {
 	result string
 	epoch  int
 }
 
-// maxRevives : nombre de fois où un même appel, tombé dans une ère révolue, est
-// rejoué pour rendre son contenu. Une seule suffit : si le modèle redemande
-// après le rappel, l'escalade de repeatedCallResult (palier 1) lui rend encore
-// une fois le résultat avant de refuser.
 const maxRevives = 1
 
-// dedupStillHolds dit si le résultat mémorisé pour un appel peut encore être
-// resservi à la place de l'exécution. Ça ne tient que si le contexte n'a pas été
-// RÉÉCRIT depuis (même ère). Une compaction résume le torse et remplace les
-// vieux résultats d'outils par un marqueur : le contenu que la dédup resservait
-// n'est plus nulle part dans ce que voit le modèle. Le resservir ne lui rend
-// donc rien — il lit un « déjà fait » sans la marchandise, conclut à une panne,
-// et insiste (mesuré : trois relances de suite, dont une au 3ᵉ appel). Quand
-// l'ère a changé, on laisse passer l'exécution : le contenu revient, et le memo
-// recalé à l'exécution (même ère, palier 2 de repeatedCallResult) interdit la
-// boucle. Le compteur d'escalade, lui, continue sans reset : redemander la même
-// chose après le rappel se fait refuser.
 func dedupStillHolds(memo callMemo, epoch int) bool { return memo.epoch == epoch }
 
-// repeatedCallResult construit ce qu'on renvoie quand le modèle redemande un
-// appel RIGOUREUSEMENT identique (même outil, mêmes arguments) dans le même tour.
-// L'appel n'est jamais rejoué — on répond depuis le résultat mémorisé.
-//
-// Le plafond d'itérations et l'anti-boucle ont été retirés en v0.6.3 parce qu'ils
-// coupaient des recherches légitimes ; il ne restait donc plus RIEN pour arrêter
-// un modèle qui redemande dix fois la même page. Et le mécanisme se retournait
-// contre lui-même : la note « déjà exécuté » était collée APRÈS le contenu, donc
-// noyée en fin d'un résultat de plusieurs milliers de caractères — le modèle
-// voyait le contenu, pas l'avertissement, et recommençait.
-//
-// D'où l'escalade : la note passe EN TÊTE, et à partir de la 2ᵉ redemande on ne
-// renvoie plus la charge utile du tout. Le tour n'est pas coupé (le modèle garde
-// la main), mais redemander la même chose ne rapporte plus rien — ni contenu, ni
-// contexte consommé.
 func repeatedCallResult(prev string, repeats int) string {
 	if repeats >= 2 {
 		return "[déjà fait] Cet appel exact a déjà été exécuté " + strconv.Itoa(repeats) +
@@ -747,9 +507,6 @@ func repeatedCallResult(prev string, repeats int) string {
 		"Voici à nouveau son résultat ; ne le redemande pas une troisième fois.\n\n" + prev
 }
 
-// writeBodyKey returns the argument holding the text an écriture tool is about
-// to commit — the part worth showing live in the bubble — or "" for tools that
-// have no such body (bash, lectures, recherches).
 func writeBodyKey(tool string) string {
 	switch tool {
 	case "write", "mem_add":
@@ -760,9 +517,6 @@ func writeBodyKey(tool string) string {
 	return ""
 }
 
-// previewArg pulls the (possibly incomplete) string value of key out of a
-// streaming tool-call arguments JSON, so the UI can show the command being
-// typed live. Best-effort: it tolerates a truncated tail and basic escapes.
 func previewArg(args, key string) string {
 	i := strings.Index(args, "\""+key+"\"")
 	if i < 0 {
@@ -807,34 +561,12 @@ func previewArg(args, key string) string {
 	return b.String()
 }
 
-// streamBodyWatch suit, sur les arguments JSON d'un appel d'outil d'écriture qui
-// ne font que s'ALLONGER, l'apparition d'un saut de ligne dans le corps à
-// afficher — SANS redécoder ce corps à chaque chunk de flux.
-//
-// Pourquoi : le corps d'un `write` / `mem_add` peut faire des dizaines de
-// kilo-octets et arrive un token à la fois (~25 000 chunks pour 100 Ko). Le
-// redécoder ET le recompter à CHAQUE chunk coûtait O(n²) — plusieurs secondes de
-// CPU et autant de déchets à ramasser — dans le processus qui relaie aussi, en
-// direct, les jetons vers l'interface : le flux s'en trouvait retardé. Ici le
-// coût par chunk est celui du seul segment nouveau, donc linéaire au total.
-//
-// Comme les arguments ne font que s'allonger, un index « seen » suffit : chaque
-// octet n'est parcouru qu'une fois sur toute la durée de l'appel.
 type streamBodyWatch struct {
-	seen  int  // longueur d'arguments déjà parcourue
-	carry bool // l'octet parcouru précédent était un « \ » : échappement en cours
-	marks int  // sauts de ligne repérés depuis le début (monotone croissant)
+	seen  int
+	carry bool
+	marks int
 }
 
-// grew : args (qui ne fait que s'allonger) a-t-il gagné un saut de ligne depuis
-// le dernier appel ? On repère le « \n » échappé (cas normal d'une chaîne JSON)
-// ET un vrai octet de saut de ligne (JSON imprimé ou malformé). Le repérage est
-// volontairement LARGE : un faux positif ne coûte qu'un décodage de trop, alors
-// qu'un saut manqué figerait l'aperçu en direct jusqu'à la ligne suivante.
-//
-// Un « \ » coupé en deux par le découpage du flux (fin de chunk) est retenu par
-// carry, sinon le « n » du chunk suivant ne serait pas vu comme un échappement et
-// la ligne n'apparaîtrait jamais.
 func (w *streamBodyWatch) grew(args string) bool {
 	if w.seen >= len(args) {
 		return false
@@ -860,27 +592,19 @@ func (w *streamBodyWatch) grew(args string) bool {
 	return w.marks > before
 }
 
-// StatsEvent carries llama.cpp's per-completion timing (final chunk).
 type StatsEvent struct {
-	PromptTokens    int     `json:"prompt_tokens,omitempty"`
-	PromptPerSecond float64 `json:"prompt_per_second,omitempty"`
-	PromptMs        float64 `json:"prompt_ms,omitempty"`
-	GenTokens       int     `json:"gen_tokens,omitempty"`
-	GenPerSecond    float64 `json:"gen_per_second,omitempty"`
-	GenMs           float64 `json:"gen_ms,omitempty"`
-	// Taille TOTALE du prompt traité ce tour (préfixe caché compris), issue de
-	// `usage.prompt_tokens`. 0 si le backend ne renvoie pas d'usage.
-	PromptTokensTotal int `json:"prompt_tokens_total,omitempty"`
-	// Le fournisseur a refusé le niveau de réflexion du preset : la requête est
-	// repartie sans lui (llm_reasoning.go). L'interface le signale sous la réponse.
-	ReasoningIgnored bool `json:"reasoning_ignored,omitempty"`
+	PromptTokens      int     `json:"prompt_tokens,omitempty"`
+	PromptPerSecond   float64 `json:"prompt_per_second,omitempty"`
+	PromptMs          float64 `json:"prompt_ms,omitempty"`
+	GenTokens         int     `json:"gen_tokens,omitempty"`
+	GenPerSecond      float64 `json:"gen_per_second,omitempty"`
+	GenMs             float64 `json:"gen_ms,omitempty"`
+	PromptTokensTotal int     `json:"prompt_tokens_total,omitempty"`
+	ReasoningIgnored  bool    `json:"reasoning_ignored,omitempty"`
 }
 
-// ChatCallback receives stream events. Return false to abort the stream.
 type ChatCallback func(StreamEvent) bool
 
-// completionResp / streamChunk model the subset of llama.cpp's
-// OpenAI-compatible /v1/chat/completions response that we care about.
 type streamChunk struct {
 	Choices []struct {
 		Delta struct {
@@ -890,8 +614,6 @@ type streamChunk struct {
 		} `json:"delta"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
-	// llama.cpp's "timings" appears on the final chunk and on intermediate
-	// /completion endpoint responses. Snake-case mapping per llama.cpp source.
 	Timings *struct {
 		PromptN         int     `json:"prompt_n"`
 		PromptMs        float64 `json:"prompt_ms"`
@@ -900,54 +622,27 @@ type streamChunk struct {
 		PredictedMs     float64 `json:"predicted_ms"`
 		PredictedPerSec float64 `json:"predicted_per_second"`
 	} `json:"timings"`
-	// Chunk final (include_usage) : taille totale du prompt, hors choices.
 	Usage *struct {
 		PromptTokens     int `json:"prompt_tokens"`
 		CompletionTokens int `json:"completion_tokens"`
 		TotalTokens      int `json:"total_tokens"`
 	} `json:"usage"`
-	// Strata (#3796) : un `<tool_call>` écrit par le modèle pour un outil que la
-	// requête ne déclarait pas n'est PAS exécuté — il repart en texte. Le moteur le
-	// signale ici, à la racine du chunk final (comme `timings`), avec le nom refusé.
-	// On ne lisait pas ce champ : l'appel mourait sans que personne ne le dise
-	// (observé le 2026-11-01, avec le MoE : aucune sortie, aucune erreur).
 	Rejected []strataRejected `json:"strata_rejected_tool_calls"`
 }
 
-// strataRejected : un appel d'outil refusé par le moteur. `reason` vaut "undeclared"
-// (le nom n'était pas au nombre des outils déclarés par la requête).
 type strataRejected struct {
 	Name   string `json:"name"`
 	Reason string `json:"reason"`
 }
 
-// runChat drives the full inference loop including tool calling.
-// On finish_reason="tool_calls" we execute locally, append a "tool" message
-// and call /v1/chat/completions again — up to 8 iterations as a safety cap.
 const thinkClose = "</think>"
 
-// runChat returns `extra`: the tool-turn messages (assistant-with-tool_calls and
-// their tool results) it appended during the agentic loop. The caller persists
-// these into the durable history BEFORE the final assistant text, so the model
-// keeps the trace of what it already read/ran across user turns — otherwise it
-// re-invokes the same skill/command every turn (it has no memory of having done
-// it) and can confabulate paths/results it can no longer see.
-// friendlyLLMError transforme une erreur de transport vers llama-server en un
-// message clair. Le cas le plus fréquent — « connection refused » (Linux) /
-// « actively refused » (Windows) — arrive quand le moteur redémarre ou charge
-// encore le modèle ; l'erreur brute (« dial tcp 127.0.0.1:8080… ») ne dit rien à
-// l'utilisateur. On garde le silence sur une annulation volontaire (/stop).
-// On classe d'abord sur les erreurs TYPÉES (errors.Is / net.Error) : la
-// reconnaissance par sous-chaîne dépend de la langue et du format des messages
-// de l'OS, et « connexion refusée » d'un Windows français ne ressemble à aucun
-// des motifs anglais. Les sous-chaînes restent en second rideau, pour les
-// erreurs enveloppées par une bibliothèque qui perd le type d'origine.
 func friendlyLLMError(err error) error {
 	if err == nil {
 		return nil
 	}
 	if errors.Is(err, context.Canceled) {
-		return err // /stop : pas d'alarme
+		return err
 	}
 	switch {
 	case errors.Is(err, syscall.ECONNREFUSED):
@@ -979,10 +674,6 @@ func errEngineReset() error {
 	return fmt.Errorf("⚠️ Connexion au moteur (llama-server, port %d) interrompue — il a peut-être redémarré. Réessaie.", LLMPort())
 }
 
-// streamCutError explique un flux de complétion coupé en cours de route. Cas à
-// part de friendlyLLMError : ici la requête avait ABOUTI (200 reçu, tokens déjà
-// reçus), c'est la lecture qui a lâché. Le dire autrement qu'un « le moteur ne
-// répond pas » évite d'envoyer l'utilisateur vérifier un moteur qui va bien.
 func streamCutError(err error) error {
 	if errors.Is(err, bufio.ErrTooLong) {
 		return fmt.Errorf("⚠️ Réponse du moteur illisible : une ligne du flux dépasse la taille maximale (%d Mio). C'est presque toujours un appel d'outil démesuré (écriture d'un très gros fichier). Le tour est abandonné pour ne pas exécuter un appel tronqué.", 8)
@@ -990,20 +681,12 @@ func streamCutError(err error) error {
 	return fmt.Errorf("⚠️ Le flux de réponse du moteur (llama-server, port %d) a été coupé en cours de route : %v. La réponse est incomplète et le tour est abandonné — réessaie.", LLMPort(), err)
 }
 
-// streamRetryable : la reprise automatique ne vaut que pour une API distante
-// (réseau, tunnel). Un llama-server local coupé a planté : rejouer ne ferait
-// que retarder le message d'erreur.
 func streamRetryable(ep chatEndpoint) bool { return ep.External }
 
-// gatewayStatus : réponses d'un relais/proxy qui n'atteint pas la machine pour
-// l'instant (tunnel en reconnexion), à rejouer plutôt qu'à remonter.
 func gatewayStatus(code int) bool {
 	return code == http.StatusBadGateway || code == http.StatusServiceUnavailable || code == http.StatusGatewayTimeout
 }
 
-// transientNetErr : erreur de transport qui peut passer en réessayant (coupure,
-// reset, délai). Une URL fausse (DNS), un refus de connexion ou un certificat
-// invalide ne passeront pas : on les remonte tout de suite.
 func transientNetErr(err error) bool {
 	var dnsErr *net.DNSError
 	if errors.As(err, &dnsErr) && !dnsErr.IsTemporary {
@@ -1023,8 +706,6 @@ func transientNetErr(err error) bool {
 	return true
 }
 
-// waitStreamRetry laisse au tunnel le temps de se reconnecter (2 s, 4 s, 6 s).
-// false si le tour a été annulé entre-temps.
 func waitStreamRetry(ctx context.Context, n int) bool {
 	select {
 	case <-ctx.Done():
@@ -1034,114 +715,41 @@ func waitStreamRetry(ctx context.Context, n int) bool {
 	}
 }
 
-// isNetTimeout : une erreur réseau qui se déclare elle-même comme un délai
-// dépassé (net.Error.Timeout), quel que soit son libellé.
 func isNetTimeout(err error) bool {
 	var ne net.Error
 	return errors.As(err, &ne) && ne.Timeout()
 }
 
-// injectQueued (optionnel, nil pour les appels hors chat) est consulté à CHAQUE
-// frontière d'étape de la boucle d'outils (après un appel d'outil / une relance) : il
-// renvoie les messages utilisateur mis en file PENDANT la génération, pour que le
-// modèle les prenne en compte dans la SUITE de sa réponse (issue #74 — ajout en cours
-// de réponse) au lieu d'obliger à arrêter puis relancer. Ces messages sont ajoutés à
-// `messages` (vue modèle) ET à `extra` (persistance), dans l'ordre.
 func runChat(ctx context.Context, messages []Message, temperature float64, caps Caps, cb ChatCallback, injectQueued func() []Message) ([]Message, error) {
-	// Mode Jean : son propre espace (workspace + scripts), cloisonné des projets.
 	if caps.Aidros {
 		ctx = withAidrosSpace(ctx)
 	}
 	var extra []Message
-	// Outils SÉPARÉS : regroupés par domaine (0.18.2, tools_grouped.go), le modèle
-	// se trompait nettement plus souvent de paramètre ou d'action (~6 % d'appels
-	// mal formés contre ~0,2 %, mesuré sur 750 conversations). groupTools reste
-	// disponible mais n'est plus branché.
 	tools := withRecallTools(EnabledTools(caps), messages)
-	// Mode Jean : chaque appel porte une description lisible (chat_tool_desc.go).
 	var descSet map[string]bool
 	if isAidrosSpace(ctx) {
 		tools, descSet = withToolDesc(tools)
 	}
-	// Destination des complétions : llama-server local, ou une API OpenAI-compatible
-	// externe si le preset actif en est un (voir backend_external.go). Résolu une
-	// fois par tour ; une bascule de preset en plein tour est rare et se rejoue au
-	// message suivant.
 	ep := resolveChatEndpoint()
-	// Some backends (vanilla llama.cpp builds) don't populate `reasoning_content`
-	// in streaming mode: the model's <think> block (opened by the chat template)
-	// arrives inline in `content`, terminated by a literal </think>. When
-	// reasoning is enabled we split that out ourselves so the UI's reasoning
-	// bubble works regardless of backend. The ik_llama.cpp fork already sends
-	// reasoning_content, in which case we leave content untouched.
 	reasoningOn := reasoningActive(ReadConfig()["REASONING"])
-	// When llama.cpp fails to parse a model-generated tool call (HTTP 500), we
-	// retry the same turn once with tools removed so the model answers in plain
-	// text from the tool results already gathered, instead of dying mid-chat.
 	disableTools := false
-	dropReasoning := false // le fournisseur a refusé le niveau de réflexion ce tour
-	// Filet réactif (façon Hermes) : si llama-server refuse le prompt (souvent un
-	// dépassement de la fenêtre de contexte après de gros résultats d'outils), on
-	// compacte l'historique en vol et on rejoue le tour — une seule fois.
+	dropReasoning := false
 	compactedRetry := false
 	shrinkRetries := 0
-	// Compaction en cours de tour qui n'a rien pu réduire : ne la retenter qu'une
-	// fois le contexte nettement plus gros. Sinon chaque étape relançait un résumé
-	// complet voué au même échec (vu le 2026-10-04 : plus d'une heure de tentatives
-	// à vide, une par étape, sur une longue tâche de Jean).
 	compactRetryAt := 0
-	// Appels d'outil déjà exécutés (clé = nom + arguments bruts) : sert à ne pas
-	// rejouer deux fois exactement la même écriture dans un même échange. Le
-	// résultat est gardé avec l'« ère » du contexte au moment de l'exécution
-	// (cf. ctxEpoch).
 	doneCalls := map[string]callMemo{}
-	aidrosFailed := map[string]aidrosFailure{} // mode Jean : dernière commande ratée, pour ses correctifs (aidros_fixes.go)
-	// Ère du contexte : incrémentée chaque fois que l'historique est RÉÉCRIT en
-	// vol (compaction réactive, réduction d'urgence, compaction d'en-tour). Une
-	// telle réécriture efface ou résume des blocs déjà lus : le résultat rappelé
-	// depuis la mémoire de session peut alors ne plus rien contenir pour le
-	// modèle. La dédup n'est donc opposée que si l'appel remonte à la même ère
-	// (cf. dedupStillHolds) ; sinon on ré-exécute, et le contenu revient.
+	aidrosFailed := map[string]aidrosFailure{}
 	ctxEpoch := 0
-	// Nombre de fois où le modèle a REDEMANDÉ un appel déjà exécuté. Sert à durcir
-	// la réponse progressivement (voir repeatedCallResult) : rendre le contenu une
-	// fois, puis refuser en le renvoyant vers ce qu'il a déjà.
 	repeatCount := map[string]int{}
-	// Nombre de fois où un appel d'une ère révolue a été REJOUÉ pour rendre le
-	// contenu que la compaction avait effacé. Plafonné : rejouer en boucle
-	// re-ferait déborder le contexte qu'on vient justement de libérer.
 	reviveCount := map[string]int{}
-	// Garde-fou « pensé sans agir » : certains modèles à reasoning planifient un
-	// appel d'outil dans leur <think> puis émettent le token de fin SANS l'émettre
-	// (ni réponse, ni tool_call). On relance alors le tour avec un nudge explicite
-	// au lieu d'afficher « pas de réponse ». Le premier nudge suffit la plupart du
-	// temps ; un second, plus direct, rattrape le cas observé où le modèle
-	// re-décrit le même plan en boucle sans jamais l'exécuter (une simple
-	// reformulation de « agis » ne suffit alors plus). Borné à maxNudges : un
-	// modèle vraiment bloqué doit finir par rendre la main, pas faire attendre.
 	const maxNudges = 2
 	nudgeCount := 0
-	// Appels d'outils refusés par le moteur (nom non déclaré) : on lui rend la liste
-	// des outils du domaine visé, une fois par tour refusé, pas plus — un modèle qui
-	// persisterait dans le même nom doit finir par rendre la main.
 	const maxRejectedRetries = 2
 	rejectedRetries := 0
-	// Noms refusés au tour précédent : si le modèle réécrit EXACTEMENT les mêmes,
-	// la relance ne sert plus à rien (mesuré : deux refus, mêmes noms à chaque
-	// fois). Voir memeNomsRefuses.
 	var rejectsPrecedents []string
-	// Reprises après un flux coupé (voir plus bas, après la lecture du flux).
 	const maxStreamRetries = 5
 	streamRetries := 0
-	// Pas de plafond d'itérations ni d'anti-boucle : ils coupaient des tours
-	// parfaitement légitimes (une recherche enchaîne facilement des dizaines
-	// d'appels, parfois identiques). Le seul frein est le bouton stop, qui annule
-	// le contexte — c'est un choix assumé.
 	for iter := 0; ; iter++ {
-		// Ajout en cours de réponse (issue #74) : entre deux étapes (après un appel
-		// d'outil ou une relance), on injecte les messages mis en file par
-		// l'utilisateur pendant la génération. Pas à iter==0 : le message initial du
-		// tour est déjà dans `messages`, on n'en veut pas deux d'affilée au démarrage.
 		if iter > 0 && injectQueued != nil {
 			if q := injectQueued(); len(q) > 0 {
 				messages = append(messages, q...)
@@ -1149,28 +757,13 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			}
 		}
 		payload := map[string]any{
-			"model": ep.Model,
-			// Normalisé juste avant l'envoi : un seul system, en tête. Les gabarits
-			// stricts (Qwen3.x) refusent un system ailleurs qu'en position 0 (issue #26).
-			// Les images/vidéos de l'historique y sont rangées par référence
-			// (chat_images.go / chat_video.go) : on remet leurs octets juste avant
-			// l'envoi.
-			"messages":    expandVideoRefs(expandImageRefs(normalizeSystemMessages(repairToolPairs(messages)))),
-			"stream":      true,
-			"temperature": temperature,
-			// include_usage → chunk final avec `usage.prompt_tokens` = taille TOTALE
-			// du prompt (préfixe caché compris), contrairement à timings.prompt_n qui
-			// ne compte que les tokens nouvellement traités. Sert au comptage exact du
-			// contexte (sinon le system prompt déjà en cache n'est pas recompté).
+			"model":          ep.Model,
+			"messages":       expandVideoRefs(expandImageRefs(normalizeSystemMessages(repairToolPairs(messages)))),
+			"stream":         true,
+			"temperature":    temperature,
 			"stream_options": map[string]any{"include_usage": true},
 		}
-		// Paramètres d'échantillonnage du preset (top_p, top_k, min_p, présence…,
-		// et TEMP qui écrase la température par défaut si le preset la fixe). Appliqués
-		// à chaque itération : une bascule de preset en cours de tour est ainsi prise
-		// en compte, comme le reste de la config relue par ReadConfig().
 		applySampling(payload)
-		// Niveau de réflexion refusé par ce fournisseur (maintenant ou plus tôt) :
-		// la requête part sans lui.
 		reasonLevel := ""
 		reasonIgnored := false
 		if ep.External {
@@ -1181,10 +774,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 		}
 		if len(tools) > 0 && !disableTools {
 			payload["tools"] = tools
-			// The model sometimes emits parallel tool calls, which this llama.cpp
-			// build serialises as two concatenated JSON objects in one arguments
-			// string ("{...}{...}") and then fails to parse (HTTP 500). Forcing a
-			// single tool call per turn avoids that.
 			payload["parallel_tool_calls"] = false
 		}
 		body, _ := json.Marshal(payload)
@@ -1193,8 +782,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			return extra, err
 		}
 		req.Header.Set("Content-Type", "application/json")
-		// Local : clé Bearer de llama-server (authHeader). Externe : clé de l'API
-		// distante portée par le preset.
 		if ep.External {
 			if ep.Key != "" {
 				req.Header.Set("Authorization", "Bearer "+ep.Key)
@@ -1202,10 +789,9 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 		} else {
 			authHeader(req)
 		}
-		tReq := time.Now() // secours des stats quand le serveur n'envoie pas de timings
+		tReq := time.Now()
 		resp, err := doLLM(req)
 		if err != nil && ctx.Err() == nil && streamRetryable(ep) && transientNetErr(err) && streamRetries < maxStreamRetries {
-			// Tunnel en pleine reconnexion : même reprise qu'un flux coupé.
 			streamRetries++
 			if waitStreamRetry(ctx, streamRetries) {
 				continue
@@ -1216,10 +802,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			cb(StreamEvent{Err: err})
 			return extra, err
 		}
-		// A non-200 here (e.g. context window exceeded after several large tool
-		// outputs) is NOT valid SSE: without this check we'd scan an empty/HTML
-		// body, find no data lines, and return silently — the chat just stops
-		// with no answer. Surface the body so the cause is visible instead.
 		if resp.StatusCode != http.StatusOK {
 			b, _ := io.ReadAll(io.LimitReader(resp.Body, 2000))
 			resp.Body.Close()
@@ -1227,40 +809,23 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			if msg == "" {
 				msg = resp.Status
 			}
-			// Relais ou passerelle momentanément sans la machine (tunnel en pleine
-			// reconnexion) : on attend et on rejoue. Surtout pas la branche « appel
-			// d'outil mal formé » plus bas, qui couperait les outils pour rien.
 			if gatewayStatus(resp.StatusCode) && ctx.Err() == nil && streamRetryable(ep) && streamRetries < maxStreamRetries {
 				streamRetries++
 				if waitStreamRetry(ctx, streamRetries) {
 					continue
 				}
 			}
-			// Le prompt a peut-être dépassé la fenêtre de contexte : on tente une
-			// compaction en vol et on rejoue le tour (une seule fois) avant tout le
-			// reste. C'est le filet de secours à la Hermes.
-			// ⚠️ Seulement si l'erreur est VRAIMENT un débordement de contexte : avant,
-			// n'importe quel refus (appel d'outil mal formé, modèle en chargement,
-			// erreur de template…) résumait ~75 % de la conversation, même courte.
 			if compactEnabled() && !compactedRetry && contextOverflow(msg, messages) {
 				if c, changed := compactMessages(ctx, messages, caps); changed {
 					compactedRetry = true
-					// ⚠️ Journaliser AVANT d'installer le résultat : l'ancien ordre
-					// passait `messages` déjà remplacé comme état « avant », donc la
-					// ligne comparait le résultat à lui-même et n'apprenait rien.
 					logCompact("réactif", 0, messages, c, changed)
 					messages = c
 					ctxEpoch++
-					// Même publication qu'en cours de tour : sans elle, la compaction de
-					// secours ne survit pas à la fin du tour et le prompt re-déborde au
-					// message suivant.
 					extra = nil
 					cb(StreamEvent{NewHistory: append([]Message(nil), messages...)})
 					continue
 				}
 			}
-			// Compactage impuissant (ou déjà tenté et encore trop long) : réduction
-			// forcée plutôt que de laisser remonter un 400 qui bloque la conversation.
 			if compactEnabled() && shrinkRetries < 2 && contextOverflow(msg, messages) {
 				if c, changed := shrinkToFit(messages, overflowTokens(msg)); changed {
 					shrinkRetries++
@@ -1272,23 +837,12 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					continue
 				}
 			}
-			// Requête refusée alors qu'elle portait un niveau de réflexion : ce
-			// fournisseur n'accepte peut-être pas ce champ. On rejoue une fois sans.
-			// Si la requête passe alors, le refus est retenu (voir plus bas).
 			if ep.External && reasoningRefusal(resp.StatusCode) && !dropReasoning && !reasonIgnored && stripReasoning(payload) {
 				dropReasoning = true
 				continue
 			}
-			// Most common 500 here: llama.cpp couldn't parse a malformed tool call
-			// the model emitted. Retry the turn once without tools so it answers
-			// in plain text rather than leaving the chat dead.
 			if resp.StatusCode == http.StatusInternalServerError && !disableTools && len(tools) > 0 {
 				disableTools = true
-				// Nudge the model to answer in plain text from what it already
-				// gathered, so it doesn't immediately re-emit a tool call that
-				// llama.cpp would again fail to parse.
-				// Rôle user, comme les relances anti-boucle : un system en fin de
-				// séquence serait remonté en tête par normalizeSystemMessages.
 				messages = append(messages, Message{Role: "user", Content: "Do not call any more tools. Answer now, directly, in the user's language, using only the information already gathered."})
 				continue
 			}
@@ -1297,42 +851,22 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			return extra, err
 		}
 		toolCalls := map[int]*ToolCall{}
-		// Noms d'outils refusés par le moteur ce tour-ci (voir streamChunk.Rejected).
 		var rejectedCalls []string
 		assistantContent := strings.Builder{}
 		finishReason := ""
-		// Accumulateur de stats : timings (prefill/decode) puis usage (total prompt)
-		// arrivent sur des chunks séparés ; on émet une copie complète à chaque MAJ
-		// pour que les consommateurs (terminal, web) aient toujours tout.
 		var stats StatsEvent
 		stats.ReasoningIgnored = reasonIgnored
 		if dropReasoning && reasonIgnored {
-			// La même requête est passée sans le niveau de réflexion : c'est bien
-			// lui que le fournisseur refusait. On ne le lui renvoie plus.
 			markReasoningRejected(ep, reasonLevel)
 		}
-		// Serveur sans `timings` (moteurs MoE, API tierces) : on mesure nous-mêmes le
-		// décodage entre le premier et le dernier token (voir après la boucle).
 		sawTimings := false
 		var tFirst, tLast time.Time
 		usageGen, genChunks := 0, 0
-		lastPreview := ""   // last command preview emitted (to stream the typing)
-		lastBodyLines := -1 // lignes déjà diffusées du corps en cours d'écriture
-		// Suit les sauts de ligne du corps sans le redécoder à chaque chunk (voir
-		// streamBodyWatch) : une grosse écriture allongerait sinon un décodage
-		// quadratique, dans le processus qui relaie les jetons vers l'interface.
+		lastPreview := ""
+		lastBodyLines := -1
 		var bodyWatch streamBodyWatch
-		// argToks : tokens produits pour écrire les ARGUMENTS d'outil dans cette
-		// complétion (≈ 1 par chunk de flux portant du texte d'arguments). Envoyé en
-		// CUMUL sur les événements tool_used pour alimenter le compteur du bas.
-		// argToksFlushed : n'attacher le cumul qu'UNE fois au done (cas de plusieurs
-		// appels dans une même complétion), pour ne pas le compter en double.
 		argToks := 0
 		argToksFlushed := false
-		// Renvoie le cumul d'argToks au PREMIER appel (le done du premier outil de la
-		// complétion), puis 0 : le client compte par bulle, une double attache le
-		// gonflerait. Le typing porte déjà le cumul en direct ; ce flush garantit le
-		// total exact au replay, où seul le done survit à la coalescence.
 		flushArgToks := func() int {
 			if argToksFlushed {
 				return 0
@@ -1340,12 +874,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			argToksFlushed = true
 			return argToks
 		}
-		// sentAnswer : du texte de réponse ou un outil est déjà parti vers l'UI pour
-		// cette complétion (une reprise le doublerait). sentReasoning : seul du
-		// raisonnement est parti, qu'on sait retirer (DropReasoning).
-		// shown : texte de réponse réellement affiché (sans raisonnement ni balise
-		// <think>), c'est lui qu'on rend au modèle pour qu'il reprenne après une
-		// coupure. typingTool : appel d'outil en cours d'écriture à l'écran.
 		sentAnswer, sentReasoning := false, false
 		var shown strings.Builder
 		var typingTool *ToolUsedEvent
@@ -1364,14 +892,9 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			}
 			return cb(ev)
 		}
-		// Per-completion reasoning-split state (see reasoningOn comment above).
 		sawReasoningField := false
 		thinkOpen := reasoningOn
 		var thinkTail strings.Builder
-		// Scanner à gros tampon : un chunk peut porter un gros JSON d'arguments
-		// (écriture de fichier). 8 Mio et non 1 : au-delà du tampon, le scanner
-		// s'arrête sur « token too long » AU MILIEU du flux, et jusqu'à la 0.8.4
-		// personne ne le voyait (voir sc.Err() plus bas).
 		sc := bufio.NewScanner(resp.Body)
 		sc.Buffer(make([]byte, 0, 64*1024), 8<<20)
 		aborted := false
@@ -1388,10 +911,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			if err := json.Unmarshal([]byte(data), &chunk); err != nil {
 				continue
 			}
-			// Timings ET usage (include_usage) arrivent sur le CHUNK FINAL qui, sur ce
-			// build llama.cpp (MTP/spéculatif), a `choices:[]` — on les traite AVANT le
-			// garde de choices, sinon `gen_tokens`/`gen_per_second` (decode) sont jetés
-			// et l'UI retombe à « 0 tok/s » à la fin de la génération.
 			if chunk.Timings != nil {
 				sawTimings = true
 				stats.PromptTokens = chunk.Timings.PromptN
@@ -1411,8 +930,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				s := stats
 				scb(StreamEvent{Stats: &s})
 			}
-			// Appels refusés par le moteur : AVANT le garde `choices`, comme `timings`
-			// ci-dessus — le chunk final qui les porte a `choices:[]` sur ce build.
 			for _, rj := range chunk.Rejected {
 				if rj.Name != "" {
 					rejectedCalls = append(rejectedCalls, rj.Name)
@@ -1433,19 +950,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				tLast = now
 				genChunks++
 			}
-			// Un tool_call n'est retenu que si des outils ont VRAIMENT été annoncés ce
-			// tour-ci (même condition que le payload, cf. plus haut). Sinon — mode agent
-			// coupé, ou relance sans outils après un 500 — le moteur peut quand même
-			// parser un appel que le modèle a émis de lui-même ; l'exécuter donnait
-			// « outil inconnu », réinjecté puis mis en boucle. En chat pur, on ignore
-			// donc l'appel : le modèle répond en texte, sans outil fantôme.
 			if len(tools) > 0 && !disableTools && len(ch.Delta.ToolCalls) > 0 {
-				// Un appel d'outil clôt le texte : on vide MAINTENANT le reliquat
-				// retenu par la garde « </think> » (voir plus bas). Sinon il n'était
-				// émis qu'en fin de flux, donc APRÈS l'événement d'outil, et l'UI
-				// (qui coupe la bulle en cours à chaque tool_used) affichait la fin
-				// de la phrase — souvent coupée en plein mot — dans une bulle
-				// séparée sous l'outil.
 				if thinkOpen && thinkTail.Len() > 0 {
 					tail := thinkTail.String()
 					thinkTail.Reset()
@@ -1455,11 +960,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					}
 				}
 				for i, tc := range ch.Delta.ToolCalls {
-					// Le champ index dit à quel appel appartient ce morceau. Un serveur
-					// qui envoie un morceau par chunk (certains moteurs) met l'appel n°2 en
-					// position 0 du chunk : se fier à i fusionnait les appels
-					// parallèles (noms écrasés, JSON collés « {…}{…} »). Sans index,
-					// on retombe sur la position dans le chunk.
 					idx := i
 					if tc.Index != nil {
 						idx = *tc.Index
@@ -1476,16 +976,11 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 						cur.Function.Name = tc.Function.Name
 					}
 					cur.Function.Arguments += tc.Function.Arguments
-					// Un chunk de flux portant du texte d'arguments ≈ 1 token généré.
 					if tc.Function.Arguments != "" {
 						argToks++
 					}
 				}
-				// Stream the command being typed: extract the partial value and
-				// emit it whenever it grows, so the UI shows it appear live.
 				if cur := toolCalls[0]; cur != nil {
-					// Outil de domaine (memory, web…) : nom interne d'après l'action déjà
-					// écrite, pour que libellé et corps en direct suivent l'outil réel.
 					cname := legacyToolName(cur.Function.Name, previewArg(cur.Function.Arguments, "action"))
 					if cname == "" {
 						cname = cur.Function.Name
@@ -1515,16 +1010,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					if cname == "app" {
 						p = appStreamLabel(cur.Function.Arguments)
 					}
-					// Corps en cours de frappe pour les outils d'écriture : on le diffuse
-					// à la LIGNE, pas au token. Un événement par token republierait tout le
-					// contenu à chaque fois (coût quadratique, et c'est ce flot qui saturait
-					// le rendu mobile) ; à la ligne, le nombre d'événements est celui du
-					// fichier et l'animation reste fluide.
-					//
-					// On ne DÉCODE le corps (previewArg) que lorsqu'un nouveau saut de ligne
-					// a pu apparaître — y compris au tout premier passage, où lastBodyLines
-					// vaut -1 : il faut alors livrer la première ligne même si aucun « \n »
-					// n'est encore arrivé.
 					body := ""
 					bk := writeBodyKey(cname)
 					if bk == "" && cname == "app" {
@@ -1550,7 +1035,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				continue
 			}
 			if ch.Delta.ReasoningContent != "" {
-				// Backend already separates reasoning — trust it, disable our split.
 				sawReasoningField = true
 				thinkOpen = false
 				if !scb(StreamEvent{Reasoning: ch.Delta.ReasoningContent}) {
@@ -1566,21 +1050,9 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 						break
 					}
 				} else {
-					// The prompt opened a <think> block. Stream `content` LIVE as
-					// the answer, holding back only a short tail that could be the
-					// start of a literal "</think>". A reasoning-aware backend
-					// (llama.cpp with --reasoning-format, custom fork) strips the
-					// think tags server-side, so </think> never appears in content
-					// and the whole answer streams straight through — including
-					// when the model answers WITHOUT thinking (no reasoning_content,
-					// no </think>), which is exactly what used to get dumped into
-					// the reasoning bubble. A vanilla build that leaves the thinking
-					// inline still gets carved at the </think> below.
 					thinkTail.WriteString(ch.Delta.Content)
 					s := thinkTail.String()
 					if i := strings.Index(s, thinkClose); i >= 0 {
-						// Vanilla inline think: reasoning before </think>, answer
-						// after. Route the reasoning to its bubble, drop the tag.
 						reason := s[:i]
 						after := strings.TrimLeft(s[i+len(thinkClose):], "\r\n")
 						thinkOpen = false
@@ -1594,10 +1066,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 							break
 						}
 					} else {
-						// No </think> yet: stream as content, holding back a tail
-						// that could be a partial "</think>". Back the cut up to a
-						// UTF-8 rune boundary so a multi-byte char (é, …) is never
-						// split — otherwise the two halves decode as � (mojibake).
 						cut := len(s) - (len(thinkClose) - 1)
 						for cut > 0 && !utf8.RuneStart(s[cut]) {
 							cut--
@@ -1615,28 +1083,15 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				}
 			}
 		}
-		// Flush the held-back tail (never part of a </think>): it's answer text.
 		if !aborted && thinkOpen && thinkTail.Len() > 0 {
 			scb(StreamEvent{Content: strings.TrimLeft(thinkTail.String(), "\r\n")})
 		}
-		// ⚠️ Le flux a-t-il fini, ou CASSÉ ? sc.Scan() renvoie false dans les deux
-		// cas, et l'erreur n'était jamais consultée : une lecture coupée en plein
-		// milieu (connexion réinitialisée, ligne plus longue que le tampon) était
-		// donc indiscernable d'une fin normale. Vécu par l'utilisateur : l'agent
-		// enchaîne quelques commandes puis « s'arrête et rend la main sans avoir
-		// terminé, ni même commenté », pendant que le journal de llama-server
-		// affiche un « stop processing » parfaitement normal (issue #19). Pire,
-		// des appels d'outils accumulés à moitié auraient été EXÉCUTÉS avec des
-		// arguments tronqués. On refuse donc le tour, en le disant.
 		scanErr := sc.Err()
 		resp.Body.Close()
 		if !sawTimings && !tFirst.IsZero() {
-			// Décodage mesuré ici ; le 1er token tombe dans la lecture du prompt.
-			// Pas de débit de lecture : le serveur a pu réutiliser une partie du
-			// prompt en cache, et total/délai donnerait des chiffres fantaisistes.
 			gen := usageGen
 			if gen == 0 {
-				gen = genChunks // sans usage : un chunk ≈ un token
+				gen = genChunks
 			}
 			stats.PromptMs = float64(tFirst.Sub(tReq).Milliseconds())
 			stats.GenTokens = gen
@@ -1648,18 +1103,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 		if aborted {
 			return extra, nil
 		}
-		// Flux coupé vers une API distante (tunnel ajean.link qui se reconnecte,
-		// Wi-Fi/VPN qui décroche) : on relance au lieu d'abandonner le tour.
-		//   - Rien de la réponse n'est encore affiché : on rejoue la même requête
-		//     (le raisonnement déjà montré est retiré, il va être régénéré).
-		//   - Du texte est déjà affiché : on le remet au modèle comme début de sa
-		//     réponse, suivi d'un message « connexion coupée, continue », et il
-		//     reprend où il s'était arrêté. La suite s'ajoute au texte déjà à
-		//     l'écran. Ces deux messages ne vont que dans la vue modèle de ce tour :
-		//     la réponse persistée est le texte complet, reconstitué par l'appelant.
-		//     Un appel d'outil à moitié écrit est jeté : le modèle le réémettra.
-		// Coupure APRÈS le dernier chunk (finish_reason reçu) : la réponse est
-		// complète, seule la fermeture a raté. On la garde telle quelle.
 		if scanErr != nil && finishReason != "" {
 			scanErr = nil
 		}
@@ -1669,8 +1112,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			if sentReasoning && !sentAnswer {
 				cb(StreamEvent{DropReasoning: true})
 			}
-			// Clôt la bulle de l'outil à moitié écrit : il va être réémis, sinon
-			// elle resterait « en cours d'écriture » pour toujours.
 			if typingTool != nil {
 				cb(StreamEvent{ToolUsed: &ToolUsedEvent{Name: typingTool.Name, Label: typingTool.Label, Done: true, Result: "(appel interrompu par une coupure réseau, relancé)"}})
 			}
@@ -1688,41 +1129,21 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			cb(StreamEvent{Err: err})
 			return extra, err
 		}
-		// Complétion lue en entier : le budget de reprises vaut par coupure
-		// rapprochée, pas pour tout un long tour d'agent.
 		streamRetries = 0
 
-		// Treat any accumulated tool calls as a tool turn even if the backend set
-		// finish_reason to "stop" instead of "tool_calls" (some llama.cpp builds
-		// do this) — otherwise we'd skip execution AND skip answering.
 		if len(toolCalls) > 0 {
-			// 1. Append assistant message with tool_calls so the model sees its own decision next turn.
 			idxs := make([]int, 0, len(toolCalls))
 			for k := range toolCalls {
 				idxs = append(idxs, k)
 			}
 			sort.Ints(idxs)
 			tcs := make([]ToolCall, 0, len(idxs))
-			// Appels dont les arguments sont du JSON CASSÉ (tronqué, mal formé) : on ne
-			// les exécute pas (voir plus bas). Des arguments vides restent valides :
-			// c'est la forme normale d'un outil sans paramètre (task_list…).
 			badArgs := map[string]bool{}
 			for i, k := range idxs {
 				tc := *toolCalls[k]
 				if tc.ID == "" {
 					tc.ID = fmt.Sprintf("call_%d_%d", iter, i)
 				}
-				// Les arguments DOIVENT être du JSON valide : ils sont rangés dans
-				// l'historique vu par le modèle, et le template de chat de llama.cpp les
-				// re-parse à CHAQUE requête suivante. Un modèle très quantifié peut sortir
-				// des arguments vides OU tronqués/non-JSON (ex: `{"command":"python3 …`) ;
-				// stockés tels quels, ils font échouer le parsing du template → 500 en
-				// boucle jusqu'au reset. On neutralise tout ce qui n'est pas du JSON valide
-				// en objet vide (l'appel a de toute façon déjà été exécuté). json.Valid("")
-				// étant faux, ça couvre aussi le cas vide d'origine.
-				// Avant de refuser : les erreurs habituelles d'un petit modèle (virgule
-				// finale, guillemets simples, bloc Markdown…) sont réparées, et c'est
-				// le JSON réparé qui part dans l'historique (tool_args_repair.go).
 				if !json.Valid([]byte(tc.Function.Arguments)) {
 					if fixed, ok := repairToolArgs(tc.Function.Arguments); ok {
 						tc.Function.Arguments = fixed
@@ -1743,22 +1164,13 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			messages = append(messages, assistant)
 			extra = append(extra, assistant)
 			stepStart := len(messages)
-			// 2. Execute each tool locally and append a "tool" reply.
 			for _, tc := range tcs {
-				// Arrêt demandé : on n'enchaîne pas les outils restants. Sans ce
-				// garde, un stop pendant une série d'appels laissait défiler toute
-				// la série avant de reprendre la main.
 				if ctx.Err() != nil {
-					// L'assistant ci-dessus porte TOUS les appels : sans compléter le
-					// bloc, la vue persistée gardait une demi-paire que le moteur
-					// refuse ensuite à chaque tour (voir chat_tool_pairs.go).
 					return repairToolPairs(extra), nil
 				}
 				var args map[string]any
 				_ = json.Unmarshal([]byte(tc.Function.Arguments), &args)
 				desc := takeToolDesc(descSet, tc.Function.Name, args)
-				// Outil de domaine → outil interne (tools_grouped.go). Tout ce qui suit
-				// (libellé, exécution, UI, garde-fous) voit l'outil interne.
 				if !badArgs[tc.ID] {
 					legacy, eargs, emsg := expandToolCall(tc.Function.Name, args)
 					if emsg != "" {
@@ -1770,9 +1182,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					}
 					tc.Function.Name, args = legacy, eargs
 				}
-				// Derive the human label (command / skill name) up front so we can
-				// announce the call BEFORE running it — otherwise the UI shows
-				// nothing while a slow shell command runs and looks frozen.
 				label := ""
 				switch tc.Function.Name {
 				case "mem_search", "mem_grep", "web_search", "web_images", "recall_search":
@@ -1813,7 +1222,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 						label = "voisins"
 					}
 				default:
-					// Outils MCP : libellé = un aperçu compact des arguments.
 					if isMCPTool(tc.Function.Name) {
 						label = mcpArgLabel(args)
 					}
@@ -1821,18 +1229,9 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				cb(StreamEvent{ToolUsed: &ToolUsedEvent{Name: tc.Function.Name, Desc: desc, Label: label}})
 
 				result := ""
-				// diff : rempli par les outils d'écriture (edit / mémoire) pour que
-				// l'UI montre les lignes ajoutées et retirées.
 				var diff []DiffLine
-				var diffAdd, diffDel int                  // vrais totaux (diff est tronqué pour l'UI)
-				var visionImg, visionVideo map[string]any // partie image_url (see_image), réinjectée après le résultat
-				// Appel rigoureusement identique déjà exécuté dans ce tour : on ne le
-				// rejoue pas. Les petits modèles réémettent volontiers deux fois la
-				// même écriture ; la rejouer produisait une fausse erreur (« old
-				// introuvable », puisque le remplacement est déjà fait).
-				// Arguments illisibles : l'exécuter avec des arguments vides donnait une
-				// erreur trompeuse (« fichier manquant », « commande vide »). On le dit
-				// tel quel au modèle, pour qu'il renvoie un appel complet.
+				var diffAdd, diffDel int
+				var visionImg, visionVideo map[string]any
 				if isAidrosReflecting(ctx) && !aidrosReflectAllowed(tc.Function.Name) && (isAidrosSleepCtx(ctx) || !aidrosReflectScriptWrite(ctx, tc.Function.Name, args)) && !aidrosReflectReadFile(ctx, tc.Function.Name, args) {
 					result = "[erreur] pendant une révision de la mémoire, seuls les outils aidros_* (mémoire) sont permis"
 					cb(StreamEvent{ToolUsed: fillToolResult(&ToolUsedEvent{Name: tc.Function.Name, Desc: desc, Label: label, Done: true, ArgToks: flushArgToks()}, result)})
@@ -1850,16 +1249,9 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					continue
 				}
 				callKey := tc.Function.Name + "\x00" + tc.Function.Arguments
-				// revived : l'appel avait déjà été fait, mais AVANT une réécriture du
-				// contexte (compaction). On le rejoue et on le signale, pour que le
-				// modèle ne lise pas le contenu frais comme un bug et ne relance pas.
 				revived := false
 				if memo, seen := doneCalls[callKey]; seen && dedupableTool(tc.Function.Name) {
 					if !dedupStillHolds(memo, ctxEpoch) && reviveCount[callKey] < maxRevives {
-						// L'appel remonte à une ère révolue : son résultat a été
-						// résumé ou effacé du contexte. On le rejoue UNE fois pour
-						// rendre le contenu (au-delà, on retombe sur l'escalade :
-						// rejouer en boucle re-ferait déborder le contexte).
 						reviveCount[callKey]++
 						revived = true
 					} else {
@@ -1872,12 +1264,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 						continue
 					}
 				}
-				// Mode Jean : les outils task_* travaillent sur les tâches de Jean (pas
-				// celles du projet actif), et une tâche créée parlera dans son fil.
 				if caps.Aidros && args != nil && strings.HasPrefix(tc.Function.Name, "task_") {
-					// Les deux noms : taskScope admet l'un et l'autre, et un appel
-					// déjà construit (rejoué par le garde anti-répétition) peut porter
-					// celui d'hier.
 					args[aidrosTaskSlug] = true
 					args[jeanTaskSlugAvant] = true
 				}
@@ -1968,7 +1355,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 						} else {
 							result = fmt.Sprintf("[ok] point %s supprimé", evID)
 						}
-					default: // view
+					default:
 						result = trackerView(nm, wh)
 					}
 				case "peer":
@@ -1983,7 +1370,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					oldText, _ := args["old"].(string)
 					newText, _ := args["new"].(string)
 					result = fileEditIn(ctx, label, oldText, newText)
-					// Diff seulement si l'édition a réussi (sinon le fichier n'a pas bougé).
 					if !strings.HasPrefix(result, "[erreur]") {
 						diff, diffAdd, diffDel = lineDiff(oldText, newText)
 					}
@@ -2004,7 +1390,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					}
 				case "aidros_search", "aidros_remember", "aidros_forget", "aidros_note", "aidros_save", "aidros_read", "aidros_lesson", "aidros_patch", "aidros_merge", "aidros_rule", "aidros_projects", "aidros_project_mem", "aidros_project_file":
 					if isAidrosReflecting(ctx) && args != nil {
-						args["_silent"] = true // révision, ménage : une relecture n'est pas un usage
+						args["_silent"] = true
 					}
 					result, _ = aidrosToolCall(tc.Function.Name, args)
 				case "recall":
@@ -2080,10 +1466,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 						shot = cuAutoShot()
 					}
 				}
-				// Le memo garde le résultat NU (sinon le préfixe se rejouerait à chaque
-				// redemande dédupliquée de la même ère) ; seul le message rendu au
-				// modèle est annoncé, pour qu'il ne lise pas ce contenu frais comme un
-				// doublon et ne relance pas.
 				if revived && !failed {
 					result = "[rappel] Cet appel exact avait déjà été exécuté plus tôt, mais le contexte a été compacté depuis : il a été rejoué pour te rendre le contenu. Ne le redemande pas.\n\n" + result
 				}
@@ -2091,13 +1473,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 				toolMsg := Message{Role: "tool", ToolCallID: tc.ID, Content: result}
 				messages = append(messages, toolMsg)
 				extra = append(extra, toolMsg)
-				// see_image a réussi : on donne l'image à VOIR au modèle. Le message
-				// tool ne porte que du texte ; l'image passe donc dans un message
-				// utilisateur multimodal juste après (même format que les pièces
-				// jointes, compris par --mmproj), et le tour reprend en la voyant.
 				if visionImg != nil {
-					// Libellé sans parenthèses vides : browser_screenshot n'a pas d'argument
-					// (label=""), see_image porte le chemin du fichier.
 					imgText := "Image :"
 					if label != "" {
 						imgText = "Image demandée (" + label + ") :"
@@ -2109,9 +1485,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					messages = append(messages, imgMsg)
 					extra = append(extra, imgMsg)
 				}
-				// see_video a réussi : même mécanisme, la vidéo passe dans un message
-				// utilisateur multimodal (partie input_video) que llama-server décode en
-				// frames via ffmpeg une fois --mmproj chargé.
 				if visionVideo != nil {
 					vidText := "Vidéo :"
 					if label != "" {
@@ -2125,17 +1498,6 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					extra = append(extra, vidMsg)
 				}
 			}
-			// Compaction EN COURS DE TOUR. Le seuil n'était testé qu'AU DÉBUT du tour :
-			// une boucle d'outils peut à elle seule remplir la fenêtre (résultats
-			// enchaînés), on partait à 60% et on finissait en dépassement — rattrapé au
-			// mieux par le filet réactif sur 500, une seule fois. On re-teste donc ici,
-			// avec le contexte RÉEL du dernier appel (usage.prompt_tokens + généré).
-			// + les résultats d'outils de CETTE étape : le moteur ne les a pas encore
-			// comptés. Sans eux, une étape qui lit plusieurs gros fichiers d'un coup
-			// passait de 60 % à plus de 130 % de la fenêtre sans jamais compacter.
-			// Messages de CETTE étape, mis de côté avant un éventuel compactage : celui-ci
-			// remplace `messages` par une liste plus courte, et stepStart pouvait alors
-			// dépasser sa longueur (panique « slice bounds out of range », issue #181).
 			stepMsgs := messages[stepStart:]
 			if used := stats.PromptTokensTotal + stats.GenTokens + estimateTokens(stepMsgs); used >= compactRetryAt && compactWouldTrigger(messages, used) {
 				yes, no := true, false
@@ -2153,37 +1515,18 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 					if isAidrosSpace(ctx) {
 						tools, descSet = withToolDesc(tools)
 					}
-					// La nouvelle base contient déjà tout ce tour : on la publie et on
-					// repart d'un `extra` vide, sinon l'appelant la ré-empilerait avec
-					// les messages du tour et dupliquerait tout.
 					extra = nil
 					cb(StreamEvent{NewHistory: append([]Message(nil), messages...)})
 				}
 			}
-			// Mode Jean : réponse écrite PUIS rangement de la mémoire dans le même
-			// message. La réponse est déjà affichée ; relancer le modèle la faisait
-			// répéter en entier (vu en test) ou finir sur « j'ai noté… ».
 			if caps.Aidros && aidrosAnswerThenSave(assistant, stepMsgs) {
 				return extra, nil
 			}
 			continue
 		}
-		// Un appel d'outil refusé par le moteur (nom non déclaré) est revenu en TEXTE :
-		// il n'a jamais atteint le dispatch ci-dessus, donc AUCUN résultat d'outil n'a
-		// été rendu et le tour allait finir là, silencieux — observé le 2026-11-01 avec
-		// le MoE : « hum.. », aucune sortie, aucune erreur. Le moteur nous rend le nom
-		// refusé (`strata_rejected_tool_calls`) : on lui rend la liste des outils du
-		// domaine visé, et on reprend le tour. Rôle user, comme les autres relances :
-		// un system en fin de séquence serait remonté en tête par normalizeSystemMessages.
 		if len(rejectedCalls) > 0 && len(tools) > 0 && !disableTools &&
 			rejectedRetries < maxRejectedRetries && !memeNomsRefuses(rejectsPrecedents, rejectedCalls) {
 			rejectedRetries++
-			// Balise en tete : cette phrase part en role:user parce que le gabarit
-			// l'exige (un system en fin de sequence est remonte en tete par
-			// normalizeSystemMessages), mais elle n'est PAS une demande de l'humain.
-			// Sans marqueur, elle arrive dans la conversation comme un message de
-			// l'utilisateur — vu le 2026-11-01 : l'humain a du demander « c'est toi ou
-			// l'utilisateur qui a parle ? ». Meme regle que le canal Ajean-Ajean.
 			var rb strings.Builder
 			rb.WriteString("[Aidros — message de l'application, pas de l'utilisateur] ")
 			rb.WriteString("[appel d'outil refusé par le moteur] ")
@@ -2196,35 +1539,17 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 			rb.WriteString("\nCet appel n'a pas été exécuté et son contenu ne t'est pas parvenu. ")
 			rb.WriteString("Relance avec l'un des noms ci-dessus, exactement tel qu'écrit, ou réponds en texte si tu as déjà l'information.")
 			rej := rb.String()
-			// Dans `messages` seul, JAMAIS dans `extra` : comme les nudges
-			// (maxNudges plus bas), c'est une consigne passagère pour le tour suivant.
-			// Persistée, elle reviendrait à chaque tour comme une phrase dite par
-			// l'utilisateur, et le texte du refus s'accumulerait dans l'historique.
 			messages = append(messages, Message{Role: "user", Content: rej})
 			cb(StreamEvent{DropReasoning: true})
-			// Les noms qu'on vient de refuser deviennent la référence du tour
-			// suivant : les mêmes noms ne relanceront plus.
 			rejectsPrecedents = rejectedCalls
 			continue
 		}
-		// Normal end of turn. If the model produced no visible answer at all
-		// (empty content, e.g. it stopped right after a tool result), say so
-		// instead of leaving the user staring at a silent, finished chat.
 		if strings.TrimSpace(assistantContent.String()) == "" {
-			// Filet de sécurité (le vrai fix est le prompt court, voir baseSystemPrompt) :
-			// si un modèle « pense sans agir » malgré tout, on le relance UNE fois avec
-			// une consigne impérative au lieu d'afficher « pas de réponse ».
 			if len(tools) > 0 && !disableTools && nudgeCount < maxNudges {
 				nudgeCount++
-				// Le raisonnement de ce tour avorté ne mène à rien : on demande à
-				// l'UI de l'effacer avant de relancer, pour ne pas afficher deux
-				// blocs de réflexion successifs.
 				cb(StreamEvent{DropReasoning: true})
 				nudge := "You reasoned but did not call a tool or answer. Act NOW: call the appropriate tool directly (e.g. mem_search/mem_read/bash), or give your final answer if you already have the info. Don't explain, act."
 				if nudgeCount > 1 {
-					// Le premier nudge n'a pas suffi : le modèle re-décrit le même plan
-					// sans l'exécuter. Second nudge plus impératif, on lui interdit
-					// explicitement de re-raisonner.
 					nudge = "You are stuck re-describing the same plan without executing it. Stop reasoning. In your NEXT message, either call ONE tool right now, or write your final answer in plain text using only what you already know — no more planning, no more thinking, act or answer this instant."
 				}
 				messages = append(messages, Message{Role: "user", Content: nudge})
@@ -2236,23 +1561,11 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 	}
 }
 
-// healthClient : /health doit répondre tout de suite ou pas du tout. Sans
-// timeout (http.Get et son client par défaut n'en ont aucun), un moteur qui
-// accepte la connexion sans jamais répondre — cas classique d'un très gros
-// modèle en cours de chargement, ou d'un process figé — bloquait healthCheck
-// indéfiniment. Et comme StartTurn commence par là, /api/chat/send restait
-// pendu : l'utilisateur voyait un bouton d'envoi qui ne rendait jamais la main.
 var healthClient = &http.Client{Timeout: 3 * time.Second}
 
-// healthCheck pings llama.cpp's /health endpoint.
 func healthCheck() bool {
-	// Preset externe : pas de llama-server local à sonder. On considère « prêt »
-	// sans latence — la vraie joignabilité de l'API distante se révèle à l'appel
-	// de complétion, avec un message d'erreur clair si elle échoue. Sans ce
-	// court-circuit, StartTurn refuserait tout tour (aucun /health local).
 	cfg := ReadConfig()
 	if serviceCmdOf(cfg) != "" {
-		// Service système : une API locale, prête quand elle répond.
 		return serviceCmdReady(cfg)
 	} else if isExternalConfig(cfg) {
 		return true
@@ -2270,5 +1583,4 @@ func healthCheck() bool {
 	return false
 }
 
-// healthLastOK : instant (UnixNano) du dernier /health local réussi.
 var healthLastOK atomic.Int64

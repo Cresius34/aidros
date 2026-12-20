@@ -1,23 +1,15 @@
-// Étape du GPU Cloud du preset actif (voir cloudPhase côté serveur), "" sinon.
 let CLOUD_PHASE = '';
-let LAST_BOOT=null; // empreinte de démarrage du serveur vue au dernier poll
-let LAST_PRESET=null; // id du preset actif vu au dernier poll (détecte une bascule faite ailleurs)
+let LAST_BOOT=null; 
+let LAST_PRESET=null; 
 async function loadStatus(){
-  if(document.hidden) return; // onglet en arrière-plan : on met le sondage en pause (palier 1)
+  if(document.hidden) return; 
   const s=await jget('/api/status');
-  // Preset actif changé alors qu'on n'a rien touché ici : un AUTRE appareil a
-  // basculé de preset/modèle. On rafraîchit la liste (et le libellé #status-preset)
-  // pour rester en phase sans avoir à recharger l'app. Premier poll (LAST_PRESET
-  // null) : on note seulement la valeur, loadPresets a déjà tourné au démarrage.
   if(typeof s.preset!=='undefined'){
     if(LAST_PRESET!==null && s.preset!==LAST_PRESET && typeof loadPresets==='function'){
       loadPresets();
     }
     LAST_PRESET=s.preset;
   }
-  // Redémarrage du serveur détecté (l'empreinte 'boot' a changé) : le coffre
-  // mémoire s'est reverrouillé en RAM. On relance le déverrouillage automatique
-  // avec la clé stockée, sinon la mémoire reste muette jusqu'à un refresh manuel.
   if(typeof s.boot!=='undefined'){
     if(LAST_BOOT!==null && s.boot!==LAST_BOOT){
       if(typeof memUnlockDone!=='undefined') memUnlockDone=false;
@@ -26,63 +18,39 @@ async function loadStatus(){
     LAST_BOOT=s.boot;
   }
   const el=document.getElementById('status-svc');
-  // Trois états : service coupé (err) · service actif mais modèle pas encore
-  // chargé (loading, llama-server renvoie 503) · modèle prêt (ok).
-  // Pastille COURTE et honnête. Le détail (cause exacte) va dans #model-err
-  // dessous : la pastille ne doit pas affirmer « incompatible » quand l'échec
-  // peut être tout autre chose.
   let cls='err', txt=t('status.stopped');
   if(s.active && s.health){ cls='ok'; txt=t('status.ready'); }
   else if(s.load_error){ cls='err'; txt=t('status.error'); }
   else if(s.active){ cls='loading'; txt=t('status.loading'); }
-  // GPU Cloud : « prêt » voulait seulement dire « déployé ». On affiche l'étape
-  // réelle (en veille, téléchargement du modèle, chargement…). L'envoi reste
-  // possible en veille : c'est le message qui réveille le GPU.
   CLOUD_PHASE = s.cloud_phase || '';
   const cloudPill = {checking:['loading','status.cloud_checking'], sleeping:['ok','status.cloud_sleeping'], deploying:['loading','status.cloud_deploying'],
                      downloading:['loading','status.cloud_downloading'], loading:['loading','status.cloud_loading']}[CLOUD_PHASE];
   if(cloudPill && s.active && !s.load_error){ cls=cloudPill[0]; txt=t(cloudPill[1]); }
-  // Fondu au premier vrai statut (le skeleton du chargement est encore là), comme
-  // les jauges — voir swapContent. className est réécrit juste après, on repose donc
-  // 'fadein' une fois le contenu remplacé.
   const svcWasSkel = !!el.querySelector('.skel');
   el.className='statuspill '+cls;
   el.textContent=txt ? txt.charAt(0).toUpperCase()+txt.slice(1) : '';
   if(svcWasSkel){ el.classList.remove('fadein'); void el.offsetWidth; el.classList.add('fadein'); }
   MODEL_READY = !!(s.active && s.health);
-  // Chargement en cours = moteur actif, pas encore sain, sans erreur de charge.
-  // Sinon (moteur coupé), c'est « aucun modèle chargé », pas un chargement.
   MODEL_LOADING = !!(s.active && !s.health && !s.load_error);
-  // Le bouton d'envoi suit l'état du moteur : inutile de pouvoir envoyer un
-  // message à un modèle qui n'est pas encore chargé (voir syncSendBtn).
   STATUS_SEEN = true;
   if(typeof syncSendBtn==='function') syncSendBtn();
   if(s.ctx){ CTX_MAX=s.ctx; updateCtxMeter(); }
   if(s.version){
     document.getElementById('ver').textContent='v'+s.version;
   }
-  // Avertissement de lancement (App Translocation macOS) : rare, mais il explique
-  // des symptomes tres deroutants, donc on l'affiche en permanence tant qu'il dure.
   const wb=document.getElementById('app-warn');
   if(wb){
     if(s.warn){ wb.textContent='⚠ '+s.warn; wb.style.display=''; }
     else { wb.style.display='none'; }
   }
-  // Modèle qui ne charge pas (souvent un moteur incompatible) : message explicite
-  // plutôt qu'un « chargement… » perpétuel ou un crash-loop muet.
   const me=document.getElementById('model-err');
   if(me){
     if(s.load_error){ me.textContent='⚠ '+s.load_error; me.style.display=''; }
     else { me.style.display='none'; }
   }
-  // Anciens flags mémoire sur un moteur qui attend --load-mode : on propose le
-  // nettoyage. Le serveur démarre quand même (traduits au lancement) — ce n'est
-  // pas une erreur bloquante, d'où un bandeau distinct (warn) avec un bouton.
   const lf=document.getElementById('loadflags-fix');
   if(lf){ lf.style.display = s.migrate_load_flags ? '' : 'none'; }
 }
-// migrateLoadFlags : réécrit --mlock/--no-mmap → --load-mode côté serveur (config
-// active + preset) et redémarre le moteur. Déclenché par le bouton du bandeau.
 async function migrateLoadFlags(){
   const btn=document.getElementById('loadflags-btn');
   if(btn){ btn.dataset.busy='1'; btn.style.pointerEvents='none'; btn.textContent=t('loadflags.updating'); }
@@ -95,29 +63,20 @@ async function migrateLoadFlags(){
     return;
   }
   const lf=document.getElementById('loadflags-fix');
-  if(lf) lf.style.display='none'; // le moteur redémarre, le statut se resynchronise
+  if(lf) lf.style.display='none'; 
 }
-// checkServerFreshness : en accès distant (app.ajean.link / <machine>.ajean.link),
-// le front est toujours la dernière version publiée, mais le serveur AJEAN de la
-// machine peut être ancien. Un vieux serveur = endpoints/champs manquants → des
-// fonctionnalités du front cassent en silence. On interroge /api/update (le
-// serveur compare SA version à la dernière release GitHub) et, si une mise à jour
-// existe, on affiche un bandeau passif invitant à mettre à jour. Silencieux en
-// local (la carte « Mise à jour » des réglages joue déjà ce rôle là-bas).
 async function checkServerFreshness(){
-  if(!/(^|\.)ajean\.link$/.test(location.hostname)) return; // seulement en accès distant
+  if(!/(^|\.)ajean\.link$/.test(location.hostname)) return; 
   const box=document.getElementById('server-stale');
   if(!box) return;
   let r;
-  try{ r=await jget('/api/update'); }catch(e){ return; } // hors-ligne / GitHub injoignable : on n'insiste pas
+  try{ r=await jget('/api/update'); }catch(e){ return; } 
   if(!r || r.error || !r.available || !r.latest){ box.style.display='none'; return; }
   const cur=r.current ? ' ('+t('status.stale_currently')+' v'+escHtml(r.current)+')' : '';
   box.innerHTML='⚠ '+t('status.stale_intro')+cur+'. '+
     t('status.stale_new_version')+' <b>v'+escHtml(r.latest)+'</b> '+t('status.stale_recommend')+' '+
     '<span style="white-space:nowrap"><span id="stale-go" style="cursor:pointer;text-decoration:underline">'+t('status.update_btn')+'</span></span>';
   box.style.display='';
-  // « Mettre à jour » : on lance directement la MAJ existante (même chemin que le
-  // bouton des réglages — /api/update/apply tourne côté serveur via le tunnel).
   const go=document.getElementById('stale-go');
   if(go) go.onclick=function(){
     box.innerHTML='⏳ '+t('status.update_in_progress');
@@ -126,33 +85,21 @@ async function checkServerFreshness(){
   };
 }
 
-// checkAppUpdate : bandeau discret en BAS du menu quand une nouvelle version
-// d'AJEAN est disponible (le serveur compare SA version à la dernière release
-// GitHub via /api/update). Pendant LOCAL de checkServerFreshness : en accès
-// distant (ajean.link) c'est déjà #server-stale en haut qui prévient, donc on ne
-// double pas ici. Passif : cliquer ouvre la section Actions et lance la
-// vérification (pas de MAJ automatique).
 async function checkAppUpdate(){
-  if(/(^|\.)ajean\.link$/.test(location.hostname)) return; // distant → #server-stale s'en charge
+  if(/(^|\.)ajean\.link$/.test(location.hostname)) return; 
   const box=document.getElementById('app-update');
   if(!box) return;
   let r;
-  try{ r=await jget('/api/update'); }catch(e){ return; } // hors-ligne / GitHub injoignable
+  try{ r=await jget('/api/update'); }catch(e){ return; } 
   if(!r || r.error || !r.available || !r.latest){ box.hidden=true; return; }
   box.innerHTML='<span class="au-dot"></span><span>'+t('update.banner_prefix')+' <b>v'+escHtml(r.latest)+'</b> '+t('update.banner_suffix')+'</span>';
   box.hidden=false;
 }
 
-// Clic sur le bandeau de MAJ (bas du menu) : on lance l'installation, après
-// confirmation (elle redémarre le service). La progression s'affiche dans le
-// bandeau lui-même. Remplace l'ancien passage par la section Actions.
 async function onAppUpdateClick(){
   if(!await askConfirm(t('status.update_confirm'), {title:t('status.update_btn'), okText:t('status.update_btn')})) return;
   applyUpdate('app-update');
 }
-// Vérification MANUELLE (clic sur le n° de version) : si une MAJ existe on affiche
-// le bandeau du bas, sinon on le dit par un toast. Remplace le bouton « Vérifier
-// les mises à jour » de l'ancienne section Actions.
 async function manualUpdateCheck(){
   toast(t('status.checking'));
   let r;
@@ -167,7 +114,6 @@ async function manualUpdateCheck(){
     toast(t('status.up_to_date'));
   }
 }
-// Journal du moteur — replié par défaut, on l'ouvre en cliquant la pastille.
 function toggleSvcLog(){
   const box=document.getElementById('svc-log-box');
   if(!box) return;
@@ -185,9 +131,6 @@ async function loadSvcLog(){
     el.scrollTop = el.scrollHeight;
   }catch(e){ el.textContent=t('status.log_unavailable_prefix')+' '+e; }
 }
-// Copie le journal du moteur dans le presse-papiers (diagnostic : coller dans une
-// issue / un message). Repli execCommand pour les WebView sans navigator.clipboard
-// (iOS hors HTTPS, vieux navigateurs).
 async function copySvcLog(btn){
   const el=document.getElementById('svc-log');
   const txt=(el && el.textContent) || '';
@@ -196,8 +139,6 @@ async function copySvcLog(btn){
   catch(_){ const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(__){} ta.remove(); }
   if(btn){ const old=btn.textContent; btn.textContent=t('status.copied'); setTimeout(()=>{ btn.textContent=old; },1500); }
 }
-// Emplacements — affichés avec le journal du moteur : c'est le panneau qu'on
-// ouvre quand on cherche à comprendre l'état de son installation.
 async function showPaths(){
   const el=document.getElementById('paths-msg');
   if(!el) return;
@@ -208,12 +149,6 @@ async function showPaths(){
     el.innerHTML=rows.map(r=>'<div style="margin-bottom:4px">'+r[0]+'<br><code style="word-break:break-all">'+escHtml(r[1]||'')+'</code></div>').join('');
   }catch(e){ el.textContent=t('status.generic_error'); }
 }
-// applyUpdate écrit sa progression dans un BANDEAU existant : #app-update (bas du
-// menu, accès local) ou #server-stale (haut, accès distant). L'ancien #upd-msg de
-// la section Actions a disparu, d'où le paramètre.
-// _updBusy : une seule mise à jour à la fois depuis cet onglet (un second clic
-// pendant un téléchargement lent relançait un téléchargement concurrent ; le
-// serveur refuse désormais aussi, voir updateMu).
 let _updBusy=false;
 async function applyUpdate(boxId){
   if(_updBusy) return;
@@ -221,40 +156,22 @@ async function applyUpdate(boxId){
   const msg=document.getElementById(boxId||'app-update');
   if(msg){ msg.hidden=false; msg.textContent=t('status.downloading_installing'); }
   try{
-    // Signal dédié : le timeout par défaut (30 s) coupe le téléchargement du
-    // binaire sur une connexion lente et fait croire à un échec alors que la
-    // mise à jour aboutit côté serveur.
     const ac=new AbortController(); const tmr=setTimeout(()=>ac.abort(), 10*60*1000);
     let r;
     try{ r=await (await jfetch('/api/update/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:ac.signal})).json(); }
     finally{ clearTimeout(tmr); }
     if(r.ok){
       if(msg) msg.innerHTML='✓ '+t('status.installed_prefix')+' <b>v'+escHtml(r.version)+'</b>.<br>'+(r.restart||'');
-      // Redémarrage auto du service côté serveur : le flux va se couper puis
-      // reconnecter tout seul (connectStream boucle). On rafraîchit l'état après.
       if(r.restarting){ toast(t('status.update_applied_toast')); setTimeout(loadAll, 6000); }
     }
     else if(msg){ msg.textContent=t('status.failed_prefix')+' '+(r.error||t('status.unknown')); }
   }catch(e){ if(msg) msg.textContent=t('status.update_error'); }
   finally{ _updBusy=false; }
 }
-// Compteur de contexte : CTX_USED estimé via les stats serveur (prefill+decode
-// du dernier tour ≈ taille du prochain prompt). À 90% on propose de compacter.
 let CTX_MAX=0, CTX_USED=0, MODEL_READY=false;
-// MODEL_LOADING : un modèle est réellement EN TRAIN de charger (moteur actif mais
-// pas encore sain). À distinguer de « aucun modèle chargé » (moteur coupé) : les
-// deux bloquent l'envoi, mais le message sous le champ ne doit pas prétendre que
-// « le modèle charge » quand rien ne charge (voir syncSendBtn).
 let MODEL_LOADING=false;
-// STATUS_SEEN : /api/status a répondu au moins une fois. Avant ça (ou s'il ne
-// répond pas), on ne verrouille RIEN — mieux vaut un envoi qui échoue qu'un chat
-// bloqué par un état inconnu.
 let STATUS_SEEN=false;
 function setCtxUsed(n){ CTX_USED=n||0; updateCtxMeter(); }
-// Compteur de compactages de la session (issue #47) : combien de fois le contexte
-// a déjà été résumé. Masqué à zéro. Sert de repère pour décider de repartir sur une
-// nouvelle session avant que les tout premiers détails ne se diluent dans les
-// résumés successifs.
 let COMPACTIONS=0;
 function setCompactCount(n){
   COMPACTIONS=n||0;
@@ -274,35 +191,19 @@ function updateCtxMeter(){
   const fill=document.getElementById('ctx-fill');
   fill.style.width=pct+'%';
   fill.style.background = pct>=90 ? 'var(--err,#c44)' : pct>=70 ? 'var(--warn,#c93)' : 'var(--ok,#3a7)';
-  // Les chiffres SANS le mot « contexte » : la jauge juste en dessous dit déjà de
-  // quoi on parle, et le pied de carte est étroit. On abrège en milliers (10.2K /
-  // 40K) pour gagner la place — les valeurs exactes + le % restent en infobulle.
   const ct=document.getElementById('ctx-text');
   ct.textContent=fmtCtxTokens(CTX_USED)+' / '+fmtCtxTokens(CTX_MAX);
   ct.title=t('status.ctx_used_prefix')+' '+CTX_USED.toLocaleString('fr')+' / '+CTX_MAX.toLocaleString('fr')+' '+t('status.ctx_tokens_suffix')+' ('+pct+'%)';
-  // Compaction MANUELLE proposée dès la moitié du contexte : l'entrée « Compacter »
-  // du menu + n'apparaît qu'alors (le bouton n'est plus dans la zone de saisie).
   COMPACT_AVAILABLE = (pct>=50 && CTX_USED>0);
 }
-// Contexte à ≥50% : le menu + propose « Compacter le contexte » (voir togglePlusMenu).
 let COMPACT_AVAILABLE = false;
-// Abrège un nombre de jetons pour le pied de carte : < 1000 tel quel, sinon en
-// milliers avec une décimale utile (10 240 → « 10.2K », 40 960 → « 41K », le .0
-// tombant). Gagne de la place là où c'est étroit.
 function fmtCtxTokens(n){
   n = n||0;
   if(n < 1000) return String(n);
   const k = n/1000;
   return (k>=100 ? Math.round(k) : (Math.round(k*10)/10).toFixed(1).replace(/\.0$/,'')) + 'K';
 }
-// ─── Raccourci « niveau de réflexion » (composeur) ───────────────────────────
-// Reflète l'effort défini sur le PRESET ACTIF (REASONING_EFFORT). Le bouton
-// n'apparaît que si un effort est défini — c'est le sens de « quand on a défini un
-// niveau sur un preset » : on ne propose de le changer que là où il compte.
-let REASON_EFFORT = null; // null = pas encore chargé
-// Moteur MoE (Qwen3.8 Flash Next) : il prend toujours le niveau en compte, le
-// raccourci est donc toujours là. Son gabarit connaît low, medium et xhigh (son
-// défaut) ; « high » y vaut xhigh.
+let REASON_EFFORT = null; 
 let REASON_MOE = false;
 function reasonLevel(){
   const e=(REASON_EFFORT||'').trim();
@@ -314,12 +215,8 @@ function updateReasonBtn(eff, moe){
   const btn=document.getElementById('reason-btn');
   if(!btn) return;
   const e=reasonLevel();
-  // Pas d'effort défini sur le preset → pas de raccourci (on ne veut pas envoyer
-  // reasoning_effort à un moteur lancé sans --jinja, où il n'aurait aucun effet).
   if(!e){ btn.style.display='none'; return; }
   btn.style.display='flex';
-  // Jauge de signal : on allume autant de barres que le niveau (low=1 … xhigh=4),
-  // les autres restent estompées. On lit le mode d'un coup d'œil, sans cliquer.
   const n={low:1, medium:2, high:3, xhigh:4}[e] || 0;
   btn.querySelectorAll('.rb').forEach(p=>{ p.style.opacity = (Number(p.dataset.l)<=n) ? '1' : '.28'; });
   btn.title = t('status.reason_level_prefix')+' '+e+' '+t('status.reason_level_suffix');
@@ -328,7 +225,7 @@ function toggleReasonMenu(ev){
   ev.stopPropagation();
   const menu=document.getElementById('reason-menu'), cur=reasonLevel();
   menu.querySelectorAll('button').forEach(b=>{
-    b.classList.toggle('on', b.dataset.eff===cur); // niveau courant
+    b.classList.toggle('on', b.dataset.eff===cur); 
     b.style.display = (REASON_MOE && b.dataset.eff==='high') ? 'none' : '';
   });
   toggleMenu(menu, document.getElementById('reason-btn'), {side:'above', align:'right'});
@@ -337,30 +234,22 @@ const closeReasonMenu = ()=>closeMenu();
 async function pickReason(eff){
   closeReasonMenu();
   const prev=REASON_EFFORT;
-  updateReasonBtn(eff);                 // retour visuel immédiat
+  updateReasonBtn(eff);                 
   try{
     const r=await jpost('/api/reasoning', {effort:eff});
     if(!r || !r.ok){ throw new Error((r&&r.error)||t('status.unknown')); }
     toast(t('status.reason_toast_prefix')+' '+(eff||t('status.reason_default')));
   }catch(err){
-    updateReasonBtn(prev);              // on remet l'ancien niveau si l'écriture échoue
+    updateReasonBtn(prev);              
     toast(t('status.reason_set_failed'));
   }
 }
-// Remplace le contenu d'une zone. Au PREMIER rendu réel (le skeleton de chargement
-// est encore présent), on enchaîne par un fondu doux — même ressenti que l'arrivée
-// du fil de conversation. Les rafraîchissements suivants (plus de skeleton)
-// remplacent sans animation, pour ne pas faire clignoter la zone à chaque sondage.
 function swapContent(el, html){
   if(!el) return;
   const fade = !!el.querySelector('.skel');
   el.innerHTML = html;
   if(fade){ el.classList.remove('fadein'); void el.offsetWidth; el.classList.add('fadein'); }
 }
-// Rend le bloc VRAM depuis une liste de GPU. Séparé du fetch pour être partagé par
-// loadVram (endpoint séparé, repli) ET loadTelemetry (appel groupé).
-// Libellé d'état d'une carte GPU Cloud : compte à rebours avant la mise en veille
-// (mis à jour chaque seconde par tickCloudCountdown), ou génération en cours.
 function cloudCardStatus(g){
   if(g.busy) return escHtml(t('status.cloud_busy'));
   if(g.off_at){
@@ -373,7 +262,6 @@ function fmtCountdown(ms){
   const s = Math.max(0, Math.round(ms/1000));
   return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 }
-// « s'éteint dans 4:09 », puis « arrêt en cours… » une fois le délai écoulé.
 function cloudCountdownText(pre, offAt){
   const left = Number(offAt) - Date.now();
   return left > 0 ? pre+' '+fmtCountdown(left) : t('status.cloud_stopping');
@@ -382,14 +270,9 @@ function tickCloudCountdown(){
   document.querySelectorAll('.cloud-cd').forEach(el=>{ el.textContent = cloudCountdownText(el.dataset.pre, el.dataset.off); });
 }
 setInterval(tickCloudCountdown, 1000);
-// Niveau d'une jauge (couleur, voir styles.css) : ambre dès 75 %, rouge dès 90 %.
 function barLvl(pct){ return pct >= 90 ? ' lvl-hi' : pct >= 75 ? ' lvl-mid' : ''; }
 function renderVram(gpus){
-  // Bloc de statistique : intitulé + valeur sur une ligne, jauge, détail dessous.
-  // Même gabarit que la RAM (voir .stat dans le CSS) — le HTML libre d'avant
-  // collait aux bords de la carte.
   swapContent(document.getElementById('vram'), (gpus||[]).map(g=>{
-    // GPU cloud (Modal) : pas de mesure en direct, on montre la capacité et l'état.
     if(g.cloud && g.phase==='downloading'){
       const pct = g.total ? Math.min(100, Math.round(g.used*100/g.total)) : 0;
       const go = v => (v/1024).toFixed(1).replace('.', ',');
@@ -402,18 +285,14 @@ function renderVram(gpus){
       '<span class="stat-v">'+(g.total? (g.total/1024).toFixed(0)+' GiB' : '')+'</span></div>'+
       '<div class="stat-s">'+cloudCardStatus(g)+(g.billing? ' · '+escHtml(cloudCreditText(g.billing)) : '')+'</div></div>';
     const pct=Math.round(g.used*100/g.total);
-    // Température : 0 = inconnue (Apple Silicon, Vulkan, AMD/Intel sous Windows),
-    // on la tait plutôt que d'afficher « 0 °C ». Mémoire unifiée (Mac) : le total
-    // est la RAM elle-même, on le dit pour que les deux jauges ne se contredisent pas.
     const temp = g.temp > 0 ? ' · '+g.temp+' °C' : '';
     const unified = g.unified ? ' · '+escHtml(t('status.unified_mem')) : '';
     return '<div class="stat"><div class="stat-h"><span class="stat-n">'+g.name+'</span>'+
       '<span class="stat-v">'+(g.used/1024).toFixed(1)+' / '+(g.total/1024).toFixed(1)+' GiB</span></div>'+
       '<div class="bar'+barLvl(pct)+'"><div style="width:'+pct+'%"></div></div>'+
       '<div class="stat-s">GPU '+g.util+' %'+temp+unified+(g.cloud?' · '+cloudCardStatus(g):'')+(g.billing? ' · '+escHtml(cloudCreditText(g.billing)) : '')+'</div></div>';
-  }).join('')); // pas de GPU : rien du tout, la carte RAM suffit
+  }).join('')); 
 }
-// Rend le bloc RAM depuis {used,total}. Séparé du fetch (voir renderVram).
 function renderRam(m){
   const box=document.getElementById('ram-details');
   if(!m || !m.total){ if(box) box.style.display='none'; return; }
@@ -425,46 +304,30 @@ function renderRam(m){
     '<div class="bar'+barLvl(pct)+'"><div style="width:'+pct+'%"></div></div>'+
     '<div class="stat-s">'+pct+' % '+t('status.used_pct_suffix')+'</div></div>');
 }
-// Endpoints séparés (repli). Sondés directement seulement si le serveur est trop
-// ancien pour /api/telemetry ; sinon c'est loadTelemetry qui les remplace.
 async function loadVram(){
-  if(document.hidden) return; // onglet en arrière-plan : inutile de sonder
+  if(document.hidden) return; 
   renderVram(await jget('/api/vram'));
 }
 async function loadRam(){
   if(document.hidden) return;
   renderRam(await jget('/api/ram'));
 }
-// TELEMETRY_LEGACY : une fois qu'on a constaté que /api/telemetry n'existe pas (403/404
-// d'un serveur ancien vu à travers le front hébergé), on ne le retente plus et on
-// reste sur les deux endpoints séparés. Évite un aller-retour perdu à chaque tick.
 let TELEMETRY_LEGACY=false;
-// VRAM + RAM en UN seul appel. Repli automatique et définitif sur /api/vram +
-// /api/ram si le serveur ne connaît pas la route (accès distant : le front est à
-// jour mais le serveur AJEAN de la machine peut être plus ancien).
 async function loadTelemetry(){
-  if(document.hidden) return; // onglet caché : on ne sonde rien (palier 1)
+  if(document.hidden) return; 
   if(TELEMETRY_LEGACY){ await Promise.allSettled([loadVram(), loadRam()]); return; }
   let d;
   try{ d=await jget('/api/telemetry'); }
   catch(e){ TELEMETRY_LEGACY=true; await Promise.allSettled([loadVram(), loadRam()]); return; }
-  // Serveur qui répond mais sans les champs attendus : on bascule aussi en repli.
   if(!d || (d.vram===undefined && d.ram===undefined)){ TELEMETRY_LEGACY=true; await Promise.allSettled([loadVram(), loadRam()]); return; }
   renderVram(d.vram||[]);
   renderRam(d.ram||null);
 }
 let ENGINE_CMDLINE='';
 async function loadCfg(){
-  // /api/engine en parallèle : il indique si le BIN de la config correspond au
-  // précompilé (prebuilt.in_use) ou compilé ici (in_use) — sinon c'est un fork perso.
-  // Depuis la 0.20 c'est cette route qui rend prebuilt.{bin,dir,in_use} ; la
-  // page d'installation llama.cpp, elle, est passée de /api/llamacpp* à /api/engine*.
   const [c, lc] = await Promise.all([jget('/api/config'), jget('/api/engine').catch(()=>null)]);
   const row=(k,v,title)=>'<div class="kv"><span>'+k+'</span><span title="'+String(title!=null?title:v).replace(/"/g,'&quot;')+'">'+String(v)+'</span></div>';
   const rows=[];
-  // Preset externe (API distante) : pas de moteur/modèle local à montrer. On
-  // affiche à la place les infos du preset — type, modèle, URL, clé masquée.
-  // GPU cloud (Modal) : le moteur tourne là-bas, on montre ce qui y est envoyé.
   if(/^modal$/i.test(c.CLOUD||'')){
     rows.push(row(t('status.cfg_engine'), 'GPU Cloud (Modal)'));
     rows.push(row('GPU', c.CLOUD_GPU||'A10G'));
@@ -496,8 +359,6 @@ async function loadCfg(){
     updateReasonBtn('', false);
     return;
   }
-  // Moteur optimisé (Qwen3.8 Flash Next) : la config réelle de lancement,
-  // calculée par le serveur comme au démarrage (/api/moe → details).
   if(c.ENGINE==='moe'){
     const [s, cl] = await Promise.all([jget('/api/moe').catch(()=>null), jget('/api/engine/cmdline').catch(()=>null)]);
     let fam=null, fit=null;
@@ -514,13 +375,11 @@ async function loadCfg(){
       rows.push(row('MTP', d.spec));
       rows.push(row('PREFILL', d.prefill ? k(d.prefill) : 'auto'));
       rows.push(row('EXPERTS', d.drop ? 'mlock' : d.mmap ? 'mmap' : 'RAM', d.drop ? t('moe.d_drop') : d.mmap ? t('moe.d_mmap') : t('moe.d_inram')));
-      // la vision est déjà signalée par l'œil du preset
     }else if(c.CTX) rows.push(row('CTX', c.CTX));
     swapContent(document.getElementById('cfg'), rows.join(''));
     updateReasonBtn(c.REASONING_EFFORT || '', true);
     return;
   }
-  // Moteur ExLlama : réglages du preset (la config TabbyAPI en découle).
   if(c.ENGINE==='exl3'){
     const [s, cl] = await Promise.all([jget('/api/exl3').catch(()=>null), jget('/api/engine/cmdline').catch(()=>null)]);
     ENGINE_CMDLINE=(cl&&cl.cmdline)||'';
@@ -538,33 +397,23 @@ async function loadCfg(){
     return;
   }
   if(c.BIN){
-    // Moteur : précompilé / compilé / personnalisé (avec le chemin). Le title garde
-    // toujours le chemin complet, quel que soit le libellé.
     let v;
     if(lc && lc.prebuilt && lc.prebuilt.in_use) v=t('status.engine_prebuilt');
     else if(lc && lc.compiled && lc.compiled.in_use) v=t('status.engine_compiled');
     else v=t('status.engine_custom_prefix')+' '+c.BIN;
-    // Commande exacte du dernier lancement (#108) : petite icône de copie
-    // accolée au libellé MOTEUR, le détail au survol.
     const cl=await jget('/api/engine/cmdline').catch(()=>null);
     ENGINE_CMDLINE=(cl&&cl.cmdline)||'';
     const cp=ENGINE_CMDLINE ? '<button class="cfg-copy" onclick="copyText(ENGINE_CMDLINE, t(\'status.cmdline_copied\'))" title="'+escHtml(t('status.cmdline_copy')+' : '+ENGINE_CMDLINE)+'"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>' : '';
     rows.push(row(t('status.cfg_engine')+cp, v, c.BIN));
   }
-  // Nombre de couches du modèle (#43) : NGL au-delà de ngl_max ne change rien,
-  // en dessous on libère de la VRAM pour le contexte et le cache KV.
   const ly=c.MODEL ? await jget('/api/model/layers').catch(()=>null) : null;
   ['MODEL','CTX','BATCH','UBATCH','NGL'].filter(k=>c[k]).forEach(k=>{
     let v=c[k]; if(k==='MODEL') v=v.split(/[\\/]/).pop();
     if(k==='NGL' && ly && ly.ok){ rows.push(row(k, v+' / '+ly.ngl_max, t('status.ngl_max_title').replace('{n}', ly.ngl_max).replace('{l}', ly.layers))); return; }
     rows.push(row(k, v));
   });
-  // n-cpu-moe : affiché seulement s'il est réellement présent dans EXTRA_ARGS.
   const m=(c.EXTRA_ARGS||'').match(/--n-cpu-moe\s+(\d+)/);
   if(m) rows.push(row('N-CPU-MOE', m[1]));
   swapContent(document.getElementById('cfg'), rows.join(''));
-  // Raccourci « niveau de réflexion » du composeur : présent seulement si le preset
-  // actif définit un effort. Rafraîchi à chaque loadCfg (donc après une bascule de
-  // preset ou une édition).
   updateReasonBtn(c.REASONING_EFFORT || '', false);
 }

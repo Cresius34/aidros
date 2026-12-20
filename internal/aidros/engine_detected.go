@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// engineDetected : un llama-server trouvé sur ce poste, avec ce qu'on peut en dire.
 type engineDetected struct {
 	Path    string `json:"path"`
 	Name    string `json:"name"`
@@ -17,11 +16,6 @@ type engineDetected struct {
 	Current bool   `json:"current"`
 }
 
-// engineDetectedList liste les moteurs llama.cpp que ce poste peut faire tourner :
-// chaque dossier de backends/ qui contient un llama-server, y compris
-// engine/<millésime> qui est le moteur livré. Ce que Aidros sait (engine.json)
-// est rendu ; le reste est laissé vide plutôt que deviné. Le chemin est rendu tel
-// quel : c'est la valeur que le preset écrit dans BIN.
 func engineDetectedList() []engineDetected {
 	root := backendsDir()
 	entries, err := os.ReadDir(root)
@@ -64,9 +58,6 @@ func engineDetectedList() []engineDetected {
 	return out
 }
 
-// engineDetectedAt : le moteur d'un dossier, nil s'il n'en contient pas. Le
-// binaire se cherche à la racine du dossier, puis dans bin/ (un build CMake y
-// range ses exécutables) ; le premier trouvé est le seul retenu.
 func engineDetectedAt(dir, name, cur string) *engineDetected {
 	for _, rel := range engineBinaryRels() {
 		p := filepath.Join(dir, rel)
@@ -85,8 +76,6 @@ func engineDetectedAt(dir, name, cur string) *engineDetected {
 	return nil
 }
 
-// engineBinaryRels : où peut se trouver le binaire d'un moteur llama.cpp, dans
-// l'ordre où on le cherche.
 func engineBinaryRels() []string {
 	exe := "llama-server"
 	if os.PathSeparator == '\\' {
@@ -95,8 +84,6 @@ func engineBinaryRels() []string {
 	return []string{exe, filepath.Join("bin", exe)}
 }
 
-// sameBinPathCI : les deux chemins désignent-ils le même binaire ? Windows n'est
-// pas sensible à la casse et normalise les séparateurs.
 func sameBinPathCI(a, b string) bool {
 	if a == "" || b == "" {
 		return false

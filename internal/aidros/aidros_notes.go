@@ -1,18 +1,5 @@
 package aidros
 
-// aidros_notes.go — prévenir Jean de ce que son arrière-plan a appris.
-//
-// Le bloc mémoire (profil, leçons, liste des fiches) est injecté une fois, en
-// début de conversation, et n'est plus réécrit ensuite : c'est ce qui garde le
-// cache du modèle. Mais la révision, la consolidation ou une tâche peuvent créer
-// une fiche ou une leçon EN COURS de conversation : Jean ne la voyait pas et
-// refaisait tout (vu en vrai : fiche youtube-vues créée en arrière-plan, puis
-// même question, quinze appels et une 2ᵉ fiche en double).
-//
-// Ces changements sont donc mis en file et collés en tête du prochain message
-// de l'utilisateur, comme la date. Ajout en FIN de conversation : le cache reste
-// intact. Inutile sur un contexte neuf (le bloc mémoire est alors à jour).
-
 import (
 	"strings"
 	"sync"
@@ -37,7 +24,6 @@ func aidrosQueueNotes(items []string) {
 	}
 }
 
-// jeanTakeNotes vide la file. fresh = contexte neuf : rien à signaler.
 func aidrosTakeNotes(fresh bool) string {
 	aidrosNotes.mu.Lock()
 	items := aidrosNotes.items
@@ -53,7 +39,6 @@ func aidrosTakeNotes(fresh bool) string {
 	return s + "]\n"
 }
 
-// jeanNoteFor : phrase courte pour une écriture d'arrière-plan réussie.
 func aidrosNoteFor(tool, label string) string {
 	switch tool {
 	case "aidros_save":

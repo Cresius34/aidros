@@ -1,13 +1,5 @@
 package main
 
-// Lit dans la base bolt d'une installation Aidros ce que porte la clé "agent"
-// du seau "state" : c'est ce que agentEnabled() lit.
-//
-// Mesure visee : l'amont 0.20.1 retourne le defaut du mode agent (eteint ->
-// ACTIF). Si la cle est absente de notre base en service, le nouveau defaut
-// s'appliquera des la bascule ; si elle porte "0" ou "1", le reglage existant
-// gagne et le defaut ne change rien pour nous.
-
 import (
 	"fmt"
 	"os"
@@ -44,7 +36,6 @@ func main() {
 			}
 			fmt.Printf("  cle %-14q : %q\n", k, string(v))
 		}
-		// tout ce qui contient « agent », au cas ou la cle s'appellerait autrement
 		fmt.Println("  --- toutes les cles contenant « agent » ---")
 		n := 0
 		b.ForEach(func(k, v []byte) error {

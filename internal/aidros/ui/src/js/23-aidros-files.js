@@ -1,17 +1,3 @@
-// ===== Fichiers de Jean (gestionnaire de fichiers du mode Jean) ===============
-// Le dossier de travail de Jean, parcouru, rempli et vidé depuis l'app : ce que
-// l'utilisateur y dépose, ce que Jean y fabrique. Jean lit tout en fond (texte,
-// PDF, Word, ce que montrent les photos) et retrouve un fichier par son contenu
-// (aidros_files.go). Repris du gestionnaire de fichiers de Sillage.
-//
-// Tout passe par jfetch, donc aussi par le tunnel chiffré d'app.ajean.link :
-// listes et actions par /api/aidros/files*, envoi par morceaux par /api/chat/upload
-// (champ dest), vignettes et téléchargements par /api/chat/file
-// (« aidros-workspace/… » ; « jean-workspace/… » avant la campagne du 26/11, que
-// le serveur admet toujours à la lecture).
-// Souris : un clic sélectionne (Ctrl ajoute, Maj une plage), un double-clic ouvre,
-// clic droit = actions. Doigt : un toucher ouvre, un appui long fait glisser vers
-// un dossier, ⋯ = actions.
 const JF = {dir:'', entries:[], sel:new Set(), anchor:null, sort:'name', desc:false, grid:false,
   search:null, count:'', thumbs:new Map(), io:null, open:null, viewURL:null, busy:false};
 const jfFine = matchMedia('(hover: hover) and (pointer: fine)');
@@ -20,9 +6,6 @@ function jfSavePrefs(){ try{ localStorage.setItem('jf-prefs', JSON.stringify({so
 const jfEl = (id)=>document.getElementById(id);
 const jfRel = (name)=>(JF.dir ? JF.dir+'/' : '')+name;
 const jfUpDir = (dir)=>dir.split('/').slice(0,-1).join('/');
-// jfWS : le chemin côté serveur d'un fichier du dossier du mode. Le préfixe est
-// celui que le serveur compare (aidrosWSPrefix, Go) ; il se joue DANS LE MÊME
-// geste que lui — l'un des deux seuls rendrait les pièces jointes muettes.
 const jfWS = (rel)=>'aidros-workspace/'+rel;
 const jfIsOpen = ()=>{ const m=jfEl('jean-files-modal'); return !!m && m.classList.contains('show'); };
 const JF_TEXT = /\.(txt|md|markdown|log|csv|tsv|json|jsonl|yaml|yml|toml|ini|cfg|conf|env|xml|html|htm|css|js|mjs|ts|tsx|jsx|py|go|rs|java|kt|c|h|cpp|hpp|cs|rb|php|sh|bash|zsh|ps1|bat|sql|lua|swift|r|tex|srt|vtt)$/i;
@@ -67,7 +50,7 @@ async function jfList(dir){
   let d;
   try{ d=await jfPost('/api/aidros/files', {dir}); }
   catch(e){
-    if(dir){ JF.dir=''; return jfList(''); } // dossier disparu entre-temps : retour à la racine
+    if(dir){ JF.dir=''; return jfList(''); } 
     JF.entries=[]; jfCrumbs(); jfRender(e.message); return;
   }
   JF.entries=d.entries||[];
@@ -78,7 +61,6 @@ async function jfList(dir){
   jfRender();
 }
 
-// Le chemin : chaque dossier est un bouton pour y revenir (et une cible de dépôt).
 function jfCrumbs(){
   const nav=jfEl('jf-crumbs'); nav.textContent='';
   const parts=JF.dir ? JF.dir.split('/') : [];
@@ -94,7 +76,6 @@ function jfCrumbs(){
   jfEl('jf-back').hidden=!JF.dir;
 }
 
-// Les entrées montrées : filtrées par le nom, triées (dossiers d'abord).
 function jfShown(){
   const q=jfEl('jf-filter').value.trim().toLowerCase();
   const k=JF.sort, m=JF.desc ? -1 : 1;
@@ -116,8 +97,6 @@ function jfThumbObserver(){
   }, {root:jfEl('jf-list'), rootMargin:'300px'});
   return JF.io;
 }
-// Vignette d'une image : calculée par le serveur (~560 px), gardée pour les
-// prochains passages dans ce dossier.
 function jfLoadThumb(img){
   const key=img.dataset.key, path=img.dataset.path;
   const ready=JF.thumbs.get(key);
@@ -156,7 +135,7 @@ function jfRender(err){
     if(JF.sel.has(e.name)) row.classList.add('sel');
     const more=row.querySelector('.jf-more');
     more.innerHTML=JF_IC.more; more.title=more.ariaLabel=t('aidros.files_actions');
-    more.addEventListener('pointerdown', ev=>ev.stopPropagation()); // pas un début de glisser
+    more.addEventListener('pointerdown', ev=>ev.stopPropagation()); 
     more.onclick=(ev)=>{ ev.stopPropagation(); jfMenu(more, e); };
     const icon=row.querySelector('.jf-ficon');
     if(!e.dir && isImageName(e.name)){
@@ -175,7 +154,7 @@ function jfRender(err){
     main.title=e.name;
     const open=()=>jfOpenEntry(e, row);
     main.onclick=(ev)=>{
-      if(JF_DRAG.suppress){ JF_DRAG.suppress=false; return; } // fin d'un glisser, pas un toucher
+      if(JF_DRAG.suppress){ JF_DRAG.suppress=false; return; } 
       if(!jfFine.matches && !JF.sel.size) return open();
       jfSelect(e.name, ev);
     };
@@ -195,11 +174,8 @@ function jfRender(err){
   }
   jfSelBar();
 }
-// L'astuce du glisser est montrée trois fois au plus, puis plus jamais une fois utilisée.
 function jfHintLeft(){ try{ if(localStorage.getItem('jf-moved')==='1') return false; const n=+localStorage.getItem('jf-hint')||0; localStorage.setItem('jf-hint', n+1); return n<3; }catch(_){ return false; } }
 
-// Ouvrir : un dossier s'affiche, une image passe dans la visionneuse (les autres
-// images du dossier à portée de flèche), le reste dans l'aperçu.
 function jfOpenEntry(e, row){
   if(e.dir){ jfList(jfRel(e.name)); return; }
   const img=row && row.querySelector('img.jf-img');
@@ -212,7 +188,6 @@ function jfOpenEntry(e, row){
   jfView(e);
 }
 
-// ---- sélection, comme dans un gestionnaire de fichiers de bureau ----
 function jfSelect(name, ev){
   const names=jfShown().map(e=>e.name);
   if(ev.shiftKey && JF.anchor!==null && names.includes(JF.anchor)){
@@ -240,7 +215,6 @@ function jfSelBar(){
   bar.querySelector('[data-bulk="dl"]').hidden = !sel.some(e=>!e.dir);
   bar.querySelector('[data-bulk="ask"]').hidden = !sel.some(e=>!e.dir);
 }
-// Télécharger : chaque fichier à son tour (un dossier ne se télécharge pas d'un bloc).
 async function jfDownload(entries){
   for(const e of entries.filter(x=>!x.dir)) await downloadWorkspaceFile(jfWS(jfRel(e.name)), e.name, null);
 }
@@ -256,7 +230,6 @@ async function jfBulk(act){
   }
 }
 
-// Les actions d'une ligne (⋯), ou de la sélection quand elle en compte plusieurs.
 function jfMenuItems(e){
   const many=JF.sel.size>1 && JF.sel.has(e.name);
   if(many) return [
@@ -277,7 +250,6 @@ function jfMenuItems(e){
   ];
 }
 function jfMenu(anchor, e){ popMenu(anchor, jfMenuItems(e), {align:'right', minW:200}); }
-// Clic droit : le menu là où est le pointeur (une ancre invisible d'un pixel).
 function jfMenuAt(x, y, e){
   const a=document.createElement('span');
   a.style.cssText='position:fixed;width:1px;height:1px;left:'+x+'px;top:'+y+'px;pointer-events:none';
@@ -285,7 +257,6 @@ function jfMenuAt(x, y, e){
   popMenu(a, jfMenuItems(e), {align:'left', minW:200, gap:2, onClose:()=>setTimeout(()=>a.remove(), 300)});
 }
 
-// remove : supprime, une fois confirmé (en rouge, et dit définitif).
 async function jfRemove(entries){
   if(!entries.length) return false;
   const dirs=entries.some(e=>e.dir);
@@ -293,10 +264,8 @@ async function jfRemove(entries){
   const ok=await askConfirm(dirs ? t('aidros.files_del_dir_msg') : t('aidros.files_del_msg'), {title, okText:t('aidros.files_delete'), danger:true});
   if(!ok) return false;
   try{ await jfPost('/api/aidros/files/delete', {paths:entries.map(e=>jfRel(e.name))}); toast(t('aidros.files_deleted')); return true; }
-  catch(e){ jfFail(e); return true; } // une partie a pu partir : on rafraîchit quand même
+  catch(e){ jfFail(e); return true; } 
 }
-// rename : l'ancien nom prêt à changer ; l'extension reste si on n'en tape pas.
-// Renvoie le nom gardé par le serveur, ou null.
 async function jfRename(rel, name, dir){
   const dot = dir ? -1 : name.lastIndexOf('.');
   const base = dot>0 ? name.slice(0, dot) : name;
@@ -312,8 +281,6 @@ async function jfMkdir(){
   jfList(JF.dir);
 }
 
-// « Demander à Jean » : le fichier part avec le prochain message, sans être
-// recopié (il reste dans son dossier) ; la question reste à écrire.
 function jfAsk(entries){
   const files=entries.filter(e=>!e.dir);
   if(!files.length) return;
@@ -330,9 +297,6 @@ function jfAsk(entries){
   toast(t('aidros.files_attached'));
 }
 
-// ---- envoi ------------------------------------------------------------------------
-// Par morceaux de 8 Mo comme les pièces jointes du chat (sendChunk), rangés dans
-// le dossier affiché. Un fichier du même nom et du même contenu n'est pas recopié.
 async function jfUpload(files){
   files=[...(files||[])].filter(f=>{
     if(!f.size){ toast(t('attach.quote_open')+f.name+t('attach.quote_close')+t('attach.empty_middle')); return false; }
@@ -364,9 +328,6 @@ async function jfUpload(files){
   if(JF.dir===dir) jfList(dir); else jfRender();
 }
 
-// ---- recherche dans le contenu ------------------------------------------------------
-// Entrée dans le champ : les fichiers qui parlent de ce qu'on a tapé, par le sens
-// (ce que Jean y a lu), où qu'ils soient dans le dossier.
 async function jfSearch(q){
   q=String(q||'').trim();
   if(!q){ JF.search=null; jfRender(); return; }
@@ -400,7 +361,6 @@ function jfRenderSearch(list){
     list.appendChild(row);
   }
 }
-// Ouvre le dossier d'un fichier trouvé, puis le fichier lui-même.
 async function jfReveal(rel){
   const dir=jfUpDir(rel), name=rel.split('/').pop();
   jfEl('jf-filter').value=''; JF.search=null;
@@ -414,9 +374,6 @@ async function jfReveal(rel){
   jfOpenEntry(e, row);
 }
 
-// ---- aperçu (texte, Markdown, PDF, vidéo, son) ----------------------------------
-// Le fichier est lu comme données : un .html s'affiche en source, jamais rendu
-// (il s'exécuterait dans l'origine de l'app).
 async function jfView(e){
   const rel=jfRel(e.name), path=jfWS(rel);
   const v=jfEl('jf-viewer'), body=jfEl('jf-vbody');
@@ -434,7 +391,7 @@ async function jfView(e){
   let blob;
   try{ blob=await getWorkspaceBlob(path); }
   catch(err){ if(JF.open===open){ wait.textContent=t('aidros.files_error')+err.message; } return; }
-  if(JF.open!==open) return; // fermé ou autre fichier ouvert entre-temps
+  if(JF.open!==open) return; 
   body.textContent='';
   if(kind==='text'){
     const text=await blob.text();
@@ -490,11 +447,8 @@ async function jfViewerAct(act){
   }
 }
 
-// ---- ranger par glisser-déposer ------------------------------------------------------
-// Une ligne se prend par un appui long (un appui court à la souris), suit le doigt,
-// et se dépose sur un dossier, sur le chemin, ou sur ‹ pour le dossier parent.
 const JF_DRAG={item:null, ghost:null, target:null, timer:0, x:0, y:0, suppress:false};
-document.addEventListener('touchmove', e=>{ if(JF_DRAG.item) e.preventDefault(); }, {passive:false}); // pas de défilement pendant un glisser
+document.addEventListener('touchmove', e=>{ if(JF_DRAG.item) e.preventDefault(); }, {passive:false}); 
 function jfDropTarget(x, y){
   JF_DRAG.ghost.style.display='none';
   const el=document.elementFromPoint(x, y);
@@ -516,7 +470,6 @@ function jfEndDrag(drop){
   if(target) target.el.classList.remove('drop-here');
   JF_DRAG.item=JF_DRAG.ghost=JF_DRAG.target=null;
   if(drop && target){
-    // La sélection entière voyage quand la ligne prise en fait partie.
     const paths = JF.sel.has(item.name) && JF.sel.size>1 ? jfSelected().map(e=>jfRel(e.name)) : [item.rel];
     jfPost('/api/aidros/files/move', {paths, to:target.to})
       .then(()=>{ try{ localStorage.setItem('jf-moved', '1'); }catch(_){} toast(t('aidros.files_moved')); }, jfFail)
@@ -542,7 +495,7 @@ function jfDraggable(row, rel, name){
     }, e.pointerType==='mouse' ? 220 : 400);
   });
   row.addEventListener('pointermove', e=>{
-    if(!JF_DRAG.item){ // avant la prise, un mouvement est un défilement
+    if(!JF_DRAG.item){ 
       if(Math.hypot(e.clientX-JF_DRAG.x, e.clientY-JF_DRAG.y)>8) clearTimeout(JF_DRAG.timer);
       return;
     }
@@ -561,10 +514,9 @@ function jfDraggable(row, rel, name){
     if(JF_DRAG.item && JF_DRAG.item.row===row){ JF_DRAG.suppress=true; jfEndDrag(true); setTimeout(()=>{ JF_DRAG.suppress=false; }, 350); }
   });
   row.addEventListener('pointercancel', ()=>jfEndDrag(false));
-  row.addEventListener('contextmenu', e=>{ if(!jfFine.matches) e.preventDefault(); }); // l'appui long ne doit pas ouvrir le menu du système
+  row.addEventListener('contextmenu', e=>{ if(!jfFine.matches) e.preventDefault(); }); 
 }
 
-// ---- branchements ---------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', ()=>{
   const m=jfEl('jean-files-modal'); if(!m) return;
   jfEl('jf-filter').addEventListener('input', ()=>{ if(JF.search) JF.search=null; jfRender(); });
@@ -579,7 +531,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
   });
   jfEl('jf-sel').addEventListener('click', e=>{ const b=e.target.closest('[data-bulk]'); if(b) jfBulk(b.dataset.bulk); });
   jfEl('jf-list').addEventListener('click', e=>{ if(e.target===jfEl('jf-list') && jfFine.matches) jfClearSel(); });
-  // Fichiers glissés depuis l'ordinateur : envoyés dans le dossier affiché.
   const card=m.querySelector('.jf-card');
   card.addEventListener('dragover', e=>{ if(e.dataTransfer && [...e.dataTransfer.types].includes('Files')){ e.preventDefault(); e.stopPropagation(); card.classList.add('dropping'); } });
   card.addEventListener('dragleave', e=>{ if(!card.contains(e.relatedTarget)) card.classList.remove('dropping'); });
@@ -590,8 +541,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
     jfUpload(e.dataTransfer.files);
   });
 });
-// Le clavier, quand la fenêtre est au premier plan : flèches, Entrée ouvre, Retour
-// arrière remonte, Suppr supprime, F2 renomme, Ctrl+A tout, Ctrl+F filtre, Échap ferme.
 document.addEventListener('keydown', e=>{
   if(!jfIsOpen()) return;
   if((typeof LB!=='undefined' && LB && LB.open) || (jfEl('ask-modal') && jfEl('ask-modal').classList.contains('show')) || (typeof MENU!=='undefined' && MENU)) return;

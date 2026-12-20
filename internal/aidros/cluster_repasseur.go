@@ -197,10 +197,6 @@ func veilleDuRepasseurUneFois() (string, time.Duration) {
 	v.enCours = false
 	v.tours++
 	v.dernierJob = geste.JobID
-	// La carte rend l'état du MAGASIN après le geste, pas ce que la passe croit :
-	// geste.Essais ne compte qu'une unité, là où le magasin porte les réservations
-	// bien posées. Un relecteur qui remettrait « v.derniersEssais = geste.Essais »
-	// ferait rougir TestLaCarteDistingueReservationEtEssaiCouru (casse C06 du 15/12).
 	if geste.JobID != "" {
 		v.derniersCourues = tentativesDejaCourues(geste.JobID)
 		v.derniersEssais = essaisDuJob(geste.JobID)

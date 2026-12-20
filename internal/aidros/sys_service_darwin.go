@@ -13,15 +13,6 @@ import (
 	"time"
 )
 
-// sys_service_darwin.go — gestion du service via launchd (LaunchDaemon), équivalent
-// macOS de sys_service_linux.go (systemd). ⚠️ NON TESTÉ sur un vrai Mac : jusqu'ici
-// le support macOS était absent (le code systemd/Linux était utilisé par erreur,
-// cf. issue #4). Implémentation prudente basée sur launchctl load/unload/list.
-
-// launchdLabel dérive le label launchd du service (ex. "com.ajean.ajean"), en
-// conservant le préfixe hérité « com.ajean. » tant que c'est LUI qui est
-// réellement installé : le plist d'un daemon déjà chargé ne se renomme pas tout
-// seul, et viser le mauvais label reviendrait à ne plus voir le service.
 func launchdLabel(svc string) string {
 	modern := "com.ajean." + svc
 	if _, err := os.Stat("/Library/LaunchDaemons/" + modern + ".plist"); err == nil {
@@ -38,31 +29,19 @@ func fileExists(p string) bool {
 	return err == nil
 }
 
-// launchdPlistPath : chemin du LaunchDaemon (domaine système, exécuté par root
-// puis abaissé à l'utilisateur cible via la clé UserName du plist).
 func launchdPlistPath(svc string) string {
 	return "/Library/LaunchDaemons/" + launchdLabel(svc) + ".plist"
 }
 
-// launchdLogPath : sortie standard/erreur du service, sous AJEAN_HOME (accessible
-// en écriture par l'utilisateur du service après le chown de l'installation).
 func launchdLogPath() string { return filepath.Join(AidrosHome(), serviceName()+".log") }
 
-// serviceAction mappe start/stop/restart/enable/disable sur launchctl. `load -w`
-// (re)active le service ET le rend persistant au boot ; `unload -w` le désactive.
 func serviceAction(action string) error {
 	if parallelBuild() {
 		return parallelServiceAction(action)
 	}
-	// API Externe : aucun moteur local (arrêt). GPU Cloud : relais local vers le GPU.
 	action = presetServiceAction(action)
 	svc := serviceName()
 	plist := launchdPlistPath(svc)
-	// Pas de LaunchDaemon installé — cas normal d'un Mac de bureau, où AJEAN tourne
-	// via AJEAN.app sans jamais passer par `sudo aidros install` : on gère alors le
-	// service comme sous Windows, avec un `aidros serve` détaché suivi par un fichier
-	// PID. Aucun droit root requis. Sans ça, `start` échouait sur un plist absent
-	// et l'UI affichait éternellement « service arrêté ».
 	if _, err := os.Stat(plist); err != nil {
 		return userSvcAction(action)
 	}
@@ -88,7 +67,7 @@ func serviceAction(action string) error {
 		fmt.Println(green("[ok]") + " arrêté")
 		return nil
 	case "restart":
-		_ = run("unload", plist) // best-effort : peut ne pas être chargé
+		_ = run("unload", plist)
 		if err := run("load", "-w", plist); err != nil {
 			return err
 		}
@@ -126,15 +105,11 @@ func checkStarted(svc string) error {
 }
 
 func serviceLogs() error {
-	// tail -f du fichier de log défini dans le plist (StandardOut/ErrorPath).
 	cmd := exec.Command("tail", "-n", "80", "-f", launchdLogPath())
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	return cmd.Run()
 }
 
-// serviceIsActive : le service est chargé ET possède un PID courant. `launchctl
-// list <label>` renvoie un dict incluant la clé "PID" uniquement quand il tourne.
-// Sans LaunchDaemon installé, on lit le fichier PID du mode utilisateur.
 func serviceIsActive() bool {
 	if parallelBuild() {
 		return parallelEngineActive()
@@ -149,13 +124,6 @@ func serviceIsActive() bool {
 	}
 	return strings.Contains(string(out), "\"PID\"")
 }
-
-// ---------------------------------------------------------------------------
-// Mode utilisateur (sans launchd) — même approche que Windows : `aidros serve` est
-// lancé détaché, son PID va dans AJEAN_HOME/<svc>.pid et sa sortie dans
-// AJEAN_HOME/<svc>.log. Setsid le détache de notre session pour qu'il survive à
-// la fermeture de AJEAN.app, et permet de tuer tout le groupe (llama-server
-// enfant compris) d'un seul signal.
 
 func pidFilePath() string { return filepath.Join(AidrosHome(), serviceName()+".pid") }
 func logFilePath() string { return filepath.Join(AidrosHome(), serviceName()+".log") }
@@ -207,9 +175,6 @@ func userSvcStart() error {
 
 	cmd := exec.Command(self, "serve")
 	cmd.Stdout, cmd.Stderr = logf, logf
-	// Même répertoire de travail que sous systemd/launchd : les chemins relatifs
-	// de config.env (MODEL=…gguf) se résolvent depuis AJEAN_HOME, pas depuis « / »
-	// que nous hérite le Finder.
 	cmd.Dir = AidrosHome()
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
@@ -248,8 +213,6 @@ func userSvcStop(verbose bool) error {
 		}
 		return nil
 	}
-	// Setsid a fait de l'enfant un chef de groupe : le PID négatif vise le groupe
-	// entier, donc llama-server s'arrête avec lui.
 	if err := syscall.Kill(-pid, syscall.SIGTERM); err != nil {
 		_ = syscall.Kill(pid, syscall.SIGTERM)
 	}
@@ -275,7 +238,6 @@ func readServicePID() int {
 	return pid
 }
 
-// processAlive : le signal 0 ne tue rien, il teste juste l'existence du process.
 func processAlive(pid int) bool {
 	if pid <= 0 {
 		return false
@@ -283,7 +245,6 @@ func processAlive(pid int) bool {
 	return syscall.Kill(pid, 0) == nil
 }
 
-// tailFile renvoie les n dernières lignes d'un fichier (best-effort).
 func tailFile(path string, n int) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -296,21 +257,14 @@ func tailFile(path string, n int) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// serviceLogTail renvoie les n dernières lignes du journal du service (pour
-// l'UI web). Le fichier est le même en mode launchd et en mode utilisateur.
 func serviceLogTail(n int) string { return tailFile(logFilePath(), n) }
 
-// unitAction : les services externes de preset (EXTERNAL_SERVICE) ne sont gérés
-// que sous Linux (systemd).
 func unitAction(unit, action string) error {
 	return fmt.Errorf("EXTERNAL_SERVICE n'est pris en charge que sous Linux")
 }
 
-// waitGPUsReleased : voir la version Linux (EXTERNAL_SERVICE n'y existe pas).
 func waitGPUsReleased(pids []int, max time.Duration) {}
 
-// unitPIDs : voir la version Linux.
 func unitPIDs(unit string) []int { return nil }
 
-// unitActiveState : pas de services externes hors Linux.
 func unitActiveState(unit string) string { return "" }

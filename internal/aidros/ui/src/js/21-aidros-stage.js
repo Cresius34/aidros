@@ -1,22 +1,8 @@
-// ===== Scène du mode Jean ====================================================
-// En mode Jean, plus de fil de discussion classique : Jean en grand au centre de
-// l'écran. On clique sur lui (ou on tape) : une bulle de saisie sort de lui. À
-// l'envoi, la bulle est aspirée par Jean, qui l'avale. Il réfléchit (une phrase
-// sous lui dit ce qu'il fait, de petits points tournent autour de lui), puis sa
-// réponse arrive dans une bulle au-dessus de lui. Quand il pilote le navigateur,
-// un petit écran sort au-dessus de lui et montre la page en direct, comme s'il
-// travaillait sur son ordinateur.
-//
-// La scène n'est qu'une PRÉSENTATION : envoi, file d'attente, arrêt, flux et fil
-// restent ceux de l'app. L'envoi passe par send() (09-stream.js) via le champ
-// #input ; la bulle de réponse reflète la dernière réponse du fil (#chat), en
-// direct comme après un rechargement. Le bouton en haut à droite bascule sur le
-// fil complet (body.aidros-history) et en revient.
 (()=>{
   let srch, srchQ, srchList, srchSig='';
   const srchSeen=new WeakSet();
   let term, termView, termKey='', termTyped=0, termTimer=0, termSig='', avatarLooking=false, termRuns=[], termCmd='';
-  const termSeen=new WeakSet(); // résultats déjà apparus (leur fondu ne se rejoue pas)
+  const termSeen=new WeakSet(); 
   let stage, scene, bubble, bubbleBody, caption, capPast, capText, capStop, inputBox, ta, sendBtn, histBtn, filesBtn;
   let screen, screenView, screenUrl, screenSrc='';
   let jeanWasOn=false;
@@ -30,7 +16,6 @@
     stage=$('div','', main); stage.id='jean-stage';
     histBtn=$('button','jst-hist', main); histBtn.type='button';
     histBtn.onclick=toggleHistory;
-    // Les fichiers de Jean (23-aidros-files.js), à portée de la scène.
     filesBtn=$('button','jst-files', main); filesBtn.type='button';
     filesBtn.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
     filesBtn.onclick=()=>{ if(typeof openJeanFiles==='function') openJeanFiles(); };
@@ -38,17 +23,14 @@
     bubble=$('div','jst-bubble', scene);
     bubbleBody=$('div','jst-bubble-body body', bubble);
     bubbleBody.addEventListener('scroll', ()=>{ userScrolled = bubbleBody.scrollHeight-bubbleBody.scrollTop-bubbleBody.clientHeight > 30; }, {passive:true});
-    // Écran du navigateur piloté : la page qu'il consulte, en direct.
     screen=$('div','jst-screen', scene);
     screenUrl=$('div','jst-screen-url', screen);
     screenView=$('div','jst-screen-view', screen);
-    // Terminal : même principe que l'écran du navigateur, pour les commandes bash.
     term=$('div','jst-term', scene);
     const tbar=$('div','jst-term-bar', term);
     for(let i=0;i<3;i++) $('span','', tbar);
     $('div','jst-term-title', tbar).textContent='terminal';
     termView=$('pre','jst-term-view', term);
-    // Recherche web : la requête puis les résultats, présentés comme une page de résultats.
     srch=$('div','jst-srch', scene);
     const sbar=$('div','jst-srch-bar', srch);
     sbar.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
@@ -71,16 +53,11 @@
     sendBtn=$('button','jst-send', inputBox); sendBtn.type='button';
     sendBtn.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
     sendBtn.onclick=submit;
-    // Toucher n'importe où sur la scène ouvre la saisie avec le clavier (focus donné
-    // dans le geste, voir openInput). Sauf la bulle de réponse (on doit pouvoir la
-    // faire défiler ou y sélectionner du texte) et l'écran du navigateur.
     scene.addEventListener('click', e=>{
       if(sendBtn.contains(e.target) || bubble.contains(e.target) || screen.contains(e.target) || capStop.contains(e.target)) return;
       if(document.activeElement===ta) return;
       openInput();
     });
-    // Clavier refermé sans rien écrit : la bulle de saisie se replie aussi, plutôt
-    // que de rester affichée à attendre un toucher précis.
     ta.addEventListener('blur', ()=>setTimeout(()=>{ if(document.activeElement!==ta && !ta.value.trim() && inputOpen && !inputBox.classList.contains('gulp')) closeInput(); }, 200));
     ta.addEventListener('input', ()=>{ grow(); JeanAvatar&&JeanAvatar.listen(); });
     ta.addEventListener('keydown', e=>{
@@ -108,23 +85,17 @@
 
   function grow(){ ta.style.height='auto'; ta.style.height=Math.min(ta.scrollHeight, 160)+'px'; }
 
-  // ---- saisie ------------------------------------------------------------------
   function openInput(){
     if(!inStage()) return;
     if(inputOpen){ ta.focus(); return; }
     inputOpen=true; stage.classList.add('typing');
     inputBox.classList.remove('gulp'); inputBox.style.transform='';
     JeanAvatar&&JeanAvatar.listen();
-    // Focus TOUT DE SUITE, dans le geste : Safari iOS n'ouvre le clavier que si
-    // focus() est appelé pendant le toucher (pas dans une image suivante), sinon la
-    // bulle s'affichait sans clavier et il fallait viser le champ ensuite.
     ta.focus({preventScroll:true});
     requestAnimationFrame(grow);
   }
   function closeInput(){ inputOpen=false; stage.classList.remove('typing'); ta.blur(); fitViewport(); }
 
-  // Envoi : le texte part par le composeur normal (send), et la bulle file vers
-  // Jean en rétrécissant, comme aspirée.
   function submit(){
     const text=ta.value.trim(); if(!text) return;
     const input=document.getElementById('input');
@@ -138,17 +109,11 @@
     send();
   }
 
-  // ---- reflet du fil : dernière réponse, activité -----------------------------
-  // On ne parse pas le flux une seconde fois : on lit ce que le fil affiche déjà.
   function sync(){
     syncTimer=0;
     if(!stage) return;
-    // Fil en cours de reconstruction (chargement, changement de conversation) ou
-    // lecture d'une archive : les anciennes réponses défilaient dans la bulle. La
-    // bulle attend le fil final (la minuterie de sync() rattrape juste après).
     const settled=!REPLAYING && !READING;
     const chat=document.getElementById('chat');
-    // .typing = l'indicateur « en train d'écrire », pas une réponse.
     const msgs=chat ? chat.querySelectorAll(':scope > .msg.user, :scope > .msg.assistant:not(.typing)') : [];
     const lastMsg=msgs[msgs.length-1];
     const answer=lastMsg && lastMsg.classList.contains('assistant') ? lastMsg : null;
@@ -158,8 +123,6 @@
       const keep=new Map();
       for(const im of bubbleBody.querySelectorAll('img[src]')) if(im.complete && im.naturalWidth) keep.set(im.getAttribute('src'), im);
       lastHTML=html; bubbleBody.innerHTML=html;
-      // Mots en cours d'apparition : la copie relance leur fondu. On recale le délai
-      // sur leur heure d'apparition, sinon chaque mise à jour les faisait clignoter.
       const now=performance.now();
       for(const w of bubbleBody.querySelectorAll('span.wi[data-t]')) w.style.animationDelay=Math.round(+w.dataset.t-now)+'ms';
       adoptImages(keep);
@@ -169,22 +132,14 @@
     stage.classList.toggle('has-answer', !!html.trim());
     if(settled) syncScreen(chat, answer);
     if(settled) syncTerm(chat, answer);
-    // Un seul appel par passage : basculer faux puis vrai faisait clignoter Jean.
     const looking=stage.classList.contains('browsing') || stage.classList.contains('terminal') || stage.classList.contains('searching');
     if(looking!==avatarLooking){ avatarLooking=looking; JeanAvatar&&JeanAvatar.browsing(looking); }
-    // Phrase d'activité : celle de la ligne du tour en cours (« Réfléchit… »).
     const act=chat && [...chat.querySelectorAll(':scope > .genstatus .jact')].pop();
-    // Chargement : du modèle, ou de la conversation (le fil se reconstruit). Jean
-    // le dit et patiente (yeux qui tournent, points autour de lui).
     const modelLoading=STATUS_SEEN && !MODEL_READY;
     const loading=modelLoading || !settled;
-    // Message envoyé mais pas encore confirmé par le serveur (PENDS) : il travaille
-    // déjà. Après un rafraîchissement, la confirmation met 2 à 3 s à arriver et
-    // l'invite « Clique sur moi pour me parler » revenait entre-temps.
     const sent=PENDS.length>0;
     const working=settled && !loading && (busy && !!(ELAPSED || RUNNING_TASK) || sent);
     const hint=settled && !loading && !working && !html;
-    // Sommeil : Jean range sa mémoire (consolidation). Endormi, « z » qui montent.
     const asleep=(JEAN_SLEEPING || Date.now()<JEAN_SLEEP_HOLD) && !working && !loading && !inputOpen;
     stage.classList.toggle('sleeping', asleep);
     JeanAvatar&&JeanAvatar.sleeping&&JeanAvatar.sleeping(asleep);
@@ -193,8 +148,6 @@
     stage.classList.toggle('loading', loading);
     stage.classList.toggle('idle-hint', hint);
     JeanAvatar&&JeanAvatar.loading(loading);
-    // Étape précédente, en petit au-dessus de l'étape en cours : on voit le fil
-    // du travail sans liste qui s'allonge. Seulement les étapes du tour en cours.
     let past='';
     if(working && chat){
       const steps=[...chat.querySelectorAll(':scope > .msg.user, :scope > .msg.tool.has-desc:not(.working)')];
@@ -213,11 +166,6 @@
     stage.classList.toggle('busy', working || loading);
     capStop.hidden=!working;
   }
-  // Écran : reflète la carte « aperçu du navigateur » du fil (09-stream.js), qui
-  // n'existe que pendant la navigation ; nouvelle capture = fondu enchaîné. Il
-  // n'est montré que si la DERNIÈRE chose faite est une action dans le navigateur :
-  // dès que Jean écrit sa réponse après, la bulle prend la place (la carte descend
-  // sous chaque nouvelle action, d'où la comparaison d'ordre dans le fil).
   function syncScreen(chat, answer){
     const cards=chat ? chat.querySelectorAll(':scope > .cu-shot') : [];
     const card=cards[cards.length-1];
@@ -236,18 +184,12 @@
     setTimeout(()=>img.classList.add('in'), 20);
     setTimeout(()=>{ let x=img.previousElementSibling; while(x){ const p=x.previousElementSibling; x.remove(); x=p; } }, 480);
   }
-  // Terminal : les commandes bash du tour en cours, la dernière tapée lettre à
-  // lettre, puis son résultat. Visible tant que la dernière action est une
-  // commande et que la réponse n'a pas commencé ; le navigateur reste prioritaire.
   function syncTerm(chat, answer){
     const all=chat ? [...chat.querySelectorAll(':scope > .msg.user, :scope > .msg.tool')] : [];
     let from=0; for(let i=all.length-1;i>=0;i--){ if(all[i].classList.contains('user')){ from=i+1; break; } }
     const tools=all.slice(from);
-    // Ouvert dès la première commande du tour et jusqu'à la réponse : le fermer à
-    // chaque outil d'un autre type le faisait s'ouvrir et se refermer sans cesse.
     const runs=tools.filter(el=>el.dataset.tool==='bash' && el._tu).slice(-4);
     const last=runs[runs.length-1];
-    // Terminal ou recherche : c'est le dernier des deux utilisé qui s'affiche.
     const panels=tools.filter(el=>(el.dataset.tool==='bash' || el.dataset.tool==='web_search') && el._tu);
     const lastPanel=panels[panels.length-1];
     syncSearch(lastPanel && lastPanel.dataset.tool==='web_search' ? lastPanel : null, answer);
@@ -259,9 +201,6 @@
     const cur=runs[runs.length-1]._tu;
     const cmd=String(cur.label||'');
     const key=runs.length+'|'+cmd;
-    // La commande arrive par morceaux pendant que le modèle l'écrit : même commande
-    // qui s'allonge = on continue de taper, sans repartir du début (le curseur
-    // sautait au début à chaque morceau).
     if(key!==termKey){
       const prev=termKey.slice(termKey.indexOf('|')+1);
       const grows=termKey.split('|')[0]===String(runs.length) && cmd.startsWith(prev);
@@ -271,10 +210,8 @@
     termRuns=runs; termCmd=cmd;
     paintTerm(runs, cmd);
     if(termTyped<cmd.length && !termTimer){
-      // Lit toujours la commande la plus récente (termCmd) : une copie figée se
-      // battait avec la version qui s'allonge et faisait sauter le curseur.
       termTimer=setInterval(()=>{
-        const step=Math.max(1, Math.ceil(termCmd.length/45)); // ~1,5 s au plus pour taper
+        const step=Math.max(1, Math.ceil(termCmd.length/45)); 
         termTyped=Math.min(termCmd.length, termTyped+step);
         paintTerm(termRuns, termCmd);
         if(termTyped>=termCmd.length){ clearInterval(termTimer); termTimer=0; }
@@ -310,7 +247,6 @@
     srchList.replaceChildren(frag);
     srchList.scrollTop=0;
   }
-  // « 1. Titre / adresse / extrait » (toolWebSearch côté serveur).
   function parseSearch(txt){
     const out=[]; const lines=String(txt||'').split('\n');
     for(let i=0;i<lines.length;i++){
@@ -323,8 +259,6 @@
   }
   function tail(s, n){ const l=String(s||'').replace(/\s+$/,'').split('\n'); return l.slice(-n).join('\n'); }
   function paintTerm(runs, cmd){
-    // Rien n'a changé (cas le plus fréquent : le fil bouge ailleurs) : on ne touche
-    // pas au DOM, sinon tout se reconstruit dix fois par seconde et clignote.
     const sig=termTyped+'|'+runs.map(el=>{ const tu=el._tu; return (tu.label||'').length+':'+(tu.done?1:0)+':'+(tu.result||'').length; }).join(',');
     if(sig===termSig) return;
     termSig=sig;
@@ -349,10 +283,6 @@
     termView.replaceChildren(frag);
     termView.scrollTop=termView.scrollHeight;
   }
-  // Images de la bulle : innerHTML recopie le fil, sans les écouteurs (clic vers
-  // la visionneuse) et en recréant chaque <img> à chaque mise à jour (rechargement,
-  // image cassée un instant). On garde les images déjà chargées, une image encore
-  // en route (sans src) devient un emplacement animé, et l'arrivée se fait en fondu.
   function adoptImages(keep){
     for(const img of [...bubbleBody.querySelectorAll('img')]){
       const src=img.getAttribute('src');
@@ -368,24 +298,15 @@
   }
   const schedule=()=>{ if(!syncTimer) syncTimer=setTimeout(sync, 90); };
 
-  // ---- fil complet à la demande -----------------------------------------------
   function toggleHistory(){
     const on=!document.body.classList.contains('aidros-history');
-    // Le fil est mis en bas AVANT de basculer : Jean y glisse vers la dernière
-    // ligne, qui doit déjà être à l'écran pour que son trajet tombe juste.
     if(on){ closeInput(); const c=document.getElementById('chat'); if(c){ stickyBottom=true; c.scrollTop=c.scrollHeight; } }
     document.body.classList.toggle('aidros-history', on);
-    // Choix retenu sur cet appareil : qui préfère le fil classique le retrouve
-    // à chaque ouverture du mode Jean, rechargement compris.
     try{ localStorage.setItem('aidros-stage-view', on ? 'chat' : 'stage'); }catch(_){}
     applyTexts();
   }
   const prefersChat=()=>{ try{ return localStorage.getItem('aidros-stage-view')==='chat'; }catch(_){ return false; } };
 
-  // Clavier virtuel (iPhone) : il réduit la zone visible sans changer la hauteur de
-  // la page. La scène se cale alors exactement sur la zone visible au-dessus du
-  // clavier (classe .kb) : sans ça, le clavier recouvrait la saisie, puis Safari
-  // faisait défiler toute la page et la scène se retrouvait décalée.
   function fitViewport(){
     const vv=window.visualViewport; if(!vv || !stage) return;
     const kb=window.innerHeight - vv.height > 120 && inStage() && inputOpen;
@@ -407,10 +328,6 @@
     ta.addEventListener('blur', ()=>setTimeout(fitViewport, 50));
     const chat=document.getElementById('chat');
     if(chat) new MutationObserver(schedule).observe(chat, {childList:true, subtree:true, characterData:true});
-    // Mode Jean quitté : la classe part ; à l'entrée, elle revient si l'utilisateur
-    // a choisi le fil classique (prefersChat).
-    // ⚠️ Ne toucher à la classe que si elle doit changer : modifier l'attribut
-    // relance cet observateur, à l'infini si on le faisait à chaque passage.
     new MutationObserver(()=>{
       const b=document.body.classList;
       if(!b.contains('aidros-mode')){ if(b.contains('aidros-history')) b.remove('aidros-history'); if(inputOpen) closeInput(); }
@@ -420,21 +337,17 @@
       applyTexts(); schedule();
     })
       .observe(document.body, {attributes:true, attributeFilter:['class']});
-    // Page chargée directement en mode Jean : même règle.
     if(document.body.classList.contains('aidros-mode')){ jeanWasOn=true; if(prefersChat()) document.body.classList.add('aidros-history'); }
-    // Taper n'importe où ouvre la bulle de saisie (la première lettre y entre).
     document.addEventListener('keydown', e=>{
       if(!inStage() || inputOpen || e.ctrlKey || e.metaKey || e.altKey || e.key.length!==1) return;
       const a=document.activeElement;
-      // Seul un champ VISIBLE garde la frappe : la recherche de l'historique, masquée
-      // en mode Jean, pouvait garder le focus et empêcher la bulle de s'ouvrir.
       const shown=el=>!!el && el.getClientRects().length>0;
       if(a && a.id!=='input' && (a.tagName==='INPUT' || a.tagName==='TEXTAREA' || a.isContentEditable) && shown(a)) return;
       if([...document.querySelectorAll('.modal-ov.show,.ask-overlay.show')].some(shown)) return;
       if(a && a!==document.body && !shown(a)) a.blur();
       openInput();
     });
-    setInterval(()=>{ if(inStage()) sync(); }, 500); // occupé/libre change aussi sans mutation du fil
+    setInterval(()=>{ if(inStage()) sync(); }, 500); 
     if(inStage() && document.activeElement && document.activeElement.id==='input') document.activeElement.blur();
     sync();
   }

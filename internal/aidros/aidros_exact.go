@@ -1,12 +1,5 @@
 package aidros
 
-// aidros_exact.go — les mots d'une recherche que seule une correspondance exacte
-// retrouve : codes d'erreur, noms de fichiers, adresses, versions (0x80070005,
-// app.py, ECONNREFUSED, 192.168.1.10). Par le sens, « 0x80070005 » et
-// « 0x80004005 » se ressemblent : la ligne du journal qui portait le bon code
-// passait sous le seuil et devenait introuvable. On fusionne donc les
-// classements (sens, mots) avec un bonus par jeton exact présent.
-
 import (
 	"regexp"
 	"sort"
@@ -16,24 +9,21 @@ import (
 
 const (
 	aidrosRRFK       = 60
-	aidrosExactBonus = 1.0 / aidrosRRFK // un jeton exact vaut une première place
+	aidrosExactBonus = 1.0 / aidrosRRFK
 )
 
 var (
-	// jeanMeasureRe : un nombre et son unité ou son rang (20km, 10h30, 2ème) :
-	// écrit pareil par beaucoup d'entrées, il n'en distingue aucune.
 	jeanMeasureRe = regexp.MustCompile(`^\d+(?:[.,]\d+)?\p{L}{1,4}\d{0,2}$`)
 	aidrosHexRe   = regexp.MustCompile(`^0[xX][0-9a-fA-F]{2,}$`)
 )
 
-// jeanExactTokens : les jetons exacts de q, repliés (minuscules, sans accents).
 func aidrosExactTokens(q string) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, w := range strings.FieldsFunc(q, func(r rune) bool {
 		return unicode.IsSpace(r) || strings.ContainsRune("\"'`«»“”‘’()[]{}<>,;!?", r)
 	}) {
-		w = strings.TrimRight(w, ".:") // la fin d'une phrase
+		w = strings.TrimRight(w, ".:")
 		if f := foldSearch(w); aidrosExactToken(w) && !seen[f] {
 			seen[f] = true
 			out = append(out, f)
@@ -67,15 +57,14 @@ func aidrosExactToken(w string) bool {
 		}
 	}
 	switch {
-	case letters > 0 && (digits > 0 || marks > 0): // app.py, go1.25, src/main.go, max_tokens
+	case letters > 0 && (digits > 0 || marks > 0):
 		return true
-	case letters == 0 && digits > 0 && strings.Count(w, ".") >= 2: // 192.168.1.10, 1.25.3
+	case letters == 0 && digits > 0 && strings.Count(w, ".") >= 2:
 		return true
 	}
-	return letters >= 5 && upper == letters // ECONNREFUSED, ENOENT
+	return letters >= 5 && upper == letters
 }
 
-// jeanExactHits : combien des jetons exacts figurent dans le texte (replié).
 func jeanExactHits(text string, exact []string) int {
 	if len(exact) == 0 {
 		return 0
@@ -89,9 +78,6 @@ func jeanExactHits(text string, exact []string) int {
 	return n
 }
 
-// jeanFuse : les entrées que keep accepte, classées par fusion des rangs
-// (reciprocal rank fusion) plus un bonus par jeton exact présent, les
-// meilleures d'abord ; à égalité, la plus récente.
 func aidrosFuse(all []aidrosEntry, rankings [][]int, exact []string, keep func(i, exactHits int) bool) []int {
 	score := map[int]float64{}
 	for _, r := range rankings {

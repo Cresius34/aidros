@@ -6,12 +6,6 @@ import (
 	"os"
 )
 
-// cmdAidrosSleepTest : banc d'essai du sommeil, sur une COPIE de la mémoire
-// (lancer avec AJEAN_HOME pointant sur la copie). Pas de planification, pas de
-// bascule de preset : le moteur déjà chargé sert.
-//
-//	ajean jean-sleep-test v1|v2          fait dormir Jean et affiche le bilan
-//	ajean jean-sleep-test v1|v2 --dump   affiche seulement ce que le modèle lirait
 func cmdAidrosSleepTest(args []string) error {
 	if len(args) == 0 || (args[0] != "v1" && args[0] != "v2") {
 		return fmt.Errorf("usage : aidros jean-sleep-test v1|v2 [--dump]")

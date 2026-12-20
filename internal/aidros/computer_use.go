@@ -1,17 +1,5 @@
 package aidros
 
-// computer_use.go — le « computer use » : donner à Jean la capacité d'agir sur
-// une interface graphique de la machine hôte. Étape 1 : le WEB, via un Chromium
-// piloté en CDP (computer_cdp.go). Le modèle lit l'arbre d'accessibilité (des
-// éléments interactifs NUMÉROTÉS, façon set-of-marks) et agit par numéro —
-// aucune vision requise, ce qui marche même avec de petits modèles texte à
-// faible contexte. browser_screenshot n'est proposé que si la vision est active, pour
-// les cas sans a11y (canvas, jeux).
-//
-// C'est un axe de capacité indépendant, sous le mode agent (comme l'accès
-// internet) : un outil qui pilote un navigateur exécute des actions réelles, donc
-// même niveau de confiance que bash. Interrupteur : clé bkState "computer".
-
 import (
 	"context"
 	"fmt"
@@ -28,18 +16,14 @@ func computerUseEnabled() bool { return getBool(bkState, "computer") }
 
 func setComputerUseEnabled(on bool) error { return putBool(bkState, "computer", on) }
 
-// cuMaxOutput borne ce qu'un appel d'outil computer use injecte dans le contexte
-// (aligné sur le web et le shell : 8000).
 const cuMaxOutput = 8000
 
 func capCUOutput(s string) string {
 	if r := []rune(s); len(r) > cuMaxOutput {
 		s = string(r[:cuMaxOutput]) + "\n…[tronqué]"
 	}
-	return cuGuard(s) // après la coupe : les rappels ne doivent pas être tronqués
+	return cuGuard(s)
 }
-
-// ─── schémas d'outils (annoncés au modèle) ───────────────────────────────────
 
 func cuOpenTool() Tool {
 	return Tool{Type: "function", Function: ToolFunction{
@@ -152,20 +136,14 @@ func cuScreenshotTool() Tool {
 	}}
 }
 
-// computerUseTools est la liste annoncée au modèle quand le computer use est
-// actif. browser_screenshot n'y figure que si la vision est réellement active.
 func computerUseTools() []Tool {
 	tools := []Tool{cuOpenTool(), cuSnapshotTool(), cuFindTool(), cuClickTool(), cuTypeTool(), cuKeyTool(), cuScrollTool()}
-	// Vision active : la capture d'écran ET le clic par coordonnées (qui n'a de sens
-	// que si le modèle peut lire l'image pour viser).
 	if visionEnabled() {
 		tools = append(tools, cuScreenshotTool(), cuClickXYTool())
 	}
 	return tools
 }
 
-// cuPromptLine est la consigne d'usage ajoutée au prompt système quand le
-// computer use est actif (l'ordre d'appel que les schémas isolés ne disent pas).
 func cuPromptLine() string {
 	line := "\nBrowser (on this machine): browser_open a URL, then act on its numbered elements; after each change, use the fresh numbers. For an element out of view use browser_find, never guessed URLs; on an error page, go 'back' or try another link."
 	if visionEnabled() {
@@ -174,8 +152,6 @@ func cuPromptLine() string {
 	line += "\n"
 	return line
 }
-
-// ─── exécution (appelée par le dispatch de llm_client.go) ────────────────────
 
 func toolCUOpen(args map[string]any) string {
 	url, _ := args["url"].(string)
@@ -304,13 +280,6 @@ func toolCUScroll(args map[string]any) string {
 	return snap
 }
 
-// toolCUScreenshot renvoie (accusé texte, partie image_url) comme see_image :
-// l'image est réinjectée dans un message utilisateur multimodal par l'appelant.
-//
-// La capture PLEINE RÉSOLUTION est aussi ENREGISTRÉE dans le dossier de travail :
-// sans ça, le modèle qui reçoit « envoie-moi une capture » partait chercher un
-// PNG inexistant sur tout le disque (vécu sur le test de navigation, ~12 bash find pour
-// rien). Avec le chemin en retour, il n'a plus qu'à le donner en lien Markdown.
 func toolCUScreenshot(ctx context.Context, args map[string]any) (string, map[string]any) {
 	if !visionEnabled() {
 		return "[erreur] la vision n'est pas active sur ce modèle — impossible de capturer l'écran", nil
@@ -329,7 +298,6 @@ func toolCUScreenshot(ctx context.Context, args map[string]any) (string, map[str
 		return "[erreur] " + err.Error(), nil
 	}
 	if zoom {
-		// Zoom : pas de grille (ses repères ne correspondraient plus à la page).
 		saved := ""
 		name := "zoom-" + time.Now().Format("20060102-150405") + ".png"
 		if ws := spaceWorkspace(ctx); ws != "" {
@@ -345,26 +313,15 @@ func toolCUScreenshot(ctx context.Context, args map[string]any) (string, map[str
 		}
 		return msg, imageURLPart(b, mime)
 	}
-	// Enregistre le PNG plein format dans le workspace (chemin RELATIF renvoyé au
-	// modèle : un lien Markdown [capture](nom.png) est servi par /api/chat/file).
 	saved := ""
 	name := "capture-" + time.Now().Format("20060102-150405") + ".png"
-	// Dossier de l'espace courant : en mode Jean, le sien (sinon « capture-….png »
-	// ne se résolvait pas chez lui et il fouillait le disque pour la retrouver).
 	if ws := spaceWorkspace(ctx); ws != "" {
 		_ = os.MkdirAll(ws, 0o755)
 		if err := os.WriteFile(filepath.Join(ws, name), png, 0o644); err == nil {
 			saved = name
 		}
 	}
-	// L'image du MODÈLE porte une GRILLE de coordonnées (lignes graduées tous les
-	// 100 px) pour qu'il lise x/y avec précision ; celle sauvegardée pour l'utilisateur
-	// (plus haut, `png`) reste PROPRE, sans grille.
 	b, mime := prepareImageForModel(overlayGrid(png), "image/png")
-	// ⚠️ TOI (le modèle) vois l'image ci-dessous, mais l'utilisateur NE la voit PAS
-	// automatiquement dans le chat. Pour la lui afficher, il faut l'insérer en IMAGE
-	// Markdown ![...](fichier) — un simple lien [texte](fichier) ne fait qu'un bouton
-	// de téléchargement, pas d'aperçu.
 	msg := fmt.Sprintf("[ok] capture prise (tu la vois ci-dessous, %dx%d px, 1:1 avec la page). Une GRILLE de repères y est surimprimée (lignes + chiffres tous les 100 px) POUR TOI seulement, afin de viser précisément — le fichier enregistré, lui, est PROPRE (sans grille), donc l'aperçu ![capture] montré à l'utilisateur est net. Si un élément visible n'est PAS dans la liste numérotée (bandeau cookies en iframe, canvas), clique-le du premier coup avec browser_click_xy(x,y), coordonnées lues sur la grille.", cuViewW, cuViewH)
 	if saved != "" {
 		msg += " Enregistrée sous « " + saved + " ». Pour l'AFFICHER à l'utilisateur dans le chat, insère-la en IMAGE Markdown : ![capture](" + saved + "). Un simple lien [capture](" + saved + ") ne donne qu'un bouton de téléchargement, sans aperçu. Ne cherche pas de fichier sur le disque, c'est celui-ci."
@@ -372,8 +329,6 @@ func toolCUScreenshot(ctx context.Context, args map[string]any) (string, map[str
 	return msg, imageURLPart(b, mime)
 }
 
-// intArg extrait un entier d'un argument d'outil (le JSON décode les nombres en
-// float64).
 func intArg(args map[string]any, key string) (int, bool) {
 	switch v := args[key].(type) {
 	case float64:
@@ -384,7 +339,6 @@ func intArg(args map[string]any, key string) (int, bool) {
 	return 0, false
 }
 
-// floatArg extrait un nombre d'un argument d'outil (coordonnées de clic).
 func floatArg(args map[string]any, key string) (float64, bool) {
 	switch v := args[key].(type) {
 	case float64:
@@ -394,8 +348,6 @@ func floatArg(args map[string]any, key string) (float64, bool) {
 	}
 	return 0, false
 }
-
-// ─── CLI : aidros computer [on|off|status] ────────────────────────────────────
 
 func cmdComputer(args []string) error {
 	sub := ""
@@ -441,9 +393,6 @@ func cmdComputer(args []string) error {
 	return nil
 }
 
-// cuRepeat : garde-fou anti-boucle. Une même action qui ne change rien, trois fois
-// de suite, reçoit un avertissement clair (vu : plus de 60 actions sur un bouton
-// grisé, « page inchangée » à chaque fois).
 func cuRepeat(s *cdpSession, key, out string) string {
 	noEffect := strings.Contains(out, "page inchangée") || strings.HasPrefix(out, "[refusé]")
 	if !noEffect {
@@ -461,17 +410,9 @@ func cuRepeat(s *cdpSession, key, out string) string {
 	return out
 }
 
-// ─── garde-fous de fin de tâche ─────────────────────────────────────────────
-//
-// Vu sur une boutique qui refuse les navigateurs automatiques : le modèle
-// configurait tout correctement, tombait sur une page d'erreur au moment de
-// commander, puis recommençait tout le parcours et tentait des adresses
-// devinées, sans jamais répondre. Deux signaux l'aident à conclure.
-
-// cuErrorTitle : titre d'une page d'erreur ou de blocage.
 var cuErrorTitle = regexp.MustCompile(`(?i)^# .*(not found|page introuvable|introuvable|404|403|access denied|accès refusé|forbidden|robot|captcha|are you human|unusual traffic|blocked|bloqué)`)
 
-const cuActionBudget = 25 // actions navigateur avant le rappel de conclure
+const cuActionBudget = 25
 
 var cuBudget struct {
 	sync.Mutex
@@ -479,11 +420,10 @@ var cuBudget struct {
 	last time.Time
 }
 
-// cuGuard ajoute au résultat d'un outil navigateur les rappels utiles.
 func cuGuard(out string) string {
 	cuBudget.Lock()
 	if time.Since(cuBudget.last) > 3*time.Minute {
-		cuBudget.n = 0 // nouvelle tâche
+		cuBudget.n = 0
 	}
 	cuBudget.n++
 	cuBudget.last = time.Now()

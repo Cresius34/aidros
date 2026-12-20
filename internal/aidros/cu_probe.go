@@ -5,12 +5,6 @@ import (
 	"strings"
 )
 
-// cmdCUProbe : banc d'essai des outils du navigateur, sans modèle. Chaque
-// argument est une étape « open:URL », « find:texte », « click:N », « snap »,
-// « scroll:down » ; le résultat de chaque outil est affiché tel que le modèle le
-// recevrait.
-//
-//	ajean cu-probe open:https://exemple.fr find:"256 Go" click:32 snap
 func cmdCUProbe(args []string) error {
 	defer func() {
 		cdpMu.Lock()
@@ -34,7 +28,7 @@ func cmdCUProbe(args []string) error {
 			out = toolCUClick(map[string]any{"ref": float64(n)})
 		case "scroll":
 			out = toolCUScroll(map[string]any{"direction": val})
-		case "pick": // cherche puis clique le premier résultat
+		case "pick":
 			f := toolCUFind(map[string]any{"text": val})
 			var n int
 			if i := strings.Index(f, "\n["); i >= 0 {

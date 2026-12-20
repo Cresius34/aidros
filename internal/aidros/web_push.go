@@ -1,7 +1,3 @@
-// web_push.go — endpoints d'inscription aux notifications Web Push (voir push.go).
-// Tous passent par /api/* (donc par jfetch/E2E sur app.ajean.link, comme le reste)
-// en simple req/resp : le service worker et le manifest, eux, sont servis en clair
-// à la racine (web_server.go), car un service worker doit venir de l'origine même.
 package aidros
 
 import (
@@ -11,8 +7,6 @@ import (
 	"net/url"
 )
 
-// pushEndpointHost extrait l'hôte d'un endpoint de push pour les logs (ex.
-// web.push.apple.com) sans divulguer le jeton complet.
 func pushEndpointHost(endpoint string) string {
 	if u, err := url.Parse(endpoint); err == nil && u.Host != "" {
 		return u.Host
@@ -20,9 +14,6 @@ func pushEndpointHost(endpoint string) string {
 	return "?"
 }
 
-// handlePushKey (GET) : remet la clé publique VAPID dont l'UI a besoin pour
-// s'abonner (PushManager.subscribe applicationServerKey). Générée à la volée au
-// premier appel, puis stable.
 func handlePushKey(w http.ResponseWriter, r *http.Request) {
 	_, pub, err := vapidKeys()
 	if err != nil {
@@ -32,8 +23,6 @@ func handlePushKey(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "key": pub})
 }
 
-// handlePushSubscribe (POST) : enregistre l'abonnement PushSubscription du
-// navigateur. Corps = l'objet renvoyé par subscription.toJSON() côté JS.
 func handlePushSubscribe(w http.ResponseWriter, r *http.Request) {
 	var s pushSub
 	if err := json.NewDecoder(r.Body).Decode(&s); err != nil || s.Endpoint == "" {
@@ -49,8 +38,6 @@ func handlePushSubscribe(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handlePushUnsubscribe (POST {endpoint}) : retire un abonnement (l'utilisateur a
-// coupé les notifs dans les réglages).
 func handlePushUnsubscribe(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Endpoint string `json:"endpoint"`

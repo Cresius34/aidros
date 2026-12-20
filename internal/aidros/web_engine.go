@@ -1,15 +1,3 @@
-// web_engine.go — le moteur llama.cpp vu de l'interface web.
-//
-// Il n'y a rien à choisir : l'interface montre la version livrée et son état,
-// suit l'installation automatique, et offre un seul geste, « Réparer »
-// (retélécharger le moteur, éventuellement en imposant une variante).
-//
-//	GET  /api/engine             → version épinglée, variante installée, job
-//	POST /api/engine/repair      → job de réinstallation {variant?}
-//	GET  /api/engine/job?from=   → progression du job (phase, lignes, erreur)
-//	POST /api/engine/job/cancel  → arrête l'installation en cours
-//	POST /api/engine/job/dismiss → masque un job terminé
-//	GET  /api/engine/cmdline     → ligne de commande du dernier lancement
 package aidros
 
 import (
@@ -24,11 +12,8 @@ import (
 	"time"
 )
 
-// lcJob est LE job du moteur en cours (un seul à la fois). Les lignes de log
-// sont indexées de façon absolue (base = index de lines[0]) pour que le client
-// puisse poller « à partir de N » même quand on tronque le début.
 type lcJob struct {
-	Action    string // "engine" (installation automatique) | "repair"
+	Action    string
 	Phase     string
 	Running   bool
 	Err       string
@@ -45,7 +30,6 @@ var (
 
 const lcMaxLines = 4000
 
-// lcAppend ajoute une ligne au log du job courant.
 func lcAppend(line string) {
 	lcMu.Lock()
 	defer lcMu.Unlock()
@@ -62,7 +46,6 @@ func lcAppend(line string) {
 	lcSave(false)
 }
 
-// lcPhase pose la phase affichée à côté du spinner et la trace dans le log.
 func lcPhase(phase string) {
 	lcMu.Lock()
 	if lcCur != nil {
@@ -74,7 +57,6 @@ func lcPhase(phase string) {
 	lcMu.Unlock()
 }
 
-// startLcJob démarre un job si aucun n'est en cours.
 func startLcJob(action string, run func()) error {
 	lcMu.Lock()
 	defer lcMu.Unlock()
@@ -121,8 +103,6 @@ func lcDone(msg string) {
 	lcMu.Unlock()
 }
 
-// lcJobSnapshot construit la vue JSON du job courant. withLines=false renvoie
-// juste l'entête (imbriquée dans /api/engine).
 func lcJobSnapshot(from int, withLines bool) map[string]any {
 	lcMu.Lock()
 	defer lcMu.Unlock()
@@ -153,14 +133,6 @@ func lcJobSnapshot(from int, withLines bool) map[string]any {
 	return out
 }
 
-// ---------------------------------------------------------------------------
-// Installation automatique
-// ---------------------------------------------------------------------------
-
-// engineAutoInstall installe le moteur en tâche de fond au démarrage de
-// l'interface s'il manque : première installation d'Aidros, ou mise à jour qui
-// change la version épinglée. L'utilisateur n'a rien à lancer ; il voit
-// seulement la progression. Sans effet si le moteur est déjà là.
 var engineAutoInstallOff = false
 
 func engineAutoInstall() {
@@ -170,10 +142,7 @@ func engineAutoInstall() {
 	_ = startLcJob("engine", func() { lcRunEngine(false) })
 }
 
-// lcRunEngine : corps du job. force=true = réparation (réinstalle par-dessus).
 func lcRunEngine(force bool) {
-	// Le binaire en cours d'exécution ne peut pas être remplacé (Windows) : on
-	// arrête le service le temps d'une réparation, puis on le relance.
 	wasUp := force && engineInstalled() != nil && serviceIsActive()
 	if wasUp {
 		lcPhase("arrêt du moteur le temps de la réinstallation…")
@@ -190,11 +159,7 @@ func lcRunEngine(force bool) {
 		lcFail(err)
 		return
 	}
-	devCacheReset() // les cartes vues par le moteur dépendent de la variante
-	// Installation automatique après une mise à jour d'Aidros : le modèle tourne
-	// peut-être encore sur le moteur de la version précédente (le service moteur
-	// n'est pas relancé par la mise à jour). On le relance sur le nouveau, sinon
-	// l'interface annoncerait une version de llama.cpp qui n'est pas celle en marche.
+	devCacheReset()
 	if !force && engineRunningIsStale(info) {
 		lcPhase("relance du modèle sur le nouveau moteur…")
 		if err := serviceAction("restart"); err != nil {
@@ -204,9 +169,6 @@ func lcRunEngine(force bool) {
 	lcDone("llama.cpp " + info.Tag + " prêt (" + info.Label + ")")
 }
 
-// engineRunningIsStale : un llama-server local tourne-t-il depuis un autre
-// dossier que celui du moteur qu'on vient d'installer ? On le lit dans la
-// dernière ligne de commande lancée par « aidros serve ».
 func engineRunningIsStale(info *engineInfo) bool {
 	cfg := ReadConfig()
 	if isExternalConfig(cfg) || removedEngine(cfg) != "" || !serviceIsActive() {
@@ -217,18 +179,12 @@ func engineRunningIsStale(info *engineInfo) bool {
 
 func engineCmdlineIsStale(cmdline, engineDir string) bool {
 	if strings.TrimSpace(cmdline) == "" {
-		return false // rien de connu : on ne touche pas à un modèle qui tourne
+		return false
 	}
 	norm := func(s string) string { return strings.ToLower(strings.ReplaceAll(s, `\`, "/")) }
 	return !strings.Contains(norm(cmdline), norm(engineDir))
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-// handleEngine renvoie l'état du moteur : version livrée avec AJEAN, variante
-// installée, variante imposée, restes d'anciennes versions, job éventuel.
 func handleEngine(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{
 		"version":      enginePin(),
@@ -255,11 +211,6 @@ func handleEngine(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, out)
 }
 
-// handleBackends (GET) rend les llama-server présents sur ce poste, pour le
-// sélecteur « backend détecté » de l'éditeur de presets et pour la page mémoire
-// sémantique. La liste est nue (tableau, pas objet) : c'est ce que les deux
-// appelants parcourent. Un poste sans dossier backends rend un tableau vide, pas
-// une erreur : l'éditeur doit ouvrir le champ libre.
 func handleBackends(w http.ResponseWriter, r *http.Request) {
 	list := engineDetectedList()
 	if list == nil {
@@ -268,10 +219,6 @@ func handleBackends(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, list)
 }
 
-// enginePrebuiltChoices : le moteur précompilé que Aidros installe lui-même, sous
-// backends/engine/<millésime>. Le dossier est rendu avec le binaire : l'éditeur
-// de presets appelle « Précompilé » tout binaire de cette famille, pas seulement
-// celui du millésime épinglé (un poste peut en garder deux après une montée).
 func enginePrebuiltChoices() map[string]any {
 	return map[string]any{
 		"bin": engineBin(),
@@ -280,9 +227,6 @@ func enginePrebuiltChoices() map[string]any {
 	}
 }
 
-// engineCompiledChoice : le moteur construit sur ce poste, dans le dépôt
-// backends/llama.cpp. Le binaire se cherche aux dispositions que les générateurs
-// CMake produisent ; bin est vide quand il n'y a rien à proposer.
 func engineCompiledChoice() map[string]any {
 	return map[string]any{
 		"bin": llamaServerBin(defaultRepoDir()),
@@ -290,9 +234,6 @@ func engineCompiledChoice() map[string]any {
 	}
 }
 
-// engineVariantsDetailed : les variantes de cette machine avec leur libellé.
-// L'éditeur de presets veut nommer ce qu'il propose (« Vulkan (Windows x64) ») ;
-// sans le libellé, sa liste est un jargon et le champ reste vide.
 func engineVariantsDetailed() []map[string]any {
 	out := []map[string]any{}
 	for _, v := range engineVariantsCached() {
@@ -301,9 +242,6 @@ func engineVariantsDetailed() []map[string]any {
 	return out
 }
 
-// engineVariantChoices : les variantes qui existent pour cette machine, dans
-// l'ordre où AJEAN les essaie (sans doublon). L'interface ne propose d'en
-// imposer une que s'il y en a plusieurs.
 func engineVariantChoices() []string {
 	out := []string{}
 	for _, v := range engineVariantsCached() {
@@ -319,10 +257,6 @@ var (
 	engineVariantsKnown bool
 )
 
-// engineVariantsCached : les variantes de cette machine, une seule fois par dix
-// minutes. La détection du matériel lance nvidia-smi : on la garde, /api/engine
-// est sondé souvent, et ses deux consommateurs veulent les mêmes variantes au
-// sein d'une même réponse.
 func engineVariantsCached() []engineVariant {
 	engineVariantsMu.Lock()
 	defer engineVariantsMu.Unlock()
@@ -345,9 +279,6 @@ func engineVariantsCached() []engineVariant {
 	return out
 }
 
-// handleEngineRepair (POST) relance l'installation du moteur épinglé.
-// {variant: "auto"|"cuda"|"rocm"|"vulkan"|"cpu"} change au passage la variante
-// imposée sur cette machine ; sans ce champ, elle est conservée.
 func handleEngineRepair(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Variant *string `json:"variant"`
@@ -366,15 +297,11 @@ func handleEngineRepair(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleEngineJob renvoie l'état du job courant + les lignes de log depuis
-// l'offset absolu ?from=N (le client mémorise `next` et enchaîne).
 func handleEngineJob(w http.ResponseWriter, r *http.Request) {
 	from, _ := strconv.Atoi(r.URL.Query().Get("from"))
 	sendJSON(w, 200, lcJobSnapshot(from, true))
 }
 
-// handleEngineJobDismiss (POST) efface un job TERMINÉ pour que son résultat
-// (surtout une erreur en rouge) cesse d'être réaffiché à chaque démarrage.
 func handleEngineJobDismiss(w http.ResponseWriter, r *http.Request) {
 	if lcDismiss() {
 		sendJSON(w, 200, map[string]any{"ok": true})
@@ -383,7 +310,6 @@ func handleEngineJobDismiss(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": false, "error": "opération en cours — impossible de masquer"})
 }
 
-// handleEngineJobCancel (POST) arrête l'installation en cours (téléchargement).
 func handleEngineJobCancel(w http.ResponseWriter, r *http.Request) {
 	lcMu.Lock()
 	running := lcCur != nil && lcCur.Running
@@ -400,10 +326,6 @@ func handleEngineJobCancel(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": false, "error": "étape non interruptible pour l'instant — réessaie dans un instant"})
 }
 
-// uiBuildID : empreinte de l'interface embarquée dans ce binaire. Deux builds
-// peuvent porter le même numéro de version (préversion republiée, build de
-// test) : la page compare cette empreinte, pas seulement la version, pour savoir
-// qu'elle doit se recharger après un remplacement d'Aidros.
 var (
 	uiBuildOnce sync.Once
 	uiBuildVal  string

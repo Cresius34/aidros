@@ -40,9 +40,6 @@ func embeddingStatus() map[string]any {
 	}
 	job, note := embeddingCache.Job, embeddingCache.Note
 	embeddingCache.Unlock()
-	// La chaîne qui suivait mentait depuis le 23/11 : « RAM uniquement
-	// (reconstruit au lancement) ». Elle est remplacée par ce qui est vérifié sur
-	// le disque à cet instant — le fichier du cache, s'il est là, et sa taille.
 	cache := "RAM ; aucun cache disque"
 	if fi, err := os.Stat(cheminCacheMemoire(root)); err == nil && fi.Mode().IsRegular() {
 		cache = fmt.Sprintf("RAM + disque (%s/%s, %d octets)", dossierCacheMemoire, fichierCacheMemoire, fi.Size())
@@ -190,8 +187,6 @@ func handleEmbeddingPage(w http.ResponseWriter, r *http.Request) {
 	w.Write(b)
 }
 
-// A read-only HTTP connection to the existing chat engine, with model-id
-// discovery. No main process PID, service, model file or config is touched.
 func connectParallelChat(ctx context.Context, base, key string) error {
 	if !parallelBuild() {
 		return errors.New("réservé à la version parallèle")
@@ -205,9 +200,6 @@ func connectParallelChat(ctx context.Context, base, key string) error {
 	default:
 		return errors.New("utiliser une adresse de boucle locale")
 	}
-	// Se brancher sur soi-même est une boucle, pas une connexion. Les ports
-	// comparés sont ceux de CETTE instance (plus des nombres figés) : une copie
-	// décalée sur 18094 doit être protégée exactement comme l'installation type.
 	enc := readEmbeddingDefaults().Port
 	switch u.Port() {
 	case portDeLInterface(), parallelEnginePort(), parallelBridgePort(), strconv.Itoa(enc):

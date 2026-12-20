@@ -14,19 +14,6 @@ import (
 	"strings"
 )
 
-// anthropic_api.go : API Anthropic (/v1/messages) devant le preset actif, pour
-// brancher Claude Code (ANTHROPIC_BASE_URL) sans retoucher le chat template.
-//
-// On ne transmet PAS la requête Anthropic au moteur : chaque template Jinja
-// casse à sa façon sur ce format (système en plusieurs blocs, tool_result dans
-// des messages user, blocs thinking rejoués…). On la traduit en une requête
-// /v1/chat/completions « propre » (un seul system en tête, contenus aplatis,
-// rôle tool), que n'importe quel template d'origine accepte, puis on retraduit
-// la réponse (et le flux SSE) au format Anthropic. Le moteur visé est celui du
-// preset actif (resolveChatEndpoint) : llama.cpp local, API externe ou GPU Cloud.
-
-// --- format Anthropic (entrée) ---
-
 type antRequest struct {
 	Model         string          `json:"model"`
 	MaxTokens     int             `json:"max_tokens"`
@@ -74,8 +61,6 @@ type antToolChoice struct {
 	Name string `json:"name"`
 }
 
-// --- format OpenAI (vers le moteur) ---
-
 type oaMsg struct {
 	Role       string       `json:"role"`
 	Content    any          `json:"content"`
@@ -93,7 +78,6 @@ type oaToolCall struct {
 	} `json:"function"`
 }
 
-// antBlocks lit un contenu Anthropic : chaîne simple ou tableau de blocs.
 func antBlocks(raw json.RawMessage) []antBlock {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || string(raw) == "null" {
@@ -109,7 +93,6 @@ func antBlocks(raw json.RawMessage) []antBlock {
 	return bs
 }
 
-// antText : texte seul d'un contenu (images et autres blocs ignorés).
 func antText(raw json.RawMessage) string {
 	var parts []string
 	for _, b := range antBlocks(raw) {
@@ -120,8 +103,6 @@ func antText(raw json.RawMessage) string {
 	return strings.Join(parts, "\n\n")
 }
 
-// userContent : chaîne si le message n'a que du texte (ce que tous les
-// templates savent rendre), tableau de parts OpenAI s'il y a des images.
 func userContent(blocks []antBlock) any {
 	var texts []string
 	var parts []map[string]any
@@ -156,7 +137,6 @@ func userContent(blocks []antBlock) any {
 	return parts
 }
 
-// antToOpenAI traduit une requête Anthropic en requête chat/completions.
 func antToOpenAI(in antRequest, model string) map[string]any {
 	var msgs []oaMsg
 	if sys := antText(in.System); sys != "" {
@@ -183,8 +163,6 @@ func antToOpenAI(in antRequest, model string) map[string]any {
 					}
 					calls = append(calls, c)
 				}
-				// thinking / redacted_thinking : pas rejoués (les templates les
-				// gèrent mal et le moteur n'en a pas besoin pour continuer).
 			}
 			om := oaMsg{Role: "assistant", Content: strings.Join(texts, "\n\n"), ToolCalls: calls}
 			if len(texts) == 0 && len(calls) > 0 {
@@ -193,8 +171,6 @@ func antToOpenAI(in antRequest, model string) map[string]any {
 			msgs = appendMerged(msgs, om)
 			continue
 		}
-		// user : les tool_result deviennent des messages tool, placés juste après
-		// l'assistant qui a appelé ; le reste du texte suit en message user.
 		var rest []antBlock
 		for _, b := range blocks {
 			if b.Type != "tool_result" {
@@ -232,7 +208,7 @@ func antToOpenAI(in antRequest, model string) map[string]any {
 	}
 	var tools []map[string]any
 	for _, t := range in.Tools {
-		if len(t.InputSchema) == 0 { // outils serveur Anthropic (web_search…) : pas exécutables ici
+		if len(t.InputSchema) == 0 {
 			continue
 		}
 		tools = append(tools, map[string]any{"type": "function", "function": map[string]any{
@@ -255,8 +231,6 @@ func antToOpenAI(in antRequest, model string) map[string]any {
 	return out
 }
 
-// appendMerged fusionne deux messages user (texte) consécutifs : beaucoup de
-// templates exigent l'alternance user/assistant.
 func appendMerged(msgs []oaMsg, m oaMsg) []oaMsg {
 	if n := len(msgs); n > 0 && m.Role == "user" && msgs[n-1].Role == "user" {
 		a, okA := msgs[n-1].Content.(string)
@@ -291,11 +265,6 @@ func antError(w http.ResponseWriter, code int, kind, msg string) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"type": "error", "error": map[string]any{"type": kind, "message": msg}})
 }
 
-// antKeyOK : la clé du client (x-api-key ou Bearer, Claude Code envoie l'une ou
-// l'autre selon ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN) contre la clé API de
-// la machine. Sans clé configurée, seule la boucle locale est admise, et sur un
-// nom local : une requête du tunnel ou de <machine>.oai.ajean.link peut arriver
-// d'une adresse locale, son Host la trahit.
 func antKeyOK(r *http.Request) bool {
 	want := readAPIKey()
 	if want == "" {
@@ -308,8 +277,6 @@ func antKeyOK(r *http.Request) bool {
 		localName := name == "localhost" || name == "127.0.0.1" || name == "::1"
 		return ip != nil && ip.IsLoopback() && localName
 	}
-	// Les deux en-têtes peuvent arriver ensemble (Claude Code connecté à un
-	// compte ajoute le sien) : l'un des deux suffit.
 	for _, got := range []string{r.Header.Get("x-api-key"), strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")} {
 		if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(got)), []byte(want)) == 1 {
 			return true
@@ -318,12 +285,10 @@ func antKeyOK(r *http.Request) bool {
 	return false
 }
 
-// isAnthropicPath : routes servies par anthropicHandler.
 func isAnthropicPath(p string) bool {
 	return p == "/v1/messages" || p == "/v1/messages/count_tokens"
 }
 
-// anthropicHandler sert /v1/messages et /v1/messages/count_tokens.
 func anthropicHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -345,8 +310,6 @@ func anthropicHandler() http.Handler {
 			return
 		}
 		if r.URL.Path == "/v1/messages/count_tokens" {
-			// Estimation (~4 caractères par token) : Claude Code s'en sert pour sa
-			// jauge, pas pour facturer.
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]int{"input_tokens": len(raw) / 4})
 			return
@@ -404,7 +367,6 @@ type oaUsage struct {
 	CompletionTokens int `json:"completion_tokens"`
 }
 
-// antWhole : réponse non streamée.
 func antWhole(w http.ResponseWriter, body io.Reader, model string) {
 	var out struct {
 		Choices []struct {
@@ -448,8 +410,6 @@ func antWhole(w http.ResponseWriter, body io.Reader, model string) {
 	})
 }
 
-// antStream retraduit le flux SSE OpenAI en événements Anthropic
-// (message_start, content_block_start/delta/stop, message_delta, message_stop).
 func antStream(w http.ResponseWriter, body io.Reader, model string) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -467,10 +427,10 @@ func antStream(w http.ResponseWriter, body io.Reader, model string) {
 		"stop_reason": nil, "stop_sequence": nil, "usage": map[string]int{"input_tokens": 0, "output_tokens": 0},
 	}})
 
-	idx := -1        // index du bloc Anthropic ouvert
-	cur := ""        // "thinking", "text", "tool"
-	curTool := -1    // index OpenAI de l'appel d'outil ouvert
-	sawTool := false // au moins un tool_use émis
+	idx := -1
+	cur := ""
+	curTool := -1
+	sawTool := false
 	closeBlock := func() {
 		if cur != "" {
 			emit("content_block_stop", map[string]any{"type": "content_block_stop", "index": idx})

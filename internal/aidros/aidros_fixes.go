@@ -1,17 +1,5 @@
 package aidros
 
-// aidros_fixes.go — ce qui a réglé une erreur, gardé pour ne jamais la résoudre
-// deux fois. Quand une commande échoue et qu'une variante proche marche juste
-// après (python3 puis python, curl puis curl.exe), Jean garde la paire dans son
-// journal (« correctif »). La fois suivante où la même erreur revient (même
-// message, depuis un autre fichier, une autre ligne), le résultat de l'appel raté
-// rappelle en UNE ligne ce qui l'avait réglée, avant que le modèle ne cherche de
-// nouveau. Une personne qui a rencontré « accès refusé » sur un partage la
-// semaine dernière ne retourne pas chercher sur le web.
-//
-// Le rappel est volontairement court et seulement sur une signature identique :
-// un indice approximatif encombrerait le contexte plus qu'il n'aiderait.
-
 import (
 	"fmt"
 	"os"
@@ -22,17 +10,15 @@ import (
 
 const (
 	aidrosFixKind     = "correctif"
-	aidrosFixSeen     = 300 // l'erreur telle qu'elle a été vue
-	aidrosFixChars    = 500 // ce qui l'a réglée
+	aidrosFixSeen     = 300
+	aidrosFixChars    = 500
 	aidrosFixSigChars = 160
 	aidrosFixHint     = 260
-	aidrosFixFresh    = 30 * 24 * time.Hour // le même correctif dans ce délai : pas réécrit
+	aidrosFixFresh    = 30 * 24 * time.Hour
 )
 
-// jeanFailure : le dernier échec d'une commande, tant qu'aucune n'a marché depuis.
 type aidrosFailure struct{ cmd, res string }
 
-// bashFailed : le résultat de l'outil bash dit-il un échec ?
 func bashFailed(res string) bool {
 	if strings.HasPrefix(res, "[erreur") || strings.HasPrefix(res, "[timeout") {
 		return true
@@ -43,9 +29,6 @@ func bashFailed(res string) bool {
 	return false
 }
 
-// jeanNoteBashResult suit les commandes d'un tour Jean : un échec reçoit le
-// correctif connu (s'il y en a un), un succès qui suit un échec proche est
-// gardé comme correctif. Renvoie le résultat, éventuellement complété.
 func aidrosNoteBashResult(failedAt map[string]aidrosFailure, cmd, res string) string {
 	if bashFailed(res) {
 		failedAt["bash"] = aidrosFailure{cmd, res}
@@ -53,9 +36,6 @@ func aidrosNoteBashResult(failedAt map[string]aidrosFailure, cmd, res string) st
 	}
 	if f, ok := failedAt["bash"]; ok {
 		delete(failedAt, "bash")
-		// Seulement une VARIANTE de la commande ratée : la même qui marche la
-		// seconde fois n'apprend rien, et une lecture quelconque après un
-		// « fichier introuvable » n'en est pas le correctif.
 		if squashSpaces(f.cmd) != squashSpaces(cmd) && commandSimilarity(f.cmd, cmd) >= 0.3 {
 			jeanLogFix(f.res, "`"+clipRunes(squashSpaces(f.cmd), 200)+"` a échoué ; puis `"+clipRunes(squashSpaces(cmd), 300)+"` a marché")
 		}
@@ -63,7 +43,6 @@ func aidrosNoteBashResult(failedAt map[string]aidrosFailure, cmd, res string) st
 	return res
 }
 
-// commandSimilarity : la part de mots communs à deux commandes, de 0 à 1.
 func commandSimilarity(a, b string) float64 {
 	wa, wb := map[string]bool{}, map[string]bool{}
 	for _, w := range strings.Fields(a) {
@@ -84,8 +63,6 @@ func commandSimilarity(a, b string) float64 {
 	return 0
 }
 
-// jeanLogFix garde ce qui a réglé une erreur : sa signature, l'erreur vue, le
-// correctif. Le même correctif pour la même erreur n'est pas réécrit avant 30 jours.
 func jeanLogFix(errText, fix string) {
 	sig := errorSignature(errText)
 	if sig == "" || strings.TrimSpace(fix) == "" {
@@ -98,7 +75,7 @@ func jeanLogFix(errText, fix string) {
 	all := aidrosJournalAll()
 	for i := len(all) - 1; i >= 0 && all[i].When.After(since); i-- {
 		if f, ok := parseAidrosFix(all[i].Text); ok && all[i].Kind == aidrosFixKind && f.sig == sig && foldSearch(squashSpaces(f.fix)) == foldSearch(squashSpaces(fix)) {
-			return // déjà connu, et réglé de la même façon
+			return
 		}
 	}
 	text := fmt.Sprintf("Erreur : %s\nVue : %s\nCorrectif : %s", sig, clipRunes(squashSpaces(errorLine(errText)), aidrosFixSeen), fix)
@@ -107,8 +84,6 @@ func jeanLogFix(errText, fix string) {
 	}
 }
 
-// jeanKnownFix : "" ou une ligne qui dit ce qui a réglé cette erreur la
-// dernière fois (même signature), à ajouter au résultat de l'appel raté.
 func aidrosKnownFix(errText string) string {
 	sig := errorSignature(errText)
 	if sig == "" {
@@ -117,7 +92,7 @@ func aidrosKnownFix(errText string) string {
 	aidrosMu.Lock()
 	all := aidrosJournalAll()
 	aidrosMu.Unlock()
-	for i := len(all) - 1; i >= 0; i-- { // le plus récent d'abord : le dernier qui a marché
+	for i := len(all) - 1; i >= 0; i-- {
 		if all[i].Kind != aidrosFixKind {
 			continue
 		}
@@ -146,15 +121,9 @@ func parseAidrosFix(text string) (aidrosFixNote, bool) {
 }
 
 var (
-	// errWordRe : une ligne qui dit ce qui n'a pas marché (repliée), dans les
-	// langues dans lesquelles les outils répondent.
-	errWordRe = regexp.MustCompile(`error|err!|exception|fail|fatal|denied|refused|cannot|can't|could not|couldn't|unable|invalid|not found|no such|not recognized|undefined|unknown|unexpected|missing|timed out|timeout|forbidden|unauthorized|permission|panic|abort|erreur|echec|impossible|introuvable|refuse|interdit|n'existe pas|n'est pas reconnu|inconnu|manquant`)
-	// exitLineRe : ce que l'outil bash ajoute (code de sortie, rubriques).
+	errWordRe  = regexp.MustCompile(`error|err!|exception|fail|fatal|denied|refused|cannot|can't|could not|couldn't|unable|invalid|not found|no such|not recognized|undefined|unknown|unexpected|missing|timed out|timeout|forbidden|unauthorized|permission|panic|abort|erreur|echec|impossible|introuvable|refuse|interdit|n'existe pas|n'est pas reconnu|inconnu|manquant`)
 	exitLineRe = regexp.MustCompile(`^(exit: -?\d+|stdout:|stderr:|\[timeout[^\]]*\])$`)
 
-	// sigKeepRe : les codes qui nomment une erreur. Un 401 et un 404 du même
-	// appel, WinError 5 et 32 sont des problèmes différents aux correctifs
-	// différents : effacer le code donnerait le correctif de l'un à l'autre.
 	sigKeepRe = regexp.MustCompile(`\b(?:http|status|code|errno|exit|error|erreur|winerror)[ :=#]+\d{1,4}\b|\b0x[0-9a-f]{8}\b` +
 		`|\bhttp/\d(?:\.\d)? \d{3}\b|\b[1-5]\d\d (?:client|server) error\b|\berror: \([1-5]\d\d\)|\bcurl: \(\d+\)` +
 		`|\b(?:cs|ts|lnk|c|e|ora-)\d{3,5}\b`)
@@ -172,8 +141,6 @@ var (
 	sigMarkRe   = regexp.MustCompile(`<(?:q|path|file|time|hex|id|n)>`)
 )
 
-// errorLine : la ligne de la sortie qui dit ce qui n'a pas marché (la dernière
-// d'une trace Python, la première du rapport d'un compilateur), sinon la première.
 func errorLine(s string) string {
 	var lines []string
 	for _, l := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
@@ -187,7 +154,7 @@ func errorLine(s string) string {
 	k := 0
 	for i, l := range lines {
 		if strings.HasPrefix(l, "Traceback (most recent call last)") {
-			k = len(lines) - 1 // Python : l'erreur est la dernière ligne, sous le code cité
+			k = len(lines) - 1
 			break
 		}
 		if errWordRe.MatchString(foldSearch(l)) {
@@ -195,16 +162,12 @@ func errorLine(s string) string {
 			break
 		}
 	}
-	if line := lines[k]; len([]rune(line)) < 12 && k+1 < len(lines) { // « Error: » avec le message dessous
+	if line := lines[k]; len([]rune(line)) < 12 && k+1 < len(lines) {
 		return line + " " + lines[k+1]
 	}
 	return lines[k]
 }
 
-// errorSignature : une erreur sans ce qui change d'une fois à l'autre (chemins,
-// noms de fichiers, nombres, hexadécimal, valeurs citées, durées), repliée et
-// courte : la même erreur dans un autre fichier ou à une autre ligne a la même.
-// Les codes qui nomment l'erreur restent (HTTP 404, exit 127, 0x80070005).
 func errorSignature(s string) string {
 	line := foldSearch(errorLine(s))
 	if line == "" {
@@ -213,7 +176,7 @@ func errorSignature(s string) string {
 	var kept []string
 	line = sigKeepRe.ReplaceAllStringFunc(line, func(k string) string {
 		kept = append(kept, k)
-		return "\x01" + string(rune('a'+len(kept)-1)) + "\x02" // sans chiffre : les nombres ci-dessous l'épargnent
+		return "\x01" + string(rune('a'+len(kept)-1)) + "\x02"
 	})
 	line = sigURLRe.ReplaceAllString(line, "$1")
 	line = sigUUIDRe.ReplaceAllString(line, "<id>")
@@ -236,7 +199,7 @@ func errorSignature(s string) string {
 	}
 	r := []rune(squashSpaces(line))
 	if len(aidrosSearchTerms(sigMarkRe.ReplaceAllString(string(r), " "))) == 0 {
-		return "" // rien que des valeurs : impossible de distinguer une erreur d'une autre
+		return ""
 	}
 	return string(r[:min(len(r), aidrosFixSigChars)])
 }

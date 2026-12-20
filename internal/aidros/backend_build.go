@@ -1,15 +1,3 @@
-// backend_build.go — machinerie de compilation de llama.cpp : détection du
-// plan de build (CUDA/ROCm/Metal/Vulkan/CPU), cmake, suivi de progression, logs.
-//
-// Ce fichier n'est plus routé, et c'est l'amont qui l'a débranché. Mesuré le
-// 22/11 : ses deux appelants (backend_llamacpp.go, web_llamacpp.go) existent en
-// v0.18.17 et n'existent plus en v0.20.1, où leurs 4 fichiers de tests sont
-// partis avec eux ; aucune route /api/build n'existe chez nous (mesuré à zéro).
-// Le fichier est gardé tel quel, rien ne l'appelle : 56 des 70 avertissements
-// U1000 de staticcheck sortent d'ici, et c'est un seul sous-système, pas 56
-// négligences. Le remettre en service demande de poser une route ET une porte
-// dans l'UI — pas de supprimer ces symboles, qui sont la machinerie intacte.
-//
 //lint:file-ignore U1000 sous-système « compiler llama.cpp soi-même » débranché en bloc par l'amont à v0.20.0/v0.20.1 : ses appelants et ses tests sont supprimés chez lui, et aucune route ne mène ici chez nous.
 package aidros
 
@@ -30,13 +18,6 @@ import (
 	"time"
 )
 
-// buildSink est un collecteur de lignes optionnel : quand il est posé (jobs
-// web, voir web_llamacpp.go), runStep/runBuildStep y dupliquent leur sortie en
-// plus du terminal / des fichiers de log. nil en usage CLI normal.
-// buildPhase, lui, pose la PHASE de haut niveau affichée dans l'UI (le grand
-// texte à côté du spinner), pour les étapes hors flux de log (ex. installation
-// d'un outil via winget) qui, sinon, laissaient l'UI figée sur la phase
-// précédente pendant de longues secondes sans rien indiquer.
 var (
 	buildSinkMu sync.Mutex
 	buildSink   func(string)
@@ -64,10 +45,6 @@ func emitBuildLine(line string) {
 	}
 }
 
-// Annulation d'un build en cours (bouton « arrêter » de l'UI). Un seul job tourne
-// à la fois (garde lcCur), donc un unique pointeur de commande courante suffit :
-// runStepEnv/runBuildStep l'enregistrent le temps de leur exécution, et
-// cancelCurrentBuild tue l'arbre de process (cmake → ninja → cl/nvcc).
 var (
 	curCmdMu      sync.Mutex
 	curCmd        *exec.Cmd
@@ -80,23 +57,18 @@ func setCurCmd(c *exec.Cmd) {
 	curCmdMu.Unlock()
 }
 
-// resetBuildCancel remet le drapeau à zéro au démarrage d'un nouveau job.
 func resetBuildCancel() {
 	curCmdMu.Lock()
 	buildCanceled = false
 	curCmdMu.Unlock()
 }
 
-// buildWasCanceled indique si l'échec de l'étape courante vient d'une annulation
-// (pour afficher « compilation annulée » plutôt qu'une erreur brute).
 func buildWasCanceled() bool {
 	curCmdMu.Lock()
 	defer curCmdMu.Unlock()
 	return buildCanceled
 }
 
-// cancelCurrentBuild tue l'arbre de process de l'étape en cours. Renvoie true si
-// une étape tournait réellement.
 func cancelCurrentBuild() bool {
 	curCmdMu.Lock()
 	c := curCmd
@@ -111,8 +83,6 @@ func cancelCurrentBuild() bool {
 	return true
 }
 
-// emitBuildPhase met à jour la phase de haut niveau de l'UI (no-op en CLI, où
-// buildPhase est nil et où fmt.Printf sert déjà d'indicateur).
 func emitBuildPhase(phase string) {
 	buildSinkMu.Lock()
 	f := buildPhase
@@ -122,9 +92,6 @@ func emitBuildPhase(phase string) {
 	}
 }
 
-// sinkWriter découpe un flux en lignes et les pousse vers emitBuildLine.
-// Sert à téer la sortie des commandes de runStep quand un sink est actif.
-// (mutex : stdout et stderr d'une même commande peuvent écrire en parallèle)
 type sinkWriter struct {
 	mu  sync.Mutex
 	buf []byte
@@ -145,9 +112,6 @@ func (s *sinkWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// buildBackends liste les backends d'accélération qu'on sait forcer via
-// `--backend` (issue #28 : sur une machine où HIP est détecté mais cassé,
-// pouvoir imposer Vulkan ou CPU sans bricoler le PATH).
 var buildBackends = []string{"cuda", "hip", "vulkan", "cpu"}
 
 func isKnownBuildBackend(b string) bool {
@@ -161,10 +125,6 @@ func isKnownBuildBackend(b string) bool {
 
 func detectBuildPlan() buildPlan { return buildPlanFor("") }
 
-// buildTools liste les outils requis pour compiler llama.cpp sur la plateforme
-// courante. Windows compile avec le générateur Ninja (voir buildPlanFor) → ninja
-// est indispensable (auto-installé via winget par requireTools). Unix utilise le
-// générateur Makefiles → make, fourni par ensureCompiler.
 func buildTools() []string {
 	if runtime.GOOS == "windows" {
 		return []string{"git", "cmake", "ninja"}
@@ -172,17 +132,10 @@ func buildTools() []string {
 	return []string{"git", "cmake"}
 }
 
-// buildEnv accumule des variables d'environnement de build en préservant l'ordre
-// d'insertion, avec une gestion de PATH insensible à la casse (« Path » sous
-// Windows, « PATH » ailleurs). Sans ça, mélanger l'environnement MSVC de vcvars
-// (« Path=… ») et un ajout « PATH=… » produirait DEUX entrées de chemin que le
-// process enfant départagerait de façon indéfinie — cl.exe/nvcc parfois
-// introuvables. La clé canonique fusionne les deux ; le nom d'affichage conservé
-// est celui vu en premier (donc « Path » de vcvars sous Windows).
 type buildEnv struct {
-	order []string          // noms d'affichage, dans l'ordre d'insertion
-	val   map[string]string // clé canonique -> valeur
-	seen  map[string]bool   // clé canonique déjà vue
+	order []string
+	val   map[string]string
+	seen  map[string]bool
 }
 
 func newBuildEnv() *buildEnv {
@@ -205,8 +158,6 @@ func (b *buildEnv) set(name, v string) {
 	b.val[c] = v
 }
 
-// prependPath met dir en tête de PATH, en repartant du PATH courant du process
-// s'il n'a pas encore été posé.
 func (b *buildEnv) prependPath(dir string) {
 	name := "PATH"
 	if runtime.GOOS == "windows" {
@@ -223,8 +174,6 @@ func (b *buildEnv) prependPath(dir string) {
 	}
 }
 
-// serialize rend l'environnement au format attendu par runBuildStep : des
-// paires « NOM=VALEUR » séparées par des NUL. "" si rien n'a été posé.
 func (b *buildEnv) serialize() string {
 	if len(b.order) == 0 {
 		return ""
@@ -236,15 +185,10 @@ func (b *buildEnv) serialize() string {
 	return strings.Join(parts, "\x00")
 }
 
-// reVerNum capture le premier numéro de version pointé d'un chemin
-// (« …/v13.4/bin » → « 13.4 », « /usr/local/cuda-12.8/lib64 » → « 12.8 »).
 var reVerNum = regexp.MustCompile(`\d+(?:\.\d+)+`)
 
 func pathVersion(s string) string { return reVerNum.FindString(filepath.ToSlash(s)) }
 
-// cmpVersion compare deux versions pointées NUMÉRIQUEMENT (« 12.10 » > « 12.4 »,
-// « 13.4 » > « 9.0 ») là où un tri de chaînes se tromperait. Renvoie -1, 0 ou 1.
-// Une chaîne vide est considérée plus petite que toute version.
 func cmpVersion(a, b string) int {
 	if a == b {
 		return 0
@@ -272,10 +216,6 @@ func cmpVersion(a, b string) int {
 	return 0
 }
 
-// highestVersionedPath renvoie, parmi des chemins porteurs d'un numéro de version,
-// celui dont la version est la plus élevée (tri sémantique). Les chemins sans
-// version détectable ne l'emportent jamais sur un chemin versionné. "" si la
-// liste est vide.
 func highestVersionedPath(paths []string) string {
 	best, bestVer := "", ""
 	for _, p := range paths {
@@ -287,20 +227,12 @@ func highestVersionedPath(paths []string) string {
 	return best
 }
 
-// sortByVersionDesc trie des chemins par version décroissante (sémantique).
 func sortByVersionDesc(paths []string) {
 	sort.SliceStable(paths, func(i, j int) bool {
 		return cmpVersion(pathVersion(paths[i]), pathVersion(paths[j])) > 0
 	})
 }
 
-// cudaJobsCap plafonne le parallélisme d'un build CUDA selon la RAM disponible.
-// nvcc est très gourmand : chaque unité de compilation lourde (surtout avec
-// GGML_CUDA_FA_ALL_QUANTS, qui génère beaucoup de gros .cu) peut culminer autour
-// de 2 Go. Sur une machine à beaucoup de cœurs mais peu de RAM, « -j = tous les
-// cœurs » fait tomber le build en OOM avec une erreur illisible (le genre
-// d'échec qui fait abandonner l'utilisateur). On vise ~2 Go par job, borné par
-// le nombre de cœurs, minimum 1. RAM inconnue (0) => aucune restriction.
 func cudaJobsCap(cpuJobs int) int {
 	ram := totalRAMGB()
 	if ram <= 0 {
@@ -316,71 +248,27 @@ func cudaJobsCap(cpuJobs int) int {
 	return cpuJobs
 }
 
-// buildPlanFor construit le plan CMake. `force` vide = détection automatique de
-// l'accélérateur ; sinon on impose ce backend ("cuda"|"hip"|"vulkan"|"cpu"|
-// "metal") sans passer par la détection — utile quand la détection choisit un
-// backend cassé sur la machine (HIP à demi installé, etc.).
 func buildPlanFor(force string) buildPlan {
 	force = strings.ToLower(strings.TrimSpace(force))
 	p := buildPlan{backend: "cpu", jobs: numJobs(), forced: force != ""}
-	// Flags communs : Release + tuning natif pour la machine de build.
-	// (libcurl est activé d'office par llama.cpp ; LLAMA_CURL est déprécié.)
 	p.flags = []string{
 		"-DCMAKE_BUILD_TYPE=Release",
 		"-DGGML_NATIVE=ON",
-		// L'UI web embarquée de llama-server exige npm (ou un téléchargement
-		// d'assets pré-compilés depuis HuggingFace) pour générer un service-worker
-		// PWA — une dépendance lourde qui casse le build sur une machine sans node.
-		// aidros fournit sa propre UI, donc on la désactive : build plus rapide et
-		// sans dépendance réseau/npm. BUILD_UI=OFF coupe npm ; USE_PREBUILT_UI=OFF
-		// coupe le téléchargement d'assets pré-compilés depuis HuggingFace (qui
-		// échoue sur un réseau restreint et fait planter l'embed). Sur un checkout
-		// neuf le dist est vide → llama-server embarque une UI vide sans erreur.
-		// Voir scripts/ui-assets.cmake côté llama.cpp.
 		"-DLLAMA_BUILD_UI=OFF",
 		"-DLLAMA_USE_PREBUILT_UI=OFF",
 	}
 
-	// Sur Windows, on compile avec le générateur NINJA (et non Visual Studio).
-	//
-	// Le générateur Visual Studio passe par MSBuild, qui exige : (1) que CMake
-	// trouve « une instance de Visual Studio » correspondant EXACTEMENT au nom du
-	// générateur (« Visual Studio 17 2022 »…) — cassé dès qu'un utilisateur a une
-	// autre édition, ex. VS 2026 (issue #73) ; (2) pour CUDA, l'intégration MSBuild
-	// « CUDA x.y.props » installée au bon endroit — absente/mauvaise version →
-	// « No CUDA toolset found » (issues #10, #75). Ces deux erreurs cryptiques
-	// (« exit status 1 ») sont STRUCTURELLES au générateur VS.
-	//
-	// Ninja invoque cl.exe et nvcc directement : aucune de ces deux dépendances.
-	// Il lui faut juste l'environnement MSVC (INCLUDE/LIB/PATH), que le générateur
-	// VS mettait en place tout seul — on le fournit via vcvars au moment du build
-	// (voir buildLlamacpp → msvcDevEnv). Ninja est mono-configuration : pas de « -A »,
-	// et CMAKE_BUILD_TYPE=Release (déjà posé) suffit.
 	if runtime.GOOS == "windows" {
 		p.gen = "Ninja"
-		// Désactive les en-têtes précompilés (PCH) du build. En amont, llama.cpp a
-		// activé le PCH sur tools/server (commit 3bcfeb70, 2026-09-11) : sous MSVC,
-		// le symbole de comptabilité du PCH est ré-exporté par WINDOWS_EXPORT_ALL_SYMBOLS
-		// de la lib partagée llama-server-impl sous la forme d'un « __ » ambigu, ce qui
-		// casse l'édition de liens (LNK2001 « symbole externe non résolu __ » → LNK1120).
-		// Le lien casse llama-server.exe alors que tout le reste compile (issue #72 :
-		// build KO sur RTX 5060 Ti/A5000 et RTX 5090 le jour où master était cassé,
-		// corrigé 8 h plus tard en amont par la PR #28763). Comme aidros suit master en
-		// continu, on se protège de cette classe de casse transitoire : le PCH n'est
-		// qu'une optimisation de temps de compilation, le couper ne change ni les
-		// artefacts ni le lien, mais supprime le symbole que MSVC mal-exporte.
 		p.flags = append(p.flags, "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON")
 	}
 
 	if runtime.GOOS == "darwin" && (force == "" || force == "metal") {
-		// Metal est activé par défaut sur Apple Silicon ; on l'explicite.
 		p.backend = "metal"
 		p.flags = append(p.flags, "-DGGML_METAL=ON")
 		return p
 	}
 
-	// Forçage explicite : on saute la détection et on impose le backend demandé.
-	// CPU ne demande aucun flag (déjà le défaut du plan).
 	if force == "cpu" {
 		return p
 	}
@@ -400,43 +288,32 @@ func buildPlanFor(force string) buildPlan {
 		return p
 	}
 
-	// CUDA : nvcc présent ET un GPU NVIDIA visible.
 	if nvcc := findNvcc(); nvcc != "" && hasNvidiaGPU() {
 		p.backend = "cuda"
 		applyCudaPlan(&p)
 		return p
 	}
 
-	// AMD ROCm / HIP.
 	if hasTool("hipcc") || isDir("/opt/rocm") {
 		p.backend = "hip"
 		p.flags = append(p.flags, "-DGGML_HIP=ON")
 		return p
 	}
 
-	// Vulkan (GPU générique) — utile sur Intel/AMD sans ROCm. Sous Windows, la
-	// détection Unix (glslc dans le PATH + libvulkan via ldconfig) ne voit jamais
-	// rien : on reconnaît le Vulkan SDK LunarG à part (issue #92).
 	if (hasTool("glslc") && (hasVulkanLib() || hasTool("vulkaninfo"))) || windowsVulkanSDKReady() {
 		p.backend = "vulkan"
 		p.flags = append(p.flags, "-DGGML_VULKAN=ON")
 		return p
 	}
 
-	return p // CPU
+	return p
 }
 
-// applyCudaPlan renseigne un plan déjà marqué backend=cuda : choix d'un toolkit
-// COMPATIBLE avec le GPU (et non le plus récent aveuglément), flags GGML, arch.
-// Pose cudaArchUnsupported quand aucun toolkit installé ne sait compiler pour le
-// GPU détecté (ex. GPU Pascal sm_61 alors que seul CUDA 13 — qui a supprimé
-// Pascal — est présent), afin que buildLlamacpp avertisse au lieu de lancer un
-// build qui casse sur le test de compilation de CMake.
 func applyCudaPlan(p *buildPlan) {
 	p.jobs = cudaJobsCap(p.jobs)
 	arch := detectCudaArch()
 	nvcc, ver, ok := selectNvcc(arch)
-	if nvcc == "" { // repli défensif : garder le comportement historique
+	if nvcc == "" {
 		nvcc = findNvcc()
 		ver = cudaVersionOf(nvcc)
 		ok = true
@@ -446,17 +323,7 @@ func applyCudaPlan(p *buildPlan) {
 	if arch != "" && !ok {
 		p.cudaArchUnsupported = true
 	}
-	// GGML_CUDA_FA_ALL_QUANTS=ON : compile un noyau Flash-Attention pour CHAQUE
-	// combinaison de type de cache KV (K et V). Sans lui, llama.cpp ne compile
-	// qu'un sous-ensemble (f16, q8_0, q4_0) ; tout autre type — q5_0, q5_1, q4_1,
-	// et donc les combos asymétriques K/V recommandés (q5_0/q4_1…) — n'a pas de
-	// noyau et retombe sur l'attention générique avec déquantification par
-	// position : le PREFILL s'effondre (~10× plus lent), pas un gain marginal.
 	p.flags = append(p.flags, "-DGGML_CUDA=ON", "-DGGML_CUDA_F16=ON", "-DGGML_CUDA_FA_ALL_QUANTS=ON")
-	// Racine du toolkit explicite : sans elle, CMake la déduit du chemin de nvcc.
-	// Avec un nvcc hors toolkit (/usr/bin/nvcc, paquet Ubuntu) il cherche
-	// cuda_runtime.h et cudart dans /usr, ne les trouve pas, et sort « CUDA Toolkit
-	// not found » APRÈS avoir pourtant affiché la version de nvcc.
 	if root := cudaToolkitRoot(nvcc); root != "" && runtime.GOOS != "windows" {
 		p.flags = append(p.flags, "-DCUDAToolkit_ROOT="+root, "-DCMAKE_CUDA_COMPILER="+nvcc)
 	}
@@ -466,17 +333,7 @@ func applyCudaPlan(p *buildPlan) {
 	}
 }
 
-// buildLlamacpp configures and builds the llama-server target. It handles the
-// "relocated checkout" gotcha: a build/ whose CMake cache was generated under a
-// different source path can't reconfigure in place, so we wipe it. `clean`
-// forces a from-scratch build regardless.
 func buildLlamacpp(repo string, p buildPlan, clean bool) error {
-	// Garde-fou avant de lancer un build CUDA voué à l'échec : le GPU de la machine
-	// est plus ancien que ce que le seul toolkit CUDA installé sait compiler (ex.
-	// GPU Pascal + CUDA 13, qui a supprimé Pascal). Sans ce filet, l'utilisateur
-	// attendait la config CMake pour ne récolter qu'un « nvcc is not able to
-	// compile a simple test program » incompréhensible. On explique et on renvoie
-	// une erreur actionnable au lieu de brûler du temps sur un build impossible.
 	if p.backend == "cuda" && p.cudaArchUnsupported {
 		return cudaArchUnsupportedError(p)
 	}
@@ -489,19 +346,13 @@ func buildLlamacpp(repo string, p buildPlan, clean bool) error {
 			old := build + ".old"
 			_ = os.RemoveAll(old)
 			if err := os.Rename(build, old); err != nil {
-				_ = os.RemoveAll(build) // dernier recours
+				_ = os.RemoveAll(build)
 			}
 		}
 	}
 
-	// Environnement de build. On accumule les variables dans une petite map
-	// ordonnée (clé PATH insensible à la casse sous Windows) puis on la sérialise
-	// en KEY\x00VAL pour runBuildStep.
 	be := newBuildEnv()
 
-	// Windows + Ninja : fournir l'environnement MSVC (cl.exe, INCLUDE, LIB,
-	// LIBPATH, PATH…) que le générateur Visual Studio mettait en place seul. Sans
-	// lui, Ninja ne trouve pas le compilateur (« cl : not found » / configure KO).
 	if runtime.GOOS == "windows" && p.gen == "Ninja" {
 		devEnv, err := msvcDevEnv()
 		if err != nil {
@@ -514,20 +365,15 @@ func buildLlamacpp(repo string, p buildPlan, clean bool) error {
 		}
 	}
 
-	// CUDA : nvcc exposé via CUDACXX et son dossier bin en tête de PATH.
 	if p.backend == "cuda" && p.cudaCXX != "" {
 		cudaBin := filepath.Dir(p.cudaCXX)
 		be.set("CUDACXX", p.cudaCXX)
 		be.prependPath(cudaBin)
-		// CUDA_PATH / CUDA_PATH_Vx_y : sans effet pour Ninja, mais inoffensif et
-		// utile si un jour on repasse par MSBuild (no-op sur Unix).
 		for _, kv := range cudaPathEnv(filepath.Dir(cudaBin)) {
 			if i := strings.IndexByte(kv, '='); i > 0 {
 				be.set(kv[:i], kv[i+1:])
 			}
 		}
-		// Générateur Visual Studio (repli si jamais Ninja n'est pas choisi) :
-		// vérifier/réparer l'intégration MSBuild de CUDA avant de configurer.
 		if strings.HasPrefix(p.gen, "Visual Studio") {
 			if err := ensureCudaVSIntegration(filepath.Dir(cudaBin)); err != nil {
 				return err
@@ -552,9 +398,6 @@ func buildLlamacpp(repo string, p buildPlan, clean bool) error {
 
 	buildArgs := []string{"--build", "build", "--config", "Release",
 		"-j", fmt.Sprintf("%d", p.jobs), "--target", "llama-server"}
-	// Générateur Visual Studio : MSBuild réaffiche par défaut la ligne de commande
-	// nvcc complète de chaque kernel (des pavés illisibles). On le passe en
-	// verbosité minimale via les args natifs après « -- ».
 	if strings.HasPrefix(p.gen, "Visual Studio") {
 		buildArgs = append(buildArgs, "--", "/nologo", "/verbosity:minimal")
 	}
@@ -564,8 +407,6 @@ func buildLlamacpp(repo string, p buildPlan, clean bool) error {
 	return nil
 }
 
-// cudaArchFamily nomme la génération d'un code d'arch CMake (61 → Pascal), pour
-// un message lisible. "" si non reconnu.
 func cudaArchFamily(code int) string {
 	switch {
 	case code >= 50 && code < 60:
@@ -578,8 +419,6 @@ func cudaArchFamily(code int) string {
 	return ""
 }
 
-// archDisplay met un code CMake au format compute capability lisible
-// (61 → « 6.1 », 120 → « 12.0 »).
 func archDisplay(code int) string {
 	s := strconv.Itoa(code)
 	if len(s) < 2 {
@@ -588,10 +427,6 @@ func archDisplay(code int) string {
 	return s[:len(s)-1] + "." + s[len(s)-1:]
 }
 
-// cudaArchUnsupportedError explique, quand le GPU est trop ancien pour le seul
-// toolkit CUDA installé, pourquoi le build est impossible et comment le régler
-// (installer un CUDA 12.x, qui supporte encore Maxwell/Pascal/Volta). Le message
-// part aussi vers l'UI web (emitBuildLine).
 func cudaArchUnsupportedError(p buildPlan) error {
 	minArch := minArchCode(p.cudaArch)
 	fam := cudaArchFamily(minArch)
@@ -620,24 +455,12 @@ func cudaArchUnsupportedError(p buildPlan) error {
 	return fmt.Errorf("GPU %s incompatible avec %s (CUDA 13 ne supporte plus cette génération) : installe un CUDA Toolkit 12.x", archDisplay(minArch), ver)
 }
 
-// hintMissingBuildDep scanne le log de configuration CMake à la recherche de
-// dépendances manquantes CONNUES et affiche un indice d'installation adapté à la
-// distribution, plutôt que de laisser l'utilisateur face à l'erreur CMake brute.
-// Best-effort : silencieux si rien de reconnu. (Issue #6 : backend Vulkan qui
-// échoue sur « Could not find ... SPIRV-Headers ».)
 func hintMissingBuildDep(p buildPlan, cfgLog string) {
 	data, err := os.ReadFile(cfgLog)
 	if err != nil {
 		return
 	}
 	log := string(data)
-	// Backend Vulkan : les en-têtes SPIR-V (paquet SPIRV-Headers) sont requis par
-	// la config CMake de ggml-vulkan, mais absents par défaut sur beaucoup de
-	// distros même quand glslc/libvulkan sont là.
-	// Windows/CUDA : « No CUDA toolset found » = intégration MSBuild de CUDA
-	// absente de Visual Studio. Normalement intercepté AVANT le configure par
-	// ensureCudaVSIntegration ; ce filet sert aux cas où la détection n'a pas pu
-	// conclure (vswhere absent, install VS non standard).
 	if p.backend == "cuda" && strings.Contains(log, "No CUDA toolset found") {
 		fmt.Printf("\n%s l'intégration Visual Studio de CUDA est absente (« No CUDA toolset found »).\n", yellow("[dépendance]"))
 		fmt.Printf("            Relance l'installeur du CUDA Toolkit (installation personnalisée) en cochant « CUDA → Visual Studio Integration »\n")
@@ -645,19 +468,10 @@ func hintMissingBuildDep(p buildPlan, cfgLog string) {
 		fmt.Printf("            <toolkit>\\extras\\visual_studio_integration\\MSBuildExtensions vers\n")
 		fmt.Printf("            <VS>\\MSBuild\\Microsoft\\VC\\<version>\\BuildCustomizations, puis relance %s.\n", bold("aidros llamacpp install"))
 	}
-	// Linux/CUDA : nvcc trouvé mais en-têtes/cudart introuvables = le toolkit
-	// complet n'est pas installé (seul le paquet nvcc l'est). On passe déjà
-	// CUDAToolkit_ROOT quand un vrai toolkit existe ; si ça échoue quand même,
-	// c'est qu'il manque pour de bon.
 	if p.backend == "cuda" && strings.Contains(log, "CUDA Toolkit not found") {
 		fmt.Printf("\n%s nvcc est présent mais le CUDA Toolkit complet (en-têtes + cudart) est introuvable.\n", yellow("[dépendance]"))
 		fmt.Printf("            Installe le toolkit NVIDIA officiel (il se pose dans /usr/local/cuda), puis relance %s.\n", bold("aidros llamacpp install"))
 	}
-	// nvcc casse sur le programme de test de CMake : cause fréquente = GPU trop
-	// ancien pour le toolkit (CUDA 13 a supprimé Maxwell/Pascal/Volta). Normalement
-	// intercepté AVANT le build par cudaArchUnsupportedError ; ce filet couvre les
-	// cas où l'arch n'a pas pu être détectée (driver muet) et où CMake a tenté sa
-	// détection native.
 	if p.backend == "cuda" && (strings.Contains(log, "is not able to compile a simple test program") ||
 		strings.Contains(log, "CMakeTestCUDACompiler")) {
 		ver := p.cudaVer
@@ -680,10 +494,6 @@ func hintMissingBuildDep(p buildPlan, cfgLog string) {
 	}
 }
 
-// pkgInstallHint renvoie la commande d'installation d'un paquet adaptée au
-// gestionnaire de paquets présent sur la machine (best-effort ; "" si aucun
-// gestionnaire connu n'est trouvé). Sert uniquement à afficher un indice — on
-// n'exécute rien automatiquement.
 func pkgInstallHint(pkg string) string {
 	for _, m := range []struct{ bin, cmd string }{
 		{"pacman", "sudo pacman -S " + pkg},
@@ -699,17 +509,14 @@ func pkgInstallHint(pkg string) string {
 	return ""
 }
 
-// cacheStale reports whether build/CMakeCache.txt was generated for a different
-// source directory than `repo` (the relocated-checkout case).
 func cacheStale(build, repo string) bool {
 	cache := filepath.Join(build, "CMakeCache.txt")
 	b, err := os.ReadFile(cache)
 	if err != nil {
-		return false // pas de cache => configure neuf, rien à nettoyer
+		return false
 	}
 	absRepo, _ := filepath.Abs(repo)
 	for _, line := range strings.Split(string(b), "\n") {
-		// CMAKE_HOME_DIRECTORY pointe vers le source dir d'origine.
 		if strings.HasPrefix(line, "CMAKE_HOME_DIRECTORY:") {
 			if i := strings.IndexByte(line, '='); i >= 0 {
 				home := strings.TrimSpace(line[i+1:])
@@ -720,12 +527,6 @@ func cacheStale(build, repo string) bool {
 	return false
 }
 
-// ---------------------------------------------------------------------------
-// Sondes matérielles
-// ---------------------------------------------------------------------------
-
-// findNvcc returns the path to nvcc from PATH or a /usr/local/cuda* install,
-// preferring the highest version.
 func findNvcc() string {
 	if runtime.GOOS != "windows" {
 		return findNvccUnix(exec.LookPath)
@@ -734,20 +535,18 @@ func findNvcc() string {
 		return p
 	}
 	if runtime.GOOS == "windows" {
-		// CUDA_PATH est posé par l'installeur officiel.
 		if cp := os.Getenv("CUDA_PATH"); cp != "" {
 			if p := filepath.Join(cp, "bin", "nvcc.exe"); isFile(p) {
 				return p
 			}
 		}
-		// Layout standard : …\NVIDIA GPU Computing Toolkit\CUDA\v12.x\bin\nvcc.exe
 		for _, base := range []string{os.Getenv("ProgramFiles"), `C:\Program Files`} {
 			if base == "" {
 				continue
 			}
 			matches, _ := filepath.Glob(filepath.Join(base, "NVIDIA GPU Computing Toolkit", "CUDA", "v*", "bin", "nvcc.exe"))
 			if len(matches) > 0 {
-				return highestVersionedPath(matches) // tri sémantique : v12.10 > v12.4, v13.4 > v9.0
+				return highestVersionedPath(matches)
 			}
 		}
 		return ""
@@ -755,24 +554,14 @@ func findNvcc() string {
 	return ""
 }
 
-// findNvccUnix choisit nvcc sous Linux/macOS. L'ORDRE compte : un nvcc rangé
-// dans un vrai toolkit (/usr/local/cuda/bin/nvcc) passe AVANT celui que le PATH
-// expose. Sur Ubuntu, le paquet nvidia-cuda-toolkit pose un shim /usr/bin/nvcc
-// alors que les en-têtes et cudart vivent dans /usr/local/cuda : CMake déduit
-// alors la racine du toolkit depuis le chemin de nvcc (donc /usr), n'y trouve ni
-// cuda_runtime.h ni cudart, et échoue sur « CUDA Toolkit not found » alors que
-// nvcc a bien été détecté. lookPath est injecté pour les tests.
 func findNvccUnix(lookPath func(string) (string, error)) string {
 	if p := "/usr/local/cuda/bin/nvcc"; isFile(p) {
 		return p
 	}
 	matches, _ := filepath.Glob("/usr/local/cuda-*/bin/nvcc")
 	if len(matches) > 0 {
-		return highestVersionedPath(matches) // tri sémantique : cuda-12.10 > cuda-12.4
+		return highestVersionedPath(matches)
 	}
-	// Arch (paquet cuda) installe le toolkit dans /opt/cuda et ne l'ajoute au PATH
-	// qu'à la prochaine ouverture de session (profile.d) : sans ce repli, CUDA
-	// passait inaperçu et la compilation retombait sur Vulkan (issue #117).
 	if p := unixCudaToolkitNvcc(); p != "" {
 		return p
 	}
@@ -782,9 +571,6 @@ func findNvccUnix(lookPath func(string) (string, error)) string {
 	return ""
 }
 
-// nvccCandidates liste TOUS les nvcc installés (pas seulement le plus récent),
-// pour pouvoir choisir un toolkit compatible avec le GPU. Windows : PATH +
-// CUDA_PATH + tous les toolkits …\CUDA\v*. Unix : /usr/local/cuda*, puis PATH.
 func nvccCandidates() []string {
 	var out []string
 	seen := map[string]bool{}
@@ -829,8 +615,6 @@ func nvccCandidates() []string {
 	return out
 }
 
-// unixCudaToolkitNvcc : nvcc d'un toolkit installé hors /usr/local, désigné par
-// CUDA_PATH / CUDA_HOME ou au chemin d'Arch (/opt/cuda). "" si aucun.
 func unixCudaToolkitNvcc() string {
 	for _, root := range []string{os.Getenv("CUDA_PATH"), os.Getenv("CUDA_HOME"), "/opt/cuda"} {
 		if root == "" {
@@ -843,14 +627,8 @@ func unixCudaToolkitNvcc() string {
 	return ""
 }
 
-// reNvccRelease capture la version dans la sortie de `nvcc --version`
-// (« Cuda compilation tools, release 12.8, V12.8.61 »).
 var reNvccRelease = regexp.MustCompile(`release (\d+\.\d+)`)
 
-// cudaVersionOf déduit la version d'un toolkit à partir du chemin de son nvcc
-// (« …/v13.4/bin/nvcc.exe » → « 13.4 », « /usr/local/cuda-12.8/… » → « 12.8 »).
-// Le layout /usr/local/cuda (lien symbolique sans version) n'a pas de numéro
-// dans son chemin : on retombe alors sur `nvcc --version`. "" si indéterminable.
 func cudaVersionOf(nvcc string) string {
 	if nvcc == "" {
 		return ""
@@ -868,11 +646,6 @@ func cudaVersionOf(nvcc string) string {
 	return ""
 }
 
-// cudaMinArchForVersion renvoie la compute capability MINIMALE (code CMake, ex.
-// 75) qu'un toolkit CUDA de version `ver` sait encore compiler. CUDA 13 a
-// supprimé Maxwell/Pascal/Volta → minimum Turing (sm_75). CUDA 12 descend
-// jusqu'à Maxwell (sm_50), CUDA 11 jusqu'à Kepler (sm_35). 0 = version inconnue
-// (on ne bloque alors pas).
 func cudaMinArchForVersion(ver string) int {
 	maj := 0
 	if i := strings.IndexByte(ver, '.'); i > 0 {
@@ -891,8 +664,6 @@ func cudaMinArchForVersion(ver string) int {
 	return 0
 }
 
-// minArchCode renvoie le plus PETIT code d'arch d'une liste « 61;86 » (le GPU le
-// plus ancien de la machine, celui qui contraint le choix du toolkit). 0 si vide.
 func minArchCode(archs string) int {
 	min := 0
 	for _, a := range strings.Split(archs, ";") {
@@ -907,19 +678,12 @@ func minArchCode(archs string) int {
 	return min
 }
 
-// selectNvcc choisit le toolkit pour compiler pour `archs` (codes détectés par
-// nvidia-smi). Il retient le nvcc de version la plus ÉLEVÉE qui sait ENCORE
-// compiler pour le GPU le plus ancien de la machine — au lieu du plus récent
-// aveuglément. Ça évite qu'un CUDA 13 tout juste installé casse le build d'un GPU
-// Pascal (sm_61) que CUDA 13 ne supporte plus. Renvoie le nvcc retenu, sa
-// version, et compatible=false si AUCUN toolkit installé ne supporte le GPU (on
-// renvoie alors le plus récent, à l'appelant d'avertir).
 func selectNvcc(archs string) (nvcc, ver string, compatible bool) {
 	cands := nvccCandidates()
 	if len(cands) == 0 {
 		return "", "", false
 	}
-	sortByVersionDesc(cands) // plus récent d'abord
+	sortByVersionDesc(cands)
 	minGPU := minArchCode(archs)
 	for _, c := range cands {
 		v := cudaVersionOf(c)
@@ -932,9 +696,6 @@ func selectNvcc(archs string) (nvcc, ver string, compatible bool) {
 	return best, cudaVersionOf(best), false
 }
 
-// cudaToolkitRoot remonte de <root>/bin/nvcc à <root>. Renvoie "" quand le
-// chemin ne suit pas ce layout, ou quand la racine déduite est /usr : dans ce
-// cas la racine n'apprend rien à CMake (c'est justement le cas qui échoue).
 func cudaToolkitRoot(nvcc string) string {
 	if nvcc == "" {
 		return ""
@@ -950,10 +711,6 @@ func cudaToolkitRoot(nvcc string) string {
 	return root
 }
 
-// detectCudaArch queries every GPU's compute capability via nvidia-smi and
-// returns them as CMake-style arch codes (e.g. "8.6" → "86"), deduped and
-// joined with ';'. Empty when the driver is too old to report it (CMake then
-// falls back to native detection).
 func detectCudaArch() string {
 	out, err := hideCmd(exec.Command("nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader")).Output()
 	if err != nil {
@@ -966,7 +723,7 @@ func detectCudaArch() string {
 		if cap == "" || strings.Contains(strings.ToLower(cap), "not supported") {
 			continue
 		}
-		code := strings.ReplaceAll(cap, ".", "") // "12.0" → "120"
+		code := strings.ReplaceAll(cap, ".", "")
 		if code != "" && !seen[code] {
 			seen[code] = true
 			archs = append(archs, code)
@@ -974,10 +731,6 @@ func detectCudaArch() string {
 	}
 	return strings.Join(archs, ";")
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 func numJobs() int {
 	n := runtime.NumCPU()
@@ -987,11 +740,6 @@ func numJobs() int {
 	return n
 }
 
-// llamaServerBin returns the path to the built llama-server binary under repo,
-// probing the layouts the different CMake generators emit: the Visual Studio
-// multi-config generator nests it under build/bin/Release/ and Windows adds a
-// .exe suffix, whereas the Unix Makefiles generator drops it in build/bin/.
-// Returns "" when no binary is found.
 func llamaServerBin(repo string) string {
 	ext := ""
 	if runtime.GOOS == "windows" {
@@ -1019,15 +767,9 @@ func requireTools(tools ...string) error {
 		return fmt.Errorf("prototype portable : outils de compilation requis (%s) ; les fournir séparément ou choisir un moteur précompilé", strings.Join(missing, ", "))
 	}
 
-	// Tentative d'installation automatique (winget sur Windows, apt/brew/dnf sur
-	// Unix). On rafraîchit ensuite le PATH du process car un installeur système
-	// écrit le PATH machine sans toucher l'environnement déjà chargé.
 	fmt.Printf("%s outils manquants: %s — installation automatique…\n", yellow("[info]"), strings.Join(missing, ", "))
 	emitBuildLine("outils manquants : " + strings.Join(missing, ", ") + " — installation automatique…")
 	for _, t := range missing {
-		// Phase de haut niveau : sans ça, l'UI web restait figée sur la phase
-		// précédente pendant toute l'installation winget (plusieurs dizaines de
-		// secondes), donnant l'impression d'un blocage.
 		emitBuildPhase("installation de " + t + "…")
 		if err := autoInstallTool(t); err != nil {
 			fmt.Printf("  %s %s: %v\n", dim("•"), t, err)
@@ -1055,9 +797,8 @@ func missingTools(tools []string) []string {
 	return missing
 }
 
-// gitOutput runs a git command in `dir` and returns trimmed stdout (or "").
 func gitOutput(dir string, args ...string) string {
-	cmd := hideCmd(exec.Command("git", args...)) // pas de flash console (appelé à chaque refresh de l'UI)
+	cmd := hideCmd(exec.Command("git", args...))
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
@@ -1066,12 +807,10 @@ func gitOutput(dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// runStep runs a command in `dir` streaming output live to the terminal.
 func runStep(name, dir, bin string, args ...string) error {
 	return runStepEnv(name, dir, "", bin, args...)
 }
 
-// lenientWriter écrit sur w mais n'échoue jamais (terminal absent ou fermé).
 type lenientWriter struct{ w io.Writer }
 
 func (l lenientWriter) Write(p []byte) (int, error) {
@@ -1079,22 +818,16 @@ func (l lenientWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// runStepEnv is runStep with optional extra env vars (NUL-separated KEY=VAL
-// pairs in `extraEnv`, which override existing ones).
 func runStepEnv(name, dir, extraEnv, bin string, args ...string) error {
 	fmt.Printf("\n%s %s %s\n", cyan("▶"), name, dim(strings.Join(args, " ")))
 	cmd := hideCmd(exec.Command(bin, args...))
 	cmd.Dir = dir
-	// Tee vers le sink de build (jobs web) en plus du terminal.
 	var out io.Writer = os.Stdout
 	var errw io.Writer = os.Stderr
 	buildSinkMu.Lock()
 	sinkOn := buildSink != nil
 	buildSinkMu.Unlock()
 	if sinkOn {
-		// Sans console (fenêtre Windows, service), écrire sur stdout/stderr
-		// échoue (« Descripteur non valide ») et MultiWriter ferait échouer
-		// l'étape : la copie terminal ignore ses erreurs (#177).
 		sw := &sinkWriter{}
 		out = io.MultiWriter(lenientWriter{os.Stdout}, sw)
 		errw = io.MultiWriter(lenientWriter{os.Stderr}, sw)
@@ -1114,8 +847,6 @@ func runStepEnv(name, dir, extraEnv, bin string, args ...string) error {
 		}
 		cmd.Env = env
 	}
-	// Start + register + Wait (au lieu de Run) pour que le bouton « arrêter » puisse
-	// tuer l'arbre de process de cette étape (git clone, fetch…).
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -1125,11 +856,6 @@ func runStepEnv(name, dir, extraEnv, bin string, args ...string) error {
 	return err
 }
 
-// runBuildStep runs a compile step while keeping the terminal clean: the full
-// output goes to logPath, and the screen shows only a single self-rewriting
-// progress line (spinner + compiled-file count) plus any real compiler
-// diagnostics. The hundreds of per-file nvcc/cl command echoes are hidden. On
-// failure the tail of the log is printed so the actual error is never lost.
 func runBuildStep(name, dir, extraEnv, bin, logPath string, args ...string) error {
 	fmt.Printf("\n%s %s\n", cyan("▶"), name)
 	cmd := hideCmd(exec.Command(bin, args...))
@@ -1158,7 +884,7 @@ func runBuildStep(name, dir, extraEnv, bin, logPath string, args ...string) erro
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	setCurCmd(cmd) // permet au bouton « arrêter » de tuer l'arbre de process
+	setCurCmd(cmd)
 	defer setCurCmd(nil)
 
 	frames := []rune{'⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'}
@@ -1173,8 +899,6 @@ func runBuildStep(name, dir, extraEnv, bin, logPath string, args ...string) erro
 			fmt.Print("\r\033[K")
 		}
 	}
-	// draw redessine la ligne d'état ; appelé par une horloge pour rester animé
-	// même quand un seul gros fichier compile pendant plusieurs minutes.
 	draw := func() {
 		if !colorOn {
 			return
@@ -1188,20 +912,15 @@ func runBuildStep(name, dir, extraEnv, bin, logPath string, args ...string) erro
 	done := make(chan struct{})
 	go func() {
 		sc := bufio.NewScanner(pr)
-		sc.Buffer(make([]byte, 1<<20), 1<<20) // les échos de commande sont énormes
+		sc.Buffer(make([]byte, 1<<20), 1<<20)
 		for sc.Scan() {
 			line := sc.Text()
 			if logf != nil {
-				fmt.Fprintln(logf, line) // fichier de log : TOUT (debug complet)
+				fmt.Fprintln(logf, line)
 			}
 			cf := compiledFile(line)
 			pl := phaseLabel(line)
 			isErr := reBuildError.MatchString(line) || strings.HasPrefix(strings.TrimSpace(line), "CMake Error")
-			// Sink (log affiché dans l'UI web) : uniquement la progression, les
-			// phases et les VRAIES erreurs. Les milliers de warnings/notes du
-			// compilateur (et leurs accents mal encodés depuis la sortie ANSI de
-			// cl.exe) restent dans le fichier de log, pas sous les yeux de
-			// l'utilisateur — ça donnait un journal illisible et « bas de gamme ».
 			if cf != "" || pl != "" || isErr {
 				emitBuildLine(line)
 			}
@@ -1216,9 +935,6 @@ func runBuildStep(name, dir, extraEnv, bin, logPath string, args ...string) erro
 				label = pl
 			}
 			mu.Unlock()
-			// On ne fait remonter au TERMINAL que les vraies ERREURS (les warnings
-			// MSVC/linker d'un projet tiers sont du bruit ; ils restent dans le log).
-			// Les CMake Error de la phase configure sont aussi affichés.
 			if isErr {
 				mu.Lock()
 				clearLine()
@@ -1229,7 +945,6 @@ func runBuildStep(name, dir, extraEnv, bin, logPath string, args ...string) erro
 		close(done)
 	}()
 
-	// Horloge d'animation, indépendante du flux de sortie.
 	stop := make(chan struct{})
 	tickerDone := make(chan struct{})
 	go func() {
@@ -1262,9 +977,6 @@ func runBuildStep(name, dir, extraEnv, bin, logPath string, args ...string) erro
 	return err
 }
 
-// phaseLabel maps a non-compile output line to a short status label, or "" to
-// leave the current label unchanged. Keeps the spinner informative during the
-// CMake configure phase and the final link.
 func phaseLabel(line string) string {
 	t := strings.TrimSpace(line)
 	switch {
@@ -1285,23 +997,12 @@ func truncLabel(s string, n int) string {
 }
 
 var (
-	// MSBuild (Windows) : « Compiling CUDA source file …\foo.cu… » ou nom de
-	// source seul « foo.cpp » imprimé par cl.
 	reCompilingCUDA = regexp.MustCompile(`Compiling .*?([\w.\-]+\.cu)\b`)
 	reBareSource    = regexp.MustCompile(`^[\w.\-]+\.(c|cc|cpp|cxx|cu|cuh)$`)
-	// Make / Ninja (Linux, macOS) : « [ 45%] Building CXX object …/foo.cpp.o » ou
-	// « [12/345] Building CUDA object …/foo.cu.o ».
-	reBuildingObj = regexp.MustCompile(`Building (?:C|CXX|CUDA|ASM)\w* object .*?/([^/]+?)\.o(?:bj)?\b`)
-	// Vraies erreurs : « foo.cpp(12): error C2065 » (MSVC), « foo.cpp:12:5: error: »
-	// (gcc/clang), « LINK : fatal error LNK1104 ». On exige le « : » devant le
-	// mot-clé pour ne PAS matcher les flags type -D_CRT_SECURE_NO_WARNINGS dans les
-	// lignes de commande. Les warnings (bruit d'un projet tiers) sont exclus.
-	reBuildError = regexp.MustCompile(`(?i):\s*(fatal error|error)\b`)
+	reBuildingObj   = regexp.MustCompile(`Building (?:C|CXX|CUDA|ASM)\w* object .*?/([^/]+?)\.o(?:bj)?\b`)
+	reBuildError    = regexp.MustCompile(`(?i):\s*(fatal error|error)\b`)
 )
 
-// compiledFile returns the source filename a build line announces compiling, or
-// "" if the line isn't a compile-progress marker. Handles both the MSBuild
-// (Windows) and Make/Ninja (Unix) output formats.
 func compiledFile(line string) string {
 	t := strings.TrimSpace(line)
 	if m := reCompilingCUDA.FindStringSubmatch(t); m != nil {
@@ -1316,7 +1017,6 @@ func compiledFile(line string) string {
 	return ""
 }
 
-// printLogTail prints the last n lines of the log file (best-effort).
 func printLogTail(path string, n int) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -1331,7 +1031,6 @@ func printLogTail(path string, n int) {
 	}
 }
 
-// upsertEnv replaces KEY=… in env if present, else appends kv (kv is "KEY=VAL").
 func upsertEnv(env []string, kv string) []string {
 	key := kv
 	if i := strings.IndexByte(kv, '='); i >= 0 {
@@ -1375,13 +1074,6 @@ func printPlan(p buildPlan, repo string) {
 	}
 }
 
-// windowsVulkanSDKReady : sous Windows, le Vulkan SDK (LunarG, `winget install
-// KhronosGroup.VulkanSDK`) est installé AU COMPLET, avec tout ce que la config
-// CMake de ggml-vulkan va chercher : VULKAN_SDK, en-têtes, bibliothèque
-// d'import, compilateur de shaders glslc, et le loader vulkan-1.dll posé par le
-// pilote graphique. Exigeant exprès : aucun repli CPU n'existe si le build
-// casse, donc on ne bascule sur Vulkan que si rien ne manque (issue #92 : sans
-// ça, un GPU AMD sous Windows compilait toujours en CPU).
 func windowsVulkanSDKReady() bool {
 	if runtime.GOOS != "windows" {
 		return false
@@ -1389,7 +1081,6 @@ func windowsVulkanSDKReady() bool {
 	return vulkanSDKComplete(os.Getenv("VULKAN_SDK"), os.Getenv("SystemRoot"))
 }
 
-// vulkanSDKComplete : la vérification elle-même, séparée pour être testable.
 func vulkanSDKComplete(sdk, systemRoot string) bool {
 	if sdk == "" || systemRoot == "" {
 		return false
@@ -1406,9 +1097,6 @@ func vulkanSDKComplete(sdk, systemRoot string) bool {
 	return hasTool("glslc") || isFile(filepath.Join(sdk, "Bin", "glslc.exe"))
 }
 
-// displayGPUs : noms des cartes graphiques vues par le système. Best-effort et
-// borné dans le temps : ne sert qu'à un CONSEIL (cpuPlanHints), jamais à
-// choisir le backend. Remplaçable par les tests.
 var displayGPUs = func() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -1443,13 +1131,8 @@ var displayGPUs = func() []string {
 	return names
 }
 
-// intelArcRe : les cartes Intel Arc (dédiées), pas n'importe quel mot contenant « arc ».
 var intelArcRe = regexp.MustCompile(`\barc\b`)
 
-// cpuPlanHints : quand la détection automatique retombe sur le CPU alors qu'une
-// carte graphique dédiée est là, dire pourquoi et comment l'utiliser, au lieu
-// d'un « aucun accélérateur détecté » muet (issue #92 : GPU AMD compilé en CPU,
-// 4 tok/s au lieu de 25). Rien si le backend a été imposé (--backend=cpu).
 func cpuPlanHints(p buildPlan) []string {
 	if p.backend != "cpu" || p.forced || runtime.GOOS == "darwin" {
 		return nil

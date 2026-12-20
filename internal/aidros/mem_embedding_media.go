@@ -23,9 +23,6 @@ type embeddingInput struct {
 
 var memoryMediaLink = regexp.MustCompile(`!?\[[^\]\r\n]*\]\(([^)\r\n]+)\)`)
 
-// Only media referenced by a canonical Markdown note is indexed. Results still
-// point to its note/lines for mem_read. No network fetch, recursive inventory,
-// external path or symlink escape; vault encryption never indexes clear media.
 func embeddingMedia(root, text string, cfg embeddingConfig) (embeddingInput, string, error) {
 	input := embeddingInput{Text: text}
 	if cfg.Provider != "transformers" || cfg.Modalities == "text" {
@@ -34,14 +31,6 @@ func embeddingMedia(root, text string, cfg embeddingConfig) (embeddingInput, str
 	active := "," + cfg.Modalities + ","
 	hash := sha256.New()
 	seen := map[string]bool{}
-	// La racine est résolue UNE FOIS, pour la même raison que le lien du média
-	// plus bas : sous macOS, /tmp et /var sont des liens vers /private/var, donc
-	// EvalSymlinks transforme la racine du projet en /private/var/…. Comparer le
-	// média résolu à une racine RESTÉE NON résolue le déclarait « hors du projet
-	// mémoire » alors qu'il y était, image comprise. (Mesuré sur le runner macOS
-	// du 21/11 : TestEmbeddingMediaContainmentAndContentInvalidation, ligne 103.)
-	// Un lien ne peut pas remonter plus haut que la racine elle-même : la garde
-	// contre l'évasion reste entière, c'est la même comparaison, à la même échelle.
 	racine := root
 	if r, err := filepath.EvalSymlinks(root); err == nil {
 		racine = r

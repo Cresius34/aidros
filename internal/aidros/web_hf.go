@@ -12,19 +12,6 @@ import (
 	"time"
 )
 
-// web_hf.go — recherche de modèles GGUF sur Hugging Face, depuis l'éditeur de
-// preset : on cherche un modèle, on choisit une quantification, AJEAN le
-// télécharge avec son téléchargeur habituel (reprise, tranches, espace libre).
-// Plus besoin de quitter AJEAN pour aller copier un lien.
-//
-//	GET /api/hf/search?q=qwen        → dépôts GGUF, les plus téléchargés d'abord
-//	GET /api/hf/files?repo=owner/nom → fichiers .gguf du dépôt, avec leur taille
-//
-// Seul le texte recherché part chez Hugging Face. HF_TOKEN (variable
-// d'environnement), s'il existe, donne accès aux dépôts privés ou à accès
-// restreint.
-
-// hfAPIBase : variable pour les tests.
 var hfAPIBase = "https://huggingface.co"
 
 var hfClient = &http.Client{Timeout: 20 * time.Second}
@@ -63,7 +50,6 @@ type hfRepo struct {
 	Likes     int    `json:"likes"`
 }
 
-// handleHFSearch : dépôts contenant des GGUF qui correspondent à la recherche.
 func handleHFSearch(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len(q) < 2 {
@@ -95,18 +81,15 @@ func handleHFSearch(w http.ResponseWriter, r *http.Request) {
 }
 
 type hfFile struct {
-	Name   string `json:"name"`             // chemin dans le dépôt
-	Size   int64  `json:"size"`             // toutes les tranches comprises
-	URL    string `json:"url"`              // lien direct, à donner au téléchargeur
-	Parts  int    `json:"parts,omitempty"`  // nombre de tranches (modèle découpé)
-	Mmproj bool   `json:"mmproj,omitempty"` // projecteur vision, pas un modèle
+	Name   string `json:"name"`
+	Size   int64  `json:"size"`
+	URL    string `json:"url"`
+	Parts  int    `json:"parts,omitempty"`
+	Mmproj bool   `json:"mmproj,omitempty"`
 }
 
 var hfShardRe = regexp.MustCompile(`^(.*)-(\d{5})-of-(\d{5})\.gguf$`)
 
-// hfGGUFFiles réduit l'arborescence d'un dépôt à ses .gguf téléchargeables : un
-// modèle découpé en tranches n'apparaît qu'une fois (sa première tranche, que
-// le téléchargeur sait compléter), avec la taille de l'ensemble.
 func hfGGUFFiles(repo string, tree []hfTreeEntry) []hfFile {
 	byKey := map[string]*hfFile{}
 	var order []string
@@ -139,7 +122,7 @@ func hfGGUFFiles(repo string, tree []hfTreeEntry) []hfFile {
 	for _, k := range order {
 		f := byKey[k]
 		if f.Name == "" {
-			continue // tranches sans la première : inutilisable
+			continue
 		}
 		if f.Parts == 1 {
 			f.Parts = 0
@@ -148,7 +131,6 @@ func hfGGUFFiles(repo string, tree []hfTreeEntry) []hfFile {
 		f.Mmproj = strings.Contains(base, "mmproj")
 		out = append(out, *f)
 	}
-	// Les modèles du plus léger au plus lourd, les projecteurs vision à la fin.
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Mmproj != out[j].Mmproj {
 			return !out[i].Mmproj
@@ -167,7 +149,6 @@ type hfTreeEntry struct {
 	} `json:"lfs"`
 }
 
-// handleHFFiles : les fichiers .gguf d'un dépôt.
 func handleHFFiles(w http.ResponseWriter, r *http.Request) {
 	repo := strings.TrimSpace(r.URL.Query().Get("repo"))
 	if !hfRepoRe.MatchString(repo) {

@@ -1,15 +1,5 @@
 package aidros
 
-// tracker.go — les TRACKERS : le 3ᵉ type de mémoire (données datées qui s'accumulent :
-// compteurs, relevés, journaux d'événements). Séparé des pages .md (faits +
-// procédures) exprès : un tracker grandit sans fin, donc on ne le lit JAMAIS en
-// entier. On le consulte par NIVEAUX (vue d'ensemble → année → mois → événements),
-// chaque réponse indiquant comment descendre — le contexte n'explose jamais.
-//
-// Un seul outil `tracker` côté modèle (action view/add/edit/delete). Stockage
-// structuré (événements datés) dans le bucket bkTracker, chiffré comme la mémoire et
-// cloisonné par projet (clé « <slug-projet>/<slug-tracker> »).
-
 import (
 	"fmt"
 	"sort"
@@ -17,30 +7,20 @@ import (
 	"time"
 )
 
-// TrackerEvent = un point daté d'un tracker. TS = l'instant de l'événement (ms), Text =
-// la valeur ou la note (« abonnés : 4210 », « pesée 78,2 kg »…).
 type TrackerEvent struct {
-	ID   string `json:"id"`
-	TS   int64  `json:"ts"`
-	Text string `json:"text"`
-	// DateOnly = le point n'a PAS d'heure (juste une date). Sans ça, un point saisi
-	// sans heure s'enregistrait à 00:00 et s'affichait « minuit », ce qui est faux :
-	// il n'a simplement pas d'heure. On ne montre alors que la date.
-	DateOnly bool `json:"date_only,omitempty"`
+	ID       string `json:"id"`
+	TS       int64  `json:"ts"`
+	Text     string `json:"text"`
+	DateOnly bool   `json:"date_only,omitempty"`
 }
 
-// Tracker = un flux d'événements sous un nom (« abonnés », « poids »…). Events triés
-// par TS croissant.
 type Tracker struct {
 	Name   string         `json:"name"`
 	Events []TrackerEvent `json:"events"`
 }
 
-// --- stockage (bucket bkTracker, clé <projet>/<slug>) ---------------------------
-
 func trackerKey(proj, slug string) string { return proj + "/" + slug }
 
-// trackerLoad lit un tracker du projet actif par son slug. false si absent/verrouillé.
 func trackerLoad(slug string) (*Tracker, bool) { return trackerLoadIn(activeProjectSlug(), slug) }
 
 func trackerLoadIn(proj, slug string) (*Tracker, bool) {
@@ -56,19 +36,16 @@ func trackerSaveIn(proj, slug string, s *Tracker) error {
 	return putStoreJSON(bkTracker, trackerKey(proj, slug), s)
 }
 
-// trackerMeta = ligne légère de la vue d'ensemble.
 type trackerMeta struct {
-	Slug     string        `json:"slug"`
-	Name     string        `json:"name"`
-	Count    int           `json:"count"`
-	FirstTS  int64         `json:"first_ts"`
-	LastTS   int64         `json:"last_ts"`
-	LastText string        `json:"last_text"` // texte du dernier point (dernière valeur)
-	last     *TrackerEvent // dernier événement (pour formater sa date selon DateOnly)
+	Slug     string `json:"slug"`
+	Name     string `json:"name"`
+	Count    int    `json:"count"`
+	FirstTS  int64  `json:"first_ts"`
+	LastTS   int64  `json:"last_ts"`
+	LastText string `json:"last_text"`
+	last     *TrackerEvent
 }
 
-// trackerList renvoie les trackers du projet actif (métadonnées seulement), le plus
-// récemment alimenté d'abord.
 func trackerList() []trackerMeta { return trackerListIn(activeProjectSlug()) }
 
 func trackerListIn(proj string) []trackerMeta {
@@ -95,9 +72,6 @@ func trackerListIn(proj string) []trackerMeta {
 	return out
 }
 
-// --- mutations ----------------------------------------------------------------
-
-// trackerAdd ajoute un point à un tracker (créé s'il n'existe pas). `when` vide = maintenant.
 func trackerAdd(name, when, text string) (string, error) {
 	return trackerAddIn(activeProjectSlug(), name, when, text)
 }
@@ -125,8 +99,6 @@ func trackerAddIn(proj, name, when, text string) (string, error) {
 	if strings.TrimSpace(s.Name) == "" {
 		s.Name = name
 	}
-	// Id = horodatage ns, rendu UNIQUE : sous Windows l'horloge avance par paliers,
-	// deux ajouts rapprochés recevaient le même id et une édition visait le mauvais point.
 	n := time.Now().UnixNano()
 	for trackerHasID(s, fmt.Sprintf("%d", n)) {
 		n++
@@ -139,7 +111,6 @@ func trackerAddIn(proj, name, when, text string) (string, error) {
 	return id, nil
 }
 
-// trackerEditEvent modifie un événement (texte et/ou date). when/text vides = inchangés.
 func trackerEditEvent(slug, id, when, text string) error {
 	return trackerEditEventIn(activeProjectSlug(), slug, id, when, text)
 }
@@ -168,7 +139,6 @@ func trackerEditEventIn(proj, slug, id, when, text string) error {
 	return fmt.Errorf("événement introuvable")
 }
 
-// trackerDeleteEvent retire un événement. trackerDelete supprime le tracker entier.
 func trackerDeleteEvent(slug, id string) error {
 	return trackerDeleteEventIn(activeProjectSlug(), slug, id)
 }
@@ -200,12 +170,6 @@ func trackerDeleteIn(proj, slug string) error {
 	return putBytes(bkTracker, trackerKey(proj, slug), nil)
 }
 
-// trackerRenameIn change le NOM d'un tracker du projet `proj`. Le slug étant dérivé du
-// nom (slugify) et servant de clé de stockage ET d'identité pour l'ajout de points
-// (trackerAdd re-slugifie le nom), on re-clé le blob quand le slug change, pour
-// garder l'invariant slug == slugify(Name) sur lequel s'appuie le reste du code
-// (sinon un point ajouté depuis le détail créerait un tracker parallèle). Renommer
-// exige la mémoire déverrouillée (on relit puis réécrit le contenu déchiffré).
 func trackerRenameIn(proj, slug, newName string) error {
 	newName = strings.TrimSpace(newName)
 	if newName == "" {
@@ -233,9 +197,6 @@ func trackerRenameIn(proj, slug, newName string) error {
 	return trackerDeleteIn(proj, slug)
 }
 
-// trackerMoveIn déplace un tracker du projet `from` vers un autre projet. Les
-// octets sont déplacés tels quels (la DEK est globale → un blob chiffré reste
-// lisible dans le projet cible, déplacement possible même mémoire verrouillée).
 func trackerMoveIn(from, slug, toSlug string) error {
 	if !projectExists(toSlug) {
 		return fmt.Errorf("projet cible introuvable")
@@ -257,13 +218,6 @@ func trackerMoveIn(from, slug, toSlug string) error {
 	return putBytes(bkTracker, fromKey, nil)
 }
 
-// --- temps --------------------------------------------------------------------
-
-// parseWhen lit une date à précision variable (« 2026 », « 2026-07 »,
-// « 2026-07-15 », « 2026-07-15 14:30 ») et renvoie l'instant en ms (heure locale).
-// Vide ou « now » = maintenant. Le T de l'ISO est accepté à la place de l'espace.
-// dateOnly=true quand aucune heure n'a été fournie (juste une date) → le point
-// n'aura pas d'heure d'affichage (pas de faux « minuit »).
 func parseWhen(when string) (ts int64, dateOnly bool, err error) {
 	w := strings.TrimSpace(when)
 	if w == "" || strings.EqualFold(w, "now") || strings.EqualFold(w, "maintenant") {
@@ -283,12 +237,8 @@ func parseWhen(when string) (ts int64, dateOnly bool, err error) {
 	return 0, false, fmt.Errorf("date non comprise : %q (attendu AAAA, AAAA-MM, AAAA-MM-JJ ou AAAA-MM-JJ HH:MM)", when)
 }
 
-// fmtTS formate un instant en « AAAA-MM-JJ HH:MM » (heure locale), base du
-// filtrage par préfixe et du regroupement (toujours complet).
 func fmtTS(ts int64) string { return time.UnixMilli(ts).In(time.Local).Format("2006-01-02 15:04") }
 
-// fmtEvent formate un point pour AFFICHAGE : sans heure si le point n'en a pas
-// (DateOnly), pour ne pas afficher un faux « minuit ».
 func fmtEvent(e TrackerEvent) string {
 	if e.DateOnly {
 		return time.UnixMilli(e.TS).In(time.Local).Format("2006-01-02")
@@ -296,8 +246,6 @@ func fmtEvent(e TrackerEvent) string {
 	return fmtTS(e.TS)
 }
 
-// whenParts compte les composantes datées d'un `when` normalisé (0 = rien,
-// 1 = année, 2 = mois, 3 = jour, 4+ = heure). Sert à décider le NIVEAU de la vue.
 func whenParts(when string) int {
 	w := strings.TrimSpace(when)
 	if w == "" {
@@ -314,12 +262,6 @@ func whenParts(when string) int {
 	return len(strings.Split(date, "-"))
 }
 
-// --- vue par niveaux ----------------------------------------------------------
-
-// trackerView construit la réponse texte de l'outil `tracker` en lecture. name vide =
-// vue d'ensemble des trackers ; sinon on descend selon `when` (année → mois →
-// événements). Chaque réponse dit comment zoomer, pour que le modèle sache
-// qu'il y a un avant/un dessous sans jamais tout charger.
 func trackerView(name, when string) string {
 	if strings.TrimSpace(name) == "" {
 		return trackerOverview()
@@ -333,7 +275,6 @@ func trackerView(name, when string) string {
 		return fmt.Sprintf("Tracker « %s » : vide pour l'instant.", s.Name)
 	}
 	prefix := strings.Replace(strings.TrimSpace(when), "T", " ", 1)
-	// Filtre les événements dont l'horodatage commence par le préfixe demandé.
 	var match []TrackerEvent
 	for _, e := range s.Events {
 		if prefix == "" || strings.HasPrefix(fmtTS(e.TS), prefix) {
@@ -344,17 +285,16 @@ func trackerView(name, when string) string {
 	switch {
 	case level == 0:
 		return trackerSkeleton(s)
-	case level == 1: // une année → les mois
+	case level == 1:
 		if len(match) == 0 {
 			return fmt.Sprintf("Tracker « %s » : rien en %s.", s.Name, when)
 		}
 		return trackerGroup(s.Name, when, match, "2006-01", "un mois", `when:"`+when+`-07"`)
-	default: // mois, jour, heure → on liste les événements
+	default:
 		return trackerEvents(s.Name, when, match)
 	}
 }
 
-// trackerOverview : la liste des trackers du projet (aucun contenu).
 func trackerOverview() string {
 	list := trackerList()
 	if len(list) == 0 {
@@ -373,12 +313,9 @@ func trackerOverview() string {
 	return b.String()
 }
 
-// trackerSkeleton : les années présentes (avec compte) + l'année en cours détaillée
-// par mois. C'est la vue d'entrée d'un tracker.
 func trackerSkeleton(s *Tracker) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Tracker « %s » — %d points, du %s au %s\n", s.Name, len(s.Events), fmtDay(s.Events[0].TS), fmtDay(s.Events[len(s.Events)-1].TS))
-	// Années (compte).
 	years := map[string]int{}
 	var order []string
 	for _, e := range s.Events {
@@ -394,7 +331,6 @@ func trackerSkeleton(s *Tracker) string {
 		parts = append(parts, fmt.Sprintf("%s (%d)", y, years[y]))
 	}
 	fmt.Fprintf(&b, "Années : %s\n", strings.Join(parts, " · "))
-	// Année en cours détaillée par mois.
 	cur := time.Now().In(time.Local).Format("2006")
 	var curEv []TrackerEvent
 	for _, e := range s.Events {
@@ -409,7 +345,6 @@ func trackerSkeleton(s *Tracker) string {
 	return b.String()
 }
 
-// trackerGroup regroupe des événements par un format de date (mois) avec comptes.
 func trackerGroup(name, when string, ev []TrackerEvent, layout, unit, example string) string {
 	groups := map[string]int{}
 	var order []string
@@ -431,15 +366,13 @@ func trackerGroup(name, when string, ev []TrackerEvent, layout, unit, example st
 	return b.String()
 }
 
-// trackerEvents liste les événements (id, date, texte), plafonné pour ne pas gonfler
-// le contexte — un préfixe plus précis affine.
 func trackerEvents(name, when string, ev []TrackerEvent) string {
 	const cap = 60
 	var b strings.Builder
 	shown := ev
 	trimmed := false
 	if len(ev) > cap {
-		shown = ev[len(ev)-cap:] // les plus récents
+		shown = ev[len(ev)-cap:]
 		trimmed = true
 	}
 	fmt.Fprintf(&b, "Tracker « %s »", name)
@@ -458,7 +391,6 @@ func trackerEvents(name, when string, ev []TrackerEvent) string {
 	return b.String()
 }
 
-// monthsLine résume des événements en « AAAA-MM (n) · … ».
 func monthsLine(ev []TrackerEvent) string {
 	groups := map[string]int{}
 	var order []string
@@ -477,20 +409,10 @@ func monthsLine(ev []TrackerEvent) string {
 	return strings.Join(parts, " · ")
 }
 
-// fmtDay formate un instant en « AAAA-MM-JJ » (pour les étendues).
 func fmtDay(ts int64) string { return time.UnixMilli(ts).In(time.Local).Format("2006-01-02") }
 
-// --- index injecté dans le contexte -------------------------------------------
-
-// trackerIndexPrefix marque le message d'index des trackers injecté dans l'historique
-// (détection / anti-doublon), comme l'index mémoire.
 const trackerIndexPrefix = "Trackers (tracker tool)"
 
-// trackerIndexMessage construit le message système listant les trackers du projet avec
-// LEUR DERNIER POINT, injecté UNE FOIS en début de conversation (et après un
-// compactage). L'IA sait alors qu'ils existent ET a souvent la réponse directe (la
-// dernière valeur) SANS appeler l'outil — elle ne l'appelle que pour fouiller
-// l'historique ou pour ajouter/modifier. Quelques lignes, pas le contenu.
 func trackerIndexMessage() (Message, bool) {
 	if memMode() != MemAlways {
 		return Message{}, false
@@ -520,8 +442,6 @@ func hasTrackerIndex(msgs []Message) bool {
 	return false
 }
 
-// ensureTrackerIndexFront préfixe l'index des trackers s'il n'est pas déjà présent
-// (après un compactage qui l'aurait résumé/retiré).
 func ensureTrackerIndexFront(msgs []Message) []Message {
 	if hasTrackerIndex(msgs) {
 		return msgs

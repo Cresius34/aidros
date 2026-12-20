@@ -1,12 +1,5 @@
 package aidros
 
-// cli_term.go : primitives terminal du chat en ligne de commande (aidros chat) :
-// passage en mode brut, lecture et décodage des touches, largeur d'affichage.
-//
-// Le chat reste « en ligne » (façon pi / Claude Code) : rien ne prend l'écran,
-// le texte défile dans le terminal et garde scrollback, copier-coller et
-// recherche natifs. On ne pilote que la zone de saisie et la ligne d'état.
-
 import (
 	"io"
 	"os"
@@ -17,13 +10,12 @@ import (
 	"golang.org/x/term"
 )
 
-// keyKind : type de touche décodée depuis le flux d'entrée.
 type keyKind int
 
 const (
 	keyRune keyKind = iota
 	keyEnter
-	keyNewline // Alt+Entrée / Ctrl+J : saut de ligne sans envoyer
+	keyNewline
 	keyBackspace
 	keyDelete
 	keyLeft
@@ -44,27 +36,20 @@ const (
 	keyCtrlU
 	keyCtrlW
 	keyCtrlL
-	keyPaste // texte collé (bracketed paste ou rafale contenant des retours ligne)
+	keyPaste
 	keyUnknown
 )
 
 type key struct {
 	kind keyKind
 	r    rune
-	text string // keyPaste
+	text string
 }
 
-// parseKeys décode un tampon d'octets en touches. Renvoie les touches reconnues
-// et le reste (séquence d'échappement incomplète, à compléter au prochain read).
-// final=true : aucune donnée ne suit, un ESC isolé est donc la touche Échap.
 func parseKeys(b []byte, final bool) ([]key, []byte) {
 	var out []key
-	// Rafale lue d'un coup avec un retour ligne AU MILIEU : c'est un collage sur
-	// un terminal sans bracketed paste (conhost Windows). Un CR n'y vaut pas
-	// « envoyer » : on garde le texte entier comme un collage.
 	if len(b) > 1 && !strings.Contains(string(b), "\x1b") {
 		s := string(b)
-		// Un retour ligne ENTRE du texte (pas « \r\r » d'un Entrée répété).
 		if strings.ContainsAny(strings.Trim(s, "\r\n"), "\r\n") && utf8.ValidString(s) {
 			return []key{{kind: keyPaste, text: s}}, nil
 		}
@@ -90,11 +75,10 @@ func parseKeys(b []byte, final bool) ([]key, []byte) {
 				return out, b
 			}
 			if k.kind == keyPaste {
-				// Bracketed paste : tout jusqu'à ESC[201~.
 				rest := b[n:]
 				end := strings.Index(string(rest), "\x1b[201~")
 				if end < 0 {
-					return out, b // collage pas encore reçu en entier
+					return out, b
 				}
 				out = append(out, key{kind: keyPaste, text: string(rest[:end])})
 				b = rest[end+len("\x1b[201~"):]
@@ -105,7 +89,6 @@ func parseKeys(b []byte, final bool) ([]key, []byte) {
 		case c == '\r':
 			out = append(out, key{kind: keyEnter})
 			b = b[1:]
-			// CR LF (certains terminaux) : un seul Entrée.
 			if len(b) > 0 && b[0] == '\n' {
 				b = b[1:]
 			}
@@ -143,20 +126,19 @@ func parseKeys(b []byte, final bool) ([]key, []byte) {
 	return out, nil
 }
 
-// parseEscape décode une séquence commençant par ESC. ok=false : incomplète.
 func parseEscape(b []byte) (key, int, bool) {
 	if len(b) < 2 {
 		return key{}, 0, false
 	}
 	switch b[1] {
 	case '\r', '\n':
-		return key{kind: keyNewline}, 2, true // Alt+Entrée
+		return key{kind: keyNewline}, 2, true
 	case 'b':
 		return key{kind: keyWordLeft}, 2, true
 	case 'f':
 		return key{kind: keyWordRight}, 2, true
 	case 0x7f, 0x08:
-		return key{kind: keyCtrlW}, 2, true // Alt+Retour arrière : mot précédent
+		return key{kind: keyCtrlW}, 2, true
 	case 'O':
 		if len(b) < 3 {
 			return key{}, 0, false
@@ -177,7 +159,6 @@ func parseEscape(b []byte) (key, int, bool) {
 		}
 		return key{kind: keyUnknown}, 3, true
 	case '[':
-		// CSI : paramètres (chiffres, ;) puis un octet final 0x40..0x7e.
 		i := 2
 		for i < len(b) && (b[i] >= '0' && b[i] <= '9' || b[i] == ';') {
 			i++
@@ -192,7 +173,7 @@ func parseEscape(b []byte) (key, int, bool) {
 			mod = params[j+1:]
 			params = params[:j]
 		}
-		ctrl := mod == "5" || mod == "3" // Ctrl ou Alt + flèche : mot par mot
+		ctrl := mod == "5" || mod == "3"
 		switch fin {
 		case 'A':
 			return key{kind: keyUp}, n, true
@@ -223,23 +204,18 @@ func parseEscape(b []byte) (key, int, bool) {
 			case "200":
 				return key{kind: keyPaste}, n, true
 			case "13":
-				return key{kind: keyNewline}, n, true // Shift+Entrée (kitty/xterm modifyOtherKeys)
+				return key{kind: keyNewline}, n, true
 			}
 		case 'u':
-			// CSI u (kitty) : 13;2u = Shift+Entrée.
 			if params == "13" {
 				return key{kind: keyNewline}, n, true
 			}
 		}
 		return key{kind: keyUnknown}, n, true
 	}
-	// ESC + caractère : Alt+caractère, ignoré (on consomme juste l'ESC).
 	return key{kind: keyEsc}, 1, true
 }
 
-// keyReader lit l'entrée en continu dans une goroutine et publie les touches.
-// Il tourne pendant toute la session : pendant une réponse, Ctrl-C / Échap
-// l'interrompent, et le reste de la frappe est gardé pour la saisie suivante.
 type keyReader struct {
 	ch chan key
 }
@@ -255,8 +231,6 @@ func newKeyReader(in io.Reader) *keyReader {
 				pending = append(pending, buf[:n]...)
 				var keys []key
 				keys, pending = parseKeys(pending, false)
-				// Un ESC resté seul en fin de lecture est la touche Échap (les
-				// séquences arrivent d'un bloc) ; une séquence partielle attend.
 				if len(pending) == 1 && pending[0] == 0x1b {
 					keys = append(keys, key{kind: keyEsc})
 					pending = nil
@@ -274,7 +248,6 @@ func newKeyReader(in io.Reader) *keyReader {
 	return kr
 }
 
-// rawTerm gère le mode brut de l'entrée standard.
 type rawTerm struct {
 	fd    int
 	state *term.State
@@ -298,8 +271,6 @@ func (r *rawTerm) restore() {
 func stdinIsTerminal() bool  { return term.IsTerminal(int(os.Stdin.Fd())) }
 func stdoutIsTerminal() bool { return term.IsTerminal(int(os.Stdout.Fd())) }
 
-// termWidth : largeur du terminal (80 par défaut, bornée pour rester lisible
-// sur les très grands écrans n'a pas de sens ici : on suit le terminal).
 func termWidth() int {
 	w, _, err := term.GetSize(int(os.Stdout.Fd()))
 	if err != nil || w < 20 {
@@ -308,8 +279,6 @@ func termWidth() int {
 	return w
 }
 
-// crlfWriter : en mode brut (Unix), « \n » ne ramène plus en début de ligne.
-// Toute sortie du chat passe par là pour rester correcte dans les deux modes.
 type crlfWriter struct{ w io.Writer }
 
 func (c crlfWriter) Write(p []byte) (int, error) {
@@ -320,7 +289,6 @@ func (c crlfWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// runeWidth : colonnes occupées par un caractère (0 combinant, 2 large/emoji).
 func runeWidth(r rune) int {
 	switch {
 	case r == 0 || r < 32 || r == 0x7f:
@@ -343,7 +311,6 @@ func runeWidth(r rune) int {
 	return 1
 }
 
-// visibleWidth : largeur affichée d'une chaîne, séquences ANSI ignorées.
 func visibleWidth(s string) int {
 	w := 0
 	for i := 0; i < len(s); {
@@ -358,7 +325,6 @@ func visibleWidth(s string) int {
 	return w
 }
 
-// skipANSI renvoie l'indice juste après la séquence d'échappement en s[i].
 func skipANSI(s string, i int) int {
 	j := i + 1
 	if j < len(s) && s[j] == '[' {
@@ -368,7 +334,7 @@ func skipANSI(s string, i int) int {
 		}
 		return j + 1
 	}
-	if j < len(s) && s[j] == ']' { // OSC ... BEL
+	if j < len(s) && s[j] == ']' {
 		for j < len(s) && s[j] != 0x07 {
 			j++
 		}
@@ -377,7 +343,6 @@ func skipANSI(s string, i int) int {
 	return j + 1
 }
 
-// truncateWidth coupe s (sans ANSI) à w colonnes, avec « … » si coupé.
 func truncateWidth(s string, w int) string {
 	if w <= 1 || visibleWidth(s) <= w {
 		return s
@@ -394,7 +359,6 @@ func truncateWidth(s string, w int) string {
 	return out.String() + "…"
 }
 
-// rowsFor : nombre de lignes d'écran occupées par un texte de largeur w.
 func rowsFor(w, width int) int {
 	if w <= 0 || width <= 0 {
 		return 1

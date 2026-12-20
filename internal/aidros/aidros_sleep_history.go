@@ -1,10 +1,5 @@
 package aidros
 
-// aidros_sleep_history.go — l'historique des sommeils, vu et réversible par la
-// personne : ce que chaque sommeil a changé (fiches fusionnées, archivées,
-// lignes ajoutées et retirées) et un retour à l'état d'avant. Les copies sont
-// prises par jeanSnapMemory, une par sommeil, dans consolidation-avant/<id>/.
-
 import (
 	"encoding/json"
 	"errors"
@@ -17,14 +12,14 @@ import (
 	"time"
 )
 
-const jeanSleepKeep = 14 // copies datées gardées
+const jeanSleepKeep = 14
 
-var aidrosLastSnapID string // copie prise au début du sommeil en cours
+var aidrosLastSnapID string
 
 type aidrosSleepMeta struct {
 	ID      string `json:"id"`
-	When    int64  `json:"when"` // epoch ms
-	Kind    string `json:"kind"` // sommeil | restauration
+	When    int64  `json:"when"`
+	Kind    string `json:"kind"`
 	Status  string `json:"status"`
 	Summary string `json:"summary"`
 }
@@ -33,8 +28,6 @@ const aidrosSleepMetaFile = "meta.json"
 
 func aidrosSleepDir(id string) string { return filepath.Join(aidrosDir(), aidrosGuardDir, id) }
 
-// jeanPruneSleepsLocked garde les jeanSleepKeep copies les plus récentes, et retire
-// l'ancienne copie unique (fichiers posés à plat avant cette version).
 func aidrosPruneSleepsLocked() {
 	root := filepath.Join(aidrosDir(), aidrosGuardDir)
 	ents, _ := os.ReadDir(root)
@@ -53,7 +46,6 @@ func aidrosPruneSleepsLocked() {
 	}
 }
 
-// jeanSleepSaveMeta note le bilan d'une copie (sommeil fini, interrompu, restauration).
 func aidrosSleepSaveMeta(id, kind, status, summary string) {
 	if id == "" {
 		return
@@ -79,7 +71,6 @@ func aidrosSleepLoadMeta(id string) aidrosSleepMeta {
 	return m
 }
 
-// jeanSleepSnap relit une copie datée.
 func jeanSleepSnap(id string) (aidrosMemSnap, error) {
 	dir := aidrosSleepDir(id)
 	ents, err := os.ReadDir(dir)
@@ -105,7 +96,6 @@ func jeanSleepSnap(id string) (aidrosMemSnap, error) {
 	return snap, nil
 }
 
-// jeanCurrentSnap : la mémoire telle qu'elle est (sans prendre de copie).
 func jeanCurrentSnap() aidrosMemSnap {
 	aidrosMu.Lock()
 	defer aidrosMu.Unlock()
@@ -125,7 +115,7 @@ func jeanCurrentSnap() aidrosMemSnap {
 
 type aidrosFileChange struct {
 	Name    string   `json:"name"`
-	Status  string   `json:"status"` // created | removed | changed
+	Status  string   `json:"status"`
 	Added   []string `json:"added,omitempty"`
 	Removed []string `json:"removed,omitempty"`
 	NAdd    int      `json:"n_add"`
@@ -145,7 +135,6 @@ func aidrosLineSet(s string) (out []string, set map[string]bool) {
 	return
 }
 
-// jeanSnapDiff : ce qui a changé entre deux états, fichier par fichier.
 func jeanSnapDiff(before, after aidrosMemSnap) []aidrosFileChange {
 	names := map[string]bool{}
 	for n := range before {
@@ -204,8 +193,6 @@ func aidrosSleepIDs() []string {
 	return ids
 }
 
-// jeanSleepRestore remet la mémoire telle qu'avant le sommeil id. L'état
-// actuel est d'abord copié : une restauration se défait comme un sommeil.
 func jeanSleepRestore(id string) error {
 	snap, err := jeanSleepSnap(id)
 	if err != nil {
@@ -233,9 +220,6 @@ func (m aidrosSleepMeta) whenText() string {
 	return time.UnixMilli(m.When).In(loc(defaultTaskTZ())).Format("02/01 15:04")
 }
 
-// GET : derniers sommeils (récents d'abord) avec leurs changements, et fiches
-// archivées. POST {restore:id} : revenir avant ce sommeil. POST {unarchive:name} :
-// ressortir une fiche des archives.
 func handleAidrosSleeps(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var b struct {
@@ -252,7 +236,7 @@ func handleAidrosSleeps(w http.ResponseWriter, r *http.Request) {
 				err = jeanSleepRestore(b.Restore)
 			}
 		case b.Unarchive != "":
-			_, err = JeanRead(b.Unarchive) // relire une fiche archivée la ramène
+			_, err = JeanRead(b.Unarchive)
 		default:
 			err = fmt.Errorf("rien à faire")
 		}
@@ -272,7 +256,6 @@ func handleAidrosSleeps(w http.ResponseWriter, r *http.Request) {
 		}
 		after, err := jeanSleepSnap(ids[i] + string(filepath.Separator) + "apres")
 		if err == nil && len(after) > 0 {
-			// état noté à la fin du sommeil : ses changements à lui seul
 		} else if i == len(ids)-1 {
 			after = jeanCurrentSnap()
 		} else if after, err = jeanSleepSnap(ids[i+1]); err != nil {
@@ -288,9 +271,6 @@ func handleAidrosSleeps(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "sleeps": list, "archives": arch})
 }
 
-// jeanSleepSaveAfter garde l'état juste après le sommeil (sous-dossier apres/) :
-// les changements montrés sont alors ceux du sommeil seul, pas ceux de la
-// journée qui a suivi.
 func aidrosSleepSaveAfter(id string) {
 	if id == "" {
 		return

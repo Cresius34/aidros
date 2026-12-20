@@ -1,17 +1,5 @@
 package aidros
 
-// aidros_files_web.go — le gestionnaire de fichiers du mode Jean : son dossier de
-// travail, parcouru, rempli et vidé depuis l'app (téléphone compris). Repris de
-// Sillage (cmd/sillage/webfiles.go).
-//
-// Tout est en JSON : c'est la seule forme qui traverse le tunnel chiffré
-// d'app.ajean.link (relay_e2e.go). L'envoi passe par /api/chat/upload (champ
-// dest), le téléchargement et les vignettes par /api/chat/file
-// (« aidros-workspace/… », « jean-workspace/… » avant la campagne du 26/11 ; la
-// lecture admet les deux). Les chemins reçus sont relatifs au dossier du mode et
-// n'en sortent jamais, ni par leur texte ni par un lien symbolique. Chaque
-// changement relance l'indexation (aidros_files.go).
-
 import (
 	"bytes"
 	"context"
@@ -31,26 +19,11 @@ import (
 	"time"
 )
 
-// aidrosWSPrefix : préfixe d'un chemin du dossier du mode côté interface
-// (/api/chat/file le comprend, voir handleChatFile). Il s'appelait
-// « jean-workspace/ » ; la paire est surveillée par TestPairesDeNomsMarque.
-//
-// ⚠ CE PRÉFIXE EST UN CONTRAT À TROIS BOUTS, pas une chaîne interne : le
-// navigateur le FABRIQUE (ui/src/js/23-aidros-files.js, jfWS) et le RECONNAÎT
-// (ui/src/js/14-attach.js, fileLinkPath), il voyage dans l'URL de la requête,
-// et il est DÉJÀ ÉCRIT dans les événements `user` de la base (attachInfo.Path,
-// json:"path"). Un poste dont le navigateur n'a pas rechargé la page, ou une
-// pièce jointe active d'avant la bascule, porte donc encore l'ancien : la
-// LECTURE admet les deux noms (sousPrefixeDossierMode), l'ÉCRITURE ne rend que
-// le neuf (aidrosWSPrefix).
 const (
 	aidrosWSPrefix    = aidrosWSNom + "/"
 	jeanWSPrefixAvant = jeanWSNomAvant + "/"
 )
 
-// sousPrefixeDossierMode retire le préfixe du dossier du mode, sous l'un ou
-// l'autre nom, et dit s'il était là. Patron de dbPath : le nom d'aujourd'hui
-// d'abord, celui d'hier ensuite.
 func sousPrefixeDossierMode(p string) (string, bool) {
 	if r, ok := strings.CutPrefix(p, aidrosWSPrefix); ok {
 		return r, true
@@ -60,7 +33,6 @@ func sousPrefixeDossierMode(p string) (string, bool) {
 
 var errAidrosFilesOut = errors.New("en dehors du dossier de " + nomDeLAssistant)
 
-// jeanFilesDir : le dossier de Jean, créé au besoin.
 func jeanFilesDir() (string, error) {
 	root := aidrosFilesRoot()
 	if root == "" {
@@ -72,9 +44,6 @@ func jeanFilesDir() (string, error) {
 	return root, nil
 }
 
-// jeanFilesPath : le chemin absolu de rel dans le dossier de Jean, ou une erreur
-// s'il en sortirait, par son texte ou par un lien symbolique (Jean peut en créer
-// avec bash).
 func aidrosFilesPath(rel string) (string, error) {
 	root, err := jeanFilesDir()
 	if err != nil {
@@ -92,8 +61,6 @@ func aidrosInSpace(root, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// La vraie place de la partie la plus profonde qui existe (un nouveau fichier
-	// n'existe pas encore).
 	q, rest := p, ""
 	for {
 		if r, err := filepath.EvalSymlinks(q); err == nil {
@@ -112,7 +79,6 @@ func aidrosInSpace(root, rel string) (string, error) {
 	return p, nil
 }
 
-// jeanWithin : p est-il root ou dedans ?
 func jeanWithin(root, p string) bool {
 	r, err := filepath.Rel(root, p)
 	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
@@ -123,11 +89,8 @@ func aidrosIsRoot(root, p string) bool {
 	return err == nil && r == "."
 }
 
-// jeanReserved : les noms auxquels Windows donne un sens.
 var jeanReserved = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$`)
 
-// jeanCleanName : un nom de fichier ou de dossier tapé dans l'app, sans chemin.
-// Refusé plutôt que corrigé en douce : la personne voit ce qui ne va pas.
 func aidrosCleanName(name string) (string, error) {
 	name = strings.TrimSpace(path.Base(path.Clean("/" + strings.ReplaceAll(name, `\`, "/"))))
 	if name == "" || name == "." || name == "/" || name == ".." || strings.HasPrefix(name, ".") ||
@@ -137,9 +100,6 @@ func aidrosCleanName(name string) (string, error) {
 	return name, nil
 }
 
-// jeanFreeName : name, ou « nom-2.ext », « nom-3.ext »… quand il est pris dans
-// dir : rien n'écrase un fichier. Pas de parenthèses : un lien Markdown
-// ![…](photo (2).jpg) se couperait à la première.
 func jeanFreeName(dir, name string) string {
 	ext := filepath.Ext(name)
 	base := strings.TrimSuffix(name, ext)
@@ -153,7 +113,6 @@ func jeanFreeName(dir, name string) string {
 	return cand
 }
 
-// jeanSameContent : a et b sont-ils deux fichiers ordinaires aux mêmes octets ?
 func jeanSameContent(a, b string) bool {
 	ia, err1 := os.Stat(a)
 	ib, err2 := os.Stat(b)
@@ -177,8 +136,6 @@ func aidrosFileHash(p string) []byte {
 	return h.Sum(nil)
 }
 
-// jeanMoveFile : renomme, ou copie puis efface quand les deux dossiers ne sont
-// pas sur le même disque.
 func jeanMoveFile(from, to string) error {
 	if err := os.Rename(from, to); err == nil {
 		return nil
@@ -204,9 +161,6 @@ func jeanMoveFile(from, to string) error {
 	return os.Remove(from)
 }
 
-// jeanSaveUpload range un fichier reçu (tmp) dans dir sous name, et renvoie son
-// chemin. Un fichier du même nom et du même contenu est le même, renvoyé : il
-// est gardé, pas copié en « nom-2 ». Un autre contenu prend un nom libre.
 func aidrosSaveUpload(tmp, dir, name string) (string, error) {
 	if same := filepath.Join(dir, name); jeanSameContent(tmp, same) {
 		_ = os.Remove(tmp)
@@ -224,7 +178,7 @@ type aidrosFileEntry struct {
 	Name string `json:"name"`
 	Dir  bool   `json:"dir"`
 	Size int64  `json:"size"`
-	Mod  int64  `json:"mod"` // unix millisecondes
+	Mod  int64  `json:"mod"`
 }
 
 type aidrosFilesReq struct {
@@ -253,8 +207,6 @@ func aidrosFilesFail(w http.ResponseWriter, err error) {
 	sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 }
 
-// handleAidrosFiles : POST {dir} → le contenu d'un dossier (dossiers d'abord), et
-// combien de fichiers Jean a lus.
 func handleAidrosFiles(w http.ResponseWriter, r *http.Request) {
 	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
@@ -277,7 +229,7 @@ func handleAidrosFiles(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		isDir := e.IsDir()
-		if e.Type()&fs.ModeSymlink != 0 { // un lien : ce vers quoi il pointe, s'il reste chez Jean
+		if e.Type()&fs.ModeSymlink != 0 {
 			if _, err := aidrosInSpace(aidrosFilesRoot(), aidrosRelSlash(aidrosFilesRoot(), filepath.Join(dir, e.Name()))); err != nil {
 				continue
 			}
@@ -298,7 +250,6 @@ func handleAidrosFiles(w http.ResponseWriter, r *http.Request) {
 		"indexed": indexed, "total": total, "meaning": aidrosEmbedEnabled()})
 }
 
-// handleAidrosFilesMkdir : POST {dir, name} → nouveau dossier.
 func handleAidrosFilesMkdir(w http.ResponseWriter, r *http.Request) {
 	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
@@ -323,8 +274,6 @@ func handleAidrosFilesMkdir(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "name": name})
 }
 
-// handleAidrosFilesDelete : POST {paths} → supprimés (un dossier avec tout ce
-// qu'il contient). Le dossier de Jean lui-même reste.
 func handleAidrosFilesDelete(w http.ResponseWriter, r *http.Request) {
 	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
@@ -351,7 +300,7 @@ func handleAidrosFilesDelete(w http.ResponseWriter, r *http.Request) {
 		done++
 	}
 	if done > 0 {
-		aidrosEmbedKick() // ses passages sortent de l'index
+		aidrosEmbedKick()
 	}
 	if len(failed) > 0 {
 		sendJSON(w, 400, map[string]any{"ok": false, "done": done, "error": strings.Join(failed, " ; ")})
@@ -360,8 +309,6 @@ func handleAidrosFilesDelete(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "done": done})
 }
 
-// handleAidrosFilesMove : POST {paths, to} → rangés dans un autre dossier (glisser-
-// déposer). Un nom déjà pris là-bas en prend un libre.
 func handleAidrosFilesMove(w http.ResponseWriter, r *http.Request) {
 	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
@@ -389,7 +336,7 @@ func handleAidrosFilesMove(w http.ResponseWriter, r *http.Request) {
 		case aidrosIsRoot(root, from) || jeanWithin(from, to):
 			err = errors.New("un dossier ne peut pas aller dans lui-même")
 		case filepath.Dir(from) == to:
-			continue // déjà là
+			continue
 		default:
 			err = os.Rename(from, filepath.Join(to, jeanFreeName(to, filepath.Base(from))))
 		}
@@ -400,7 +347,7 @@ func handleAidrosFilesMove(w http.ResponseWriter, r *http.Request) {
 		done++
 	}
 	if done > 0 {
-		aidrosEmbedKick() // réindexé sous son nouveau chemin
+		aidrosEmbedKick()
 	}
 	if len(failed) > 0 {
 		sendJSON(w, 400, map[string]any{"ok": false, "done": done, "error": strings.Join(failed, " ; ")})
@@ -409,9 +356,6 @@ func handleAidrosFilesMove(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "done": done})
 }
 
-// handleAidrosFilesRename : POST {path, name} → nouveau nom dans le même dossier.
-// Un fichier renommé sans extension garde la sienne : « photo » pour
-// « IMG_1.jpeg » donne « photo.jpeg ».
 func handleAidrosFilesRename(w http.ResponseWriter, r *http.Request) {
 	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
@@ -440,8 +384,6 @@ func handleAidrosFilesRename(w http.ResponseWriter, r *http.Request) {
 	}
 	to := filepath.Join(filepath.Dir(from), name)
 	if to != from {
-		// Jamais par-dessus un autre fichier ; le même sous une autre casse est un
-		// renommage (sous Windows, « a » et « A » sont un seul fichier).
 		if other, err := os.Stat(to); err == nil && !os.SameFile(info, other) {
 			aidrosFilesFail(w, errors.New(name+" existe déjà ici"))
 			return
@@ -450,13 +392,11 @@ func handleAidrosFilesRename(w http.ResponseWriter, r *http.Request) {
 			aidrosFilesFail(w, err)
 			return
 		}
-		aidrosEmbedKick() // réindexé sous son nouveau nom
+		aidrosEmbedKick()
 	}
 	sendJSON(w, 200, map[string]any{"ok": true, "name": name})
 }
 
-// handleAidrosFilesSearch : POST {q} → les fichiers qui en parlent. Par le sens
-// quand le moteur répond, sinon par le nom.
 func handleAidrosFilesSearch(w http.ResponseWriter, r *http.Request) {
 	req, ok := aidrosFilesDecode(w, r)
 	if !ok {
@@ -483,7 +423,6 @@ func handleAidrosFilesSearch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Repli : les fichiers dont le chemin contient tous les mots.
 	terms := uniqueTerms(foldSearch(q))
 	hits := []aidrosFileHit{}
 	if root := aidrosFilesRoot(); root != "" && len(terms) > 0 {

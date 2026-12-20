@@ -11,9 +11,6 @@ import (
 	"sync"
 )
 
-// lisProcesseurDuSysteme lit le processeur sur Linux et macOS. Chaque système a
-// SA voie, et elles ne se ressemblent pas : le cahier l'écrit noir sur blanc,
-// « ne suppose pas qu'une même bibliothèque de détection fonctionne partout ».
 func lisProcesseurDuSysteme() infoProcesseurLu {
 	if runtime.GOOS == "darwin" {
 		return processeurParSysctl()
@@ -21,10 +18,6 @@ func lisProcesseurDuSysteme() infoProcesseurLu {
 	return processeurDepuisProcfs()
 }
 
-// processeurDepuisProcfs lit /proc/cpuinfo, bloc par bloc : un bloc par
-// processeur logique. Les cœurs physiques se comptent comme les COUPLES
-// distincts (puce, cœur) publiés par les blocs ; une machine virtuelle qui ne
-// publie ni l'un ni l'autre n'en rend aucun, et l'absence se propage.
 func processeurDepuisProcfs() infoProcesseurLu {
 	brut, err := os.ReadFile("/proc/cpuinfo")
 	if err != nil {
@@ -76,8 +69,6 @@ func processeurDepuisProcfs() infoProcesseurLu {
 				}
 			}
 		case "flags", "Features":
-			// Le drapeur « lm » dit « 64 bits long mode ». Comparé jeton par
-			// jeton : « lm » ne doit pas être gobé par un drapeur qui le contient.
 			if lu.Identifiant == "" && aLeDrapeur(valeur, "lm") {
 				lu.Identifiant = "x86-64"
 			}
@@ -91,7 +82,6 @@ func processeurDepuisProcfs() infoProcesseurLu {
 	return lu
 }
 
-// aLeDrapeur cherche un drapeur dans la liste d'attributs du processeur.
 func aLeDrapeur(drapeurs, cherche string) bool {
 	for _, d := range strings.Fields(drapeurs) {
 		if d == cherche {
@@ -101,8 +91,6 @@ func aLeDrapeur(drapeurs, cherche string) bool {
 	return false
 }
 
-// processeurParSysctl lit macOS par le même outil que la RAM de ce fichier :
-// sysctl, sans rien installer et sans élévation.
 func processeurParSysctl() infoProcesseurLu {
 	lu := infoProcesseurLu{Fournisseur: fournisseurProcesseurDarwin}
 	lu.Nom = strings.TrimSpace(valeurSysctl("machdep.cpu.brand_string"))
@@ -122,8 +110,6 @@ func processeurParSysctl() infoProcesseurLu {
 	return lu
 }
 
-// valeurSysctl rend la valeur d'une cle, ou une chaîne vide si l'outil n'est
-// pas là ou ne la connaît pas. L'absence ne s'habille pas en zéro.
 func valeurSysctl(cle string) string {
 	out, err := exec.Command("sysctl", "-n", cle).Output()
 	if err != nil {
@@ -138,24 +124,8 @@ var (
 	dernierTempsStatVu bool
 )
 
-// voieDuReleveDeCharge nomme la voie qui mesure l'occupation du processeur. Son
-// nom n'est consulté que là où la mesure a ÉTÉ rendue (voir cpuDuNoeud) : la
-// lecture qui a réussi est celle qui est nommée, sur les deux systèmes. Sur un
-// macOS sans /proc/stat, la lecture échoue, la mesure reste absente et ce nom
-// n'est jamais prêté.
 func voieDuReleveDeCharge() string { return fournisseurProcesseurProcStat }
 
-// chargeProcesseurDuSysteme rend le pourcentage d'occupation, ou nil. La voie est
-// la ligne « cpu » de /proc/stat, deux lectures soustraites l'une de l'autre : la
-// même convention que top et mpstat.
-//
-// Les compteurs sont lus CUMULÉS depuis le démarrage, en ticks. Le premier appel
-// rend nil faute d'intervalle ; le veilleur du battement (15 s) en fournit une
-// seconde.
-//
-// « guest » et « guest_nice » NE SONT PAS additionnés : le noyau les compte DÉJÀ
-// dans « user », les ajouter deux fois gonflerait l'occupation d'une machine qui
-// fait tourner des machines virtuelles.
 func chargeProcesseurDuSysteme() *int {
 	ligne, ok := premiereLigneDe("/proc/stat", "cpu ")
 	if !ok {
@@ -182,11 +152,6 @@ func chargeProcesseurDuSysteme() *int {
 	return pourcentageDOccupation(&pas)
 }
 
-// compteursDeLigneStat découpe la ligne « cpu … » de /proc/stat et la range dans
-// la MÊME convention que la voie Windows : Noyau COMPREND l'inactivité, pour que
-// un seul calcul juge les deux. Les champs sont user, nice, system, idle,
-// iowait, irq, softirq, steal — un champ manquant ne devient pas un zéro muet :
-// sans les huit premiers, la ligne n'est pas comprise et rien ne se rend.
 func compteursDeLigneStat(ligne string) (releveTempsSysteme, bool) {
 	champs := strings.Fields(ligne)
 	if len(champs) < 9 {
@@ -208,10 +173,6 @@ func compteursDeLigneStat(ligne string) (releveTempsSysteme, bool) {
 	}, true
 }
 
-// premiereLigneDe rend la première ligne du fichier qui commence par le préfixe,
-// ou faux. La ligne « cpu » (tous cœurs) précède les lignes « cpu0 », « cpu1 »… :
-// le préfixe avec l'espace ne prend pas la ligne d'un seul cœur pour celle de la
-// machine.
 func premiereLigneDe(chemin, prefixe string) (string, bool) {
 	brut, err := os.ReadFile(chemin)
 	if err != nil {

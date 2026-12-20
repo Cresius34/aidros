@@ -1,18 +1,5 @@
 package aidros
 
-// aidros_fiche_life.go — la vie des fiches : ce qui garde la mémoire de Jean
-// propre et son contexte léger, à vie, sans que personne n'ait à trier.
-//
-//   - USAGE : chaque ouverture d'une fiche est comptée (usage-fiches.json). C'est
-//     ce qui distingue ce qui sert de ce qui dort.
-//   - INDEX BORNÉ : la liste injectée en tête de conversation a un budget fixe
-//     en caractères. Les fiches qui servent passent devant ; les autres restent
-//     trouvables par jean_search. Mille fiches coûtent autant qu'une trentaine.
-//   - ARCHIVE : oublier une fiche (jean_forget, typiquement à la consolidation)
-//     l'archive au lieu de l'effacer : elle sort de la liste, jean_search la
-//     trouve encore, et la rouvrir la ramène d'elle-même. Rien ne se perd, et
-//     ce qui ne sert plus ne fait plus de bruit.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -27,18 +14,17 @@ import (
 const (
 	aidrosArchivePrefix    = "archive-fiche-"
 	aidrosUsageFile        = "usage-fiches.json"
-	aidrosFicheIndexBudget = 3000 // caractères de liste injectée (~750 tokens), à vie
+	aidrosFicheIndexBudget = 3000
 )
 
 type aidrosFicheUse struct {
 	N         int   `json:"n"`
-	Last      int64 `json:"last"`                // epoch ms de la dernière ouverture
-	Corrected int   `json:"corrected,omitempty"` // corrections reçues juste après l'avoir suivie
+	Last      int64 `json:"last"`
+	Corrected int   `json:"corrected,omitempty"`
 }
 
 func archiveFile(name string) string { return aidrosArchivePrefix + name + ".md" }
 
-// jeanUsage lit les compteurs (jeanMu tenu).
 func aidrosUsageLocked() map[string]*aidrosFicheUse {
 	u := map[string]*aidrosFicheUse{}
 	if s, err := aidrosRead(aidrosUsageFile); err == nil && s != "" {
@@ -63,14 +49,8 @@ func aidrosNoteFicheUse(name string) {
 	}
 }
 
-// JeanRead renvoie une fiche entière. Une fiche archivée qu'on rouvre revient
-// dans la liste : si on en a de nouveau besoin, c'est qu'elle sert.
 func JeanRead(name string) (string, error) { return aidrosReadOpt(name, false) }
 
-// jeanReadSilent : lecture pendant une révision ou un ménage. Elle ne compte
-// pas comme un usage (les compteurs décident des fiches à archiver ; vu en
-// test, le ménage gonflait le compteur de chaque fiche qu'il relisait) et ne
-// ressort pas une fiche des archives.
 func aidrosReadSilent(name string) (string, error) { return aidrosReadOpt(name, true) }
 
 func aidrosReadOpt(name string, silent bool) (string, error) {
@@ -112,7 +92,6 @@ func aidrosReadOpt(name string, silent bool) (string, error) {
 	return out, nil
 }
 
-// jeanArchiveFiche sort une fiche de la liste sans la perdre.
 func aidrosArchiveFiche(name string) error {
 	name = normFicheName(name)
 	aidrosMu.Lock()
@@ -130,7 +109,6 @@ func aidrosArchiveFiche(name string) error {
 	return nil
 }
 
-// jeanArchivedFiches : les fiches archivées, contenu compris.
 func aidrosArchivedFiches() []aidrosFiche {
 	ents, _ := os.ReadDir(aidrosDir())
 	var out []aidrosFiche
@@ -146,8 +124,6 @@ func aidrosArchivedFiches() []aidrosFiche {
 	return out
 }
 
-// jeanFicheScore : ordre de la liste injectée. La dernière fois qu'une fiche a
-// servi (ou a été écrite), plus un bonus pour celles qui servent souvent.
 func jeanFicheScore(f aidrosFiche, u *aidrosFicheUse) int64 {
 	last := f.ModTime
 	n := 0
@@ -161,10 +137,9 @@ func jeanFicheScore(f aidrosFiche, u *aidrosFicheUse) int64 {
 	if bonus > 30 {
 		bonus = 30
 	}
-	return last + bonus*24*3600*1000 // une ouverture ≈ un jour d'avance
+	return last + bonus*24*3600*1000
 }
 
-// jeanFicheIndex : la liste injectée dans le bloc Jean memory, à budget fixe.
 func aidrosFicheIndex() string {
 	fs := aidrosFiches(false)
 	if len(fs) == 0 {
@@ -191,8 +166,6 @@ func aidrosFicheIndex() string {
 	return b.String()
 }
 
-// jeanFicheHits : fiches (archivées comprises) qui contiennent au moins la
-// moitié des termes (pour jean_search).
 func aidrosFicheHits(terms []string) []string {
 	var out []string
 	match := func(f aidrosFiche) bool {
@@ -203,7 +176,6 @@ func aidrosFicheHits(terms []string) []string {
 				matched++
 			}
 		}
-		// Au moins la moitié des mots : une requête bavarde ne doit pas tout rater.
 		return matched > 0 && matched*2 >= len(terms)
 	}
 	for _, f := range aidrosFiches(true) {
@@ -219,7 +191,6 @@ func aidrosFicheHits(terms []string) []string {
 	return out
 }
 
-// jeanFicheUsageLine : usage d'une fiche, lisible par le modèle (consolidation).
 func aidrosFicheUsageLine(name string, u map[string]*aidrosFicheUse) string {
 	e := u[name]
 	if e == nil || e.N == 0 {
@@ -233,7 +204,6 @@ func aidrosFicheUsageLine(name string, u map[string]*aidrosFicheUse) string {
 	return line
 }
 
-// jeanFichesRead : fiches ouvertes (jean_read) pendant un tour.
 func aidrosFichesRead(extra []Message) []string {
 	var out []string
 	for _, m := range extra {
@@ -250,7 +220,6 @@ func aidrosFichesRead(extra []Message) []string {
 	return out
 }
 
-// jeanNoteFicheCorrected : ces fiches ont été suivies juste avant une correction.
 func aidrosNoteFicheCorrected(names []string) {
 	aidrosMu.Lock()
 	defer aidrosMu.Unlock()
@@ -268,7 +237,6 @@ func aidrosNoteFicheCorrected(names []string) {
 	}
 }
 
-// jeanToolCallCount : nombre d'appels d'outils d'un tour.
 func aidrosToolCallCount(extra []Message) int {
 	n := 0
 	for _, m := range extra {
@@ -277,10 +245,6 @@ func aidrosToolCallCount(extra []Message) int {
 	return n
 }
 
-// jeanSimilarFiche : une fiche existante qui couvre déjà la même demande ?
-// Compare les mots importants du nom et du « quand ». Les mots présents dans
-// la plupart des fiches (« quand », « demande », le prénom de l'utilisateur…)
-// ne comptent pas : ils ne distinguent rien.
 func aidrosSimilarFiche(name, when string) (aidrosFiche, bool) {
 	fs := aidrosFiches(false)
 	terms := func(s string) map[string]bool {

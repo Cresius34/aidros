@@ -17,32 +17,13 @@ import (
 	"golang.org/x/net/html/charset"
 )
 
-// Moteur web INTÉGRÉ (pur Go), sans rien à installer :
-//
-//	http.Get → readability (port Go de Readability de Firefox, qui vire nav,
-//	pubs, pieds de page) → html-to-markdown
-//
-// Pas de rendu JavaScript : une page 100 % React sans SSR ressort vide. En
-// pratique, les sources que l'IA lit — docs, articles, blogs, Wikipédia,
-// GitHub, forums — sont servies en HTML et passent très bien. (Crawl4AI, l'ancien
-// moteur externe, a été retiré.)
-
-// ─── récupération HTTP ──────────────────────────────────────────────────────
-
-// Un vrai User-Agent : beaucoup de sites servent une page dégradée (ou un 403)
-// aux clients qui s'annoncent comme des robots.
 const goFetchUA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 const (
 	goFetchTimeout  = 30 * time.Second
-	goFetchMaxBytes = 8 << 20 // 8 Mo : au-delà ce n'est plus une page à lire
+	goFetchMaxBytes = 8 << 20
 )
 
-// goHTTPClient : client dédié au moteur web. Timeout global, plafond de
-// redirections, et un cookie jar — indispensable pour les sites qui posent un
-// cookie de session puis redirigent (murs de consentement typiques). Le jar est
-// en mémoire : il disparaît à l'arrêt du process, on ne persiste rien.
-// On ne touche pas à http.DefaultClient (utilisé ailleurs).
 var goHTTPClient = &http.Client{
 	Timeout: goFetchTimeout,
 	Jar:     newCookieJar(),
@@ -57,31 +38,19 @@ var goHTTPClient = &http.Client{
 func newCookieJar() http.CookieJar {
 	j, err := cookiejar.New(nil)
 	if err != nil {
-		return nil // un client sans jar reste fonctionnel
+		return nil
 	}
 	return j
 }
 
-// consentCookies : cookies qui marquent le bandeau de consentement comme DÉJÀ
-// TRAITÉ, afin d'atteindre la page derrière le mur.
-//
-// ⚠ On signale un REFUS, jamais une acceptation : ces valeurs disent « pas de
-// suivi, bandeau fermé ». Le but est de lire la page, pas d'ouvrir des traceurs
-// au nom de l'utilisateur. Les en-têtes DNT et Sec-GPC (refus de vente/partage,
-// juridiquement reconnu en Californie et respecté par une partie des sites)
-// vont dans le même sens.
-//
-// Envoyés à tout le monde : un cookie inconnu d'un site est simplement ignoré.
 var consentCookies = []string{
 	"gdpr=0",
 	"gdpr_consent=0",
 	"cookieconsent_status=deny",
 	"OptanonAlertBoxClosed=2024-01-01T00:00:00.000Z",
-	"SOCS=CAESHAgBEhJnd3NfMjAyNDAxMDEtMF9SQzEaAmZyIAEaBgiA_LyaBg", // Google : « refuser tout »
+	"SOCS=CAESHAgBEhJnd3NfMjAyNDAxMDEtMF9SQzEaAmZyIAEaBgiA_LyaBg",
 }
 
-// goFetch effectue le GET et renvoie le corps (plafonné), le Content-Type et
-// l'URL finale après redirections.
 func goFetch(ctx context.Context, target string) (body []byte, contentType, finalURL string, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
@@ -90,13 +59,11 @@ func goFetch(ctx context.Context, target string) (body []byte, contentType, fina
 	req.Header.Set("User-Agent", goFetchUA)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7")
 	req.Header.Set("Accept-Language", "fr-FR,fr;q=0.9,en;q=0.8")
-	// Signaux de refus du pistage (voir consentCookies).
 	req.Header.Set("DNT", "1")
 	req.Header.Set("Sec-GPC", "1")
 	for _, c := range consentCookies {
 		req.Header.Add("Cookie", c)
 	}
-	// Pas d'Accept-Encoding manuel : le transport gère gzip tout seul.
 
 	resp, err := goHTTPClient.Do(req)
 	if err != nil {
@@ -114,24 +81,14 @@ func goFetch(ctx context.Context, target string) (body []byte, contentType, fina
 	return b, resp.Header.Get("Content-Type"), resp.Request.URL.String(), nil
 }
 
-// goParseHTML décode le corps selon le charset annoncé (ou détecté) puis le
-// parse en arbre DOM.
 func goParseHTML(body []byte, contentType string) (*html.Node, error) {
 	r, err := charset.NewReader(strings.NewReader(string(body)), contentType)
 	if err != nil {
-		// Charset inconnu : on tente en l'état plutôt que d'abandonner.
 		r = strings.NewReader(string(body))
 	}
 	return html.Parse(r)
 }
 
-// ─── URL → markdown ─────────────────────────────────────────────────────────
-
-// goFetchMarkdown récupère une URL et
-// en renvoie le contenu en markdown.
-//
-// Les contenus non-HTML (texte brut, markdown, JSON…) sont renvoyés tels quels :
-// c'est le cas des README GitHub, vers lesquels normalizeCrawlURL redirige.
 func goFetchMarkdown(target string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), goFetchTimeout)
 	defer cancel()
@@ -144,7 +101,6 @@ func goFetchMarkdown(target string) (string, error) {
 	ct := strings.ToLower(contentType)
 	isHTML := strings.Contains(ct, "html") || strings.Contains(ct, "xml")
 	if ct == "" {
-		// Certains serveurs n'annoncent rien : on devine sur le contenu.
 		isHTML = strings.Contains(strings.ToLower(string(body[:min(len(body), 1024)])), "<html")
 	}
 	if !isHTML {
@@ -162,8 +118,6 @@ func goFetchMarkdown(target string) (string, error) {
 	base, _ := url.Parse(finalURL)
 	md, title := goArticleMarkdown(doc, base)
 	if strings.TrimSpace(md) == "" {
-		// Readability n'a rien trouvé d'« article » (page d'accueil, listing,
-		// appli…). On convertit la page entière plutôt que de renvoyer vide.
 		md, err = goConvert(doc, finalURL)
 		if err != nil {
 			return "", err
@@ -173,14 +127,6 @@ func goFetchMarkdown(target string) (string, error) {
 		md = "# " + title + "\n\n" + md
 	}
 
-	// Diagnostic du rendu client. Beaucoup de HTML (scripts, bundles, templates)
-	// mais presque aucun texte extractible = coquille de SPA. Le rapport compte
-	// plus que la taille absolue : une vraie petite page (example.com : ~1 Ko de
-	// HTML, ~170 caractères de texte) n'est PAS suspecte, alors qu'une page de
-	// 300 Ko qui ne rend que 80 caractères l'est clairement.
-	//
-	// Sans ce message le modèle relançait la même URL en boucle (cf. le garde-fou
-	// anti-boucle de chat_agent.go) : on lui dit explicitement de changer de source.
 	if len(strings.TrimSpace(md)) < jsShellTextMax && len(body) > jsShellHTMLMin {
 		return "", fmt.Errorf("page récupérée (%s de HTML) mais seulement %d caractères de texte : "+
 			"elle est très probablement rendue en JavaScript, ce que le moteur web intégré n'exécute pas. "+
@@ -190,17 +136,12 @@ func goFetchMarkdown(target string) (string, error) {
 	return md, nil
 }
 
-// Seuils du diagnostic « rendu JavaScript » (voir goFetchMarkdown).
 const (
-	jsShellTextMax = 200   // texte extrait en dessous duquel il n'y a rien à lire
-	jsShellHTMLMin = 15000 // HTML au-dessus duquel « rien à lire » devient suspect
+	jsShellTextMax = 200
+	jsShellHTMLMin = 15000
 )
 
-// goArticleMarkdown applique Readability puis convertit le résultat. Renvoie du
-// markdown vide (sans erreur) si la page n'a pas de contenu d'article isolable.
 func goArticleMarkdown(doc *html.Node, base *url.URL) (md, title string) {
-	// Readability mute l'arbre qu'on lui donne ; on lui passe une copie pour
-	// pouvoir retomber sur le document complet en cas d'échec.
 	clone, err := goCloneDoc(doc)
 	if err != nil {
 		return "", ""
@@ -216,8 +157,6 @@ func goArticleMarkdown(doc *html.Node, base *url.URL) (md, title string) {
 	return out, strings.TrimSpace(art.Title())
 }
 
-// goConvert rend un nœud HTML en markdown, en réécrivant les liens et images
-// relatifs en URLs absolues (sinon l'IA ne peut pas les rouvrir).
 func goConvert(node *html.Node, baseURL string) (string, error) {
 	opts := []converter.ConvertOptionFunc{}
 	if baseURL != "" {
@@ -230,7 +169,6 @@ func goConvert(node *html.Node, baseURL string) (string, error) {
 	return string(b), nil
 }
 
-// goCloneDoc duplique un document HTML en le re-parsant depuis son rendu.
 func goCloneDoc(doc *html.Node) (*html.Node, error) {
 	var sb strings.Builder
 	if err := html.Render(&sb, doc); err != nil {
@@ -246,13 +184,6 @@ func baseString(u *url.URL) string {
 	return u.Scheme + "://" + u.Host
 }
 
-// ─── recherche DuckDuckGo (parsing HTML direct) ─────────────────────────────
-
-// goSearch interroge le point d'entrée HTML de DuckDuckGo et lit les résultats
-// directement dans le DOM.
-//
-// On lit la structure réelle (.result__a, .result__snippet) plutôt qu'un
-// markdown intermédiaire, ce qui est nettement plus robuste.
 func goSearch(query string, limit int) ([]searchResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), goFetchTimeout)
 	defer cancel()
@@ -295,8 +226,6 @@ func goSearch(query string, limit int) ([]searchResult, error) {
 	return results, nil
 }
 
-// ─── petits helpers DOM (x/net/html, sans sélecteur CSS) ────────────────────
-
 func goHasClass(n *html.Node, class string) bool {
 	if n.Type != html.ElementNode {
 		return false
@@ -321,8 +250,6 @@ func goAttr(n *html.Node, name string) string {
 	return ""
 }
 
-// goFindByClass renvoie tous les nœuds portant la classe, sans descendre dans
-// un nœud déjà retenu (les résultats DDG ne s'imbriquent pas).
 func goFindByClass(root *html.Node, class string) []*html.Node {
 	var out []*html.Node
 	var walk func(*html.Node)
@@ -358,7 +285,6 @@ func goFirstByClass(root *html.Node, class string) *html.Node {
 	return found
 }
 
-// goText concatène le texte d'un sous-arbre, espaces normalisés.
 func goText(n *html.Node) string {
 	var sb strings.Builder
 	var walk func(*html.Node)

@@ -1,12 +1,5 @@
 package aidros
 
-// gguf_layers.go — nombre de couches d'un modèle, lu dans l'en-tête GGUF (#43).
-// Sert à régler NGL en connaissance de cause : sans ce chiffre, on ne sait pas
-// de combien baisser 999 pour laisser de la VRAM au contexte et au cache KV.
-//
-// Seules les métadonnées sont parcourues (quelques Mo au pire, à cause du
-// vocabulaire du tokenizer), jamais les tenseurs.
-
 import (
 	"bufio"
 	"encoding/binary"
@@ -18,7 +11,6 @@ import (
 	"strings"
 )
 
-// Types de valeur GGUF (spécification ggml/docs/gguf.md).
 const (
 	ggufU8 = iota
 	ggufI8
@@ -40,9 +32,6 @@ var ggufFixedSize = map[uint32]int64{
 	ggufU32: 4, ggufI32: 4, ggufF32: 4, ggufU64: 8, ggufI64: 8, ggufF64: 8,
 }
 
-// ggufBlockCount renvoie le nombre de blocs (couches répétées) du modèle.
-// llama.cpp en offloade block_count + 1 (la couche de sortie en plus) : c'est
-// la valeur de -ngl qui met tout le modèle sur le GPU.
 func ggufBlockCount(path string) (int, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -137,7 +126,7 @@ func ggufBlockCount(path string) (int, error) {
 	}
 
 	arch := ""
-	counts := map[string]uint64{} // <arch>.block_count rencontrés avant general.architecture
+	counts := map[string]uint64{}
 	for i := uint64(0); i < head.KVs; i++ {
 		key, err := readStr()
 		if err != nil {
@@ -172,9 +161,6 @@ func ggufBlockCount(path string) (int, error) {
 	return 0, errors.New("block_count absent des métadonnées")
 }
 
-// handleModelLayers (GET ?model=<nom ou chemin>) : couches du modèle, et la
-// valeur de NGL qui le met entièrement sur le GPU. Sans paramètre : le modèle
-// de la configuration active.
 func handleModelLayers(w http.ResponseWriter, r *http.Request) {
 	m := strings.TrimSpace(r.URL.Query().Get("model"))
 	if m == "" {

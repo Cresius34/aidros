@@ -1,13 +1,5 @@
 package aidros
 
-// aidros_projects.go — accès en LECTURE SEULE du mode Jean aux projets Aidros.
-//
-// Jean a son propre espace (chat_space.go) et ne peut rien modifier chez les
-// projets. Il doit pourtant pouvoir regarder comment un projet fonctionne (« va
-// voir comment marchait la gestion des mails ») pour s'en inspirer ou refaire
-// pareil chez lui. Ces outils lisent directement les fichiers, sans jamais écrire
-// ni basculer le projet actif : aucune incidence sur les projets.
-
 import (
 	"fmt"
 	"os"
@@ -17,14 +9,12 @@ import (
 	"unicode/utf8"
 )
 
-const aidrosProjectFileMax = 24 << 10 // 24 Kio lus au plus par fichier
+const aidrosProjectFileMax = 24 << 10
 
 func aidrosProjectTools() []Tool {
 	str := func(d string) map[string]any { return map[string]any{"type": "string", "description": d} }
 	obj := func(props map[string]any, req ...string) map[string]any {
 		o := map[string]any{"type": "object", "properties": props}
-		// Pas de « required: null » : les API OpenAI strictes (DeepSeek…) le
-		// refusent (issue #106) ; llama.cpp seul le tolérait.
 		if len(req) > 0 {
 			o["required"] = req
 		}
@@ -33,8 +23,6 @@ func aidrosProjectTools() []Tool {
 	mk := func(name, desc string, params map[string]any) Tool {
 		return Tool{Type: "function", Function: ToolFunction{Name: name, Description: desc, Parameters: params}}
 	}
-	// Un seul outil pour les trois lectures : elles servent rarement, trois
-	// schémas coûtaient ~300 tokens à chaque requête.
 	return []Tool{
 		mk("aidros_projects", "READ-ONLY look at the user's Aidros projects. No argument: list them with their shared scripts. project (+ optional page): that project's memory index, or one page in full. path (scripts/... or workspace/...): read a file or list a folder of the projects' space. To reuse something, copy it into your own scripts folder.",
 			obj(map[string]any{"project": str("Project slug or name"), "page": str("Memory page, e.g. mail-setup.md"), "path": str("scripts/... or workspace/...")})),
@@ -49,7 +37,6 @@ func aidrosProjectToolCall(name string, args map[string]any) string {
 	s := func(k string) string { v, _ := args[k].(string); return strings.TrimSpace(v) }
 	switch name {
 	case "aidros_projects":
-		// Les anciens noms restent compris : des fils déjà enregistrés les appellent.
 		if s("path") != "" {
 			return aidrosProjectFile(s("path"))
 		}
@@ -86,7 +73,6 @@ func aidrosListProjects() string {
 	return b.String()
 }
 
-// jeanResolveProject accepte un slug ou un nom (insensible à la casse).
 func jeanResolveProject(q string) (Project, bool) {
 	lq := strings.ToLower(q)
 	for _, p := range listProjects() {
@@ -99,10 +85,6 @@ func jeanResolveProject(q string) (Project, bool) {
 
 func aidrosProjectMem(project, page string) string {
 	p, ok := jeanResolveProject(project)
-	// Le dossier du mode n'est pas un projet, sous son nom d'aujourd'hui comme
-	// sous celui d'hier : un poste installé avant la campagne du 26/11 a pu
-	// l'enregistrer sous « _jean ». Le refuser sous un seul des deux noms
-	// laisserait lire la mémoire du mode comme s'il s'agissait d'un projet.
 	if !ok || estDossierMode(p.Slug) {
 		return "[erreur] projet introuvable : " + project + " (voir aidros_projects)"
 	}
@@ -162,7 +144,6 @@ func aidrosReadMemFile(path string) (string, error) {
 	return string(b), nil
 }
 
-// jeanSafeJoin joint rel sous root en refusant toute évasion.
 func jeanSafeJoin(root, rel string) (string, error) {
 	rel = strings.TrimSpace(rel)
 	if rel == "" || filepath.IsAbs(rel) || strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, `\`) {

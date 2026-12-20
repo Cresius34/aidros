@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-// cmdTest sanity-checks the LLM end-to-end: HTTP /health, then a minimal chat
-// completion to confirm the model actually generates tokens.
 func cmdTest(args []string) error {
 	port := LLMPort()
 	fmt.Printf("→ GET http://localhost:%d/health … ", port)

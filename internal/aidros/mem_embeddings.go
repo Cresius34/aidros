@@ -25,13 +25,7 @@ type embeddingIndex struct {
 	Hashes      map[string]string
 	Vectors     map[string][]float32
 	Updated     time.Time
-	// Complet : l'index couvre-t-il TOUS les fragments, ou est-ce un anneau arrêté
-	// en chemin ? Indispensable depuis que le disque s'écrit en cours de route :
-	// les empreintes d'un anneau partiel sont complètes (elles viennent des pages,
-	// pas des vecteurs), donc indexFresh, qui ne compare que des empreintes, le
-	// déclarerait FRAIS alors qu'il lui manque des vecteurs. La publication
-	// poserait alors « index complet » sur le disque, et la carte l'afficherait.
-	Complet bool
+	Complet     bool
 }
 type embeddingJob struct {
 	Root        string `json:"project_path"`
@@ -40,8 +34,6 @@ type embeddingJob struct {
 	Error       string `json:"error,omitempty"`
 }
 
-// Derived, bounded, RAM-only cache. Neither plaintext snippets nor vectors go
-// into the DB/backups. Locking the memory invalidates even in-flight jobs.
 var embeddingCache = struct {
 	sync.Mutex
 	Epoch   uint64
@@ -55,9 +47,6 @@ func clearEmbeddingCache() {
 	embeddingCache.Epoch++
 	embeddingCache.Indexes = make(map[string]*embeddingIndex)
 	embeddingCache.Unlock()
-	// Le disque suit le RAM, sinon le verrouillage de la mémoire ne serait que
-	// temporaire : la prochaine recherche retrouverait ses vecteurs dans le
-	// fichier. Appelé hors du verrou, ce parcours ne touche aucun index en RAM.
 	effacerCachesMemoireSurDisque()
 }
 
@@ -84,9 +73,6 @@ func countMemoryPages(root string) int {
 	return n
 }
 
-// Read against a captured absolute project directory, never the mutable active
-// project during an asynchronous job. Rehash every search, including external
-// Drive edits with the same size/timestamp. Symlinks are not followed.
 func loadMemoryDocuments(root string) ([]memoryDocument, error) {
 	return loadMemoryDocumentsFor(root, readEmbeddingConfig())
 }
@@ -155,7 +141,6 @@ func chunkMemory(docs []memoryDocument) []memoryChunk {
 				heading = strings.TrimSpace(strings.TrimLeft(trim, "#"))
 			}
 			runes := []rune(line)
-			// Also split a very long single line; source ranges remain valid.
 			for len(runes) > 1800 {
 				if len(buf) > 0 {
 					flush(i)
@@ -196,9 +181,6 @@ func snapshotHashes(docs []memoryDocument) map[string]string {
 	return m
 }
 func indexFresh(idx *embeddingIndex, docs []memoryDocument, fp string) bool {
-	// Un anneau arrêté en chemin a de bonnes empreintes et des vecteurs
-	// manquants : il n'est PAS frais, il est réutilisable. La distinction est
-	// exactement ce champ.
 	if idx == nil || !idx.Complet || idx.Fingerprint != fp || len(idx.Hashes) != len(docs) {
 		return false
 	}
@@ -249,8 +231,6 @@ func indexUtilisable(idx *embeddingIndex, docs []memoryDocument, chunks []memory
 	return couvertes > 0
 }
 
-// A single worker bounds CPU/RAM use. Capture root/config at launch; a project
-// switch cannot redirect it. Unchanged chunks reuse vectors, deleted ones drop.
 func queueEmbeddingIndex(root string, cfg embeddingConfig) bool {
 	embeddingCache.Lock()
 	if embeddingCache.Job.Running {
@@ -274,29 +254,13 @@ func queueEmbeddingIndex(root string, cfg embeddingConfig) bool {
 	return true
 }
 
-// reprendsEncodageAvecUnEncodeurNeuf encode un fragment, et n'admet qu'un seul
-// essai de plus — sur un encodeur que startEmbeddingServer aura relancé s'il était
-// mort. Le défaut mesuré le 23/11 sur le poste de Julien : l'encodeur rendu muet
-// (20 minutes d'inactivité, la garde du veilleur, ou une mort qu'il ne raconte
-// pas — son journal s'arrête net en plein launch_slot_) tuait l'indexation sur une
-// erreur réseau, et le job ne repartait pas : 1316 fragments sur 1448, affichés
-// comme une panne.
-//
-// ⚠ startEmbeddingServer, pas stopEmbeddingServer. L'arrêt appelle
-// clearEmbeddingCache, qui augmente Epoch ; la boucle teste Epoch à chaque
-// fragment et s'interdirait donc de finir (« indexation annulée »). Or un fils
-// déjà mort est reconnu par startEmbeddingServer (select sur p.done) et relancé
-// sans toucher au cache : c'est le chemin qui répare sans jeter le travail.
-//
-// ⚠ Ce que ça ne répare PAS, et c'est voulu : un encodeur VIVANT mais muet n'est
-// pas tué ici, le tuer effacerait les vecteurs déjà encodés.
 func reprendsEncodageAvecUnEncodeurNeuf(ctx context.Context, cfg embeddingConfig, client *embeddingHTTPClient, input embeddingInput) ([][]float32, *embeddingHTTPClient, error) {
 	v, err := client.embedInput(ctx, input)
 	if err == nil {
 		return v, client, nil
 	}
 	if ctx.Err() != nil {
-		return nil, client, err // annulé (verrou, échéance) : une panne à réparer, pas une annulation
+		return nil, client, err
 	}
 	startCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	actif, serr := startEmbeddingServer(startCtx, cfg)
@@ -311,21 +275,6 @@ func reprendsEncodageAvecUnEncodeurNeuf(ctx context.Context, cfg embeddingConfig
 	return v, actif, nil
 }
 
-// sauveAnneau pose l'index en cours sur le disque, sous le verrou du cache (le
-// contrat de ecrireCacheMemoire). Appelé à CHAQUE sortie de la boucle d'indexation
-// et tous les anneauTousFragments fragments : c'est ce qui remplace le tout-ou-rien.
-//
-// ⭐ Le défaut que ça ferme, mesuré le 24/11 : ecrireCacheMemoire ne vivait qu'à la
-// FIN, après le juge de fraîcheur. Sur un dossier qui bouge — et il bouge, la tâche
-// de ménage de 05 h édite mes propres pages — le juge fait `return` avant
-// l'écriture, et le cache disque ne naît JAMAIS. /api/embeddings rend « RAM ;
-// aucun cache disque » en permanence, y compris job fini, pour cette seule raison.
-// Conséquence chiffrée : chaque lancement repayait l'indexation, et chaque coupure
-// de l'encodeur la reprenait à zéro.
-//
-// Un anneau partiel est SÛR parce que la clé d'un fragment est le digest de SON
-// texte (chunkMemory, ci-dessus) : un vecteur rescapé ne peut être que son
-// fragment, jamais celui d'un autre. Il peut manquer ; il ne peut pas mentir.
 func sauveAnneau(root string, idx *embeddingIndex, note string) {
 	embeddingCache.Lock()
 	defer embeddingCache.Unlock()
@@ -338,11 +287,6 @@ func sauveAnneau(root string, idx *embeddingIndex, note string) {
 	}
 }
 
-// anneauTousFragments : la fréquence de sauvegarde. Mesuré le 24/11, un fragment
-// coûte 0,47 s sur ce poste (16 threads, CPU) et une écriture du cache ~30 ms.
-// Un anneau complet de 1 561 fragments fait ~2,8 Mo. Sauver tous les 24 fragments
-// coûte donc ~0,3 % du temps d'indexation et borne la perte, à une coupure près,
-// à ~11 s de travail.
 const anneauTousFragments = 24
 
 func rebuildEmbeddingIndex(ctx context.Context, root string, cfg embeddingConfig, epoch uint64) (*embeddingIndex, error) {
@@ -365,14 +309,6 @@ func rebuildEmbeddingIndex(ctx context.Context, root string, cfg embeddingConfig
 	}
 	embeddingCache.Lock()
 	old := embeddingCache.Indexes[root]
-	// Le cache RAM est vide au premier tour après un redémarrage : sans ce
-	// fichier, chaque lancement repaierait les ~25 minutes de réencodage mesurées
-	// le 23/11. La réutilisation en dessous ne demandait qu'un « old » survivant.
-	//
-	// ⭐ L'anneau du disque est FUSIONNÉ par clé, jamais adopté comme index :
-	// il peut être partiel (voir anneauComplet), et seul indexFresh décidera de la
-	// fraîcheur plus bas, drapeau Complet en tête. Le RAM survivant a la priorité,
-	// fragment par fragment.
 	if old == nil {
 		old = lireCacheMemoire(root, client.Fingerprint)
 	}
@@ -381,14 +317,14 @@ func rebuildEmbeddingIndex(ctx context.Context, root string, cfg embeddingConfig
 	idx := &embeddingIndex{Fingerprint: client.Fingerprint, Hashes: snapshotHashes(docs), Vectors: make(map[string][]float32), Updated: time.Now()}
 	for i, c := range chunks {
 		if err := ctx.Err(); err != nil {
-			sauveAnneau(root, idx, anneauAprès(i)) // le délai est mort : ce qui est encodé est sauvé
+			sauveAnneau(root, idx, anneauAprès(i))
 			return nil, err
 		}
 		embeddingCache.Lock()
 		valid := embeddingCache.Epoch == epoch
 		embeddingCache.Unlock()
 		if !valid || memLocked() {
-			sauveAnneau(root, idx, anneauAprès(i)) // annulé : pareil, rien de ce qui est encodé n'est jeté
+			sauveAnneau(root, idx, anneauAprès(i))
 			return nil, errors.New("indexation annulée (verrouillage ou configuration modifiée)")
 		}
 		if old != nil && old.Fingerprint == client.Fingerprint {
@@ -401,16 +337,9 @@ func rebuildEmbeddingIndex(ctx context.Context, root string, cfg embeddingConfig
 				return nil, err
 			}
 			input.Text = "title: " + c.File + " — " + c.Title + " | text: " + input.Text
-			// La reprise, pas l'appel direct : mesuré le 23/11, l'encodeur rendu
-			// muet par 20 minutes d'inactivité (la garde du veilleur, ou une mort
-			// qu'il ne raconte pas) tuait l'indexation en cours sur une erreur
-			// réseau, et le job ne repartait pas — 1316 fragments sur 1448, affiché
-			// comme une panne. Un seul essai de plus, sur un encodeur neuf.
-			// Le client rendu remplace celui qui a parlé : les fragments suivants
-			// ne retournent pas frapper à la porte morte.
 			v, nouveau, err := reprendsEncodageAvecUnEncodeurNeuf(ctx, cfg, client, input)
 			if err != nil {
-				sauveAnneau(root, idx, anneauAprès(i)) // la panne non plus ne jette plus le travail
+				sauveAnneau(root, idx, anneauAprès(i))
 				return nil, err
 			}
 			client = nouveau
@@ -419,19 +348,13 @@ func rebuildEmbeddingIndex(ctx context.Context, root string, cfg embeddingConfig
 		embeddingCache.Lock()
 		embeddingCache.Job.Done = i + 1
 		embeddingCache.Unlock()
-		// L'ANNEAU, pendant la route : c'est ce qui remplace le tout-ou-rien. Sauvé
-		// tous les anneauTousFragments fragments (~0,3 % du temps mesuré, ~30 ms
-		// d'écriture pour 0,47 s d'encodage), la perte est bornée à ~11 s de
-		// travail au lieu des ~12 minutes du plein réencodage mesuré le 24/11.
 		if (i+1)%anneauTousFragments == 0 {
 			sauveAnneau(root, idx, anneauAprès(i+1))
 		}
 	}
-	// Only publish if the source still matches. No stale snippets or vectors can
-	// become current just because a Drive edit occurred during encoding.
 	current, err := loadMemoryDocumentsFor(root, cfg)
 	if err != nil {
-		sauveAnneau(root, idx, anneauComplet) // les pages ont bougé, les vecteurs restent
+		sauveAnneau(root, idx, anneauComplet)
 		return nil, err
 	}
 	frais := indexFresh(idx, current, client.Fingerprint)
@@ -445,15 +368,11 @@ func rebuildEmbeddingIndex(ctx context.Context, root string, cfg embeddingConfig
 	if epoch != embeddingCache.Epoch || memLocked() {
 		return nil, errors.New("indexation annulée")
 	}
-	// At most four projects are retained in this first RAM-only implementation.
 	if len(embeddingCache.Indexes) >= 4 {
 		embeddingCache.Indexes = make(map[string]*embeddingIndex)
 	}
 	embeddingCache.Indexes[root] = idx
 	idx.Complet = frais
-	// Sous le même verrou : l'index publié en RAM et celui posé sur le disque
-	// sont alors le même. Écrire hors du verrou aurait exigé d'en figer une copie
-	// (2,8 Mo de vecteurs) pour la confier à une goroutine. ~30 ms par indexation.
 	if err := ecrireCacheMemoire(root, idx, note); err != nil {
 		embeddingCache.Note = "index prêt ; cache disque non écrit : " + err.Error()
 	}
@@ -467,7 +386,7 @@ type memorySearchResult struct {
 }
 
 func SearchMemory(ctx context.Context, query string, limit int) memorySearchResult {
-	root, _ := filepath.Abs(memoryDir()) // capture project BEFORE any background work
+	root, _ := filepath.Abs(memoryDir())
 	cfg := readEmbeddingConfig()
 	lex := safeLexicalMemorySearch(root, query, 30)
 	if limit <= 0 || limit > 30 {
@@ -520,12 +439,6 @@ func SearchMemory(ctx context.Context, query string, limit int) memorySearchResu
 	embeddingCache.Lock()
 	idx := embeddingCache.Indexes[root]
 	epoch := embeddingCache.Epoch
-	// Le RAM est vide après un redémarrage : le disque répond AVANT de relancer
-	// une recherche lexicale. C'est là que le gain devient visible — sans cette
-	// ligne, le fichier posé ne servirait qu'à rebuildEmbeddingIndex, et la
-	// recherche retomberait encore sur « index absent ou modifié » comme le 23/11.
-	// indexFresh, en dessous, est le juge : empreinte du moteur et empreintes des
-	// pages doivent correspondre, sinon le cache est écarté sans appel.
 	if idx == nil {
 		if disque := lireCacheMemoire(root, client.Fingerprint); disque != nil {
 			idx = disque
@@ -543,8 +456,6 @@ func SearchMemory(ctx context.Context, query string, limit int) memorySearchResu
 	if err != nil {
 		return fallback("encodeur indisponible : " + err.Error())
 	}
-	// Recheck after the network operation so neither locking nor external edits
-	// can expose a previous snippet. File changes fall back to fresh lexical data.
 	if memLocked() {
 		clearEmbeddingCache()
 		return memorySearchResult{Mode: "lexical", Note: "mémoire verrouillée"}
@@ -572,8 +483,6 @@ func SearchMemory(ctx context.Context, query string, limit int) memorySearchResu
 	return memorySearchResult{Hits: hits, Mode: "hybrid", Note: note}
 }
 
-// In particular, mixed clear/encrypted files during a migration must not let
-// a locked vault expose cached or still-clear snippets through semantic search.
 func safeLexicalMemorySearch(root, query string, limit int) []MemHit {
 	if !memLocked() {
 		return memSearchIn(root, query, limit)

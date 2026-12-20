@@ -1,30 +1,24 @@
 package aidros
 
-// mem_health.go — état de santé de la mémoire pour l'UI : chiffrement actif ?
-// verrouillé ? toutes les pages déchiffrables ? combien de copies du keyvault ?
-// dernier snapshot ? C'est le tableau de bord qui rassure d'un coup d'œil.
-
 import (
 	"os"
 )
 
-// MemHealth résume l'état de la mémoire (sérialisé tel quel vers l'UI).
 type MemHealth struct {
-	Encrypted     bool   `json:"encrypted"`      // chiffrement activé (drapeau)
-	Fully         bool   `json:"fully"`          // TOUT est réellement chiffré au repos (pages + conversations)
-	Locked        bool   `json:"locked"`         // chiffré mais DEK absente
-	Pages         int    `json:"pages"`          // nb de pages
-	Readable      int    `json:"readable"`       // pages déchiffrables (ou claires)
-	Unreadable    int    `json:"unreadable"`     // pages illisibles (chiffrées + verrouillé, ou corrompues)
-	Mixed         bool   `json:"mixed"`          // mélange clair/chiffré (migration en cours ?)
-	VaultCopies   int    `json:"vault_copies"`   // nb de copies du keyvault présentes (sur 3)
-	HasRecovery   bool   `json:"has_recovery"`   // une clé de récupération est enregistrée
-	Snapshots     int    `json:"snapshots"`      // nb de snapshots locaux
-	LastSnapshot  string `json:"last_snapshot"`  // ID du snapshot le plus récent
-	MigrationBusy bool   `json:"migration_busy"` // une migration est en cours (journal présent)
+	Encrypted     bool   `json:"encrypted"`
+	Fully         bool   `json:"fully"`
+	Locked        bool   `json:"locked"`
+	Pages         int    `json:"pages"`
+	Readable      int    `json:"readable"`
+	Unreadable    int    `json:"unreadable"`
+	Mixed         bool   `json:"mixed"`
+	VaultCopies   int    `json:"vault_copies"`
+	HasRecovery   bool   `json:"has_recovery"`
+	Snapshots     int    `json:"snapshots"`
+	LastSnapshot  string `json:"last_snapshot"`
+	MigrationBusy bool   `json:"migration_busy"`
 }
 
-// memHealth calcule l'état courant.
 func memHealth() MemHealth {
 	h := MemHealth{Encrypted: memEncActive(), Locked: memEncActive() && !memUnlocked()}
 
@@ -51,12 +45,8 @@ func memHealth() MemHealth {
 	}
 	h.Mixed = clair > 0 && chiffre > 0
 
-	// Fully : la case « activer le chiffrement » ne doit être cochée QUE si TOUT est
-	// réellement chiffré au repos — aucune page en clair ET aucune valeur de
-	// conversation en clair. Vérifiable même verrouillé (looksEncrypted lit le magic
-	// sans la DEK). Un chiffrement partiel/raté laisse donc la case DÉCOCHÉE.
 	if h.Encrypted {
-		full := clair == 0 && h.Pages == chiffre // toutes les pages chiffrées (0 en clair)
+		full := clair == 0 && h.Pages == chiffre
 		if full {
 			for _, b := range encryptedBuckets {
 				if !bucketFullyEncrypted(b) {
@@ -68,7 +58,6 @@ func memHealth() MemHealth {
 		h.Fully = full
 	}
 
-	// Copies du keyvault présentes.
 	if _, err := os.Stat(vaultPathPrimary()); err == nil {
 		h.VaultCopies++
 	}

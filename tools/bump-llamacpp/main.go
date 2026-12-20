@@ -1,20 +1,3 @@
-// bump-llamacpp épingle la version de llama.cpp que livre Aidros.
-//
-// Aidros fonctionne comme Ollama : UNE version de llama.cpp par version d'Aidros,
-// choisie et testée par le mainteneur, jamais par l'utilisateur. Cette version
-// tient en deux fichiers versionnés avec le code :
-//
-//	internal/aidros/LLAMA_CPP_VERSION      le tag amont (ex. b12257)
-//	internal/aidros/llama_cpp_assets.json  les binaires de ce tag, avec taille et SHA-256
-//
-// Pour changer de version :
-//
-//	go run ./tools/bump-llamacpp b12345
-//
-// puis suivre la liste de contrôle de docs/moteur.md (drapeaux de lancement,
-// /health, lignes de journal lues par Aidros, tests avec un vrai modèle) AVANT
-// de publier. Les empreintes viennent de l'API GitHub (champ « digest ») : le
-// binaire qu'installe une machine est exactement celui qui a été validé.
 package main
 
 import (
@@ -46,9 +29,6 @@ type manifest struct {
 	Assets []asset `json:"assets"`
 }
 
-// wanted : les seules archives qu'AJEAN sait installer (voir engineCandidates).
-// Les autres (android, s390x, sycl, openvino, xcframework…) n'entrent pas dans
-// le manifeste.
 func wanted(name string) bool {
 	if strings.HasPrefix(name, "cudart-") {
 		return strings.Contains(name, "-win-cuda-") || strings.Contains(name, "-ubuntu-cuda-")
@@ -81,11 +61,6 @@ func main() {
 }
 
 func run(tag, dir string) error {
-	// ⚠ Le dossier est VÉRIFIÉ AVANT le réseau. J'ai cassé ce chemin sans le savoir le
-	// 26/11 en renommant internal/ajean en internal/aidros : l'outil partait chercher
-	// sa release sur GitHub, puis échouait au WriteFile, plus bas. Un chemin en DUR dans
-	// un outil que go build ne parcourt jamais (il ne fait que le compiler) rend un outil
-	// AVEUGLE, muet au premier coup d'œil. Ici, le dire tout de suite et nommer le chemin.
 	if _, err := os.Stat(filepath.Join(dir, "LLAMA_CPP_VERSION")); err != nil {
 		return fmt.Errorf("%s : le fichier de la version épinglée est introuvable (le paquet a-t-il changé de nom ?) : %w", dir, err)
 	}

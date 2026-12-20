@@ -1,20 +1,3 @@
-// 03f-menu.js — UN seul système de menus flottants pour toute l'app.
-//
-// Menus du composeur (modes, projets, réflexion, +), listes déroulantes, menus ⋮
-// des lignes (historique, projets, mémoire, trackers) : tous passent par ici.
-// Un seul menu ouvert à la fois ; il se place sous/au-dessus de son ancre, reste
-// dans l'écran, s'ouvre et se ferme en fondu (classes .menu / .open, styles.css),
-// et se referme au clic ailleurs, à Échap, au défilement et au redimensionnement.
-//
-//   openMenu(el, anchor, opts)   ouvre un menu existant (élément du HTML)
-//   toggleMenu(el, anchor, opts) idem, ou le referme s'il est déjà ouvert sur anchor
-//   popMenu(anchor, items, opts) construit un menu éphémère à partir d'une liste
-//   placeMenu(el, anchor, opts)  le recale (contenu qui change pendant qu'il est ouvert)
-//   closeMenu(now)               ferme le menu ouvert
-//
-// opts : side 'above' | 'below' (préférence, bascule s'il manque de place),
-//        align 'left' | 'right', gap (px), maxH (px), minW (px, au moins la largeur
-//        de l'ancre), keepOnScroll, onClose.
 let MENU = null;
 
 function placeMenu(el, anchor, o = {}, rect){
@@ -35,9 +18,7 @@ function placeMenu(el, anchor, o = {}, rect){
 }
 
 function openMenu(el, anchor, o = {}){
-  const rect = anchor.getBoundingClientRect(); // avant closeMenu : l'ancre peut vivre dans le menu fermé
-  // Sous-menu (opts.sub) : ouvert depuis un menu déjà ouvert (⋯ d'une ligne de la
-  // liste des projets), il se pose PAR-DESSUS sans refermer son parent.
+  const rect = anchor.getBoundingClientRect(); 
   const parent = (o.sub && MENU && MENU.el.contains(anchor)) ? MENU : null;
   if(!parent) closeMenu(true);
   clearTimeout(el._t);
@@ -49,7 +30,6 @@ function openMenu(el, anchor, o = {}){
   return el;
 }
 
-// all : referme aussi les menus parents (action choisie dans un sous-menu).
 function closeMenu(now, all){
   if(!MENU) return;
   const {el, anchor, o, parent} = MENU; MENU = parent || null;
@@ -67,7 +47,6 @@ function toggleMenu(el, anchor, o){
   openMenu(el, anchor, o); return true;
 }
 
-// items : { icon (nom sessIconSvg ou SVG brut), label, run, danger, on, disabled } ou '-' (séparateur).
 function popMenu(anchor, items, o = {}){
   if(menuOpenFor(anchor)){ closeMenu(); return null; }
   const el = document.createElement('div');
@@ -87,16 +66,10 @@ function popMenu(anchor, items, o = {}){
 }
 
 document.addEventListener('pointerdown', (e)=>{
-  // Clic hors du sous-menu : il se ferme ; hors du parent aussi : tout se ferme.
   while(MENU && !MENU.el.contains(e.target) && !MENU.anchor.contains(e.target)) closeMenu();
 }, true);
 document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape' && MENU){ e.stopPropagation(); closeMenu(); } }, true);
 
-// ----- Bulles d'aide (« ? ») ------------------------------------------------
-// Chaque pastille bascule « open » dans son onclick (qui arrête la propagation),
-// d'où l'écoute en capture. Un 2e clic referme pour de bon (.shut masque aussi le
-// survol jusqu'à ce que la souris s'en aille), ouvrir une bulle ferme les autres,
-// un clic ailleurs ou Échap ferme tout.
 function closeHelps(except){
   document.querySelectorAll('.help.open').forEach(h=>{ if(h !== except) h.classList.remove('open'); });
 }
@@ -104,12 +77,11 @@ document.addEventListener('click', (e)=>{
   const h = e.target.closest && e.target.closest('.help');
   if(!h){ closeHelps(null); return; }
   if(e.target.closest('.tip') && h.classList.contains('open')){
-    // clic DANS la bulle (lecture, lien) : elle reste ouverte malgré le onclick
     setTimeout(()=>h.classList.add('open'), 0);
     return;
   }
   closeHelps(h);
-  setTimeout(()=>{   // après le onclick de la pastille
+  setTimeout(()=>{   
     const open = h.classList.contains('open');
     h.classList.toggle('shut', !open);
     if(!open) h.blur();
@@ -120,9 +92,6 @@ document.addEventListener('mouseout', (e)=>{
   if(h && !h.contains(e.relatedTarget)) h.classList.remove('shut');
 }, true);
 document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape' && document.querySelector('.help.open')) closeHelps(null); }, true);
-// Seul un défilement qui DÉPLACE l'ancre ferme le menu (page entière ou conteneur
-// de l'ancre). Le fil du chat défile tout seul pendant la génération : avant,
-// n'importe quel défilement refermait les menus ouverts ailleurs (issue #113).
 document.addEventListener('scroll', (e)=>{
   if(!MENU || MENU.o.keepOnScroll || MENU.el.contains(e.target)) return;
   const t = e.target;

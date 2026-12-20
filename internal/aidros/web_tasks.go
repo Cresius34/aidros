@@ -1,5 +1,3 @@
-// web_tasks.go — endpoints de pilotage des tâches planifiées (voir tasks.go).
-// Tous derrière la clé de pilotage (enregistrés via api(...) dans newWebMux).
 package aidros
 
 import (
@@ -9,83 +7,55 @@ import (
 	"time"
 )
 
-// handleTasks : GET → liste des tâches + état de l'interrupteur maître + si le
-// mode agent est actif (sans lui, une tâche n'a aucun outil pour agir).
-//
-// Les horodatages (next_run, last_run) partent en epoch ms BRUTS : c'est le
-// navigateur qui les met en forme, dans le fuseau de l'utilisateur. Les formater
-// ici les figerait dans le fuseau du SERVEUR (souvent UTC), d'où un décalage
-// horaire à l'écran.
 func handleTasks(w http.ResponseWriter, r *http.Request) {
 	tasks := listTasks()
-	// Une tâche de Jean s'affiche sous « Jean » même si elle date d'avant le
-	// pseudo-projet (son champ Project portait alors le projet actif du moment) :
-	// sinon la réenregistrer depuis l'UI lui faisait perdre son statut sans le dire.
 	for i := range tasks {
 		if tasks[i].Aidros {
-			// Le nom NEUF, et lui seul : c'est ce que le navigateur reÃ§oit, et ce
-			// qu'il renverra Ã  handleTaskSave. Ã‰crire le nom d'hier ici ferait
-			// survivre le vieux slug partout oÃ¹ la bascule est dÃ©jÃ  passÃ©e.
 			tasks[i].Project = aidrosTaskSlug
 		}
 	}
 	conv.mu.Lock()
 	runningID := conv.runningTaskID
 	conv.mu.Unlock()
-	// Une tâche script tourne hors du verrou de génération : conv ne la voit pas,
-	// on complète donc avec le registre des scripts en cours (tasks_script.go).
 	if runningID == "" {
 		if sid, _ := scriptRunningAny(); sid != "" {
 			runningID = sid
 		}
 	}
-	// Presets (id + nom + actif) pour peupler le sélecteur du formulaire de tâche.
 	presets := []map[string]any{}
 	if list, err := ListPresets(); err == nil {
 		for _, p := range list {
 			presets = append(presets, map[string]any{"id": p.ID, "name": p.Name, "active": p.Active})
 		}
 	}
-	// Scripts durables disponibles, pour le sélecteur d'une tâche « script seul ».
 	scripts, _ := listScripts()
 	if scripts == nil {
 		scripts = []scriptInfo{}
 	}
-	// Ceux du mode Jean, dans son propre dossier (cloisonné des projets).
 	aidrosScripts, _ := listScriptsIn(aidrosScriptsDir())
 	if aidrosScripts == nil {
 		aidrosScripts = []scriptInfo{}
 	}
-	// Projets, pour le sélecteur « mémoire du projet » du formulaire de tâche.
-	// « Jean » en tête : les tâches du mode Jean (mémoire de Jean, compte-rendu
-	// posté dans sa conversation).
 	projects := []map[string]any{{"slug": aidrosTaskSlug, "name": nomDeLAssistant}}
 	for _, p := range listProjects() {
 		projects = append(projects, map[string]any{"slug": p.Slug, "name": p.Name})
 	}
 	sendJSON(w, 200, map[string]any{
-		"ok":         true,
-		"tasks":      tasks,
-		"paused":     tasksPaused(),
-		"agent":      agentEnabled(),
-		"running_id": runningID,
-		"presets":    presets,
-		"scripts":    scripts,
-		// Scripts du mode : la clé s'appelait « jean_scripts ». Elle n'est pas
-		// persistée, mais elle est LUE par le JavaScript — et par celui d'une
-		// interface d'avant, chargée dans un navigateur qui n'a pas été vidé.
-		// Les deux noms partent donc, jusqu'à ce que la tolérance tombe.
+		"ok":                true,
+		"tasks":             tasks,
+		"paused":            tasksPaused(),
+		"agent":             agentEnabled(),
+		"running_id":        runningID,
+		"presets":           presets,
+		"scripts":           scripts,
 		aidrosScriptsCle:    aidrosScripts,
 		jeanScriptsCleAvant: aidrosScripts,
 		"projects":          projects,
-		// État global mémoire/web, pour proposer des défauts cohérents à la création.
-		"mem_on": memMode() != MemOff,
-		"web_on": internetEnabled(),
+		"mem_on":            memMode() != MemOff,
+		"web_on":            internetEnabled(),
 	})
 }
 
-// handleTaskSave crée ou met à jour une tâche. Valide le schedule (400 sinon) et
-// recalcule NextRun. Un ID vide = création.
 func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID        string `json:"id"`
@@ -99,8 +69,8 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 		NoWeb     bool   `json:"no_web"`
 		NoCatchup bool   `json:"no_catchup"`
 		Enabled   bool   `json:"enabled"`
-		Kind      string `json:"kind"`   // "" / "agent" = consigne IA ; "script" = script seul
-		Script    string `json:"script"` // nom du script (dossier protégé) pour kind=="script"
+		Kind      string `json:"kind"`
+		Script    string `json:"script"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -115,7 +85,6 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "nom obligatoire"})
 		return
 	}
-	// Une tâche script exige un script existant ; une tâche IA exige une consigne.
 	if req.Kind == "script" {
 		if req.Script == "" {
 			sendJSON(w, 400, map[string]any{"ok": false, "error": "script obligatoire pour une tâche script"})
@@ -137,7 +106,7 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	var t Task
 	if req.ID != "" {
 		if cur, ok := getTask(req.ID); ok {
-			t = cur // conserve l'historique d'exécution (LastRun/LastReport…)
+			t = cur
 		} else {
 			t.ID = req.ID
 		}
@@ -148,15 +117,10 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	t.Name, t.Prompt, t.Enabled = req.Name, req.Prompt, req.Enabled
 	t.TZ, t.Preset = req.TZ, req.Preset
 	t.Project = req.Project
-	// ⚠ Une tâche ouverte depuis l'UI d'un poste d'avant arrive avec son « _jean »
-	// dans le JSON de bbolt : comparer au seul nom d'aujourd'hui lui ferait PERDRE
-	// son statut sans un mot, et tasks_run.go:188 la renverrait vers le projet PAR
-	// DÉFAUT — donc lire la mémoire d'un projet au lieu de celle du mode.
 	t.Aidros = estTacheDuMode(req.Project)
 	t.NoMem, t.NoWeb = req.NoMem, req.NoWeb
 	t.NoCatchup = req.NoCatchup
 	t.Kind, t.Script = req.Kind, req.Script
-	// Recalcule NextRun si la fréquence a changé (ou à la création).
 	if t.Schedule != req.Schedule || t.NextRun == 0 {
 		t.NextRun = computeNextRun(req.Schedule, req.TZ, time.Now())
 	}
@@ -168,7 +132,6 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "id": t.ID})
 }
 
-// handleTaskDelete supprime une tâche.
 func handleTaskDelete(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`
@@ -185,8 +148,6 @@ func handleTaskDelete(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleTaskToggle active/désactive UNE tâche. En l'activant, on (re)pose son
-// NextRun pour qu'elle reparte proprement.
 func handleTaskToggle(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`
@@ -209,7 +170,6 @@ func handleTaskToggle(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleTasksPause pilote l'interrupteur maître ({on:true} = suspendre tout).
 func handleTasksPause(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		On bool `json:"on"`
@@ -220,18 +180,12 @@ func handleTasksPause(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	// Reprise (pause → actif) : on replanifie les tâches à leur prochaine échéance
-	// pour ne PAS rejouer d'un coup toutes celles dont l'heure est passée pendant la
-	// pause. Elles repartent à leur horaire habituel, pas en rafale.
 	if was && !req.On {
 		rescheduleEnabledFromNow()
 	}
 	sendJSON(w, 200, map[string]any{"ok": true, "paused": tasksPaused()})
 }
 
-// handleTaskRun lance une tâche MAINTENANT (bouton « tester »). Exécution
-// détachée : on rend la main tout de suite et on rafraîchit l'état à la fin.
-// 409 si une génération est déjà en cours.
 func handleTaskRun(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`
@@ -242,9 +196,6 @@ func handleTaskRun(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 404, map[string]any{"ok": false, "error": "tâche introuvable"})
 		return
 	}
-	// Une tâche script ne touche pas au modèle : on peut la lancer même si le
-	// modèle n'est pas chargé ou qu'une génération est en cours. Seules les tâches
-	// IA passent par le gate de génération (409/503).
 	if t.Kind != "script" {
 		conv.mu.Lock()
 		busy := conv.Generating
@@ -262,9 +213,6 @@ func handleTaskRun(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleTaskStop interrompt la tâche en cours. Une tâche script tourne hors du
-// verrou de génération : on l'annule via son registre. Sinon (tâche IA), on
-// retombe sur conv.Stop, qui annule le contexte de la génération autonome.
 func handleTaskStop(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`

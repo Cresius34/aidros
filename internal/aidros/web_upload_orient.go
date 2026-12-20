@@ -1,27 +1,3 @@
-// web_upload_orient.go — préparation des images avant envoi au modèle :
-// redressement de l'orientation EXIF ET redimensionnement des images trop
-// grandes.
-//
-// Orientation : les photos prises au téléphone sont presque toujours
-// enregistrées dans l'orientation NATIVE du capteur (souvent paysage), avec un
-// tag EXIF Orientation qui dit au visualiseur de les tourner à l'affichage. Les
-// navigateurs et apps photo respectent ce tag, donc l'utilisateur voit l'image
-// droite ; mais le projecteur multimodal (mmproj) de llama.cpp IGNORE l'EXIF et
-// reçoit les pixels bruts. Le modèle voyait alors l'image tournée de 90°.
-//
-// Redimensionnement : une image de plusieurs milliers de pixels de côté est
-// inutilement lourde — le projecteur la redécoupe de toute façon à sa propre
-// résolution (quelques centaines de pixels par tuile). L'envoyer en pleine
-// définition ne fait que gonfler le base64 transféré et les tokens visuels, sans
-// rien apprendre de plus au modèle. On plafonne donc le plus grand côté à
-// maxImageDim : c'est ce que font les fournisseurs d'API vision (~1568 px), et
-// c'est visuellement sans perte à l'échelle où le modèle regarde. Les PNG
-// restent réencodés en PNG (sans perte, utile pour les captures d'écran à
-// texte) ; le reste part en JPEG.
-//
-// On CUIT donc orientation et taille dans les pixels : décoder, redresser,
-// redimensionner, réencoder. Repli systématique sur les octets bruts en cas de
-// pépin : préparer une image ne doit jamais faire échouer un envoi.
 package aidros
 
 import (
@@ -35,18 +11,10 @@ import (
 )
 
 const (
-	// maxImageDim plafonne le plus grand côté d'une image envoyée au modèle.
-	maxImageDim = 1568
-	// imageJPEGQuality : qualité de réencodage JPEG (photos). Assez haut pour
-	// rester net à l'œil, assez bas pour couper franchement le poids du base64.
+	maxImageDim      = 1568
 	imageJPEGQuality = 88
 )
 
-// prepareImageForModel prend les octets d'une image et son type MIME, et renvoie
-// une version prête pour la vision : orientation EXIF cuite dans les pixels et
-// grand côté ramené sous maxImageDim. Si rien n'est à faire (bon format, pas de
-// tag, image déjà petite) ou si le décodage échoue (WEBP/BMP hors stdlib, octets
-// abîmés), elle renvoie les octets d'origine inchangés — jamais d'échec.
 func prepareImageForModel(raw []byte, mime string) ([]byte, string) {
 	orient := 0
 	if mime == "image/jpeg" {
@@ -56,12 +24,12 @@ func prepareImageForModel(raw []byte, mime string) ([]byte, string) {
 
 	src, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
-		return raw, mime // format non décodable ici (webp/bmp…) : laisser tel quel
+		return raw, mime
 	}
 	b := src.Bounds()
 	needResize := b.Dx() > maxImageDim || b.Dy() > maxImageDim
 	if !needOrient && !needResize {
-		return raw, mime // rien à changer : préserver les octets d'origine
+		return raw, mime
 	}
 
 	img := src
@@ -85,8 +53,6 @@ func prepareImageForModel(raw []byte, mime string) ([]byte, string) {
 	return buf.Bytes(), "image/jpeg"
 }
 
-// toNRGBA renvoie une vue *image.NRGBA de src (sans copie s'il l'est déjà), pour
-// un accès rapide aux octets de pixels dans scaleDownToMax.
 func toNRGBA(src image.Image) *image.NRGBA {
 	if n, ok := src.(*image.NRGBA); ok {
 		return n
@@ -97,11 +63,6 @@ func toNRGBA(src image.Image) *image.NRGBA {
 	return n
 }
 
-// scaleDownToMax réduit une image pour que son plus grand côté vaille au plus
-// maxDim, en conservant le ratio. Moyennage par aire (box filter) : chaque pixel
-// de destination est la moyenne des pixels source qu'il recouvre — le meilleur
-// filtre simple pour une RÉDUCTION (pas de crénelage ni de halo), sans
-// dépendance externe.
 func scaleDownToMax(src image.Image, maxDim int) image.Image {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
@@ -155,21 +116,16 @@ func scaleDownToMax(src image.Image, maxDim int) image.Image {
 	return dst
 }
 
-// exifOrientation renvoie la valeur du tag EXIF Orientation (1..8) d'un JPEG, ou
-// 0 si absent/illisible. On lit à la main le segment APP1 pour éviter une
-// dépendance : la structure est simple et le tag vit dans l'IFD0.
 func exifOrientation(b []byte) int {
-	// En-tête JPEG : SOI = 0xFFD8.
 	if len(b) < 4 || b[0] != 0xFF || b[1] != 0xD8 {
 		return 0
 	}
 	pos := 2
 	for pos+4 <= len(b) {
 		if b[pos] != 0xFF {
-			return 0 // désynchronisé
+			return 0
 		}
 		marker := b[pos+1]
-		// SOS (début des données image) ou EOI : plus aucun segment de métadonnées.
 		if marker == 0xDA || marker == 0xD9 {
 			return 0
 		}
@@ -178,7 +134,6 @@ func exifOrientation(b []byte) int {
 			return 0
 		}
 		seg := b[pos+4 : pos+2+segLen]
-		// APP1 = 0xFFE1, préfixé "Exif\0\0" pour les données EXIF.
 		if marker == 0xE1 && len(seg) >= 6 && string(seg[:6]) == "Exif\x00\x00" {
 			return exifOrientationFromTIFF(seg[6:])
 		}
@@ -187,7 +142,6 @@ func exifOrientation(b []byte) int {
 	return 0
 }
 
-// exifOrientationFromTIFF lit l'orientation dans le bloc TIFF d'un segment EXIF.
 func exifOrientationFromTIFF(t []byte) int {
 	if len(t) < 8 {
 		return 0
@@ -215,9 +169,7 @@ func exifOrientationFromTIFF(t []byte) int {
 			return 0
 		}
 		tag := bo.Uint16(t[entry : entry+2])
-		if tag == 0x0112 { // Orientation
-			// Type SHORT : la valeur tient dans les 2 premiers octets du champ valeur
-			// (offset entry+8).
+		if tag == 0x0112 {
 			return int(bo.Uint16(t[entry+8 : entry+10]))
 		}
 		entry += 12
@@ -225,13 +177,9 @@ func exifOrientationFromTIFF(t []byte) int {
 	return 0
 }
 
-// applyOrientation renvoie une nouvelle image où l'orientation EXIF a été cuite
-// dans les pixels. Les 8 cas du tag combinent rotations (multiples de 90°) et
-// miroirs.
 func applyOrientation(src image.Image, orient int) image.Image {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
-	// Les orientations 5..8 échangent largeur et hauteur (rotation d'un quart).
 	swap := orient >= 5
 	dw, dh := w, h
 	if swap {
@@ -243,19 +191,19 @@ func applyOrientation(src image.Image, orient int) image.Image {
 			c := src.At(b.Min.X+x, b.Min.Y+y)
 			var nx, ny int
 			switch orient {
-			case 2: // miroir horizontal
+			case 2:
 				nx, ny = w-1-x, y
-			case 3: // 180°
+			case 3:
 				nx, ny = w-1-x, h-1-y
-			case 4: // miroir vertical
+			case 4:
 				nx, ny = x, h-1-y
-			case 5: // transpose (diagonale principale)
+			case 5:
 				nx, ny = y, x
-			case 6: // 90° horaire
+			case 6:
 				nx, ny = h-1-y, x
-			case 7: // transverse (diagonale secondaire)
+			case 7:
 				nx, ny = h-1-y, w-1-x
-			case 8: // 90° anti-horaire
+			case 8:
 				nx, ny = y, w-1-x
 			default:
 				nx, ny = x, y

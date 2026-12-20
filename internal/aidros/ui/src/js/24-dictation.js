@@ -1,18 +1,9 @@
-// 24-dictation.js : dictée vocale. Le micro (à droite du sélecteur de mode)
-// enregistre, AJEAN relaie l'audio vers l'API Whisper réglée (dictation.go) et
-// le texte s'insère dans le champ de saisie, à l'endroit du curseur.
-// Sans API réglée (pas de clé, adresse Groq par défaut) : la reconnaissance
-// vocale intégrée au navigateur (Web Speech API) prend le relais.
 let dictRec = null, dictChunks = [], dictStream = null;
 let dictSTT = { api: false, lang: '' }, dictSpeech = null;
-// Enregistrement via l'API : onde en direct + compteur, arrêt auto à 2 min.
 const DICT_MAX_S = 120;
-// Bouton cliqué et champ où écrire (composeur, ou plein écran du mode Jean).
 let dictBtnEl = null, dictTarget = null;
 let dictSrc = null, dictAudio = null, dictRaf = 0, dictTimer = 0, dictT0 = 0;
 
-// Fournisseurs connus (API compatible OpenAI /audio/transcriptions).
-// « custom » : adresse saisie à la main.
 const STT_PROVIDERS = [
   { id: 'groq', name: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo', key: 'gsk_…' },
   { id: 'openai', name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-4o-mini-transcribe', key: 'sk-…' },
@@ -27,8 +18,6 @@ function sttProvider(){
   const id = (document.getElementById('stt-provider') || {}).value || 'groq';
   return STT_PROVIDERS.find(p => p.id === id) || STT_PROVIDERS[0];
 }
-// Choix dans la liste : adresse et modèle du fournisseur, champ d'adresse
-// visible seulement pour « Autre ».
 function sttProviderPick(fromLoad){
   const p = sttProvider();
   const url = document.getElementById('stt-url'), model = document.getElementById('stt-model');
@@ -60,8 +49,6 @@ async function loadSTT(){
   }catch(e){}
 }
 
-// Liste des modèles de l'API (adresse + clé saisies, ou celles enregistrées).
-// Le menu remplace le champ texte ; « Autre » rend la saisie libre.
 let sttModelsSeq = 0;
 async function sttLoadModels(){
   const seq = ++sttModelsSeq;
@@ -105,14 +92,12 @@ async function saveSTT(){
 function dictBtn(state){
   const b = dictBtnEl || document.getElementById('mic-btn');
   if(!b) return;
-  // Carré « stop » pendant l'enregistrement : un clic arrête.
   if(!b.querySelector(':scope>.mic-stop')) b.insertAdjacentHTML('afterbegin', '<svg class="mic-stop" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>');
   b.classList.toggle('rec', state === 'rec');
   b.classList.toggle('busy', state === 'busy');
   b.title = state === 'rec' ? tf('stt.stop_title', 'Arrêter et transcrire') : tf('stt.mic_title', 'Dicter un message');
 }
 
-// Insère le texte dicté au curseur, avec les espaces qu'il faut autour.
 function dictInsert(text){
   text = (text || '').trim();
   if(!text) return;
@@ -126,7 +111,6 @@ function dictInsert(text){
   ta.dispatchEvent(new Event('input', {bubbles: true}));
 }
 
-// Dictée du navigateur : le texte arrive phrase par phrase, jusqu'au second clic.
 function dictBrowser(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){
@@ -151,9 +135,6 @@ function dictBrowser(){
   dictBtn('rec');
 }
 
-// Micro gardé ouvert 30 s après un enregistrement : le suivant démarre sans
-// attendre l'ouverture du périphérique (~1-2 s). dictWarm() l'ouvre dès l'appui
-// sur le bouton, avant le relâchement du clic.
 const DICT_KEEP_MS = 30000;
 let dictStreamP = null, dictReleaseT = 0;
 function dictGetStream(){
@@ -177,7 +158,6 @@ function dictRelease(){
 }
 
 async function toggleDictation(btn, target){
-  // Un enregistrement en cours s'arrête depuis n'importe quel micro.
   if(!dictSpeech && !(dictRec && dictRec.state === 'recording')){
     dictBtnEl = btn || document.getElementById('mic-btn');
     dictTarget = target || document.getElementById('input');
@@ -189,7 +169,7 @@ async function toggleDictation(btn, target){
     askAlert(tf('stt.no_mic', "Le micro n'est pas disponible ici (il faut une page en HTTPS ou localhost)."));
     return;
   }
-  dictBtn('rec'); // retour immédiat, le micro s'ouvre derrière
+  dictBtn('rec'); 
   try{
     dictStream = await dictGetStream();
   }catch(e){
@@ -235,12 +215,10 @@ function dictWaveStart(stream){
     if(!dictAudio) dictAudio = new AC();
     if(dictAudio.state === 'suspended') dictAudio.resume();
     an = dictAudio.createAnalyser(); an.fftSize = 512;
-    // Plancher relevé : le bruit de fond de la pièce tombe sous zéro.
     an.minDecibels = -68; an.maxDecibels = -20; an.smoothingTimeConstant = 0.7;
     dictSrc = dictAudio.createMediaStreamSource(stream); dictSrc.connect(an);
 
   }catch(e){}
-  // Barres fixes : chacune suit une bande de fréquence de la voix, sur place.
   const N = 20, bars = new Array(N).fill(0);
   const fdata = an ? new Uint8Array(an.frequencyBinCount) : null;
   const col = getComputedStyle(b).color;
@@ -250,13 +228,11 @@ function dictWaveStart(stream){
     const W = cv.width, H = cv.height, bw = W / N;
     g.clearRect(0, 0, W, H); g.fillStyle = col;
     for(let i = 0; i < N; i++){
-      // Centre = cœur de la voix (~300 Hz-1 kHz), bords = aigus (~2,5 kHz) et
-      // plus bas (enveloppe). Les très graves (bourdonnement) sont ignorés.
       const k = Math.abs(i - (N - 1) / 2) / ((N - 1) / 2);
       let raw = 0;
       if(fdata){ const lo = 3 + Math.round(k * 22); for(let j = lo; j < lo + 3; j++) raw += fdata[j]; raw /= 3 * 255; }
       const v = Math.min(1, Math.max(0, (raw - 0.25) / 0.6)) * (1 - 0.45 * k);
-      bars[i] += (v - bars[i]) * 0.35; // lissage
+      bars[i] += (v - bars[i]) * 0.35; 
       const h = Math.max(2 * dpr, bars[i] * H);
       const w = Math.max(1.5 * dpr, bw * 0.34);
       g.fillRect(i * bw + (bw - w) / 2, (H - h) / 2, w, h);

@@ -1,6 +1,3 @@
-// engine_install.go — installation du moteur épinglé : téléchargement vérifié,
-// extraction dans un dossier provisoire, sonde, puis mise en place d'un seul
-// geste. Voir engine.go pour le principe.
 package aidros
 
 import (
@@ -18,15 +15,6 @@ import (
 	"time"
 )
 
-// ---------------------------------------------------------------------------
-// Un seul installateur à la fois
-// ---------------------------------------------------------------------------
-
-// Le service du moteur (aidros serve) et l'interface (aidros web) sont deux
-// processus : au premier démarrage après une mise à jour, les deux constatent
-// que le moteur manque. engineMu sérialise dans un processus, le fichier verrou
-// entre processus. Le détenteur rafraîchit sa date toutes les 5 s ; un verrou
-// muet depuis 45 s est celui d'un processus mort, on le reprend.
 var engineMu sync.Mutex
 
 const engineLockStale = 45 * time.Second
@@ -64,7 +52,7 @@ func engineLock(ctx context.Context, logf func(string)) (func(), error) {
 		fi, serr := os.Stat(path)
 		if serr != nil {
 			if os.IsNotExist(serr) {
-				continue // libéré entre-temps
+				continue
 			}
 			return nil, serr
 		}
@@ -84,16 +72,11 @@ func engineLock(ctx context.Context, logf func(string)) (func(), error) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Annulation (bouton « arrêter » de l'interface)
-// ---------------------------------------------------------------------------
-
 var (
 	engineCancelMu sync.Mutex
 	engineCancelFn context.CancelFunc
 )
 
-// engineCancelInstall interrompt l'installation en cours dans CE processus.
 func engineCancelInstall() bool {
 	engineCancelMu.Lock()
 	defer engineCancelMu.Unlock()
@@ -104,12 +87,6 @@ func engineCancelInstall() bool {
 	return true
 }
 
-// ---------------------------------------------------------------------------
-// Sonde
-// ---------------------------------------------------------------------------
-
-// engineProbeTimeout : comme Ollama (30 s, 90 s sous Windows où le premier
-// chargement des DLL CUDA passe par l'antivirus).
 func engineProbeTimeout() time.Duration {
 	if runtime.GOOS == "windows" {
 		return 90 * time.Second
@@ -117,13 +94,6 @@ func engineProbeTimeout() time.Duration {
 	return 30 * time.Second
 }
 
-// engineProbe lance le moteur fraîchement extrait dans un processus jetable et
-// dit s'il est utilisable. Variable : remplacée dans les tests.
-//
-// Une variante GPU doit ÉNUMÉRER au moins une carte (--list-devices) : un build
-// CUDA qui démarre sans voir de carte (pilote trop ancien, carte non gérée)
-// tournerait en CPU sans le dire, alors que Vulkan ferait mieux. Metal et CPU
-// n'ont qu'à s'exécuter (--version).
 var engineProbe = func(bin string, libDirs []string, variant string) error {
 	arg := "--list-devices"
 	needDevice := variant == "cuda" || variant == "rocm" || variant == "vulkan"
@@ -147,7 +117,6 @@ var engineProbe = func(bin string, libDirs []string, variant string) error {
 	return nil
 }
 
-// probeTail : la fin de la sortie du moteur, pour dire POURQUOI il a été écarté.
 func probeTail(out string) string {
 	if msg := engineErrorFromLog(out); msg != "" {
 		return " : " + msg
@@ -163,10 +132,6 @@ func probeTail(out string) string {
 	return " : " + last
 }
 
-// ---------------------------------------------------------------------------
-// Installation
-// ---------------------------------------------------------------------------
-
 func engineExeName() string {
 	if runtime.GOOS == "windows" {
 		return "llama-server.exe"
@@ -174,8 +139,6 @@ func engineExeName() string {
 	return "llama-server"
 }
 
-// findEngineExe localise llama-server sous dir (l'arborescence interne des
-// archives officielles varie : racine, llama-bNNNN/, build/bin…).
 func findEngineExe(dir string) string {
 	var found []string
 	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
@@ -191,9 +154,6 @@ func findEngineExe(dir string) string {
 	return found[0]
 }
 
-// engineRuntimeLibDirs : sous-dossiers de dir (relatifs) qui contiennent des
-// bibliothèques partagées. L'archive cudart est plate sous Windows et rangée
-// dans un sous-dossier sous Linux.
 func engineRuntimeLibDirs(root, dir string) []string {
 	seen := map[string]bool{}
 	var out []string
@@ -217,10 +177,6 @@ func engineRuntimeLibDirs(root, dir string) []string {
 	return out
 }
 
-// engineReusableRuntime cherche, parmi les moteurs déjà installés (version
-// précédente), des bibliothèques GPU IDENTIQUES à celles demandées. Les
-// bibliothèques CUDA changent rarement d'une version de llama.cpp à l'autre :
-// les recopier évite de retélécharger ~400 Mo à chaque mise à jour d'Aidros.
 func engineReusableRuntime(sha string) string {
 	entries, err := os.ReadDir(engineRoot())
 	if err != nil {
@@ -239,9 +195,6 @@ func engineReusableRuntime(sha string) string {
 	return ""
 }
 
-// engineInstall installe le moteur épinglé, variante par variante, jusqu'à en
-// trouver une qui passe la sonde. force=true réinstalle même si le moteur est
-// déjà en place (réparation). Renvoie ce qui a été installé.
 func engineInstall(force bool, logf, phasef func(string)) (*engineInfo, error) {
 	if logf == nil {
 		logf = func(string) {}
@@ -269,7 +222,6 @@ func engineInstall(force bool, logf, phasef func(string)) (*engineInfo, error) {
 	}
 	defer unlock()
 
-	// Un autre processus l'a peut-être installé pendant qu'on attendait le verrou.
 	if !force {
 		if e := engineInstalled(); e != nil {
 			return e, nil
@@ -294,7 +246,6 @@ func engineInstall(force bool, logf, phasef func(string)) (*engineInfo, error) {
 	var reasons []string
 	for i, v := range cands {
 		logf(fmt.Sprintf("llama.cpp %s, variante %s", m.Tag, v.Label))
-		// Réparation : on ne recopie pas des bibliothèques peut-être abîmées.
 		info, err := engineInstallVariant(ctx, m.Tag, v, dl, !force, logf, phasef)
 		if err == nil {
 			enginePrune(info.dir, logf)
@@ -317,7 +268,7 @@ func engineInstallVariant(ctx context.Context, tag string, v engineVariant, dl s
 	if err := os.RemoveAll(stage); err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(stage) // sans effet une fois le dossier renommé
+	defer os.RemoveAll(stage)
 	if err := os.MkdirAll(stage, 0o755); err != nil {
 		return nil, err
 	}
@@ -395,9 +346,6 @@ func engineInstallVariant(ctx context.Context, tag string, v engineVariant, dl s
 	return info, nil
 }
 
-// enginePrune supprime tout ce qui n'est pas le moteur courant : versions
-// précédentes, archives téléchargées, et l'ancien dossier des précompilés
-// (géré par Aidros avant la 0.20, plusieurs centaines de Mo devenus inutiles).
 func enginePrune(keep string, logf func(string)) {
 	entries, _ := os.ReadDir(engineRoot())
 	for _, e := range entries {
@@ -416,10 +364,6 @@ func enginePrune(keep string, logf func(string)) {
 	}
 }
 
-// engineEnsure renvoie le chemin du llama-server à lancer, en installant le
-// moteur épinglé s'il manque. C'est ce qu'appelle « aidros serve » : après une
-// mise à jour d'Aidros qui change de version de llama.cpp, le nouveau moteur est
-// en place avant le premier chargement de modèle, sans geste de l'utilisateur.
 func engineEnsure(logf, phasef func(string)) (string, error) {
 	if p := engineDevBin(); p != "" {
 		return p, nil
@@ -433,10 +377,6 @@ func engineEnsure(logf, phasef func(string)) (string, error) {
 	}
 	return e.binPath(), nil
 }
-
-// ---------------------------------------------------------------------------
-// Ligne de commande : aidros engine [status | install | repair]
-// ---------------------------------------------------------------------------
 
 func cmdEngine(args []string) error {
 	sub := "status"
@@ -472,8 +412,6 @@ func cmdEngine(args []string) error {
 				return nil
 			}
 		}
-		// Le binaire en cours d'exécution ne peut pas être remplacé (Windows) :
-		// on arrête le service le temps de la réparation.
 		wasUp := force && engineInstalled() != nil && serviceIsActive()
 		if wasUp {
 			fmt.Printf("%s arrêt du service %s le temps de la réinstallation…\n", yellow("[info]"), serviceName())

@@ -11,15 +11,10 @@ import (
 	"unsafe"
 )
 
-// consoleInput lit la console en UTF-16 (ReadConsoleW). Un ReadFile en page de
-// code UTF-8 rend des octets nuls pour tout caractère non ASCII sur une partie
-// des consoles Windows : « é », « à », « ç » disparaissaient de la saisie.
-// En mode brut avec ENABLE_VIRTUAL_TERMINAL_INPUT, les touches spéciales
-// arrivent en séquences VT comme ailleurs, donc parseKeys s'applique tel quel.
 type consoleInput struct {
 	h       syscall.Handle
 	pending []byte
-	hi      uint16 // moitié haute d'une paire de substitution en attente
+	hi      uint16
 }
 
 var procReadConsoleW = syscall.NewLazyDLL("kernel32.dll").NewProc("ReadConsoleW")

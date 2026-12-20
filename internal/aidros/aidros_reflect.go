@@ -1,27 +1,5 @@
 package aidros
 
-// aidros_reflect.go — la RÉVISION de Jean : la boucle d'apprentissage, façon
-// « background review » d'Hermes Agent, pensée pour un modèle local.
-//
-// Pendant un échange, un petit modèle pense rarement à noter ce qu'il apprend :
-// il est occupé à répondre. Plutôt que de compter sur lui, on repasse APRÈS,
-// quand l'utilisateur ne parle plus : un tour silencieux où la seule consigne
-// est « qu'est-ce qui mérite d'être retenu ? » (profil, leçons, fiches).
-//
-// Pourquoi c'est presque gratuit en local : la révision est envoyée comme la
-// SUITE de la conversation de Jean, avec exactement le même préfixe (prompt
-// système, outils, historique). llama.cpp reprend son cache : seul le court
-// message de révision est calculé, pas tout le fil. Et le prochain vrai message
-// de l'utilisateur démarre au même endroit que la révision : point de reprise
-// du cache déjà posé, rien à recalculer non plus (cf. hybrid-cache).
-//
-// Elle n'occupe pas le gate de génération : un message de l'utilisateur ou une
-// tâche l'annule sur le champ (jeanReflectAbort), et elle sera retentée plus tard.
-// Le modèle n'y a droit qu'aux outils de mémoire de Jean (isAidrosReflecting).
-// Rien n'est ajouté à la conversation : seuls la mémoire et le journal bougent.
-//
-// JEAN_REFLECT=off dans config.env la désactive.
-
 import (
 	"context"
 	"fmt"
@@ -35,13 +13,10 @@ import (
 )
 
 const (
-	aidrosReflectBatch   = 3 // échanges en attente pour passer au délai court
-	aidrosReflectMaxIter = 8 // appels d'outils max d'une révision
+	aidrosReflectBatch   = 3
+	aidrosReflectMaxIter = 8
 )
 
-// Délais d'inactivité avant la révision : court quand plusieurs échanges
-// attendent, long pour un ou deux. AJEAN_JEAN_REFLECT_DELAY (secondes) les
-// écrase tous deux : sert aux essais, pas à l'usage.
 var aidrosReflectSoon, aidrosReflectLater = func() (time.Duration, time.Duration) {
 	if n, err := strconv.Atoi(os.Getenv("AJEAN_JEAN_REFLECT_DELAY")); err == nil && n > 0 {
 		return time.Duration(n) * time.Second, time.Duration(n) * time.Second
@@ -49,8 +24,6 @@ var aidrosReflectSoon, aidrosReflectLater = func() (time.Duration, time.Duration
 	return 2 * time.Minute, 15 * time.Minute
 }()
 
-// jeanReflectUrgent : délai après une correction de l'utilisateur. Court, mais
-// pas immédiat : il enchaîne souvent un 2ᵉ message qui précise.
 var jeanReflectUrgent = func() time.Duration {
 	if n, err := strconv.Atoi(os.Getenv("AJEAN_JEAN_REFLECT_DELAY")); err == nil && n > 0 {
 		return time.Duration(n) * time.Second
@@ -60,13 +33,11 @@ var jeanReflectUrgent = func() time.Duration {
 
 type aidrosReflectKey struct{}
 
-// isAidrosReflecting : le tour en cours est une révision (outils restreints).
 func isAidrosReflecting(ctx context.Context) bool {
 	v, _ := ctx.Value(aidrosReflectKey{}).(bool)
 	return v
 }
 
-// jeanReflectAllowed : les seuls outils d'une révision (mémoire de Jean).
 func aidrosReflectAllowed(name string) bool {
 	switch name {
 	case "aidros_search", "aidros_remember", "aidros_forget", "aidros_note", "aidros_save", "aidros_read", "aidros_lesson", "aidros_patch", "aidros_merge", "aidros_rule":
@@ -76,24 +47,18 @@ func aidrosReflectAllowed(name string) bool {
 }
 
 var aidrosReflect struct {
-	mu      sync.Mutex
-	pending int // échanges pas encore révisés
-	caps    Caps
-	temp    float64
-	timer   *time.Timer
-	cancel  context.CancelFunc // révision en cours
-	corr    int                // pire correction en attente (jeanCorr*)
-	corrMsg []string           // messages de correction de l'utilisateur, à citer
-	// Fiches ouvertes au tour précédent : si le message suivant corrige Jean,
-	// elles sont suspectes.
+	mu         sync.Mutex
+	pending    int
+	caps       Caps
+	temp       float64
+	timer      *time.Timer
+	cancel     context.CancelFunc
+	corr       int
+	corrMsg    []string
 	lastFiches []string
-	// Fil vidé (bouton ou inactivité) avant sa révision : gardé ici pour être
-	// révisé quand même. orphanN = nombre d'échanges qu'il contient.
-	orphan  []Message
-	orphanN int
-	// Appels d'outils du plus gros tour non révisé : une tâche qui a demandé de
-	// chercher mérite une fiche, tout de suite.
-	work int
+	orphan     []Message
+	orphanN    int
+	work       int
 }
 
 func aidrosReflectEnabled() bool {
@@ -104,8 +69,6 @@ func aidrosReflectEnabled() bool {
 	return true
 }
 
-// jeanReflectNoteTurn : fin d'un tour Jean réussi. (Re)programme la révision ;
-// chaque nouveau tour repousse l'échéance : on attend que la conversation se pose.
 func aidrosReflectNoteTurn(caps Caps, temp float64, userText string, violations []string, fichesRead []string, toolCalls int) {
 	if !aidrosReflectEnabled() {
 		return
@@ -114,15 +77,11 @@ func aidrosReflectNoteTurn(caps Caps, temp float64, userText string, violations 
 	defer aidrosReflect.mu.Unlock()
 	aidrosReflect.pending++
 	aidrosReflect.caps, aidrosReflect.temp = caps, temp
-	// Règle appliquée enfreinte (détectée par le harnais, pas par l'utilisateur) :
-	// traitée comme une erreur répétée, la règle existait déjà.
 	for _, v := range violations {
 		aidrosReflect.corr = aidrosCorrRepeat
 		aidrosReflect.corrMsg = append(aidrosReflect.corrMsg, "[harness check] "+v)
 	}
 	k := aidrosCorrectionKind(userText)
-	// Correction juste après avoir suivi une fiche : c'est la fiche qui a mené à
-	// l'erreur. On le compte et la révision doit la réparer, elle précisément.
 	if k != aidrosCorrNone && len(aidrosReflect.lastFiches) > 0 {
 		aidrosNoteFicheCorrected(aidrosReflect.lastFiches)
 		aidrosReflect.corrMsg = append(aidrosReflect.corrMsg, "[harness check] This correction came right after you followed fiche(s) "+strings.Join(aidrosReflect.lastFiches, ", ")+": fix that fiche (aidros_patch) so that following it gives what the user wanted.")
@@ -146,10 +105,10 @@ func aidrosReflectArmLocked() {
 		d = aidrosReflectSoon
 	}
 	if aidrosReflect.orphan != nil && aidrosReflectSoon < d {
-		d = aidrosReflectSoon // fil vidé en attente : ne pas le laisser traîner
+		d = aidrosReflectSoon
 	}
 	if (aidrosReflect.corr != aidrosCorrNone || aidrosReflect.work >= jeanWorkCalls) && jeanReflectUrgent < d {
-		d = jeanReflectUrgent // une correction n'attend pas
+		d = jeanReflectUrgent
 	}
 	if aidrosReflect.timer != nil {
 		aidrosReflect.timer.Stop()
@@ -157,11 +116,6 @@ func aidrosReflectArmLocked() {
 	aidrosReflect.timer = time.AfterFunc(d, runAidrosReflect)
 }
 
-// jeanReflectAbort : un tour (utilisateur ou tâche) démarre. On annule une
-// révision en cours (elle libère le moteur) et on repousse celle programmée :
-// repousser, pas oublier. Une tâche de fond qui démarre ne doit pas faire perdre
-// la révision des échanges d'avant (le timer, en tombant pendant la tâche, verra
-// le moteur occupé et se reprogrammera).
 func aidrosReflectAbort() {
 	aidrosReflect.mu.Lock()
 	defer aidrosReflect.mu.Unlock()
@@ -176,9 +130,6 @@ func aidrosReflectAbort() {
 
 func runAidrosReflect() {
 	c := conv
-	// Ordre des verrous : JAMAIS c.mu sous jeanReflect.mu. StartTurn et
-	// RunAutonomous appellent jeanReflectAbort en tenant c.mu ; prendre ici
-	// c.mu en tenant jeanReflect.mu pouvait bloquer les deux pour toujours.
 	c.mu.Lock()
 	busy, isAidros := c.Generating, convIDAdmis(c.ID)
 	msgs := append([]Message(nil), c.Messages...)
@@ -190,7 +141,6 @@ func runAidrosReflect() {
 	work := aidrosReflect.work
 	orphan := aidrosReflect.orphan != nil
 	if orphan {
-		// Contexte vidé avant la révision : on révise l'ancien fil, gardé à part.
 		msgs, pending, isAidros, ctxUsed = aidrosReflect.orphan, aidrosReflect.orphanN, true, 0
 	}
 	if pending == 0 || aidrosReflect.cancel != nil {
@@ -199,13 +149,11 @@ func runAidrosReflect() {
 	}
 	switch {
 	case !isAidros || len(msgs) == 0:
-		// Conversation Jean plus ouverte (ou contexte vidé) : le fil n'est plus là,
-		// le journal le garde. On n'y revient pas.
 		aidrosReflect.pending = 0
 		aidrosReflect.mu.Unlock()
 		return
 	case busy || !healthCheck() || compactWouldTrigger(msgs, ctxUsed):
-		aidrosReflectArmLocked() // plus tard
+		aidrosReflectArmLocked()
 		aidrosReflect.mu.Unlock()
 		return
 	}
@@ -215,14 +163,10 @@ func runAidrosReflect() {
 	aidrosReflect.mu.Unlock()
 	defer cancel()
 
-	// Même vue modèle que generate (prompt système + skills) : c'est ce qui garde
-	// le préfixe identique, donc le cache llama.cpp.
 	final := msgs
 	if sp := readSysPrompt(); sp != "" {
 		final = append([]Message{{Role: "system", Content: sp}}, msgs...)
 	}
-	// Contexte vidé entre-temps (inactivité, « vider ») : on ne parle que des
-	// échanges encore sous ses yeux, les autres sont dans le journal.
 	shown, users := pending, 0
 	for _, m := range msgs {
 		if m.Role == "user" {
@@ -243,15 +187,13 @@ func runAidrosReflect() {
 		aidrosReflect.cancel = nil
 	}
 	if aborted || (err != nil && iter == 0) {
-		// Interrompue par l'utilisateur ou moteur indisponible : les échanges
-		// restent à réviser, la prochaine fin de tour reprogramme.
 		aidrosReflect.mu.Unlock()
 		return
 	}
 	if orphan {
 		aidrosReflect.orphan, aidrosReflect.orphanN = nil, 0
 		if aidrosReflect.pending > 0 {
-			aidrosReflectArmLocked() // le nouveau fil a aussi des échanges à réviser
+			aidrosReflectArmLocked()
 		}
 	} else {
 		aidrosReflect.pending -= pending
@@ -259,7 +201,7 @@ func runAidrosReflect() {
 	aidrosReflect.work = 0
 	if len(aidrosReflect.corrMsg) <= len(corrMsg) {
 		aidrosReflect.corr, aidrosReflect.corrMsg = aidrosCorrNone, nil
-	} else { // corrections arrivées pendant la révision : gardées pour la suivante
+	} else {
 		aidrosReflect.corrMsg = aidrosReflect.corrMsg[len(corrMsg):]
 	}
 	if aidrosReflect.pending < 0 {
@@ -275,35 +217,28 @@ func runAidrosReflect() {
 	fmt.Fprintf(os.Stderr, "[aidros] révision : %d échange(s), %d écriture(s), prompt %d tokens dont %d calculés\n", pending, len(used), r.totalToks, r.newToks)
 }
 
-// jeanSilent : bilan d'un tour silencieux (révision ou consolidation).
 type jeanSilent struct {
-	used               []string // écritures réussies (outil + libellé)
-	said               string   // réponse finale du modèle
-	iter               int      // appels d'outils
-	newToks, totalToks int      // tokens calculés hors cache / taille du prompt
+	used               []string
+	said               string
+	iter               int
+	newToks, totalToks int
 	err                error
-	notes              []string // à annoncer à Jean au prochain message (aidros_notes.go)
+	notes              []string
 }
 
-// jeanSilentRun joue un tour invisible : outils limités à la mémoire de Jean
-// (ctx porte jeanReflectKey), rien n'est publié dans la conversation. cancel
-// coupe le tour au-delà de maxIter appels : un petit modèle qui s'emballe ne
-// monopolise pas le moteur.
 func aidrosSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Message, caps Caps, temp float64, maxIter int, tag string) jeanSilent {
 	var r jeanSilent
 	var said strings.Builder
 	debug := os.Getenv("AJEAN_JEAN_REFLECT_DEBUG") != ""
 	_, r.err = runChat(ctx, msgs, temp, caps, func(ev StreamEvent) bool {
 		if ev.Stats != nil {
-			// Tokens réellement calculés (hors cache) : quelques centaines si le
-			// cache du fil a été repris, tout le fil sinon.
 			r.newToks += ev.Stats.PromptTokens
 			if r.totalToks == 0 {
 				r.totalToks = ev.Stats.PromptTokensTotal
 			}
 		}
 		if ev.ToolUsed != nil {
-			said.Reset() // seul compte le texte après le dernier outil
+			said.Reset()
 		}
 		if ev.Content != "" {
 			said.WriteString(ev.Content)
@@ -334,8 +269,6 @@ func aidrosSilentRun(ctx context.Context, cancel context.CancelFunc, msgs []Mess
 	return r
 }
 
-// jeanReflectPrompt : la consigne de révision. Courte et concrète : un petit
-// modèle doit savoir quoi chercher, et surtout qu'il est normal de ne rien noter.
 func aidrosReflectPrompt(n, corr int, corrMsg []string) string {
 	return aidrosCorrectionBrief(corr, corrMsg) + fmt.Sprintf(`[MEMORY REVIEW. Silent: the user will not see this message nor your answer.]
 Look back at the last %d exchange(s) of this conversation and save only what will still matter in a month:
@@ -352,9 +285,6 @@ Do not answer the user. When done, reply with just: OK`, n)
 
 const aidrosTaskReviewMaxIter = 5
 
-// jeanTaskWorthReview : la tâche a-t-elle de quoi apprendre ? Au moins un outil
-// en erreur, ou un vrai travail (3 appels et plus). Une tâche qui lit une valeur
-// et la rapporte n'a rien à enseigner : pas de tour en plus.
 func aidrosTaskWorthReview(extra []Message) bool {
 	calls := 0
 	for _, m := range extra {
@@ -369,7 +299,6 @@ func aidrosTaskWorthReview(extra []Message) bool {
 	return calls >= 3
 }
 
-// jeanReviewTask : révision d'une tâche de Jean, à la suite de son propre fil.
 func aidrosReviewTask(parent context.Context, base, extra []Message, report string, caps Caps, temp float64) {
 	ctx, cancel := context.WithTimeout(parent, 3*time.Minute)
 	defer cancel()
@@ -395,9 +324,6 @@ Look at the task you just ran. Did something fail before you found what works, o
 - A general rule worth remembering → aidros_lesson.
 Only what will make the next run faster or safer. Nothing to learn is the usual case. When done, reply with just: OK`
 
-// jeanWorkCalls : à partir de ce nombre d'appels d'outils dans un tour, Jean a
-// dû chercher son chemin. La révision part vite et doit en faire une fiche :
-// la prochaine fois, la même demande se fait en deux appels au lieu de dix.
 const jeanWorkCalls = 5
 
 func aidrosWorkBrief(calls int) string {
@@ -412,10 +338,6 @@ func aidrosWorkBrief(calls int) string {
 		"Next time you must answer it in one or two calls.\n\n", calls)
 }
 
-// jeanReflectBeforeClear : le fil de Jean va être vidé (bouton, inactivité).
-// S'il reste des échanges à réviser, on garde le fil à part et on lance la
-// révision tout de suite : le modèle a encore ce fil en cache, elle coûte peu.
-// À appeler SANS tenir c.mu.
 func aidrosReflectBeforeClear(old []Message) {
 	aidrosReflect.mu.Lock()
 	defer aidrosReflect.mu.Unlock()
@@ -423,7 +345,6 @@ func aidrosReflectBeforeClear(old []Message) {
 		return
 	}
 	if aidrosReflect.orphan != nil {
-		// Déjà un fil en attente : on garde le plus récent, l'ancien est au journal.
 		aidrosReflect.orphanN = 0
 	}
 	aidrosReflect.orphan = append([]Message(nil), old...)
@@ -435,15 +356,6 @@ func aidrosReflectBeforeClear(old []Message) {
 	aidrosReflect.timer = time.AfterFunc(2*time.Second, runAidrosReflect)
 }
 
-// jeanReflectScriptWrite : pendant une révision, écrire ou retoucher un fichier
-// est permis UNIQUEMENT dans le dossier de scripts de Jean. C'est ce qui lui
-// permet de ranger durablement un script qui a marché (l'espace de travail peut
-// être vidé) ; le shell et tout autre chemin restent interdits.
-//
-// CRÉER seulement, jamais modifier ni écraser : la révision ne peut pas exécuter
-// le script, donc pas le tester. Vu en vrai : elle avait réécrit de mémoire un
-// script qui marchait, et la version réécrite plantait. Un script existant ne se
-// touche que pendant un vrai tour, où Jean peut le lancer.
 func aidrosReflectScriptWrite(ctx context.Context, tool string, args map[string]any) bool {
 	if tool != "write" {
 		return false
@@ -452,10 +364,6 @@ func aidrosReflectScriptWrite(ctx context.Context, tool string, args map[string]
 	if strings.TrimSpace(f) == "" {
 		return false
 	}
-	// Nom nu (« montage.py ») : pendant une révision, le seul endroit permis est
-	// le dossier des scripts, c'est donc forcément là qu'il veut l'écrire. Sans
-	// ça, le nom tombait dans le dossier de travail, l'écriture était refusée, et
-	// la fiche finissait par noter « script non copié, bash bloqué ».
 	if !strings.ContainsAny(f, `/\`) {
 		args["file"] = filepath.Join(aidrosScriptsDir(), f)
 		f = args["file"].(string)
@@ -469,10 +377,6 @@ func aidrosReflectScriptWrite(ctx context.Context, tool string, args map[string]
 	return os.IsNotExist(statErr)
 }
 
-// jeanReflectReadFile : pendant une révision, lire un fichier de SES dossiers
-// (travail, scripts) avec « type » ou « cat », rien d'autre. Sans ça, elle ne
-// pouvait pas garder un script qui venait de marcher : faute de pouvoir le
-// relire, la fiche finissait sur « script à recréer si perdu ».
 var aidrosReflectReadRe = regexp.MustCompile(`^(?:type|cat)\s+"?([^"&|<>;]+?)"?\s*$`)
 
 func aidrosReflectReadFile(ctx context.Context, tool string, args map[string]any) bool {
@@ -496,9 +400,6 @@ func aidrosReflectReadFile(ctx context.Context, tool string, args map[string]any
 	return false
 }
 
-// Copier un script du dossier de travail vers celui des scripts : c'est le
-// geste naturel pour garder un script qui vient de marcher (vu en test), et le
-// plus sûr (copie exacte, rien de réécrit de mémoire). Création seulement.
 var aidrosReflectCopyRe = regexp.MustCompile(`(?i)^(?:copy|cp)(?:\s+/y)?\s+("[^"]+"|[^\s"&|<>;]+)\s+("[^"]+"|[^\s"&|<>;]+)\s*$`)
 
 func aidrosReflectCopyOK(ctx context.Context, cmd string) bool {

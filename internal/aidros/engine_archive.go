@@ -1,5 +1,3 @@
-// engine_archive.go — téléchargement vérifié (SHA-256) et extraction des
-// archives du moteur (.zip sous Windows, .tar.gz ailleurs).
 package aidros
 
 import (
@@ -18,7 +16,6 @@ import (
 	"time"
 )
 
-// fileSHA256 renvoie l'empreinte hexadécimale d'un fichier.
 func fileSHA256(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -32,11 +29,6 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// engineFetch télécharge url vers dest et vérifie taille et empreinte. Une
-// archive déjà présente et intacte n'est pas retéléchargée ; un téléchargement
-// coupé reprend où il s'était arrêté (dest + « .part », requête Range). Trois
-// tentatives : les archives CUDA pèsent plusieurs centaines de Mo et une
-// coupure réseau ne doit pas faire repartir de zéro.
 func engineFetch(ctx context.Context, url, dest string, size int64, sha string, logf func(string)) error {
 	if got, err := fileSHA256(dest); err == nil && strings.EqualFold(got, sha) {
 		logf("déjà téléchargé : " + filepath.Base(dest))
@@ -64,8 +56,6 @@ func engineFetch(ctx context.Context, url, dest string, size int64, sha string, 
 			return err
 		}
 		if !strings.EqualFold(got, sha) {
-			// Fichier complet mais différent de celui qui a été validé : on ne
-			// l'installe jamais, et on ne le garde pas pour une reprise.
 			_ = os.Remove(part)
 			lastErr = fmt.Errorf("empreinte SHA-256 inattendue pour %s (reçu %s, attendu %s)", filepath.Base(dest), got, sha)
 			continue
@@ -83,7 +73,7 @@ func engineFetchOnce(ctx context.Context, url, part string, size int64, logf fun
 	}
 	if size > 0 && have >= size {
 		if have == size {
-			return nil // complet : l'empreinte tranchera
+			return nil
 		}
 		_ = os.Remove(part)
 		have = 0
@@ -105,7 +95,7 @@ func engineFetchOnce(ctx context.Context, url, part string, size int64, logf fun
 	case http.StatusPartialContent:
 		flags |= os.O_APPEND
 	case http.StatusOK:
-		flags |= os.O_TRUNC // le serveur ignore Range : on repart du début
+		flags |= os.O_TRUNC
 		have = 0
 	default:
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
@@ -145,8 +135,6 @@ func engineFetchOnce(ctx context.Context, url, part string, size int64, logf fun
 	}
 }
 
-// extractArchive extrait un .zip ou un .tar.gz dans dir, en refusant toute
-// entrée qui s'échapperait du dossier (zip-slip).
 func extractArchive(path, dir string) error {
 	safe := func(name string) (string, error) {
 		p := filepath.Join(dir, filepath.FromSlash(name))
@@ -193,7 +181,6 @@ func extractArchive(path, dir string) error {
 		}
 		return nil
 	}
-	// tar.gz
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -205,8 +192,6 @@ func extractArchive(path, dir string) error {
 	}
 	defer gz.Close()
 	tr := tar.NewReader(gz)
-	// Les liens sont appliqués APRÈS coup : leur cible n'est pas forcément déjà
-	// extraite au moment où on croise l'entrée.
 	var links []archiveLink
 	for {
 		h, err := tr.Next()
@@ -240,14 +225,8 @@ func extractArchive(path, dir string) error {
 			w.Close()
 			_ = os.Chmod(p, os.FileMode(h.Mode)&0o777)
 		case tar.TypeSymlink, tar.TypeLink:
-			// Indispensable sur macOS : les archives llama.cpp livrent les .dylib
-			// sous leur nom versionné (libllama-common.0.0.10107.dylib) PLUS un lien
-			// portant le nom que cherche le binaire (libllama-common.0.dylib). Ignorer
-			// ces entrées donnait un moteur installé mais impossible à lancer :
-			// « dyld: Library not loaded: @rpath/libllama-common.0.dylib ».
 			target := h.Linkname
 			if h.Typeflag == tar.TypeLink {
-				// Lien dur : la cible est un chemin dans l'archive, pas un chemin relatif.
 				t, err := safe(h.Linkname)
 				if err != nil {
 					return err
@@ -259,12 +238,8 @@ func extractArchive(path, dir string) error {
 	}
 }
 
-// archiveLink : un lien (symbolique ou dur) relevé dans une archive.
 type archiveLink struct{ path, target string }
 
-// applyLinks crée les liens relevés pendant l'extraction. Sur les systèmes où la
-// création de liens symboliques est refusée (Windows sans mode développeur), on
-// copie le fichier cible : moins élégant, mais fonctionnel.
 func applyLinks(links []archiveLink) error {
 	for _, l := range links {
 		_ = os.Remove(l.path)
@@ -274,14 +249,13 @@ func applyLinks(links []archiveLink) error {
 		if err := os.Symlink(l.target, l.path); err == nil {
 			continue
 		}
-		// Repli par copie. La cible peut être relative au dossier du lien.
 		src := l.target
 		if !filepath.IsAbs(src) {
 			src = filepath.Join(filepath.Dir(l.path), l.target)
 		}
 		data, err := os.ReadFile(src)
 		if err != nil {
-			continue // cible absente de l'archive : on n'échoue pas l'installation pour ça
+			continue
 		}
 		if err := os.WriteFile(l.path, data, 0o755); err != nil {
 			return err
@@ -290,7 +264,6 @@ func applyLinks(links []archiveLink) error {
 	return nil
 }
 
-// copyTree copie récursivement src vers dst (fichiers et liens symboliques).
 func copyTree(src, dst string) error {
 	return filepath.Walk(src, func(p string, fi os.FileInfo, err error) error {
 		if err != nil {

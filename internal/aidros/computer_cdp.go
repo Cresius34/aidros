@@ -1,16 +1,5 @@
 package aidros
 
-// computer_cdp.go — pilote un Chromium/Chrome LOCAL via le protocole DevTools
-// (CDP), en Go pur (websocket coder/websocket déjà présent), sans dépendance
-// lourde type chromedp/playwright. C'est le moteur « web » du computer use :
-// ouvrir une URL, lire l'arbre d'accessibilité (éléments interactifs numérotés,
-// façon set-of-marks), cliquer/taper/défiler, et — à la demande — capturer un
-// screenshot pour la vision.
-//
-// Choix d'archi (cf. la discussion) : machine HÔTE d'ajean, moteur Chromium via
-// CDP. Une seule session navigateur est maintenue (lazy) et réutilisée entre les
-// appels d'outils, comme le cache web de chat_internet.go.
-
 import (
 	"context"
 	"encoding/base64"
@@ -33,16 +22,11 @@ var (
 	cdpCur *cdpSession
 )
 
-// Taille FIXE du viewport piloté (et donc du screenshot). Communiquée au modèle
-// pour que ses coordonnées browser_click_xy lues sur l'image tombent juste.
 const (
 	cuViewW = 1280
 	cuViewH = 800
 )
 
-// cdpSession détient le process Chrome, la connexion websocket CDP vers la cible
-// « page », et le multiplexage requête/réponse (un lecteur en tâche de fond
-// distribue les réponses aux appels en attente par id).
 type cdpSession struct {
 	cmd     *exec.Cmd
 	userDir string
@@ -55,11 +39,10 @@ type cdpSession struct {
 	pending map[int]chan cdpMessage
 
 	netMu    sync.Mutex
-	inflight int       // requêtes réseau en cours (pour l'attente d'inactivité)
-	lastNet  time.Time // dernier événement réseau
+	inflight int
+	lastNet  time.Time
 
-	lastSnap string // dernier snapshot renvoyé, pour dé-dupliquer les états identiques
-	// repeatKey / repeatN : dernière action sans effet et son nombre de répétitions (cuRepeat).
+	lastSnap  string
 	repeatKey string
 	repeatN   int
 }
@@ -76,10 +59,6 @@ type cdpError struct {
 	Message string `json:"message"`
 }
 
-// ─── découverte du binaire navigateur ────────────────────────────────────────
-
-// chromePath localise un binaire Chromium/Chrome/Edge exploitable. AJEAN_CHROME
-// force un chemin ; sinon on tente les emplacements standards par OS puis le PATH.
 func chromePath() string {
 	if p := strings.TrimSpace(os.Getenv("AJEAN_CHROME")); p != "" {
 		return p
@@ -125,23 +104,16 @@ func chromePath() string {
 	return ""
 }
 
-// ─── lancement + connexion ───────────────────────────────────────────────────
-
 func cdpLaunch() (*cdpSession, error) {
 	bin := chromePath()
 	if bin == "" {
 		return nil, fmt.Errorf("navigateur Chromium/Chrome/Edge introuvable — installe-le ou définis AJEAN_CHROME=<chemin du binaire>")
 	}
-	// Balaye les profils temporaires abandonnés (Chrome tué sans close() lors d'un
-	// redémarrage du service) : sinon /tmp se remplit de dossiers ajean-cu-* au fil
-	// des restarts.
 	sweepStaleCUDirs()
 	userDir, err := os.MkdirTemp("", aidrosProfilChromeNom)
 	if err != nil {
 		return nil, err
 	}
-	// Headless par défaut (marche sur le serveur sans écran) ; AJEAN_CU_HEADFUL=1
-	// ouvre une vraie fenêtre visible sur une machine de bureau.
 	args := []string{
 		"--remote-debugging-port=0",
 		"--user-data-dir=" + userDir,
@@ -149,9 +121,6 @@ func cdpLaunch() (*cdpSession, error) {
 		"--disable-gpu", "--disable-extensions",
 		"--disable-background-networking",
 		"--disable-features=Translate,BackForwardCache",
-		// Indispensables sur un serveur headless sous un compte non-root : sans
-		// --no-sandbox Chrome plante au lancement (namespaces refusés), et /dev/shm
-		// y est souvent minuscule → --disable-dev-shm-usage évite les crash onglet.
 		"--no-sandbox", "--disable-dev-shm-usage",
 		"--window-size=1280,900",
 		"about:blank",
@@ -160,13 +129,12 @@ func cdpLaunch() (*cdpSession, error) {
 		args = append([]string{"--headless=new"}, args...)
 	}
 	cmd := exec.Command(bin, args...)
-	prepareBoundChild(cmd) // meurt avec Aidros (sys_childbind_*.go)
+	prepareBoundChild(cmd)
 	if err := cmd.Start(); err != nil {
 		os.RemoveAll(userDir)
 		return nil, err
 	}
 	bindChild(cmd)
-	// Chrome écrit le port de debug réel dans DevToolsActivePort (ligne 1).
 	port := ""
 	portFile := filepath.Join(userDir, "DevToolsActivePort")
 	deadline := time.Now().Add(15 * time.Second)
@@ -198,31 +166,20 @@ func cdpLaunch() (*cdpSession, error) {
 		os.RemoveAll(userDir)
 		return nil, err
 	}
-	c.SetReadLimit(-1) // les screenshots dépassent la limite par défaut (32 Kio)
+	c.SetReadLimit(-1)
 	s := &cdpSession{cmd: cmd, userDir: userDir, ws: c, wctx: ctx, wcancel: cancel, pending: map[int]chan cdpMessage{}}
 	go s.readLoop()
 	_, _ = s.call("Page.enable", nil)
 	_, _ = s.call("Runtime.enable", nil)
 	_, _ = s.call("DOM.enable", nil)
-	_, _ = s.call("Network.enable", nil) // pour l'attente d'inactivité réseau (settle)
-	// Viewport DÉTERMINISTE : sans ça, headless donne une taille bizarre (mesuré :
-	// 1264x749) que le modèle interprétait mal pour browser_click_xy (il visait trop
-	// bas). On force exactement cuViewW x cuViewH, DPR 1 → le screenshot fait cette
-	// taille, et les coordonnées lues dessus = coordonnées de clic, 1:1.
+	_, _ = s.call("Network.enable", nil)
 	_, _ = s.call("Emulation.setDeviceMetricsOverride", map[string]any{
 		"width": cuViewW, "height": cuViewH, "deviceScaleFactor": 1, "mobile": false,
 	})
-	// Garder toute navigation dans le MÊME onglet : le pilote n'est attaché qu'à une
-	// cible « page ». Un lien target=_blank ou un window.open ouvrait un onglet que
-	// le pilote ne voyait pas → l'IA croyait que « rien ne se passe » et bouclait
-	// (vécu sur le test d'inscription sur un site). Ce script, réévalué au début de
-	// CHAQUE document, neutralise les nouveaux onglets.
 	_, _ = s.call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": cdpSameTabJS})
 	return s, nil
 }
 
-// cdpSameTabJS force les navigations « nouvel onglet » à rester dans l'onglet
-// courant (window.open redirigé, target=_blank retiré au clic).
 const cdpSameTabJS = `(function(){try{
   window.open=function(u){if(u)location.href=u;return window;};
   document.addEventListener('click',function(e){
@@ -231,8 +188,6 @@ const cdpSameTabJS = `(function(){try{
   },true);
 }catch(e){}})();`
 
-// cdpPageWS interroge l'API HTTP de debug pour trouver l'URL websocket d'une
-// cible de type « page ».
 func cdpPageWS(port string) (string, error) {
 	cl := &http.Client{Timeout: 5 * time.Second}
 	deadline := time.Now().Add(10 * time.Second)
@@ -282,8 +237,6 @@ func (s *cdpSession) readLoop() {
 			}
 			continue
 		}
-		// Événements réseau : on suit le nombre de requêtes en vol pour que settle()
-		// puisse attendre l'inactivité réseau (fin du chargement AJAX).
 		switch m.Method {
 		case "Network.requestWillBeSent":
 			s.netMu.Lock()
@@ -301,7 +254,6 @@ func (s *cdpSession) readLoop() {
 	}
 }
 
-// call envoie une commande CDP et attend sa réponse (borné à 30 s).
 func (s *cdpSession) call(method string, params map[string]any) (json.RawMessage, error) {
 	s.mu.Lock()
 	s.nextID++
@@ -345,15 +297,13 @@ func (s *cdpSession) close() {
 		s.wcancel()
 	}
 	if s.cmd != nil && s.cmd.Process != nil {
-		killProcessTree(s.cmd) // les sous-processus aussi (GPU, rendu), voir sys_childbind_*.go
+		killProcessTree(s.cmd)
 	}
 	if s.userDir != "" {
 		os.RemoveAll(s.userDir)
 	}
 }
 
-// cdpGet renvoie la session courante, en (re)lançant Chrome au besoin. Un ping
-// léger valide qu'une session existante répond encore.
 func cdpGet() (*cdpSession, error) {
 	cdpMu.Lock()
 	defer cdpMu.Unlock()
@@ -373,10 +323,6 @@ func cdpGet() (*cdpSession, error) {
 	return s, nil
 }
 
-// cdpIdleClose : le navigateur est fermé après cdpIdleAfter sans usage, et
-// relancé au besoin. Une page animée (webcam, vidéo, canvas) restée ouverte
-// continuait sinon d'être dessinée sans fin par le processeur (issue #109,
-// vécu aussi en test). Réarmé à chaque usage, dans cdpGet.
 const cdpIdleAfter = 10 * time.Minute
 
 var cdpIdleTimer *time.Timer
@@ -388,9 +334,6 @@ func cdpTouchLocked() {
 	cdpIdleTimer = time.AfterFunc(cdpIdleAfter, cdpShutdown)
 }
 
-// Les deux préfixes des profils Chrome temporaires. Écrire : le NEUF. Balayer :
-// LES DEUX. Renommer l'écriture sans le balayage ne casse rien de visible : les
-// dossiers d'hier ne sont plus jamais ramassés et /tmp se remplit en silence.
 const (
 	aidrosProfilChromeNom  = "aidros-cu-"
 	ajeanProfilChromeAvant = "ajean-cu-"
@@ -400,11 +343,6 @@ func sousNomProfilChrome(nom string) bool {
 	return strings.HasPrefix(nom, aidrosProfilChromeNom) || strings.HasPrefix(nom, ajeanProfilChromeAvant)
 }
 
-// cdpShutdown ferme la session navigateur si elle existe (appelé quand on coupe
-// le computer use, pour ne pas laisser un Chrome headless traîner).
-// sweepStaleCUDirs supprime les profils Chrome temporaires (aidros-cu-*, et
-// ajean-cu-* d'avant le renommage du 27/11) de plus
-// d'une heure laissés dans le dossier temp — best-effort, silencieux.
 func sweepStaleCUDirs() {
 	entries, err := os.ReadDir(os.TempDir())
 	if err != nil {
@@ -430,9 +368,6 @@ func cdpShutdown() {
 	}
 }
 
-// ─── évaluation JS ───────────────────────────────────────────────────────────
-
-// cdpEval exécute une expression JS dans la page et renvoie sa valeur (JSON brut).
 func (s *cdpSession) eval(expr string) (json.RawMessage, error) {
 	res, err := s.call("Runtime.evaluate", map[string]any{
 		"expression":    expr,
@@ -457,16 +392,6 @@ func (s *cdpSession) eval(expr string) (json.RawMessage, error) {
 	return r.Result.Value, nil
 }
 
-// ─── snapshot d'accessibilité (set-of-marks) ─────────────────────────────────
-
-// cdpHelpersJS : fonctions partagées par le snapshot et browser_find, préfixées au
-// script évalué. Points clés :
-//   - ajActionable ne garde que les éléments RÉELLEMENT cliquables/saisissables :
-//     on écarte les conteneurs (list, listitem, banner, navigation, menu, region,
-//     div/span muets…) qui polluaient la liste et embrouillaient le modèle.
-//   - ajName enrichit un champ de formulaire avec son <label> (« Prénom » plutôt
-//     que « firstName »), et NE RÉVÈLE PAS la valeur d'un champ mot de passe
-//     (le secret ne doit pas repartir dans le contexte/l'export).
 const cdpHelpersJS = `
 function ajRole(el){var r=el.getAttribute('role');if(r)return r;var t=el.tagName.toLowerCase();if(t==='a')return 'link';if(t==='button')return 'button';if(t==='select')return 'combobox';if(t==='textarea')return 'textbox';if(t==='input'){var ty=(el.type||'text').toLowerCase();var m={checkbox:'checkbox',radio:'radio',button:'button',submit:'button',reset:'button',file:'button',range:'slider',password:'password',search:'searchbox'};return m[ty]||'textbox';}return t;}
 function ajName(el){var t=el.tagName.toLowerCase();var lbl=el.getAttribute('aria-label')||'';if(!lbl){var lb=el.getAttribute('aria-labelledby');if(lb){var e2=document.getElementById(lb.split(' ')[0]);if(e2)lbl=e2.innerText||'';}}if(!lbl&&el.labels&&el.labels.length)lbl=el.labels[0].innerText||'';if(!lbl)lbl=el.getAttribute('placeholder')||el.getAttribute('title')||el.getAttribute('alt')||'';var val='';if((t==='input'||t==='textarea')&&el.type!=='password'&&el.type!=='hidden')val=el.value||'';var n=val?(lbl?(lbl+' = '+val):val):lbl;if(!n&&t!=='input'&&t!=='select'&&t!=='textarea')n=el.innerText||'';if(!n){var c=el.querySelector('img[alt],[aria-label],[title],svg title');if(c)n=c.getAttribute&&(c.getAttribute('alt')||c.getAttribute('aria-label')||c.getAttribute('title'))||c.textContent||'';}if(!n)n=el.getAttribute('name')||el.getAttribute('value')||'';return (n||'').replace(/\s+/g,' ').trim().slice(0,100);}
@@ -486,9 +411,6 @@ function ajByRef(ref){function f(r){var e=r.querySelector('[data-ajean-ref="'+re
 function ajClear(){function w(r){var o=r.querySelectorAll('[data-ajean-ref]');for(var i=0;i<o.length;i++)o[i].removeAttribute('data-ajean-ref');var a=r.querySelectorAll('*');for(var j=0;j<a.length;j++)if(a[j].shadowRoot)w(a[j].shadowRoot);}w(document);}
 `
 
-// cdpSnapshotJS marque chaque élément ACTIONNABLE et VISIBLE d'un attribut
-// data-ajean-ref numéroté, mémorise le centre de chacun dans window.__ajeanRefs,
-// et renvoie {title,url,refs,above,below}. Compact volontairement.
 const cdpSnapshotJS = cdpHelpersJS + `(function(){
   ajClear();
   // Case radio/à cocher cachée (site moderne : l'étiquette visible porte le clic) :
@@ -511,11 +433,10 @@ type cuSnap struct {
 	Title string   `json:"title"`
 	URL   string   `json:"url"`
 	Refs  []string `json:"refs"`
-	Above int      `json:"above"` // pixels défilables au-dessus de la vue
-	Below int      `json:"below"` // pixels défilables en dessous de la vue
+	Above int      `json:"above"`
+	Below int      `json:"below"`
 }
 
-// snapshot lit l'arbre interactif courant et le formate pour le modèle.
 func (s *cdpSession) snapshot() (string, error) {
 	val, err := s.eval(cdpSnapshotJS)
 	if err != nil {
@@ -533,9 +454,6 @@ func (s *cdpSession) snapshot() (string, error) {
 		fmt.Fprintf(&b, "%d élément(s) interactif(s) VISIBLE(s) — clique par numéro avec browser_click(ref) :\n", len(snap.Refs))
 		b.WriteString(strings.Join(snap.Refs, "\n"))
 	}
-	// Indice de défilement : la liste ne couvre QUE la partie visible. Sans ce
-	// repère, le modèle croit la page épuisée après un scroll (3 éléments restants)
-	// et se met à deviner des URLs au lieu de défiler (vécu sur le test de navigation).
 	if snap.Below > 20 || snap.Above > 20 {
 		b.WriteString("\n\n")
 		if snap.Below > 20 {
@@ -548,10 +466,6 @@ func (s *cdpSession) snapshot() (string, error) {
 	return strings.TrimRight(b.String(), " "), nil
 }
 
-// snapshotDedup renvoie le snapshot courant, ou une ligne courte s'il est
-// RIGOUREUSEMENT identique au dernier renvoyé (clic sans effet, ré-ouverture de
-// la même page…). Évite de re-lister 20+ éléments pour rien — les numéros restent
-// valides puisque le DOM n'a pas changé. Économie de contexte pour petits modèles.
 func (s *cdpSession) snapshotDedup() (string, error) {
 	full, err := s.snapshot()
 	if err != nil {
@@ -564,12 +478,6 @@ func (s *cdpSession) snapshotDedup() (string, error) {
 	return full, nil
 }
 
-// refMissingHint : après un numéro introuvable, la liste ACTUELLE complète.
-// Vu en test : le modèle cliquait un numéro deviné (hors de la liste), on lui
-// disait « refais un browser_snapshot », et le snapshot répondait « page
-// inchangée, les mêmes numéros restent valides » : il tournait en rond. La
-// liste complète est renvoyée ici, et la mémoire du dernier affichage remise
-// à jour pour que le prochain dédoublonnage reste juste.
 func (s *cdpSession) refMissingHint() string {
 	full, err := s.snapshot()
 	if err != nil {
@@ -579,15 +487,6 @@ func (s *cdpSession) refMissingHint() string {
 	return ". Numéros valides maintenant (un élément hors de la vue : browser_find) :\n\n" + full
 }
 
-// cdpFindJS cherche, sur TOUTE la page (pas seulement le viewport), les éléments
-// interactifs dont le rôle ou le nom contient la requête, leur pose un
-// data-ajean-ref numéroté, fait défiler le premier au centre, et renvoie la liste.
-// Sert à localiser un lien/bouton hors écran sans défiler à l'aveugle.
-// browser_find est NON DESTRUCTIF (contrairement au snapshot) : il n'efface PAS les
-// data-ajean-ref existants — sinon les numéros du dernier snapshot deviendraient
-// invalides et un browser_click ensuite échouerait (« introuvable », vécu au test #11).
-// Il RÉUTILISE le ref d'un élément déjà numéroté, et n'attribue un NOUVEAU numéro
-// (au-delà du max courant) qu'aux éléments hors écran encore sans ref.
 const cdpFindJS = `function(q){
   q=(q||'').toLowerCase();
   var pool=ajQueryAll();
@@ -649,10 +548,6 @@ func (s *cdpSession) find(query string) (string, error) {
 	return b.String(), nil
 }
 
-// ─── actions ─────────────────────────────────────────────────────────────────
-
-// waitLoad attend (au mieux) que la page ait fini de charger après une navigation,
-// puis que le DOM se STABILISE (contenu rendu en AJAX après readyState=complete).
 func (s *cdpSession) waitLoad() {
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
@@ -665,11 +560,6 @@ func (s *cdpSession) waitLoad() {
 	s.settle()
 }
 
-// settle attend l'INACTIVITÉ RÉSEAU : sur une SPA, readyState passe à « complete »
-// avant que le contenu chargé en AJAX (résultats de recherche, étape de tunnel…)
-// ne soit arrivé. On rend la main dès qu'il n'y a plus de requête en vol depuis
-// ~600 ms, borné à 6 s. Ça supprime le « bash sleep » que le modèle bricolait
-// avant un browser_snapshot (vécu au test de navigation #10).
 func (s *cdpSession) settle() {
 	const quiet = 600 * time.Millisecond
 	deadline := time.Now().Add(6 * time.Second)
@@ -686,12 +576,7 @@ func (s *cdpSession) settle() {
 }
 
 func (s *cdpSession) navigate(url string) error {
-	// Toute navigation = nouvelle page : on oublie le dernier snapshot pour que le
-	// browser_open qui suit renvoie la page COMPLÈTE, jamais « (page inchangée) »
-	// (piège quand la session persiste d'un test à l'autre, vécu sur Lady Sushi).
 	s.lastSnap = ""
-	// « back » / « forward » : navigation dans l'historique (récupération d'erreur),
-	// pas une URL — sinon on en ferait « https://back ».
 	switch strings.ToLower(strings.TrimSpace(url)) {
 	case "back":
 		_, err := s.eval("history.back();'ok'")
@@ -709,18 +594,12 @@ func (s *cdpSession) navigate(url string) error {
 	if err != nil {
 		return err
 	}
-	// Page.navigate signale l'échec réseau dans errorText (DNS, connexion refusée…) ;
-	// et une page d'erreur Chrome a une location « chrome-error:// ». Dans les deux
-	// cas on renvoie une erreur EXPLICITE plutôt qu'un faux snapshot « Actualiser »
-	// que le modèle re-tentait en boucle (vécu : la page de compte ré-ouvert 2×).
 	var nr struct {
 		ErrorText string `json:"errorText"`
 	}
 	_ = json.Unmarshal(res, &nr)
 	s.waitLoad()
 	loc, _ := s.eval("location.href")
-	// ERR_ABORTED est bénin (redirection/téléchargement) : on ne le traite pas comme
-	// un échec. Le signal fiable est une location « chrome-error:// ».
 	failed := strings.Contains(string(loc), "chrome-error")
 	if nr.ErrorText != "" && nr.ErrorText != "net::ERR_ABORTED" {
 		failed = true
@@ -735,15 +614,13 @@ func (s *cdpSession) navigate(url string) error {
 	return nil
 }
 
-// cuRefInfo : position et état d'un élément marqué.
 type cuRefInfo struct {
 	X, Y float64
-	Dis  bool `json:"dis"` // désactivé
-	Tog  bool `json:"tog"` // case radio / à cocher
-	On   bool `json:"on"`  // cochée
+	Dis  bool `json:"dis"`
+	Tog  bool `json:"tog"`
+	On   bool `json:"on"`
 }
 
-// refInfo fait défiler l'élément [ref] au centre et renvoie sa position et son état.
 func (s *cdpSession) refInfo(ref int) (cuRefInfo, error) {
 	expr := cdpHelpersJS + fmt.Sprintf(`(function(){var el=ajByRef(%d);if(!el){return null;}var t=ajTarget(el);t.scrollIntoView({block:'center',inline:'center'});var r=t.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,dis:!!(el.disabled||el.getAttribute('aria-disabled')==='true'),tog:ajToggle(el),on:ajOn(el)};})()`, ref)
 	val, err := s.eval(expr)
@@ -760,12 +637,8 @@ func (s *cdpSession) refInfo(ref int) (cuRefInfo, error) {
 	return p, nil
 }
 
-// errCUDisabled : clic sur un élément désactivé. Vu sur un configurateur : le
-// modèle recliquait sans fin un « Continuer » grisé faute d'un choix obligatoire.
 var errCUDisabled = fmt.Errorf("élément désactivé : le site attend d'abord autre chose (un choix obligatoire non coché, un champ vide). Cherche les options sans [coché] au-dessus (browser_find), ne reclique pas")
 
-// clickRef clique l'élément [ref]. Renvoie une note quand une case n'a pas pris
-// le clic (« » si tout va bien).
 func (s *cdpSession) clickRef(ref int) (string, error) {
 	in, err := s.refInfo(ref)
 	if err != nil {
@@ -785,8 +658,6 @@ func (s *cdpSession) clickRef(ref int) (string, error) {
 	if !in.Tog || in.On {
 		return "", nil
 	}
-	// Case qui devait se cocher : on vérifie, et sinon on la coche par le DOM
-	// (un clic de souris peut tomber sur un voile ou une étiquette décorative).
 	after, err := s.refInfo(ref)
 	if err != nil || after.On {
 		return "", nil
@@ -799,9 +670,6 @@ func (s *cdpSession) clickRef(ref int) (string, error) {
 	return " — ATTENTION : la case ne s'est PAS cochée, le site ne l'a pas prise en compte", nil
 }
 
-// clickXY clique à des coordonnées pixel du VIEWPORT (lues sur le screenshot).
-// Seul moyen d'atteindre ce que le DOM ne voit pas : un bandeau de consentement
-// dans un iframe cross-origin, un canvas, une carte (vécu sur Lady Sushi).
 func (s *cdpSession) clickXY(x, y float64) error {
 	for _, typ := range []string{"mousePressed", "mouseReleased"} {
 		if _, err := s.call("Input.dispatchMouseEvent", map[string]any{
@@ -819,12 +687,6 @@ func (s *cdpSession) typeText(text string) error {
 	return err
 }
 
-// typeInto écrit dans le champ [ref]. Cas spécial des listes déroulantes NATIVES
-// (<select>, rôle « combobox ») : leur menu s'ouvre en natif hors du DOM, donc
-// ses options ne sont pas cliquables dans le snapshot (galère du test de navigation #14).
-// Ici on SÉLECTIONNE directement l'option dont le texte contient la valeur, et on
-// émet input/change. Sinon on focus+sélectionne le contenu et on laisse insertText
-// remplacer (comportement texte normal).
 func (s *cdpSession) typeInto(ref int, text string) error {
 	vb, _ := json.Marshal(text)
 	expr := cdpHelpersJS + fmt.Sprintf(`(function(ref,val){
@@ -852,13 +714,12 @@ func (s *cdpSession) typeInto(ref int, text string) error {
 	case "NOOPT":
 		return fmt.Errorf("aucune option de la liste [%d] ne correspond à « %s » — fais un browser_screenshot pour voir les choix", ref, text)
 	case "SELECT":
-		return nil // liste déroulante réglée, rien à taper
-	default: // TEXT
+		return nil
+	default:
 		return s.typeText(text)
 	}
 }
 
-// cdpKeys mappe les touches nommées vers leur description CDP.
 var cdpKeys = map[string]struct {
 	key, code string
 	vk        int
@@ -917,13 +778,8 @@ func (s *cdpSession) scroll(dir string) error {
 	return err
 }
 
-// screenshot capture le viewport en PNG (octets décodés).
 func (s *cdpSession) screenshot() ([]byte, error) { return s.screenshotClip(0, 0, 0, 0) }
 
-// screenshotClip : capture d'une zone de la vue (w,h > 0), redessinée par le
-// navigateur à une échelle plus grande. C'est un vrai zoom (plus de détail),
-// pas un agrandissement des pixels d'une capture : un bâtiment de 80 px au
-// fond d'une webcam devient lisible.
 func (s *cdpSession) screenshotClip(x, y, w, h float64) ([]byte, error) {
 	params := map[string]any{"format": "png"}
 	if w > 0 && h > 0 {
@@ -934,9 +790,6 @@ func (s *cdpSession) screenshotClip(x, y, w, h float64) ([]byte, error) {
 		if scale < 1 {
 			scale = 1
 		}
-		// Le clip se compte depuis le haut du DOCUMENT, les coordonnées lues sur
-		// la capture depuis le haut de la VUE : on ajoute le défilement (vu en
-		// test : le zoom montrait l'en-tête de la page au lieu de la webcam).
 		if v, err := s.eval(`[scrollX, scrollY]`); err == nil {
 			var off [2]float64
 			if json.Unmarshal(v, &off) == nil {

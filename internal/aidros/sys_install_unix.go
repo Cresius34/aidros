@@ -12,22 +12,10 @@ import (
 	"strings"
 )
 
-// sys_install_unix.go — installation et désinstallation, partie commune à Linux
-// et macOS. Les deux plateformes font exactement la même chose, à un détail
-// près : la façon de déclarer les services (systemd d'un côté, launchd de
-// l'autre). Ce détail vit dans sys_install_linux.go / sys_install_darwin.go,
-// derrière deux fonctions : installServices et uninstallServices.
-//
-// Avant, chaque plateforme avait sa copie intégrale du parcours : deux fichiers
-// identiques à 60 %, donc toute correction à faire deux fois. Comme le support
-// macOS n'est pas testé sur une vraie machine, c'est précisément là qu'une
-// divergence passait inaperçue.
-
 func cmdInstall(args []string) error {
 	if os.Geteuid() != 0 {
 		return fmt.Errorf("aidros install doit être exécuté en root (sudo aidros install)")
 	}
-	// Unités des modèles laissées par la 0.19 : on a ici les droits pour les arrêter.
 	retire019Units()
 	purge019Root()
 	targetUser := os.Getenv("SUDO_USER")
@@ -44,8 +32,6 @@ func cmdInstall(args []string) error {
 		return fmt.Errorf("utilisateur '%s' introuvable: %w", targetUser, err)
 	}
 	ajeanHome := defaultAidrosHome()
-	// Les deux noms, dans l'ordre de AjeanHome() : un poste d'avant ne porte que celui
-	// d'hier, et l'installeur ne doit pas lui imposer une racine.
 	for _, cle := range []string{aidrosHomeEnv, ajeanHomeAvant} {
 		if v := os.Getenv(cle); v != "" {
 			ajeanHome = v
@@ -57,42 +43,29 @@ func cmdInstall(args []string) error {
 	fmt.Printf("  %s = %s\n", aidrosHomeEnv, ajeanHome)
 	fmt.Printf("  services   = %s + %s\n", serviceName(), aidrosUnitName)
 
-	// 1. Arborescence + configuration de départ.
 	if err := provisionDataDir(); err != nil {
 		return err
 	}
 	fmt.Printf("  %s arborescence prête\n", green("✓"))
 
-	// 2. Lien vers /usr/local/bin/ajean.
 	if err := linkInstalledExe(); err != nil {
 		return err
 	}
-	// 2b. Sur un système SELinux en mode enforcing (Fedora Atomic / Bazzite…),
-	//     un binaire posé dans /usr/local/bin hérite du contexte user_home_t au
-	//     lieu de bin_t : systemd refuse alors de l'exécuter (Permission denied,
-	//     203/EXEC) tant qu'on n'a pas relancé restorecon à la main. On le fait
-	//     ici, best-effort (issue #28).
 	restoreconInstalledExe()
 
-	// 3. /etc/default/aidros, pour que les invocations root résolvent la racine.
 	if err := os.MkdirAll("/etc/default", 0o755); err != nil {
 		return err
 	}
-	// Le nom NEUF : c'est nous qui écrivons ce fichier. readEtcDefault (run.go) relit
-	// les DEUX noms, un poste d'avant garde donc son fichier tel quel.
 	defaults := fmt.Sprintf("# Généré par aidros install — racine des données\n%s=%s\n", aidrosHomeEnv, ajeanHome)
 	if err := os.WriteFile(aidrosDefautChemin, []byte(defaults), 0o644); err != nil {
 		return err
 	}
 	fmt.Printf("  %s %s\n", green("✓"), aidrosDefautChemin)
 
-	// 4. Déclaration des services (systemd ou launchd selon la plateforme).
 	if err := installServices(targetUser, ajeanHome); err != nil {
 		return err
 	}
 
-	// 5. La racine des données appartient à l'utilisateur cible : les deux services et les
-	//    commandes qu'il tape doivent pouvoir écrire dans la base.
 	chown(ajeanHome, u)
 
 	fmt.Println()
@@ -104,13 +77,6 @@ func cmdInstall(args []string) error {
 	return nil
 }
 
-// linkInstalledExe pose /usr/local/bin/ajean sur le binaire courant.
-//
-// Garde-fou (issue #5) : si on tourne DÉJÀ depuis la cible — l'utilisateur a
-// posé le binaire là puis lancé `sudo aidros install` — il ne faut surtout pas
-// Remove+Symlink sur soi-même : ça effacerait le vrai binaire et créerait un
-// lien vers lui-même (« Too many levels of symbolic links »). On compare les
-// chemins réels, résolus.
 func linkInstalledExe() error {
 	self, err := os.Executable()
 	if err != nil {
@@ -129,7 +95,6 @@ func linkInstalledExe() error {
 	}
 	_ = os.Remove(target)
 	if err := os.Symlink(self, target); err != nil {
-		// Repli sur une copie si le lien échoue (volumes différents).
 		data, rerr := os.ReadFile(self)
 		if rerr != nil {
 			return rerr
@@ -142,12 +107,7 @@ func linkInstalledExe() error {
 	return nil
 }
 
-// restoreconInstalledExe recolle le bon contexte SELinux sur le binaire installé
-// quand le système est en SELinux enforcing. Entièrement best-effort et
-// silencieux hors SELinux : sur une machine sans SELinux, /sys/fs/selinux est
-// absent et restorecon introuvable, on ne fait donc rien.
 func restoreconInstalledExe() {
-	// Signature d'un noyau SELinux monté : le pseudo-fs /sys/fs/selinux.
 	if !isDir("/sys/fs/selinux") {
 		return
 	}
@@ -158,7 +118,6 @@ func restoreconInstalledExe() {
 	if rp, e := filepath.EvalSymlinks(target); e == nil {
 		target = rp
 	}
-	// -F force le réétiquetage même si le contexte semble déjà correct.
 	if err := hideCmd(exec.Command("restorecon", "-F", target)).Run(); err != nil {
 		fmt.Printf("  %s restorecon a échoué (%v) — si systemd refuse de démarrer (203/EXEC), lance : restorecon -v %s\n",
 			yellow("[warn]"), err, target)
@@ -172,8 +131,6 @@ func cmdUninstall(args []string) error {
 		return fmt.Errorf("aidros uninstall doit être exécuté en root")
 	}
 	uninstallServices()
-	// Les DEUX noms : un poste installé d'avant a son fichier sous le nom d'hier, et
-	// « aidros uninstall » doit le rendre, pas laisser un orphelin dans /etc/default.
 	for _, p := range []string{aidrosDefautChemin, ajeanDefautAvant, installedExePath()} {
 		if err := os.Remove(p); err == nil {
 			fmt.Printf("  %s %s\n", green("✓"), p)
@@ -184,7 +141,6 @@ func cmdUninstall(args []string) error {
 	return nil
 }
 
-// chown donne récursivement path à l'utilisateur/groupe indiqué.
 func chown(path string, u *user.User) {
 	var uid, gid int
 	fmt.Sscanf(u.Uid, "%d", &uid)
@@ -197,11 +153,6 @@ func chown(path string, u *user.User) {
 	})
 }
 
-// purge019Root retire, en administrateur sous Linux, ce que la 0.19 avait posé
-// en dehors d'AJEAN_HOME : les unités des modèles (ajean-svc-*), le gardien RAM
-// (ajean-guard) et l'assistant root avec sa règle sudoers. Rien de tout cela ne
-// sert à la 0.20, et l'assistant root garde des droits qu'elle n'utilise plus.
-// services.json reste en place.
 func purge019Root() {
 	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
 		return
@@ -231,6 +182,4 @@ func purge019Root() {
 	}
 }
 
-// aidrosUnitNamesAvant : les anciens noms d'unité que le désinstallateur doit
-// encore aller chercher, un par poste installé avant la campagne du 26/11.
 func aidrosUnitNamesAvant() []string { return []string{ajeanUnitNameAvant} }

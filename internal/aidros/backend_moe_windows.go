@@ -2,21 +2,6 @@
 
 package aidros
 
-// backend_moe_windows.go : préparation du moteur MoE sous Windows.
-//
-// La release d'aidros ne publie pas de binaire Windows du moteur (le pack
-// moeEngineAsset est un binaire Linux ELF) : le moteur est compilé sur place
-// depuis les sources du paquet, auquel aidros a appliqué le patch remote-drop
-// (moeApplyPatch — le patch voyage dans le pack Linux, qui le distribue
-// appliqué). Prérequis : le toolkit CUDA (nvcc), Visual Studio Build Tools
-// (cl.exe), CMake et Ninja.
-//
-// La détection de l'outillage est réutilisée depuis le reste d'aidros (la
-// compilation Windows de llama.cpp) : findNvcc/nvccCandidates pour CUDA,
-// vswhere/vcvarsPath/msvcDevEnv pour Visual Studio, et le générateur Ninja
-// avec l'environnement MSVC posé via buildEnv — pas de .bat temporaire à un
-// chemin fixe ni de liens durs vers des dossiers de VS/CUDA.
-
 import (
 	"archive/zip"
 	"fmt"
@@ -30,16 +15,7 @@ import (
 	"sync"
 )
 
-// moeApplyPatch : applique le patch remote-drop aux sources du paquet (une
-// fois, marqué par un fichier). Le patch est extrait du pack Linux
-// (moeEngineAsset) : pas d'asset supplémentaire à publier. git est vérifié
-// avant, et l'idempotence repose sur le marqueur (pas sur le texte d'une
-// erreur git).
 func moeApplyPatch() error {
-	// Le marqueur du patch, sous les deux noms. Écrire le NEUF, et n'écrire que quand
-	// le patch a été appliqué : si le marqueur d'HIER existe, le patch l'a été, on ne le
-	// rejoue PAS (git apply sur un arbre déjà patché échoue, et l'erreur ressemble à un
-	// problème de sources, pas à un renommage).
 	marker := filepath.Join(moeSrcDir(), patchAppliqueMarqueur)
 	if marqueurDejaLa(marker, filepath.Join(moeSrcDir(), patchAppliqueMarqueurAvant)) {
 		return nil
@@ -85,11 +61,9 @@ func moeApplyPatch() error {
 	if patchPath == "" {
 		return fmt.Errorf("remote-drop.patch absent du pack %s", moeEngineAsset)
 	}
-	// Les sources du paquet doivent être en place (le patch y est relatif).
 	if _, err := os.Stat(filepath.Join(moeSrcDir(), "CMakeLists.txt")); err != nil {
 		return fmt.Errorf("sources du moteur absentes (%s) : relancer l'installation", moeSrcDir())
 	}
-	// git apply DOIT tourner dans les sources (les chemins du patch y sont relatifs).
 	git := exec.Command("git", "apply", patchPath)
 	git.Dir = moeSrcDir()
 	if out, err := git.CombinedOutput(); err != nil {
@@ -98,8 +72,6 @@ func moeApplyPatch() error {
 	return os.WriteFile(marker, []byte("1"), 0o644)
 }
 
-// moeEngineDir : le dossier où setup.py attend le moteur, selon le toolkit CUDA :
-// engine/ pour CUDA 13+, engine-cuda12/ pour CUDA 12 (cf. setup.py engine_dir).
 func moeEngineDir() string {
 	if _, major, err := moeWinCuda(); err == nil && major < 13 {
 		return filepath.Join(moeSrcDir(), "engine-cuda12")
@@ -107,9 +79,6 @@ func moeEngineDir() string {
 	return filepath.Join(moeSrcDir(), "engine")
 }
 
-// moePrepareEngine : compile le moteur (patché) dans le dossier engine du
-// toolkit CUDA en place où l'installeur attend le moteur CUDA 12/13. Le même
-// build que la release Linux : portable AVX2, sm_75..120 (RTX 20 à 50).
 func moePrepareEngine() error {
 	eng := moeEngineDir()
 	if moeEngineInstalled() == moeEngineAssetName() {
@@ -135,10 +104,6 @@ func moePrepareEngine() error {
 	jobs := cudaJobsCap(numJobs())
 	bdir := filepath.Join(moeSrcDir(), "build-windows")
 	lcPhase("compilation du moteur (CUDA " + strconv.Itoa(major) + ", ~15-40 min au premier passage)…")
-	// Le moteur (cible strata) et l'encodeur vision (cible strata-vision, projet
-	// tools/vision sur le même checkout llama.cpp) — mêmes réglages que la
-	// release Linux : portable AVX2, sm_75..120 (RTX 20 à 50). L'étape tourne
-	// DANS l'environnement MSVC (msvcDevEnv) + CUDA, sans .bat intermédiaire.
 	if err := moeWinStep(bdir, cudaBin, "cmake",
 		"-G", "Ninja", "-S", moeSrcDir(), "-B", bdir, "-DCMAKE_BUILD_TYPE=Release",
 		"-DSTRATA_ENABLE_CUDA=ON", "-DSTRATA_PORTABLE=ON", "-DSTRATA_BUILD_TESTS=OFF",
@@ -149,8 +114,6 @@ func moePrepareEngine() error {
 		"--build", bdir, "--target", "strata", "-j", strconv.Itoa(jobs)); err != nil {
 		return fmt.Errorf("compilation du moteur : %w (voir le journal)", err)
 	}
-	// L'encodeur vision : projet tools/vision, sur le checkout llama.cpp du
-	// build principal (fetch CMake).
 	llama := filepath.Join(bdir, "_deps", "strata_llamacpp-src")
 	if _, err := os.Stat(llama); err != nil {
 		return fmt.Errorf("checkout llama.cpp introuvable (%s) : le build principal a-t-il échoué ?", llama)
@@ -175,12 +138,6 @@ func moePrepareEngine() error {
 	if err := copyFile(filepath.Join(vbdir, "bin", "strata-vision.exe"), filepath.Join(eng, "strata-vision.exe")); err != nil {
 		return fmt.Errorf("pose de l'encodeur vision : %w", err)
 	}
-	// BUILD.json : le moteur est COMPILÉ ICI (source "local"), pas un binaire de
-	// release. setup.py s'en sert pour savoir s'il doit (re)compiler : on lui
-	// pose src/vision_src = l'empreinte des sources POST-patch (voir moeSourceHash,
-	// même algorithme que source_hash() de setup.py) pour qu'il voie un moteur
-	// local à jour et ne recompile pas. ptx:true pour la compat avant (une carte
-	// plus récente que sm_120 tourne en PTX) ; pas d'isa_floor : build AVX2 normal.
 	srcs, err := moeSourceHash(moeSrcDir())
 	if err != nil {
 		return fmt.Errorf("empreinte des sources du moteur : %w", err)
@@ -197,9 +154,6 @@ func moePrepareEngine() error {
 	return nil
 }
 
-// moeEnsureEngine : la porte d'entrée commune (appelée par serveMoe). Le moteur
-// est compilé à l'installation ; ici on ne signale son absence que si on doit
-// démarrer sans lui.
 func moeEnsureEngine() error {
 	if moeEngineInstalled() == moeEngineAssetName() {
 		return nil
@@ -211,10 +165,6 @@ func moeEnsureEngine() error {
 	return fmt.Errorf("moteur MoE absent : installez-le d'abord depuis l'interface (compilation CUDA)")
 }
 
-// moeRunInstaller : l'installeur du moteur sous Windows. setup.py s'exécute
-// DANS son venv (sys.executable) : aidros crée le .venv, y installe les
-// dépendances, puis lance setup.py — qui trouve le moteur compilé dans
-// engine-cuda12/ (source "prebuilt") et fait modèle + pack + vision.
 func moeRunInstaller(family, quant string, env moeEnv, pre string) error {
 	py, err := exec.LookPath("python")
 	if err != nil {
@@ -242,18 +192,12 @@ func moeRunInstaller(family, quant string, env moeEnv, pre string) error {
 	if moeNvccMajor(moeWinCudaPath()) < 13 {
 		args = append(args, "--cuda", "12")
 	}
-	// Le mode « peu de RAM » est décidé et appliqué par aidros (MOE_MMAP, voir
-	// moeBuildConfig) : l'installeur tourne en mode normal, sans réserver sa
-	// propre variante (qui ne voit pas un experts.bin déjà présent).
 	args = append(args, "--low-ram", "off")
 	return moeRunWinStep(src,
 		"CUDA_DEVICE_ORDER=PCI_BUS_ID\x00PYTHONUNBUFFERED=1",
 		"setup.py", venvPy, append([]string{filepath.Join(src, "setup.py")}, args...)...)
 }
 
-// moeWinCuda : le dossier bin/ du toolkit CUDA le plus récent installé (12+),
-// ou nvcc sur le PATH — via la détection partagée (findNvcc/nvccCandidates).
-// Renvoie (dossier, version majeure, erreur).
 func moeWinCuda() (string, int, error) {
 	candidates := nvccCandidates()
 	if len(candidates) == 0 {
@@ -269,12 +213,6 @@ func moeWinCudaPath() string {
 	return p
 }
 
-// moeRunWinStep : une étape (cmake, ninja, python…) dont la sortie complète va
-// dans un fichier de log (moeHome()/logs/), et dont l'UI ne reçoit qu'une ligne
-// de progression périodique — pas les centaines de lignes nvcc/cl (qui
-// inonderaient le journal du job). Sur échec, la fin du log est remontée.
-// Pas de console (aidros mode application Windows : os.Stdin/os.Stdout invalides).
-// Annulable : setCurCmd + cancelCurrentBuild tue l'arbre de process.
 func moeRunWinStep(cwd, extraEnv, name, bin string, args ...string) error {
 	logPath := filepath.Join(moeHome(), "logs", name+".log")
 	_ = os.MkdirAll(filepath.Dir(logPath), 0o755)
@@ -285,10 +223,6 @@ func moeRunWinStep(cwd, extraEnv, name, bin string, args ...string) error {
 
 	cmd := hideCmd(exec.Command(bin, args...))
 	cmd.Dir = cwd
-	// Tee : fichier de log + sinkWriter (UI). Le sinkWriter pousse chaque ligne
-	// vers emitBuildLine, mais on ne le branche PAS sur la sortie brute : on
-	// compte les lignes et on n'envoie à l'UI qu'une ligne de progression
-	// toutes les 50 lignes (sinon 30 min de nvcc noient le journal).
 	var (
 		mu    sync.Mutex
 		count int
@@ -320,9 +254,6 @@ func moeRunWinStep(cwd, extraEnv, name, bin string, args ...string) error {
 					count++
 					c := count
 					mu.Unlock()
-					// L'UI ne reçoit qu'une ligne de progression périodique
-					// + les lignes d'erreur/diagnostic (qui commencent par
-					// "error", "Error", "FAILED", "fatal").
 					lower := strings.ToLower(line)
 					if strings.Contains(lower, "error") ||
 						strings.Contains(lower, "fatal") ||
@@ -360,7 +291,6 @@ func moeRunWinStep(cwd, extraEnv, name, bin string, args ...string) error {
 	pw.Close()
 	pr.Close()
 	if err != nil {
-		// Remonter la fin du log pour que l'échec ne soit pas muet.
 		if logf != nil {
 			_, _ = logf.Seek(-4096, io.SeekEnd)
 			tail := make([]byte, 4096)
@@ -375,11 +305,6 @@ func moeRunWinStep(cwd, extraEnv, name, bin string, args ...string) error {
 	return err
 }
 
-// moeWinStep : une commande cmake/ninja exécutée DANS l'environnement MSVC
-// (msvcDevEnv → INCLUDE, LIB, PATH avec cl.exe) étendu du dossier bin du
-// toolkit CUDA. Même mécanique que la compilation Windows de llama.cpp : pas de
-// .bat temporaire ni de console (aidros mode application Windows). La sortie
-// complète va dans un log (moeRunWinStep).
 func moeWinStep(cwd, cudaBin, bin string, args ...string) error {
 	if err := os.MkdirAll(cwd, 0o755); err != nil {
 		return fmt.Errorf("création du dossier de build %s : %w", cwd, err)
@@ -401,16 +326,10 @@ func moeWinStep(cwd, cudaBin, bin string, args ...string) error {
 	return moeRunWinStep(cwd, be.serialize(), filepath.Base(bin), bin, args...)
 }
 
-// moeVenvPython : le Python de l'environnement du moteur, dans ses sources.
 func moeVenvPython(srcDir string) string {
 	return filepath.Join(srcDir, ".venv", "Scripts", "python.exe")
 }
 
-// moeWriteLauncher : sous Windows, pas de lanceur .bat (CreateProcess ne le
-// prend pas) : aidros serve exécute directement le python de SON venv (en place,
-// dans les sources — il retrouve pyvenv.cfg et ses dépendances à côté) sur
-// serve/server.py. Renvoie (programme, args) — args SANS le programme (c'est
-// serveMoe qui le pose en tête, comme pour llama-server).
 func moeWriteLauncher(srcDir, py string) (string, []string, error) {
 	if _, err := os.Stat(py); err != nil {
 		return "", nil, fmt.Errorf("python du venv du moteur absent (%s) : réinstaller le modèle", py)
@@ -418,11 +337,6 @@ func moeWriteLauncher(srcDir, py string) (string, []string, error) {
 	return py, []string{filepath.Join(srcDir, "serve", "server.py"), "--engine", "strata"}, nil
 }
 
-// moeAlias : Windows ne crée pas de lien symbolique sans privilèges : une
-// copie du binaire dans moeHome()/bin/, le process tourne sous ce nom. Uniquement
-// utilisé pour les binaires auto-contenus du moteur (strata.exe, strata-vision.exe,
-// BUILD.json) — jamais pour le python du venv, qui lui reste en place dans ses
-// sources (moeWriteLauncher) et conserve ainsi pyvenv.cfg et ses dépendances.
 func moeAlias(target, name string) string {
 	dir := filepath.Join(moeHome(), "bin")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -435,10 +349,6 @@ func moeAlias(target, name string) string {
 	return dst
 }
 
-// copyFile : copie binaire src -> dst. Sous Windows, moeAlias ne sait mettre un
-// binaire en avant que par une copie (pas de lien symbolique sans privileges) :
-// ce helper n'existe que pour ce chemin, d'ou sa place ici et non dans le code
-// partage, ou il serait mort a la compilation Linux (staticcheck U1000).
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -458,7 +368,6 @@ func copyFile(src, dst string) error {
 
 var reNvccMajor = regexp.MustCompile(`release (\d+)\.\d+`)
 
-// moeNvccMajor : la version majeure du nvcc d'un dossier toolkit (12 ou 13).
 func moeNvccMajor(cudaBin string) int {
 	if out, err := exec.Command(filepath.Join(cudaBin, "nvcc.exe"), "--version").CombinedOutput(); err == nil {
 		if m := reNvccMajor.FindStringSubmatch(string(out)); m != nil {

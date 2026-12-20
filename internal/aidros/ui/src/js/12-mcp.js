@@ -1,17 +1,11 @@
-// ─── Serveurs MCP ────────────────────────────────────────────────────────────
-// Gestion des serveurs MCP (Model Context Protocol) : liste, ajout/édition via
-// une modale, activation/désactivation, test de connexion. Sous-réglage du mode
-// agent (grisé quand l'agent est off, comme mémoire/internet).
 let mcpServers = [];
-let mcpEditing = null; // nom du serveur en cours d'édition ('' ou null = nouveau)
+let mcpEditing = null; 
 
 async function loadMCP(){
   renderMCP(await jget('/api/mcp'));
   loadMCPTimeouts();
 }
 
-// Délais MCP (connexion + appel d'outil) : chargés depuis /api/mcp/timeouts,
-// enregistrés au changement du champ.
 async function loadMCPTimeouts(){
   const r = await jget('/api/mcp/timeouts');
   if(!r || !r.ok) return;
@@ -36,13 +30,11 @@ function wireMcpTimeoutField(el){
     if(r && r.ok) toast(t('mcp.timeouts_saved'));
     else toast(t('mcp.timeouts_error'));
   };
-  el.addEventListener('change', save); // « change » part déjà à la perte du focus
+  el.addEventListener('change', save); 
 }
 
 function renderMCP(r){
   mcpServers = (r && r.servers) || [];
-  // Pas de pastille de comptage : chaque serveur affiche déjà son propre état
-  // dans la liste juste en dessous.
   setBadge('mcp-badge', null);
   const list = document.getElementById('mcp-list');
   list.textContent = '';
@@ -54,7 +46,6 @@ function renderMCP(r){
     const row = document.createElement('div');
     row.className = 'mcp-row'+(s.enabled?'':' off');
 
-    // Pastille d'état : bleu accent = connecté, rouge = erreur, gris = éteint.
     const dot = document.createElement('span');
     dot.className = 'mcp-dot';
     if(!s.enabled) dot.classList.add('mcp-dot-off');
@@ -84,9 +75,6 @@ function renderMCP(r){
     }
     info.appendChild(nm); info.appendChild(meta);
 
-    // Interrupteur activer/désactiver. stopPropagation sur le label ENTIER (pas
-    // seulement la checkbox) : sinon un clic sur le slider remonte à la ligne et
-    // ouvre la modale en même temps que le toggle.
     const sw = document.createElement('label'); sw.className = 'switch mcp-switch';
     sw.onclick = (e)=>e.stopPropagation();
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!s.enabled;
@@ -109,13 +97,12 @@ async function toggleMcp(name, on){
   toast(on ? t('mcp.server_enabled') : t('mcp.server_disabled'));
 }
 
-// Ouvre la modale d'ajout (name='') ou d'édition (nom existant).
 function openMcp(name){
   mcpEditing = name || '';
   const s = name ? mcpServers.find(x=>x.name===name) : null;
   document.getElementById('mcp-modal-title').textContent = s ? t('mcp.edit_prefix')+' « '+s.name+' »' : t('mcp.new_server_title');
   document.getElementById('mcp-name').value = s ? s.name : '';
-  document.getElementById('mcp-name').disabled = !!s; // le nom identifie le serveur, pas de renommage
+  document.getElementById('mcp-name').disabled = !!s; 
   const transport = s ? (s.transport||'stdio') : 'stdio';
   document.querySelector('input[name="mcp-transport"][value="'+transport+'"]').checked = true;
   mcpTransportUI(transport);
@@ -133,8 +120,6 @@ function openMcp(name){
   showModal('mcp-modal');
 }
 
-// Liste des outils découverts du serveur, avec une case par outil pour le
-// masquer/exposer à l'IA. Visible seulement pour un serveur connecté.
 function renderMcpTools(s){
   const sec = document.getElementById('mcp-tools-section');
   const list = document.getElementById('mcp-tools-list');
@@ -159,7 +144,6 @@ function renderMcpTools(s){
 async function toggleMcpTool(server, tool, on){
   const r = await jpost('/api/mcp/tool', {name: server, tool, on});
   renderMCP(r);
-  // Rafraîchit le compteur de la modale à partir de l'état à jour.
   const s = (r.servers||[]).find(x=>x.name===server);
   const off = s && s.disabled ? new Set(s.disabled) : new Set();
   if(s && s.tools) document.getElementById('mcp-tools-count').textContent = '('+(s.tools.length-off.size)+'/'+s.tools.length+' '+t('mcp.active_word')+')';
@@ -172,7 +156,6 @@ function mcpTransportUI(t){
   document.getElementById('mcp-http-fields').style.display = t==='http' ? '' : 'none';
 }
 
-// Parse un textarea "KEY<sep>valeur" par ligne → objet. sep = '=' (env) ou ':' (headers).
 function mcpParseKV(text, sep){
   const out = {};
   (text||'').split('\n').forEach(line=>{

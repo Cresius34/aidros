@@ -2,16 +2,8 @@ package aidros
 
 import "strings"
 
-// Mode Jean : chaque outil exige un champ « description », une phrase qui dit à
-// l'utilisateur ce que l'IA est en train de faire et pourquoi. Elle est affichée
-// dans la bulle de l'outil et reste dans le fil (persistée avec le tool_used).
-// Le champ est retiré des arguments avant l'exécution : les outils (MCP compris)
-// ne le voient jamais.
-
 const toolDescParam = "description"
 
-// withToolDesc renvoie une copie des outils avec le champ description ajouté en
-// premier paramètre requis.
 func withToolDesc(tools []Tool) ([]Tool, map[string]bool) {
 	out := make([]Tool, len(tools))
 	set := map[string]bool{}
@@ -32,7 +24,7 @@ func withToolDesc(tools []Tool) ([]Tool, map[string]bool) {
 			}
 		}
 		if _, taken := props[toolDescParam]; taken {
-			continue // l'outil a déjà son propre champ description : on n'y touche pas
+			continue
 		}
 		props[toolDescParam] = map[string]any{
 			"type": "string",
@@ -58,8 +50,6 @@ func withToolDesc(tools []Tool) ([]Tool, map[string]bool) {
 	return out, set
 }
 
-// takeToolDesc retire la description des arguments et la renvoie, seulement
-// pour un outil où on l'a ajoutée (set).
 func takeToolDesc(set map[string]bool, name string, args map[string]any) string {
 	if args == nil || !set[name] {
 		return ""

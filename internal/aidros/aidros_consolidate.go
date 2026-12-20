@@ -1,20 +1,5 @@
 package aidros
 
-// aidros_consolidate.go — le SOMMEIL de Jean : la consolidation de sa mémoire.
-//
-// La révision (aidros_reflect.go) ajoute au fil de l'eau. Sans ménage, au bout de
-// quelques mois la mémoire devient un tas : un même fait dans le profil ET une
-// fiche, une leçon contredite par une correction plus récente, une fiche dont la
-// moitié des étapes ont été rapiécées. La consolidation relit TOUTE la mémoire
-// d'un coup, à froid, et la remet d'aplomb : fusionner, trancher les
-// contradictions (la plus récente gagne), ranger chaque chose à sa place.
-//
-// Quand : une fois que Jean est resté inactif assez longtemps pour que son
-// contexte soit vidé au prochain message (JEAN_IDLE_HOURS). Le tour part d'un
-// contexte neuf, ce qui évince le cache de la conversation ; mais ce cache-là
-// serait jeté de toute façon au prochain message. Coût réel : nul. Et seulement
-// si la mémoire a bougé depuis la dernière consolidation.
-
 import (
 	"context"
 	"encoding/json"
@@ -31,27 +16,20 @@ import (
 
 const (
 	aidrosConsolidateMaxIter   = 24
-	aidrosConsolidateFullChars = 16000 // fiches données en entier sous ce total, sinon leur index
-	aidrosConsolidateLogLines  = 40    // derniers changements de mémoire montrés
+	aidrosConsolidateFullChars = 16000
+	aidrosConsolidateLogLines  = 40
 )
 
-// jeanMemDirty : la mémoire durable (profil, leçons, fiches) a changé depuis la
-// dernière consolidation. Posé par jeanWrite.
 var aidrosMemDirty atomic.Bool
 
 var aidrosConsolidateTimer struct {
 	t   *time.Timer
-	due time.Time // échéance à l'heure murale
-	gen uint64    // un pas d'un minuteur remplacé ne relance rien
+	due time.Time
+	gen uint64
 }
 
-// jeanConsolidateStep : le minuteur avance par pas d'au plus une minute et compare
-// l'heure murale à l'échéance. Un seul time.AfterFunc suit l'horloge monotone, qui
-// s'arrête pendant une veille (WSL2, Mac, Linux en S3) : la consolidation partait
-// en retard de toute la durée de la veille, parfois hors de la nuit (#159).
 const jeanConsolidateStep = time.Minute
 
-// jeanLockedLogged : « mémoire verrouillée » n'est écrit qu'une fois par attente.
 var jeanLockedLogged atomic.Bool
 
 func aidrosConsolidateDelay() time.Duration {
@@ -65,19 +43,15 @@ func aidrosConsolidateDelay() time.Duration {
 	return time.Duration(h*float64(time.Hour)) + 2*time.Minute
 }
 
-// jeanConsolidateArm : (re)programme la consolidation après la dernière activité.
-// Appelée sous jeanReflect.mu.
 func aidrosConsolidateArmLocked(d time.Duration) {
 	if aidrosConsolidateTimer.t != nil {
 		aidrosConsolidateTimer.t.Stop()
 	}
 	aidrosConsolidateTimer.gen++
-	aidrosConsolidateTimer.due = time.Now().Round(0).Add(d) // Round(0) : sans lecture monotone
+	aidrosConsolidateTimer.due = time.Now().Round(0).Add(d)
 	aidrosConsolidateTimer.t = time.AfterFunc(min(d, jeanConsolidateStep), jeanConsolidateTick(aidrosConsolidateTimer.gen))
 }
 
-// jeanConsolidateTick : un pas du minuteur ; lance la consolidation une fois
-// l'échéance murale passée, sinon reprogramme le pas suivant.
 func jeanConsolidateTick(gen uint64) func() {
 	return func() {
 		aidrosReflect.mu.Lock()
@@ -95,11 +69,6 @@ func jeanConsolidateTick(gen uint64) func() {
 	}
 }
 
-// jeanConsolidateArmAtStart : au démarrage du serveur. Le minuteur ne vit qu'en
-// mémoire et n'était armé que par un échange avec Jean : une machine relancée
-// sans lui parler ne consolidait jamais, même si sa mémoire avait changé la
-// veille. On l'arme donc ici dès que la mémoire a bougé depuis la dernière
-// consolidation (comparaison des dates, qui survit au redémarrage).
 func aidrosConsolidateArmAtStart() {
 	if !aidrosReflectEnabled() || !jeanMemChangedSinceConsolidation() {
 		return
@@ -107,12 +76,10 @@ func aidrosConsolidateArmAtStart() {
 	now := time.Now()
 	d, why := aidrosUntilSleepWindow(now), "mémoire modifiée depuis la dernière"
 	if aidrosSleepWindowMissed(now) {
-		// une nuit est passée sans elle (machine éteinte, en veille, mémoire
-		// verrouillée à 3 h) : rattrapage, après le démarrage du moteur (#166)
 		d, why = 10*time.Minute, "nuit manquée, rattrapage"
 	}
 	if d == 0 {
-		d = 5 * time.Minute // déjà dans la plage : laisser le moteur démarrer
+		d = 5 * time.Minute
 	}
 	aidrosReflect.mu.Lock()
 	aidrosConsolidateArmLocked(d)
@@ -120,11 +87,6 @@ func aidrosConsolidateArmAtStart() {
 	fmt.Fprintf(os.Stderr, "[aidros] consolidation programmée vers %s (%s)\n", now.Add(d).In(loc(defaultTaskTZ())).Format("02/01 15:04"), why)
 }
 
-// jeanSleepWindowMissed : une plage de nuit s'est terminée après un changement de
-// mémoire sans qu'aucune consolidation n'ait suivi. Sur un poste éteint la nuit, la
-// consolidation était sinon reportée à chaque démarrage au 3 h suivant, lui aussi
-// manqué : jamais faite (#166). Une machine allumée la nuit a consolidé dans sa
-// plage, donc rien ne change pour elle.
 func aidrosSleepWindowMissed(now time.Time) bool {
 	last, changed := aidrosMemTimes()
 	if !changed.After(last) {
@@ -133,15 +95,11 @@ func aidrosSleepWindowMissed(now time.Time) bool {
 	n := now.In(loc(defaultTaskTZ()))
 	end := time.Date(n.Year(), n.Month(), n.Day(), jeanSleepHour(), 0, 0, 0, n.Location()).Add(aidrosSleepSpan * time.Hour)
 	if end.After(n) {
-		end = end.AddDate(0, 0, -1) // la dernière plage terminée
+		end = end.AddDate(0, 0, -1)
 	}
 	return changed.Before(end)
 }
 
-// jeanTurnCaps : les réglages du dernier tour Jean, ou ceux d'un tour Jean par
-// défaut si aucun n'a eu lieu depuis le démarrage (consolidation armée par
-// jeanConsolidateArmAtStart). Sans ça elle serait partie sans aucun outil.
-// Appelée sous jeanReflect.mu.
 func aidrosTurnCapsLocked() (Caps, float64) {
 	caps, temp := aidrosReflect.caps, aidrosReflect.temp
 	if !caps.Aidros {
@@ -155,25 +113,11 @@ func aidrosTurnCapsLocked() (Caps, float64) {
 	return caps, temp
 }
 
-// Le sommeil ne démarre que dans sa plage de deux heures, à l'heure de
-// l'utilisateur (3 h par défaut, réglable) : en journée il occupait les cartes et
-// faisait croire à une utilisation inconnue.
 const (
 	aidrosSleepDefaultHour = 3
-	aidrosSleepSpan        = 2 // heures
+	aidrosSleepSpan        = 2
 )
 
-// Les deux clés de réglage du sommeil portaient le nom d'hier ; elles sont lues sous
-// les deux (getStrLa) et écrites sous celui d'aujourd'hui, l'ancienne retirée
-// (putStrLa). Leurs défauts propres, mesurés et nommés :
-//
-//	aidros_sleep_hour   — perdu, l'heure retombe sur aidrosSleepDefaultHour (3 h) :
-//	                      la consolidation se joue à une heure que l'humain n'a pas
-//	                      choisie, et rien ne le dit.
-//	aidros_sleep_preset — perdu, la consolidation repart sur le preset ACTIF : elle
-//	                      consomme le moteur que l'humain a sélectionné pour lui.
-//
-// Figées dans TestPairesDeNomsMarque.
 const (
 	aidrosSleepHourKey      = "aidros_sleep_hour"
 	jeanSleepHourKeyAvant   = "jean_sleep_hour"
@@ -181,7 +125,6 @@ const (
 	jeanSleepPresetKeyAvant = "jean_sleep_preset"
 )
 
-// jeanSleepHour : heure de début du sommeil (0-23), réglée par l'utilisateur.
 func jeanSleepHour() int {
 	v := strings.TrimSpace(getStrLa(bkState, aidrosSleepHourKey, jeanSleepHourKeyAvant))
 	if h, err := strconv.Atoi(v); err == nil && h >= 0 && h < 24 {
@@ -190,18 +133,12 @@ func jeanSleepHour() int {
 	return aidrosSleepDefaultHour
 }
 
-// jeanSleepForce : sommeil demandé à la main (bouton) ; passe outre la plage
-// horaire et l'absence de changement en mémoire, une seule fois.
 var jeanSleepForce atomic.Bool
 
-// jeanSleeping : consolidation en cours ; l'interface montre Jean endormi.
 var aidrosSleeping atomic.Bool
 
-// jeanInSleepWindow : l'heure tombe dans la plage (qui peut passer minuit).
 func jeanInSleepWindow(h int) bool { return (h-jeanSleepHour()+24)%24 < aidrosSleepSpan }
 
-// jeanUntilSleepWindow : 0 si on est dans la plage du sommeil, sinon le délai
-// jusqu'à sa prochaine ouverture.
 func aidrosUntilSleepWindow(now time.Time) time.Duration {
 	now = now.In(loc(defaultTaskTZ()))
 	if jeanInSleepWindow(now.Hour()) {
@@ -228,9 +165,6 @@ func runAidrosConsolidate() {
 			return
 		}
 	}
-	// Occupé ou mémoire verrouillée : on repasse plus tard SANS rien basculer. La
-	// bascule vers le preset du sommeil redémarre le moteur ; faite avant ce
-	// contrôle, elle coupait une réponse en cours pour rien (#162).
 	busy := conv.isGenerating()
 	aidrosReflect.mu.Lock()
 	if busy || aidrosReflect.cancel != nil {
@@ -240,9 +174,6 @@ func runAidrosConsolidate() {
 	}
 	aidrosReflect.mu.Unlock()
 	if memEncActive() && !memUnlocked() {
-		// Après un démarrage à froid, la clé n'arrive qu'au déverrouillage (qui
-		// reprogramme aussi) : on réessaie, au lieu d'abandonner jusqu'au prochain
-		// échange avec Jean (#159).
 		if !jeanLockedLogged.Swap(true) {
 			fmt.Fprintf(os.Stderr, "[aidros] consolidation en attente : mémoire verrouillée\n")
 		}
@@ -253,7 +184,6 @@ func runAidrosConsolidate() {
 	}
 	jeanLockedLogged.Store(false)
 
-	// Une révision encore due passe d'abord : elle voit le fil, pas nous.
 	aidrosReflect.mu.Lock()
 	pending := aidrosReflect.pending + aidrosReflect.orphanN
 	aidrosReflect.mu.Unlock()
@@ -261,9 +191,6 @@ func runAidrosConsolidate() {
 		runAidrosReflect()
 	}
 
-	// Preset du sommeil : la nuit tourne sur le modèle choisi pour ça, pas sur
-	// celui laissé actif la veille (un petit modèle rapide raserait la mémoire).
-	// On revient ensuite au preset de la veille, sauf si quelqu'un a changé entre-temps.
 	if id := jeanSleepPreset(); id != "" {
 		if prev := activePresetID(); prev != id {
 			if err := ensurePreset(id, 15*time.Minute); err != nil {
@@ -283,8 +210,6 @@ func runAidrosConsolidate() {
 		}
 	}
 
-	// Ordre des verrous : c.mu jamais sous jeanReflect.mu (voir runAidrosReflect).
-	// (Revu après la bascule : une conversation a pu démarrer pendant le chargement.)
 	c := conv
 	c.mu.Lock()
 	busy = c.Generating
@@ -301,7 +226,7 @@ func runAidrosConsolidate() {
 	aidrosReflect.cancel = cancel
 	aidrosReflect.mu.Unlock()
 	defer cancel()
-	defer jeanSleepForce.Store(false) // sommeil manuel : servi
+	defer jeanSleepForce.Store(false)
 	aidrosSleeping.Store(true)
 	defer aidrosSleeping.Store(false)
 
@@ -310,9 +235,9 @@ func runAidrosConsolidate() {
 	aidrosReflect.cancel = nil
 	if rerr != nil {
 		if rerr == errAidrosSleepRetry {
-			aidrosConsolidateArmLocked(30 * time.Minute) // à retenter, pas perdue (#159)
+			aidrosConsolidateArmLocked(30 * time.Minute)
 		} else {
-			aidrosMemDirty.Store(true) // à refaire
+			aidrosMemDirty.Store(true)
 			aidrosConsolidateArmLocked(aidrosConsolidateDelay())
 		}
 		aidrosReflect.mu.Unlock()
@@ -325,12 +250,8 @@ func runAidrosConsolidate() {
 
 var errAidrosSleepRetry = fmt.Errorf("mémoire illisible, à retenter")
 
-// jeanSleepGroups : groupes de fiches donnés en entier au dernier dump (v2).
 var aidrosSleepGroups int
 
-// jeanConsolidateRun : le sommeil lui-même, sans planification ni bascule de
-// preset (partagé avec le banc d'essai « aidros jean-sleep-test »). Renvoie le
-// bilan lisible.
 func aidrosConsolidateRun(ctx context.Context, cancel context.CancelFunc, caps Caps, temp float64) (string, error) {
 	start := time.Now()
 	aidrosSleepGroups = 0
@@ -340,7 +261,7 @@ func aidrosConsolidateRun(ctx context.Context, cancel context.CancelFunc, caps C
 	if err != nil {
 		return "", errAidrosSleepRetry
 	}
-	aidrosMemDirty.Store(false) // ce que la consolidation écrit la re-salira : normal, on ne relance pas pour ça
+	aidrosMemDirty.Store(false)
 	prompt, maxIter, ver := aidrosConsolidatePrompt(), aidrosConsolidateMaxIter, "v1"
 	if !aidrosSleepV1 {
 		prompt, ver = aidrosSleepV2Prompt(), "v2"
@@ -354,8 +275,7 @@ func aidrosConsolidateRun(ctx context.Context, cancel context.CancelFunc, caps C
 	}
 	r := aidrosSilentRun(ctx, cancel, InjectSkills(msgs, caps), caps, temp, maxIter, "consolidation")
 	aborted := ctx.Err() == context.Canceled && r.iter < maxIter
-	if ver == "v2" && errors.Is(ctx.Err(), context.Canceled) && r.iter < maxIter { // plafond d'actions ou délai : fin normale, le travail reste
-		// Tout ou rien : un sommeil coupé ne laisse pas une mémoire à moitié rangée.
+	if ver == "v2" && errors.Is(ctx.Err(), context.Canceled) && r.iter < maxIter {
 		if err := aidrosRollback(before); err == nil && len(r.used) > 0 {
 			aidrosMu.Lock()
 			_ = aidrosAppendLocked("consolidation", "Sommeil interrompu : ses changements ont été annulés ("+strings.Join(r.used, " · ")+")")
@@ -366,7 +286,6 @@ func aidrosConsolidateRun(ctx context.Context, cancel context.CancelFunc, caps C
 		aidrosSleepSaveMeta(aidrosLastSnapID, "sommeil", "interrompu", fmt.Sprintf("Sommeil interrompu, ses %d changement(s) ont été annulés", len(r.used)))
 		return "", fmt.Errorf("interrompu (%d écriture(s) annulée(s))", len(r.used))
 	}
-	// Même interrompue (v1), une consolidation a pu écrire : le garde-fou passe toujours.
 	if rep := aidrosGuardReport(aidrosGuardCheck(before)); rep != "" {
 		aidrosMu.Lock()
 		_ = aidrosAppendLocked("consolidation", rep)
@@ -397,7 +316,6 @@ func aidrosConsolidateRun(ctx context.Context, cancel context.CancelFunc, caps C
 	return stats + " · " + sum, nil
 }
 
-// jeanMemoryDump : toute la mémoire durable, en un texte lisible par le modèle.
 func aidrosMemoryDump() (string, error) {
 	aidrosMu.Lock()
 	defer aidrosMu.Unlock()
@@ -430,7 +348,7 @@ func aidrosMemoryDump() (string, error) {
 	usage := aidrosUsageLocked()
 	if !aidrosSleepV1 {
 		aidrosSleepGroups = aidrosSleepV2Fiches(&b, fs, usage)
-		fs = nil // la v2 a écrit la partie fiches
+		fs = nil
 	} else {
 		b.WriteString("\n## FICHES (most recently changed first)\n")
 	}
@@ -443,8 +361,6 @@ func aidrosMemoryDump() (string, error) {
 			fmt.Fprintf(&b, "- %s (when: %s) · changed %s · %s · %d chars, aidros_read to open\n", f.Name, f.When, changed, use, len([]rune(f.Content)))
 		}
 	}
-	// Ce qui existe vraiment dans son espace : une fiche qui cite un script
-	// disparu se repère sans outil (la consolidation n'a pas bash).
 	for _, d := range []struct{ label, dir string }{{"SCRIPTS FOLDER", aidrosScriptsDir()}, {"WORKSPACE", aidrosWorkspace()}} {
 		ents, err := os.ReadDir(d.dir)
 		if err != nil {
@@ -464,8 +380,6 @@ func aidrosMemoryDump() (string, error) {
 		}
 		fmt.Fprintf(&b, "\n## FILES IN YOUR %s (top level)\n%s\n", d.label, strings.Join(names, ", "))
 	}
-	// Les derniers changements, datés : c'est ce qui permet de trancher une
-	// contradiction (la version la plus récente l'emporte).
 	var log []aidrosEntry
 	for _, e := range aidrosJournalAll() {
 		switch e.Kind {
@@ -477,10 +391,6 @@ func aidrosMemoryDump() (string, error) {
 		log = log[len(log)-aidrosConsolidateLogLines:]
 	}
 	if len(log) > 0 {
-		// Un texte du journal qui n'est plus dans la mémoire a été retiré ou
-		// corrigé depuis (par Jean, l'utilisateur ou une correction à la main).
-		// Vu en test : sans ce marquage, le ménage a remis dans une fiche une
-		// fausse croyance corrigée le matin même, en la croyant « plus récente ».
 		current := b.String()
 		b.WriteString("\n## RECENT MEMORY CHANGES (oldest first)\n")
 		for _, e := range log {
@@ -492,7 +402,6 @@ func aidrosMemoryDump() (string, error) {
 			fmt.Fprintf(&b, "- %s %s: %s%s\n", e.When.In(userLoc).Format("2006-01-02 15:04"), e.Kind, clipRunes(text, 300), mark)
 		}
 	}
-	// Les erreurs qui reviennent (aidros_consolidate_brief.go).
 	b.WriteString(aidrosBriefSections())
 	return b.String(), nil
 }
@@ -513,8 +422,6 @@ Rules: never invent anything; never delete something true and useful; prefer few
 When done, reply with one short line saying what you changed (or just OK).`
 }
 
-// Marqueur de la dernière consolidation : sa date seule compte. Le drapeau
-// jeanMemDirty ne survit pas à un redémarrage ; la comparaison des dates, si.
 const aidrosConsolidatedMark = ".consolidated"
 
 func aidrosMarkConsolidated() {
@@ -524,15 +431,11 @@ func aidrosMarkConsolidated() {
 	_ = os.Chtimes(p, now, now)
 }
 
-// jeanMemChangedSinceConsolidation : un fichier du profil, des leçons ou d'une
-// fiche est-il plus récent que la dernière consolidation ?
 func jeanMemChangedSinceConsolidation() bool {
 	last, changed := aidrosMemTimes()
 	return changed.After(last)
 }
 
-// jeanMemTimes : la date de la dernière consolidation et celle du dernier
-// changement du profil, des leçons ou d'une fiche.
 func aidrosMemTimes() (last, changed time.Time) {
 	if st, err := os.Stat(filepath.Join(aidrosDir(), aidrosConsolidatedMark)); err == nil {
 		last = st.ModTime()
@@ -550,10 +453,6 @@ func aidrosMemTimes() (last, changed time.Time) {
 	return last, changed
 }
 
-// jeanStaleChange : le contenu d'une entrée du journal (après « : ») a-t-il
-// disparu de la mémoire actuelle ? Comparaison par mots, comme les autres
-// garde-fous. Une entrée sans contenu (« Fiche « x » retouchée ») n'est jamais
-// marquée.
 func aidrosStaleChange(text, current string) bool {
 	i := strings.Index(text, " : ")
 	if i < 0 {
@@ -561,7 +460,7 @@ func aidrosStaleChange(text, current string) bool {
 	}
 	content := text[i+3:]
 	if j := strings.Index(content, "Maintenant : "); j >= 0 {
-		content = content[j+len("Maintenant : "):] // profil remplacé : seule la nouvelle valeur compte
+		content = content[j+len("Maintenant : "):]
 	}
 	cw := aidrosWords(content)
 	if len(cw) < 5 {
@@ -575,13 +474,10 @@ func aidrosStaleChange(text, current string) bool {
 	return true
 }
 
-// jeanSleepPreset : id du preset qui fait la consolidation ("" = preset actif).
-// En base et non dans la config : une bascule de preset réécrit la config.
 func jeanSleepPreset() string {
 	return getStrLa(bkState, aidrosSleepPresetKey, jeanSleepPresetKeyAvant)
 }
 
-// GET : preset du sommeil + presets disponibles. POST {preset} : le règle.
 func handleAidrosSleep(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		var b struct {
@@ -605,7 +501,7 @@ func handleAidrosSleep(w http.ResponseWriter, r *http.Request) {
 				sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 				return
 			}
-			aidrosConsolidateArmAtStart() // reprogramme sur la nouvelle plage
+			aidrosConsolidateArmAtStart()
 		}
 		if b.Now {
 			aidrosReflect.mu.Lock()

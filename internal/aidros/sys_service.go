@@ -9,33 +9,11 @@ import (
 	"strings"
 )
 
-// sys_service.go holds the platform-neutral pieces of service management. The
-// actual start/stop/restart/status/logs implementation is platform-specific:
-//   - sys_service_linux.go   → systemd (systemctl/journalctl)
-//   - sys_service_darwin.go  → launchd (launchctl)
-//   - sys_service_windows.go → PID-file background process supervisor
-//
-// editConfig and showVram live here because they work the same everywhere.
-
-// preflightEngine vérifie ce sans quoi le moteur ne PEUT pas démarrer, avant de
-// lancer le service. Sinon llama-server sortait en erreur, systemd le relançait
-// toutes les 3 s, et `aidros start` affichait un « activating » rassurant pendant
-// que `aidros test` répondait « /health ne répond pas ». Le diagnostic n'était
-// visible que dans le journal.
 func preflightEngine() error {
 	cfg := ReadConfig()
-	// Preset distant (API externe ou GPU cloud) : aucun llama-server LOCAL à
-	// lancer. Exiger BIN/MODEL refusait `aidros start` et `aidros restart` sur tout
-	// preset distant, avec un message invitant à réinstaller llama.cpp — alors que
-	// le cloud n'a besoin que du relais local (serveCloudProxy) et l'externe de
-	// rien du tout (resolveChatEndpoint part directement chez le fournisseur).
-	// cmdServe sort déjà proprement dans les deux cas (voir backend_serve.go) :
-	// ce pré-vol était le dernier chemin « moteur local » à ne pas tester
-	// usesRemoteEndpoint.
 	if usesRemoteEndpoint(cfg) {
 		return nil
 	}
-	// Service système : on vérifie que le programme de la commande existe.
 	if cmd := serviceCmdOf(cfg); cmd != "" {
 		if _, _, err := serviceProgram(cmd); err != nil {
 			return err
@@ -45,26 +23,14 @@ func preflightEngine() error {
 		}
 		return nil
 	}
-	// Moteur MoE (Strata) : NOTRE moteur, il lance son propre serveur (serveMoe).
-	// L'amont a « retiré » MoE en 0.20 et son removedEngine() refuse ENGINE=moe ;
-	// cette ligne est la raison pour laquelle la fusion 0.20.1 ne démarre plus
-	// Strata. backend_serve.go garde bien sa branche serveMoe() : sans elle ici,
-	// le pré-vol mentait sur un chemin que cmdServe sait encore faire. Et comme le
-	// pré-vol échoue avant engineEnsure, le moteur livré llama.cpp n'est jamais
-	// installé : BIN reste vide, et vulkanVramGPUs — le SEUL repli qui voie une
-	// carte AMD sous Windows, amd-smi/rocm-smi n'étant jamais lancés (issue #259) —
-	// rend une liste vide. C'est ce qui vidait aussi l'encart « Appareil ».
 	if isMoeConfig(cfg) {
 		_, _, err := moePreflight(cfg)
 		return err
 	}
 
-	// Preset d'un moteur retiré en 0.20 (ExLlama) : il ne peut plus démarrer.
 	if name := removedEngine(cfg); name != "" {
 		return removedEngineError(name)
 	}
-	// Le moteur n'est pas vérifié ici : c'est celui livré avec AJEAN, et le
-	// service l'installe lui-même s'il manque (engineEnsure, backend_serve.go).
 	model := strings.TrimSpace(cfg["MODEL"])
 	if model == "" {
 		return fmt.Errorf("MODEL non défini — indique un .gguf avec %s (dossier des modèles : %s)",
@@ -77,8 +43,6 @@ func preflightEngine() error {
 	if _, err := os.Stat(p); err != nil {
 		return fmt.Errorf("modèle introuvable : %s — corrige MODEL avec %s", p, bold("aidros edit"))
 	}
-	// Modèle en plusieurs fichiers : une tranche manquante ne se voit qu'au moment
-	// où llama-server réclame un tenseur absent, dans le journal du service.
 	if missing := shardFamilyMissing(filepath.Dir(p), filepath.Base(p)); len(missing) > 0 {
 		return fmt.Errorf("modèle incomplet : il manque %s dans %s — ce modèle tient en %d fichiers, télécharge-les tous",
 			strings.Join(missing, ", "), filepath.Dir(p), len(shardFamily(filepath.Base(p))))
@@ -86,11 +50,6 @@ func preflightEngine() error {
 	return nil
 }
 
-// configTemplate est le squelette commenté proposé par `aidros edit` : la
-// configuration vit en base, donc sur une installation neuve le fichier
-// temporaire était QUASI VIDE — impossible de deviner quoi écrire. On y déroule
-// donc les clés utiles avec leur rôle, les valeurs déjà définies telles quelles,
-// les autres commentées.
 var configTemplate = []struct{ key, help string }{
 	{"MODEL", "nom de fichier .gguf ou chemin complet"},
 	{"HOST", "adresse d'écoute du moteur (défaut 0.0.0.0)"},
@@ -111,7 +70,6 @@ var configTemplate = []struct{ key, help string }{
 	{"EXTRA_ARGS", "ajouté tel quel à la ligne de commande de llama-server"},
 }
 
-// configEditorText rend la configuration au format présenté dans $EDITOR.
 func configEditorText(cfg map[string]string) string {
 	var b strings.Builder
 	b.WriteString("# Configuration du moteur Aidros (" + serviceName() + ").\n")
@@ -127,8 +85,6 @@ func configEditorText(cfg map[string]string) string {
 			fmt.Fprintf(&b, "#%s=\n\n", f.key)
 		}
 	}
-	// Tout ce que le squelette ne connaît pas (clés d'une version plus récente,
-	// réglages posés par l'UI) : conservé tel quel, en fin de fichier.
 	rest := map[string]string{}
 	for k, v := range cfg {
 		if !seen[k] {
@@ -142,10 +98,6 @@ func configEditorText(cfg map[string]string) string {
 	return b.String()
 }
 
-// editConfig ouvre la configuration dans $EDITOR. La configuration vit en base
-// (voir store.go) : on la déroule dans un fichier temporaire au format clé=valeur,
-// on laisse l'éditeur faire son travail, puis on relit. Le contenu n'est réécrit
-// que si l'éditeur sort proprement — un éditeur avorté ne doit rien effacer.
 func editConfig() error {
 	editor := os.Getenv("EDITOR")
 	if editor == "" {
@@ -179,9 +131,6 @@ func editConfig() error {
 	return nil
 }
 
-// showVram parses `nvidia-smi --query-gpu=...` and renders a colored bar.
-// nvidia-smi is available on both Linux and Windows when an NVIDIA driver is
-// installed, so this is platform-neutral.
 func showVram() error {
 	out, err := hideCmd(exec.Command("nvidia-smi",
 		"--query-gpu=name,memory.used,memory.total,utilization.gpu,temperature.gpu",

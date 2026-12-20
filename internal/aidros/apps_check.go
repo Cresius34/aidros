@@ -1,19 +1,5 @@
 package aidros
 
-// apps_check.go — vérification d'une app par le HARNAIS, pour que l'IA n'ait pas
-// à bricoler elle-même une page de test (faux pont, serveur http, navigateur) :
-//
-//   - contrôles statiques à chaque create/update : syntaxe JS (node --check si
-//     présent), éléments visés par id absents du html ;
-//   - rendu réel (action check, et automatiquement après create/update quand un
-//     Chrome est disponible) : l'app tourne dans un Chrome headless, avec un pont
-//     qui lance ses VRAIS scripts ; on rend les erreurs JS, les appels du pont,
-//     le texte visible, un débordement sur téléphone et, sur demande, une capture.
-//
-// Pendant la vérification, storage est une COPIE en mémoire (rien n'est écrit)
-// et ai.complete répond un texte d'exemple : le moteur est déjà occupé par le
-// tour de l'IA qui a demandé la vérification.
-
 import (
 	"context"
 	"encoding/base64"
@@ -31,8 +17,6 @@ import (
 	"time"
 )
 
-// appKitCSS : styles de base injectés avant le CSS de l'app (même kit pour
-// l'ouverture dans Aidros et pour la vérification).
 const appKitCSS = `:root{--bg:#fff;--fg:#111;--muted:#6b6b6b;--line:#e6e6e6;--card:#f6f6f6;--accent:#111;--accent-fg:#fff;color-scheme:light}
 :root[data-theme=dark]{--bg:#0b0b0c;--fg:#f2f2f4;--muted:#a0a0a8;--line:#2a2a2e;--card:#18181a;--accent:#f5f5f5;--accent-fg:#111;color-scheme:dark}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -45,15 +29,12 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--fg);background:var
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600;font-size:13px}
 @media (max-width:600px){body{padding:12px}table{display:block;overflow-x:auto}}`
 
-// ---------- contrôles statiques ----------
-
 var (
 	appJSIDRe   = regexp.MustCompile(`getElementById\(\s*['"]([A-Za-z][\w-]*)['"]\s*\)|querySelector(?:All)?\(\s*['"]#([A-Za-z][\w-]*)['"]\s*\)`)
 	appHTMLIDRe = regexp.MustCompile(`\bid\s*=\s*["']([^"']+)["']`)
 	appJSNewID  = regexp.MustCompile(`\.id\s*=\s*['"]([A-Za-z][\w-]*)['"]|id\s*=\s*\\?["']([A-Za-z][\w-]*)\\?["']`)
 )
 
-// appStaticCheck rend des avertissements lisibles (vide si rien à signaler).
 func appStaticCheck(c *AppCode) []string {
 	var out []string
 	if msg := appJSSyntax(c.JS); msg != "" {
@@ -63,7 +44,6 @@ func appStaticCheck(c *AppCode) []string {
 	for _, m := range appHTMLIDRe.FindAllStringSubmatch(c.HTML, -1) {
 		have[m[1]] = true
 	}
-	// Ids créés par le JS lui-même (innerHTML, el.id = …) : pas des oublis.
 	for _, m := range appJSNewID.FindAllStringSubmatch(c.JS, -1) {
 		have[m[1]+m[2]] = true
 	}
@@ -85,7 +65,6 @@ func appStaticCheck(c *AppCode) []string {
 	return out
 }
 
-// appJSSyntax : `node --check` sur le JS de l'app, si node est installé.
 func appJSSyntax(js string) string {
 	if strings.TrimSpace(js) == "" {
 		return ""
@@ -107,7 +86,6 @@ func appJSSyntax(js string) string {
 	if err == nil {
 		return ""
 	}
-	// Garde « fichier:ligne », la ligne fautive et le message, sans le chemin temporaire.
 	s := strings.ReplaceAll(string(out), f.Name(), "app.js")
 	var keep []string
 	for _, l := range strings.Split(s, "\n") {
@@ -121,10 +99,6 @@ func appJSSyntax(js string) string {
 	return clipRunes(strings.Join(keep, "\n"), 600)
 }
 
-// ---------- rendu headless ----------
-
-// Pont de la vérification : même API que dans Aidros, transport HTTP vers le
-// serveur local temporaire (au lieu du MessageChannel de la page).
 const appCheckBridgeJS = `(function(){
   window.__errs=[];
   function report(kind,msg,line){ if(window.__errs.length<10) window.__errs.push({kind:kind,message:String(msg||'').slice(0,300),line:line||0}); }
@@ -149,8 +123,6 @@ const appCheckBridgeJS = `(function(){
 
 func appCheckDoc(m *AppMeta, n int, c *AppCode) string {
 	meta, _ := json.Marshal(map[string]any{"id": m.ID, "name": m.Name, "version": n})
-	// Même fermeture réseau que dans Aidros (seul /call, le pont, est permis) :
-	// une app qui marcherait ici grâce au réseau ne marcherait pas une fois ouverte.
 	csp := "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'self'; form-action 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'"
 	return `<!doctype html><html data-theme="light"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="` + csp + `"><meta name="viewport" content="width=device-width,initial-scale=1">` +
 		`<style>` + appKitCSS + `</style><style>` + c.CSS + `</style><script>` +
@@ -158,7 +130,6 @@ func appCheckDoc(m *AppMeta, n int, c *AppCode) string {
 		`</script></head><body>` + c.HTML + "<script>\n" + c.JS + "\n</script></body></html>"
 }
 
-// appCheckCall : un appel du pont pendant la vérification.
 type appCheckLog struct {
 	mu      sync.Mutex
 	calls   []string
@@ -234,8 +205,6 @@ func appCheckHandle(ctx context.Context, id string, log *appCheckLog, method str
 	case "ui.openUrl":
 		log.add("ui.openUrl: " + clipRunes(str(args["url"]), 120))
 		return false, nil
-	// Fichiers pendant la vérification : lecture des vrais fichiers, écritures
-	// et suppressions seulement notées (rien ne change sur le disque).
 	case "files.list":
 		return listAppFiles(id), nil
 	case "files.write", "files.delete", "files.download", "files.share":
@@ -254,17 +223,15 @@ func appCheckHandle(ctx context.Context, id string, log *appCheckLog, method str
 	return nil, fmt.Errorf("méthode inconnue : %s", method)
 }
 
-// AppCheckResult : ce que la vérification a observé.
 type AppCheckResult struct {
 	Errors   []map[string]any
 	Calls    []string
 	Text     string
-	Overflow int // largeur en trop sur téléphone (px), 0 = rien
+	Overflow int
 	PNG      []byte
-	Steps    []string // résultat de chaque étape d'interaction (check avec steps)
+	Steps    []string
 }
 
-// appRender fait tourner l'app dans un Chrome headless dédié (fermé à la fin).
 func appRender(ctx context.Context, id string, n int, shot bool, steps ...[]any) (*AppCheckResult, error) {
 	m, err := readAppMeta(id)
 	if err != nil {
@@ -327,8 +294,6 @@ func appRender(ctx context.Context, id string, n int, shot bool, steps ...[]any)
 	if err := s.navigate("http://" + ln.Addr().String() + "/"); err != nil {
 		return nil, err
 	}
-	// Attend que les appels du pont (scripts lancés au chargement) soient finis,
-	// plus un court calme pour le rendu qui suit.
 	settle := func(max time.Duration) {
 		deadline := time.Now().Add(max)
 		quiet := 0
@@ -346,8 +311,6 @@ func appRender(ctx context.Context, id string, n int, shot bool, steps ...[]any)
 	}
 	settle(appScriptTO + 5*time.Second)
 	res := &AppCheckResult{}
-	// Interactions demandées par l'IA (cliquer, taper…), comme un utilisateur :
-	// le texte visible, les erreurs et la capture sont relevés APRÈS.
 	if len(steps) > 0 {
 		for i, st := range steps[0] {
 			if i >= appMaxSteps {
@@ -369,7 +332,6 @@ func appRender(ctx context.Context, id string, n int, shot bool, steps ...[]any)
 	if shot {
 		res.PNG, _ = s.screenshot()
 	}
-	// Téléphone : 390 px de large, la page ne doit pas déborder.
 	if _, err := s.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": true}); err == nil {
 		time.Sleep(300 * time.Millisecond)
 		if raw, err := s.eval(`Math.max(0, document.documentElement.scrollWidth - window.innerWidth)`); err == nil {
@@ -382,7 +344,6 @@ func appRender(ctx context.Context, id string, n int, shot bool, steps ...[]any)
 	return res, nil
 }
 
-// appCheckReport met en forme le résultat pour l'IA (court, actionnable).
 func appCheckReport(r *AppCheckResult) string {
 	var b strings.Builder
 	if len(r.Errors) == 0 {
@@ -412,8 +373,6 @@ func appCheckReport(r *AppCheckResult) string {
 	if r.Overflow > 0 {
 		fmt.Fprintf(&b, "⚠ Sur téléphone (390 px), la page déborde de %d px en largeur.\n", r.Overflow)
 	}
-	// Texte visible sur une ligne compacte : ligne à ligne, un tableau de bord
-	// coûtait des centaines de tokens à chaque update pour rien.
 	var parts []string
 	for _, l := range strings.Split(r.Text, "\n") {
 		if l = strings.Join(strings.Fields(l), " "); l != "" {
@@ -432,7 +391,6 @@ func appCheckReport(r *AppCheckResult) string {
 	return b.String()
 }
 
-// toolAppCheck : action check (capture renvoyée au modèle si la vision est active).
 func toolAppCheck(ctx context.Context, args map[string]any) (string, map[string]any) {
 	id := strings.TrimSpace(str(args["id"]))
 	n, _ := intArg(args, "version")
@@ -457,12 +415,8 @@ func toolAppCheck(ctx context.Context, args map[string]any) (string, map[string]
 	return msg, imageURLPart(b, mime)
 }
 
-// appMaxSteps borne les interactions d'un check.
 const appMaxSteps = 25
 
-// appRunStep joue une étape d'interaction dans l'app et rend un compte rendu
-// court. Formes acceptées : {click: "css"}, {type: "css", text: "…"},
-// {select: "css", value: "…"}, {key: "Enter"}, {wait: ms}.
 func appRunStep(s *cdpSession, raw any) string {
 	st, ok := raw.(map[string]any)
 	if !ok {

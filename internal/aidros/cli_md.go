@@ -1,10 +1,5 @@
 package aidros
 
-// cli_md.go : rendu Markdown léger pour le terminal, ligne par ligne (la réponse
-// arrive en streaming : chaque ligne est affichée brute pendant qu'elle s'écrit,
-// puis réécrite mise en forme dès qu'elle est complète). Titres, gras, italique,
-// code en ligne, blocs de code encadrés, listes, citations, liens, séparateurs.
-
 import (
 	"regexp"
 	"strings"
@@ -90,11 +85,9 @@ func (m *mdRenderer) line(s string, width int) string {
 	return termMdInline(s)
 }
 
-// termMdInline : code en ligne, gras, italique, liens. Le code en ligne est traité
-// d'abord et protégé : rien de ce qu'il contient n'est interprété.
 func termMdInline(s string) string {
 	parts := strings.Split(s, "`")
-	if len(parts)%2 == 0 { // backtick non refermé : texte brut
+	if len(parts)%2 == 0 {
 		parts = []string{s}
 	}
 	var b strings.Builder

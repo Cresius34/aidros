@@ -50,10 +50,6 @@ func systemeDuNoeud() string {
 	return runtime.GOOS + "/" + runtime.GOARCH
 }
 
-// portInterfaceDeclare : le port que CE poste annonce au Hub. C'est l'écouteur
-// de son interface qui fait foi (portAfficheDeLInterface), jamais un réglage lu
-// à l'avance ni la valeur du jour de l'appairage : le Hub place du travail sur
-// l'adresse annoncée.
 func portInterfaceDeclare() int {
 	return portAfficheDeLInterface()
 }

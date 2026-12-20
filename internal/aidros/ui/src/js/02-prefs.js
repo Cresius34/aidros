@@ -1,8 +1,3 @@
-// ===== Persistance côté serveur (partagée entre appareils) ==================
-// L'apparence est aussi enregistrée sur la machine ajean (/api/prefs) : ainsi le
-// thème/affichage choisi sur un appareil se retrouve sur tous les autres. Le
-// localStorage reste utilisé pour appliquer instantanément au chargement (sans
-// flash), puis loadPrefs() aligne sur la valeur du serveur (source de vérité).
 function savePrefs(){
   let theme='dark';
   try{ theme=localStorage.getItem('aidros-theme')||'dark'; }catch(e){}
@@ -14,8 +9,6 @@ async function loadPrefs(){
   try{
     const p=await jget('/api/prefs');
     if(p && p.ok && p.prefs){
-      // Un thème enregistré par une version précédente (ajean, gpt-dark…) est
-      // normalisé par applyTheme ; on réenregistre pour purger le serveur.
       if(p.prefs.theme){
         applyTheme(p.prefs.theme);
         if(p.prefs.theme!=='light' && p.prefs.theme!=='dark') savePrefs();
@@ -30,8 +23,6 @@ async function loadPrefs(){
         const v=p.prefs[o.id.replace('-','_')];
         if(v!==undefined) applyView(o.id, v==='1');
       });
-      // Le navigateur des liens suit la même règle : localStorage pour
-      // l'immédiat, le serveur comme source de vérité.
       if(p.prefs.link_browser) applyLinkBrowser(p.prefs.link_browser);
     }
   }catch(e){}

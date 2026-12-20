@@ -1,17 +1,9 @@
-// Pastille d'état d'une section du menu (mode agent, internet, MCP, distant).
-// `state` : true = actif (pilule pleine), false = inactif (contour), 'warn'/'err'
-// = état signalé, null = pastille masquée. Un seul endroit décide de leur allure.
 function setBadge(id, state, text){
   const el = typeof id==='string' ? document.getElementById(id) : id;
   if(!el) return;
   el.className = 'sbadge' + (state===true ? ' on' : (state==='warn' || state==='err') ? ' '+state : '');
   el.textContent = state===null || state===undefined ? '' : (text||'');
 }
-// Ouverture/fermeture des modales. Le display seul apparaissait d'un bloc : on
-// pose la classe .show une frame APRÈS l'affichage pour que la transition CSS
-// parte de son état initial (sans ce reflow forcé, le navigateur applique tout
-// d'un coup et l'animation ne joue pas). À la fermeture on attend la fin de la
-// transition avant de repasser en display:none.
 function showModal(id){
   const el = typeof id==='string' ? document.getElementById(id) : id;
   if(!el) return;
@@ -23,19 +15,11 @@ function hideModal(id){
   const el = typeof id==='string' ? document.getElementById(id) : id;
   if(!el) return;
   el.classList.remove('show');
-  // Rouverte entre-temps ? On ne la cache surtout pas.
   setTimeout(()=>{ if(!el.classList.contains('show')) el.style.display='none'; }, 180);
 }
 function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
-// Modales natives (askConfirm/askPrompt/askAlert) — remplacent confirm()/prompt()/
-// alert() par de vraies boîtes stylées. Chacune renvoie une Promise : askConfirm →
-// bool, askPrompt → string|null (null si annulé), askAlert → void. Échap/clic dehors
-// = annuler ; Entrée = valider (sur prompt aussi).
 let _askResolver=null, _askKind='confirm', _askCheck=false, _askMultiline=false, _askChoice=null;
-// État de la case optionnelle de la DERNIÈRE confirmation (opts.check). Lu par
-// l'appelant juste après le await — la Promise, elle, ne renvoie que oui/non.
 function askChecked(){ return _askCheck; }
-// Valeur choisie dans la liste de la DERNIÈRE confirmation (opts.choices), null si annulée.
 function askChoice(){ return _askChoice; }
 let _askWithName=false;
 function askResolve(ok){
@@ -50,22 +34,14 @@ function askResolve(ok){
   else if(_askKind==='prompt') r(ok ? document.getElementById(_askMultiline?'ask-textarea':'ask-input').value : null);
   else r(ok);
 }
-// CONTEXTE_CARACTERES : la fenetre du poste, en CARACTERES, rendue par
-// /api/projects. L'avertissement de taille en a besoin ; le JS ne la connait par
-// aucune autre route (mesure : git grep ctx dans ui/src/js ne rend que des noms
-// de variables sans rapport).
 let CONTEXTE_CARACTERES = 0;
 
-// Les quatre seuils de la demande, aux bornes pres : « vert <10 %, jaune 10-25 %,
-// orange 25-50 %, rouge >50 % ». 25 est donc jaune et 50 orange, comme dit.
 function _askPctCouleur(p){
   if(p < 10) return 'vert';
   if(p <= 25) return 'jaune';
   if(p <= 50) return 'orange';
   return 'rouge';
 }
-// Deux decimales en dessous de 10 % : a 2 000 caracteres sur 733 187, un arrondi
-// a l'unite n'afficherait que « 0 % » et ne dirait plus rien.
 function _askPctFormater(p){
   return p >= 100 ? String(Math.round(p)) : p.toFixed(p >= 10 ? 1 : 2);
 }
@@ -81,22 +57,14 @@ function _askPctRendre(){
 }
 function _askKey(e){
   if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); askResolve(false); }
-  // En multiligne, Entrée insère un saut de ligne (Ctrl/⌘+Entrée valide) ; sinon
-  // Entrée valide directement.
   else if(e.key==='Enter'){
     if(_askKind==='prompt' && _askMultiline && !(e.ctrlKey||e.metaKey) && !(_askWithName && e.target.id==='ask-input')) return;
     e.preventDefault(); e.stopPropagation(); askResolve(true);
   }
 }
 function _openAsk(kind, message, opts){
-  // Compat 2 conventions : (message, opts) [UI ajean] ET l'objet unique
-  // {title,msg,yes,no,placeholder} passé par e2e.js sur ajean.link (server.html,
-  // où cette fonction remplace le window.askConfirm du bootstrap boîte noire).
   if(message && typeof message==='object'){ const o=message; opts={title:o.title, okText:o.yes, cancelText:o.no, placeholder:o.placeholder, default:o.default, danger:o.danger}; message=o.msg||''; }
   opts=opts||{};
-  // Une modale déjà ouverte ne doit pas être écrasée en silence : son appelant
-  // attend une réponse, et l'écraser laissait sa promesse pendante POUR
-  // TOUJOURS (requête suspendue, bouton figé). On l'annule proprement d'abord.
   if(_askResolver){ const prev=_askResolver; _askResolver=null; prev(_askKind==='prompt' ? null : false); }
   _askKind=kind;
   document.getElementById('ask-title').textContent = opts.title || (kind==='alert'?t('uikit.info_title'):kind==='prompt'?t('uikit.prompt_title'):t('uikit.confirm_title'));
@@ -107,22 +75,14 @@ function _openAsk(kind, message, opts){
     const el = _askMultiline ? ta : inp, other = _askMultiline ? inp : ta;
     el.style.display=''; el.value=opts.default||''; el.placeholder=opts.placeholder||'';
     other.style.display='none';
-    // Champ « nom » en plus du texte multiligne (opts.name) : la réponse devient {name, text}.
     _askWithName = _askMultiline && opts.name!=null;
     if(_askWithName){ inp.style.display=''; inp.value=opts.name; inp.placeholder=opts.namePlaceholder||''; }
   } else { inp.style.display='none'; ta.style.display='none'; }
-  // La variante multiligne rend sa fenetre 1,5 fois plus large ; les autres
-  // prompts et confirmations gardent la largeur d'avant. Gere HORS de la branche
-  // prompt : la modale est une seule instance DOM reusee, une confirmation
-  // ouverte apres une description heriterait de sa classe et de son avertissement.
   const box = document.querySelector('#ask-modal .ask-box');
   if(box) box.classList.toggle('wide', _askMultiline);
-  // oninput (et non addEventListener) : meme raison, un ecouteur ajoute a chaque
-  // ouverture s'empilerait sur le meme element.
   ta.oninput = (_askMultiline && opts.contexte) ? _askPctRendre : null;
   if(_askMultiline && opts.contexte) _askPctRendre();
   else { const ael = document.getElementById('ask-pct'); if(ael) ael.style.display='none'; }
-  // Liste de choix facultative : [{value,label}], opts.choice = valeur présélectionnée.
   const sel=document.getElementById('ask-select');
   if(Array.isArray(opts.choices) && opts.choices.length){
     sel.innerHTML='';
@@ -130,7 +90,6 @@ function _openAsk(kind, message, opts){
     if(opts.choice!=null) sel.value=opts.choice;
     sel.style.display='';
   } else sel.style.display='none';
-  // Case facultative (ex. « supprimer aussi le fichier .gguf »).
   const chk=document.getElementById('ask-check');
   chk.style.display = opts.check ? 'inline-flex' : 'none';
   document.getElementById('ask-check-label').textContent = opts.check || '';

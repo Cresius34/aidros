@@ -9,29 +9,8 @@ import (
 	"time"
 )
 
-// Accès internet de l'IA — port Go de l'extension pi ~/.pi/agent/extensions/web.ts.
-//
-// Le moteur web est intégré (web_fetch_go.go) : rien à installer. Quand le mode
-// agent ET l'accès internet sont actifs, l'IA dispose de 4 outils :
-//
-//   - web_search : recherche DuckDuckGo, liste {title, url, snippet}.
-//   - web_open   : récupère une URL (cache 10 min), renvoie SEULEMENT les métadonnées
-//                  (nb de lignes, taille, plan des titres) — pas le contenu.
-//   - web_read   : lit une plage de lignes d'une URL déjà ouverte (offset + limit).
-//   - web_grep   : recherche regex dans une URL déjà ouverte, lignes + contexte.
-//
-// Workflow attendu : web_open(url) → web_read/web_grep. Même logique que pi.
-
-// ─── configuration & état ───────────────────────────────────────────────────
-
-// internetEnabled : l'accès web fait partie des outils de l'IA, toujours
-// disponible (il n'y a plus d'interrupteur depuis la 0.20). Le moteur intégré
-// ne demande aucun réglage. Les outils restent liés au mode agent.
 func internetEnabled() bool { return true }
 
-// ─── URL & normalisation ────────────────────────────────────────────────────
-
-// normalizeCrawlURL : github.com/owner/repo → README brut. Port de web.ts.
 func normalizeCrawlURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -46,8 +25,6 @@ func normalizeCrawlURL(raw string) string {
 	return raw
 }
 
-// normalizeLines : \r\n → \n, trim trailing, réduit les runs de lignes vides et
-// les doublons consécutifs, retire les vides en tête/queue. Port de web.ts.
 func normalizeLines(raw string) []string {
 	src := strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n")
 	out := []string{}
@@ -81,8 +58,6 @@ func normalizeLines(raw string) []string {
 	return out
 }
 
-// ─── cache mémoire (TTL 10 min) ─────────────────────────────────────────────
-
 type cacheEntry struct {
 	url       string
 	lines     []string
@@ -97,10 +72,9 @@ var (
 const pageCacheTTL = 10 * time.Minute
 
 type fetchOptions struct {
-	force bool // ignore le cache de 10 min
+	force bool
 }
 
-// findCached : entrée de cache la plus récente pour une URL (toutes options).
 func findCached(rawURL string) *cacheEntry {
 	u := normalizeCrawlURL(rawURL)
 	pageCacheMu.Lock()
@@ -129,13 +103,10 @@ func getPage(rawURL string, opts fetchOptions) (*cacheEntry, error) {
 		return cached, nil
 	}
 
-	// Pas de DOM vivant : la page servie, sans JavaScript (voir web_fetch_go.go).
 	md, err := goFetchMarkdown(u)
 	if err != nil {
 		return nil, err
 	}
-	// Le diagnostic « probablement du JavaScript » est posé par goFetchMarkdown,
-	// qui seul connaît la taille du HTML brut. Ici on n'attrape que le cas trivial.
 	if strings.TrimSpace(md) == "" {
 		return nil, fmt.Errorf("page vide")
 	}
@@ -145,8 +116,6 @@ func getPage(rawURL string, opts fetchOptions) (*cacheEntry, error) {
 	pageCacheMu.Unlock()
 	return entry, nil
 }
-
-// ─── helpers de formatage ───────────────────────────────────────────────────
 
 var headingRe = regexp.MustCompile(`^(#{1,6})\s+(.+?)\s*$`)
 
@@ -183,8 +152,6 @@ func formatBytes(n int) string {
 	}
 }
 
-// ─── recherche DuckDuckGo ───────────────────────────────────────────────────
-
 type searchResult struct {
 	Title   string
 	URL     string
@@ -193,7 +160,6 @@ type searchResult struct {
 
 var wsRe = regexp.MustCompile(`\s+`)
 
-// decodeUddg : DDG enrobe les résultats en //duckduckgo.com/l/?uddg=URL_ENCODÉE
 func decodeUddg(raw string) string {
 	s := raw
 	if strings.HasPrefix(s, "//") {
@@ -210,5 +176,3 @@ func decodeUddg(raw string) string {
 	}
 	return s
 }
-
-// ─── définitions d'outils (schémas OpenAI, comme llm_client.go) ────────────────────

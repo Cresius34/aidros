@@ -1,7 +1,3 @@
-// web_tracker.go — endpoints de gestion des TRACKERS (données datées qui s'accumulent).
-// Voir tracker.go pour le modèle. L'UI charge la liste puis les événements d'UN tracker
-// pour les afficher regroupés par année/mois côté client ; l'IA, elle, passe par
-// l'outil `tracker` avec navigation par niveaux (jamais tout d'un coup).
 package aidros
 
 import (
@@ -10,7 +6,6 @@ import (
 	"strings"
 )
 
-// handleTracker (GET) : liste des trackers du projet actif (métadonnées).
 func handleTracker(w http.ResponseWriter, r *http.Request) {
 	list := trackerListIn(trackerProj(r.URL.Query().Get("project")))
 	out := make([]map[string]any, 0, len(list))
@@ -26,8 +21,6 @@ func handleTracker(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "trackers": out})
 }
 
-// handleTrackerEvents (GET ?slug=) : tous les événements d'un tracker (pour l'UI, qui
-// regroupe par année/mois). L'IA ne passe jamais par là (elle navigue par niveaux).
 func handleTrackerEvents(w http.ResponseWriter, r *http.Request) {
 	slug := strings.TrimSpace(r.URL.Query().Get("slug"))
 	s, ok := trackerLoadIn(trackerProj(r.URL.Query().Get("project")), slug)
@@ -42,7 +35,6 @@ func handleTrackerEvents(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "name": s.Name, "slug": slug, "events": evs})
 }
 
-// handleTrackerAdd (POST {name, when, text}) : ajoute un point (crée le tracker au besoin).
 func handleTrackerAdd(w http.ResponseWriter, r *http.Request) {
 	var body struct{ Name, When, Text, Project string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
@@ -54,7 +46,6 @@ func handleTrackerAdd(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "id": id})
 }
 
-// handleTrackerEdit (POST {slug, id, when, text}) : modifie un point.
 func handleTrackerEdit(w http.ResponseWriter, r *http.Request) {
 	var body struct{ Slug, ID, When, Text, Project string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
@@ -65,7 +56,6 @@ func handleTrackerEdit(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleTrackerRename (POST {slug, name}) : renomme un tracker (re-clé si besoin).
 func handleTrackerRename(w http.ResponseWriter, r *http.Request) {
 	var body struct{ Slug, Name, Project string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
@@ -76,7 +66,6 @@ func handleTrackerRename(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleTrackerMove (POST {slug, toSlug}) : déplace un tracker vers un autre projet.
 func handleTrackerMove(w http.ResponseWriter, r *http.Request) {
 	var body struct{ Slug, ToSlug, Project string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
@@ -87,7 +76,6 @@ func handleTrackerMove(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleTrackerDelete (POST {slug, id?}) : supprime un point, ou le tracker entier si id absent.
 func handleTrackerDelete(w http.ResponseWriter, r *http.Request) {
 	var body struct{ Slug, ID, Project string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
@@ -105,9 +93,6 @@ func handleTrackerDelete(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// trackerProj : projet visé par une requête de l'UI (?project= ou champ project),
-// le projet actif à défaut. Permet de voir et gérer les trackers d'un projet depuis
-// son menu « ⋯ » sans basculer dessus.
 func trackerProj(p string) string {
 	if p = strings.TrimSpace(p); p != "" && projectExists(p) {
 		return p

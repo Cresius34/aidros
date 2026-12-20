@@ -1,14 +1,5 @@
 package aidros
 
-// cu_autoshot.go — aperçu EN DIRECT du navigateur piloté (computer use). Après
-// chaque action browser_*, on capture la page pour que l'UTILISATEUR voie ce que
-// fait l'IA. C'est de l'interface seulement :
-//   - jamais envoyé au modèle (zéro token, vision non requise) ;
-//   - jamais écrit sur le disque : un petit anneau en mémoire vive ;
-//   - retiré du journal en fin de tour (compactLogLocked), et l'UI efface la carte
-//     à la fin du tour. Une capture à GARDER passe toujours par
-//     browser_screenshot, qui l'enregistre dans le dossier de travail.
-
 import (
 	"bytes"
 	"encoding/base64"
@@ -23,7 +14,7 @@ import (
 	"time"
 )
 
-const cuShotRing = 8 // captures gardées en RAM (l'UI n'affiche que la dernière)
+const cuShotRing = 8
 
 var (
 	cuShotMu   sync.Mutex
@@ -31,7 +22,6 @@ var (
 	cuShotIDs  []string
 )
 
-// cuAutoShotTool : outils après lesquels on capture (ceux qui changent la page).
 func cuAutoShotTool(name string) bool {
 	switch name {
 	case "browser_open", "browser_click", "browser_click_xy", "browser_type", "browser_key", "browser_scroll", "browser_find":
@@ -42,9 +32,6 @@ func cuAutoShotTool(name string) bool {
 
 func cuLog(format string, a ...any) { fmt.Fprintf(os.Stderr, "[cu] "+format+"\n", a...) }
 
-// cuAutoShot capture la page en pleine résolution (JPEG de bonne qualité) et
-// renvoie l'identifiant de la capture en mémoire ("" si impossible : jamais
-// bloquant pour l'outil).
 func cuAutoShot() string {
 	s, err := cdpGet()
 	if err != nil {
@@ -77,8 +64,6 @@ func cuAutoShot() string {
 	return id
 }
 
-// handleCUShot (GET ?id=) : une capture en base64 (JSON, pour traverser aussi le
-// tunnel chiffré de app.ajean.link). 404 si elle est déjà sortie de l'anneau.
 func handleCUShot(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.URL.Query().Get("id"))
 	cuShotMu.Lock()

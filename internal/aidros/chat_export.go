@@ -10,39 +10,19 @@ import (
 	"time"
 )
 
-// chat_export.go — sortir la conversation de la base.
-//
-// Jusqu'à la 0.7, l'historique vivait dans un `conversation.json` qu'on pouvait
-// ouvrir, lire et copier pour archive. La 0.8 l'a rangé dans ajean.db, devenu bddtchat.db (bbolt) :
-// un fichier binaire, et qui porte de surcroît un verrou EXCLUSIF tant que le
-// service tourne — donc impossible ne serait-ce que de le copier sans arrêter
-// AJEAN. Le fil de discussion et les raisonnements sont toujours là, mais plus
-// personne ne peut les récupérer. C'est une régression pour qui relisait ses
-// échanges, et ce fichier la répare.
-//
-// Deux formats pour un même contenu : le Markdown est fait pour être LU, le
-// JSON pour être RETRAITÉ. Les options de contenu (raisonnements, outils,
-// portée) sont les MÊMES pour les deux — le format ne choisit que le
-// contenant. Un fil relu pour retrouver une réponse n'a que faire des mille
-// lignes de raisonnement qui l'ont produite, et ça vaut dans les deux formats.
-
-// exportOpts décrit ce qu'on veut sortir. Le zéro de la structure n'est PAS un
-// défaut utilisable (tout serait à false) : passer par defaultExportOpts.
 type exportOpts struct {
-	Format    string // "md" | "json"
-	Reasoning bool   // inclure les blocs de raisonnement
-	Tools     bool   // inclure les appels d'outils
-	Results   bool   // inclure la sortie des outils (exige Tools)
-	Turns     int    // 0 = tout le fil ; N = les N derniers échanges
-	SessionID string // vide = conversation active ; sinon exporte cette session archivée
+	Format    string
+	Reasoning bool
+	Tools     bool
+	Results   bool
+	Turns     int
+	SessionID string
 }
 
 func defaultExportOpts() exportOpts {
 	return exportOpts{Format: "md", Reasoning: true, Tools: true, Results: true}
 }
 
-// exportOptsFromQuery lit les options d'une requête. Toute clé absente garde sa
-// valeur par défaut : `/api/chat/export` tout court reste l'export complet.
 func exportOptsFromQuery(q map[string][]string) exportOpts {
 	o := defaultExportOpts()
 	get := func(k string) (string, bool) {
@@ -73,16 +53,12 @@ func exportOptsFromQuery(q map[string][]string) exportOpts {
 	if v, ok := get("id"); ok {
 		o.SessionID = convIDDuJour(v)
 	}
-	// Sans les bulles d'outils, leur sortie n'a nulle part où aller.
 	if !o.Tools {
 		o.Results = false
 	}
 	return o
 }
 
-// exportPayload est la forme du fichier JSON exporté. `messages` est la vue
-// envoyée au modèle, `log` le journal d'affichage (celui qui porte les
-// raisonnements, les outils et les vitesses).
 type exportPayload struct {
 	Version    string     `json:"ajean_version"`
 	ExportedAt string     `json:"exported_at"`
@@ -91,7 +67,6 @@ type exportPayload struct {
 	Log        []LogEvent `json:"log,omitempty"`
 }
 
-// ExportJSON rend la conversation en JSON indenté.
 func (c *Conversation) ExportJSON(o exportOpts) ([]byte, error) {
 	c.mu.Lock()
 	msgs := append([]Message(nil), c.Messages...)
@@ -113,13 +88,6 @@ func (c *Conversation) ExportJSON(o exportOpts) ([]byte, error) {
 	return json.MarshalIndent(p, "", "  ")
 }
 
-// stripInlineImages remplace les images en base64 (data URI) portées par les
-// messages multimodaux (vision : pièces jointes images + outil see_image) par un
-// court marqueur. Sans ça, l'export JSON d'une conversation avec images embarquait
-// plusieurs Mo de base64 par image — un fichier énorme et illisible. Le Markdown,
-// lui, n'était pas concerné : il ne cite que les NOMS de fichiers. Le journal
-// d'affichage non plus (il ne porte pas les images). On ne touche donc qu'ici, et
-// sur une COPIE : les messages appartiennent à la conversation vivante.
 func stripInlineImages(msgs []Message) []Message {
 	out := make([]Message, len(msgs))
 	for i, m := range msgs {
@@ -130,8 +98,6 @@ func stripInlineImages(msgs []Message) []Message {
 }
 
 func stripInlineImagesValue(v any) any {
-	// Une partie image (format OpenAI) : {"type":"image_url","image_url":{"url":"data:…"}}.
-	// On copie la partie et on élide l'URL data: en gardant l'en-tête (type MIME) lisible.
 	elide := func(part map[string]any) map[string]any {
 		cp := make(map[string]any, len(part))
 		for k, val := range part {
@@ -147,7 +113,6 @@ func stripInlineImagesValue(v any) any {
 			}
 			cp["image_url"] = c2
 		}
-		// Partie vidéo (format llama.cpp) : même élision de la data-URI.
 		if iv, ok := cp["input_video"].(map[string]any); ok {
 			c2 := make(map[string]any, len(iv))
 			for k, val := range iv {
@@ -163,13 +128,13 @@ func stripInlineImagesValue(v any) any {
 		return cp
 	}
 	switch parts := v.(type) {
-	case []map[string]any: // message fraîchement produit
+	case []map[string]any:
 		out := make([]map[string]any, len(parts))
 		for i, p := range parts {
 			out[i] = elide(p)
 		}
 		return out
-	case []any: // message relu depuis la base (JSON) : []any de maps
+	case []any:
 		out := make([]any, len(parts))
 		for i, p := range parts {
 			if mp, ok := p.(map[string]any); ok {
@@ -180,11 +145,9 @@ func stripInlineImagesValue(v any) any {
 		}
 		return out
 	}
-	return v // simple chaîne (cas courant) : rien à faire
+	return v
 }
 
-// elideDataURI garde l'en-tête « data:<mime>;base64, » (lisible) et remplace le
-// corps base64 par sa taille, pour que l'export reste informatif sans le poids.
 func elideDataURI(url string) string {
 	if i := strings.Index(url, ","); i >= 0 {
 		return url[:i+1] + fmt.Sprintf("<élidé — %s>", humanBytes(int64(len(url)-i-1)))
@@ -192,12 +155,6 @@ func elideDataURI(url string) string {
 	return "<image élidée>"
 }
 
-// filterLog applique au journal les MÊMES cases que le Markdown. Les deux
-// formats avaient auparavant des options distinctes (le JSON proposait un
-// obscur « journal d'affichage » à la place des trois autres) : personne ne
-// pouvait deviner ce que ça changeait, et cocher une case n'avait pas le même
-// sens selon le format choisi juste au-dessus. Le format ne décide plus que du
-// contenant ; ce qu'on emporte se règle une fois pour toutes.
 func filterLog(log []LogEvent, o exportOpts) []LogEvent {
 	if o.Reasoning && o.Tools && o.Results {
 		return log
@@ -212,8 +169,6 @@ func filterLog(log []LogEvent, o exportOpts) []LogEvent {
 				continue
 			}
 			if !o.Results {
-				// Copie : l'événement appartient à la conversation vivante, le
-				// modifier en place amputerait le fil affiché dans les navigateurs.
 				cp := make(map[string]any, len(tu))
 				for k, v := range tu {
 					if k != "result" {
@@ -233,8 +188,6 @@ func filterLog(log []LogEvent, o exportOpts) []LogEvent {
 	return out
 }
 
-// lastTurnsMessages garde les n derniers échanges de la vue modèle, un échange
-// commençant à un message `user`.
 func lastTurnsMessages(msgs []Message, n int) []Message {
 	seen := 0
 	for i := len(msgs) - 1; i >= 0; i-- {
@@ -249,8 +202,6 @@ func lastTurnsMessages(msgs []Message, n int) []Message {
 	return msgs
 }
 
-// lastTurnsLog fait de même sur le journal d'affichage, où un échange commence à
-// un événement `user`.
 func lastTurnsLog(log []LogEvent, n int) []LogEvent {
 	seen := 0
 	for i := len(log) - 1; i >= 0; i-- {
@@ -265,14 +216,6 @@ func lastTurnsLog(log []LogEvent, n int) []LogEvent {
 	return log
 }
 
-// ExportMarkdown rend la conversation en Markdown lisible : un bloc par tour,
-// le raisonnement replié dans un <details> (il est souvent plus long que la
-// réponse), et les outils appelés en liste.
-//
-// On repart du JOURNAL D'AFFICHAGE et non de la vue modèle : c'est lui qui porte
-// les raisonnements et la trace des outils, précisément ce qu'on vient chercher
-// dans un export. coalesceReplay est réutilisé tel quel pour recoller les
-// milliers de deltas d'un tour en un bloc de texte par bulle.
 func (c *Conversation) ExportMarkdown(o exportOpts) string {
 	snapshot := c.fullLog()
 	if o.Turns > 0 {
@@ -282,15 +225,10 @@ func (c *Conversation) ExportMarkdown(o exportOpts) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Conversation Aidros\n\nExportée le %s par Aidros %s.\n",
 		time.Now().Format("02/01/2006 à 15:04"), Version)
-	// Un export tronqué ou allégé doit le DIRE : relu six mois plus tard, un fil
-	// sans ses raisonnements ne doit pas passer pour le fil complet.
 	if note := exportNote(o); note != "" {
 		fmt.Fprintf(&b, "\n%s\n", note)
 	}
 
-	// openBubble : une bulle assistant est ouverte (au moins un bout de réponse a
-	// été écrit). Sert à ne poser l'en-tête « AJEAN » qu'une fois par tour, même
-	// quand la réponse est entrecoupée d'appels d'outils.
 	openBubble := false
 	head := func() {
 		if !openBubble {
@@ -303,8 +241,6 @@ func (c *Conversation) ExportMarkdown(o exportOpts) string {
 		case ev["user"] != nil:
 			openBubble = false
 			fmt.Fprintf(&b, "\n---\n\n## Vous\n\n%s\n", mdText(ev["user"]))
-			// Pièces jointes du tour. Sans elles, un message envoyé SANS texte
-			// (juste un fichier) donnait une section « Vous » entièrement vide.
 			if names := exportFileNames(ev["files"]); len(names) > 0 {
 				fmt.Fprintf(&b, "\nFichiers joints : %s\n", strings.Join(names, ", "))
 			}
@@ -346,7 +282,6 @@ func (c *Conversation) ExportMarkdown(o exportOpts) string {
 	return b.String()
 }
 
-// exportNote résume en une ligne ce que l'export ne contient PAS.
 func exportNote(o exportOpts) string {
 	var parts []string
 	if o.Turns > 0 {
@@ -366,14 +301,11 @@ func exportNote(o exportOpts) string {
 	return "_Export partiel : " + strings.Join(parts, ", ") + "._"
 }
 
-// mdText rend une valeur d'événement en texte de bloc Markdown.
 func mdText(v any) string {
 	s, _ := v.(string)
 	return strings.TrimRight(s, "\n")
 }
 
-// mdInline neutralise ce qui casserait une ligne Markdown (un label d'outil peut
-// contenir un chemin, des astérisques, un retour à la ligne).
 func mdInline(v any) string {
 	s, _ := v.(string)
 	s = strings.ReplaceAll(s, "\n", " ")
@@ -381,18 +313,11 @@ func mdInline(v any) string {
 	return strings.TrimSpace(r.Replace(s))
 }
 
-// exportFilename : nom proposé au téléchargement, horodaté pour que deux exports
-// ne s'écrasent pas dans le dossier de téléchargements.
 func exportFilename(ext string) string {
 	return "ajean-conversation-" + time.Now().Format("2006-01-02-1504") + "." + ext
 }
 
-// exportBody rend la conversation selon les options. Renvoie le corps, son type
-// MIME et l'extension de fichier.
 func exportBody(o exportOpts) ([]byte, string, string, error) {
-	// Cible : la conversation active, ou une session ARCHIVÉE si un id est fourni
-	// (export depuis le menu ⋮ d'une conversation, sans avoir à l'ouvrir). On monte
-	// une Conversation temporaire à partir de l'archive et on réutilise le même code.
 	target := conv
 	if o.SessionID != "" && o.SessionID != conv.currentID() {
 		a, ok := loadArchive(o.SessionID)
@@ -408,19 +333,6 @@ func exportBody(o exportOpts) ([]byte, string, string, error) {
 	return []byte(target.ExportMarkdown(o)), "text/markdown; charset=utf-8", "md", nil
 }
 
-// cmdExport écrit la conversation dans un fichier (ou sur la sortie standard).
-//
-//	ajean export                  → ajean-conversation-<date>.md dans le dossier courant
-//	ajean export --json           → idem en JSON
-//	ajean export mon-fil.md       → nom de fichier imposé (l'extension choisit le format)
-//	ajean export -                → sur la sortie standard, pour enchaîner un tube
-//
-// Options de contenu, les mêmes que la fenêtre d'export de l'interface :
-//
-//	--no-reasoning  --no-tools  --no-results  --last N
-//
-// La conversation est relue depuis la base à chaque appel : la commande marche
-// pendant que le service tourne (bbolt n'est jamais gardé ouvert, voir store.go).
 func cmdExport(args []string) error {
 	o := defaultExportOpts()
 	out := ""
@@ -454,8 +366,6 @@ func cmdExport(args []string) error {
 			out = a
 		}
 	}
-	// Une extension explicite l'emporte sur le drapeau : `aidros export fil.json`
-	// qui produirait du Markdown serait un piège.
 	if strings.HasSuffix(strings.ToLower(out), ".json") {
 		o.Format = "json"
 	} else if strings.HasSuffix(strings.ToLower(out), ".md") {
@@ -498,11 +408,6 @@ func handleChatExport(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// exportFileNames lit les noms des pièces jointes portées par un événement `user`.
-//
-// Deux formes possibles pour la même donnée : []attachInfo quand l'événement
-// vient d'être produit, et []any de maps quand il a été relu depuis le journal
-// persisté (JSON). L'export travaille sur les deux, d'où le double cas.
 func exportFileNames(v any) []string {
 	var out []string
 	switch files := v.(type) {

@@ -1,22 +1,3 @@
-// engine.go — le moteur llama.cpp d'Aidros.
-//
-// AJEAN fonctionne comme Ollama : il lance le llama-server officiel de
-// llama.cpp, à UNE version précise, choisie et validée par le mainteneur pour
-// chaque version d'Aidros. L'utilisateur ne choisit ni ne met à jour le moteur :
-//
-//   - la version tient dans LLAMA_CPP_VERSION (un tag amont, ex. b12257), et
-//     llama_cpp_assets.json liste ses binaires avec leur empreinte SHA-256.
-//     Les deux sont embarqués dans le binaire d'Aidros ; on les change avec
-//     « go run ./tools/bump-llamacpp <tag> » (voir docs/moteur.md) ;
-//   - le moteur s'installe tout seul (au premier lancement de l'interface, et
-//     au démarrage du service s'il manque) et se remplace tout seul quand une
-//     mise à jour d'Aidros change la version épinglée ;
-//   - la variante (CUDA, ROCm, Vulkan, Metal, CPU) est choisie d'après la
-//     machine, puis SONDÉE dans un processus jetable : une variante qui plante
-//     ou ne voit aucune carte est écartée et la suivante est essayée, jusqu'au
-//     CPU qui marche partout ;
-//   - il n'y a plus de compilation locale, de moteur personnalisé, ni de clé
-//     BIN : une machine fait tourner exactement le moteur qui a été testé.
 package aidros
 
 import (
@@ -39,10 +20,8 @@ var llamaCppVersionFile string
 //go:embed llama_cpp_assets.json
 var llamaCppAssetsFile []byte
 
-// engineDownloadBase : d'où viennent les archives. Variable pour les tests.
 var engineDownloadBase = "https://github.com/ggml-org/llama.cpp/releases/download"
 
-// enginePin : la version de llama.cpp livrée par cette version d'Aidros.
 func enginePin() string {
 	if engineManifestTest != nil {
 		return engineManifestTest.Tag
@@ -61,7 +40,6 @@ type engineManifest struct {
 	Assets []engineAsset `json:"assets"`
 }
 
-// Tests seulement : un manifeste et une machine factices.
 var (
 	engineManifestTest *engineManifest
 	engineHWTest       *engineHW
@@ -88,28 +66,20 @@ func engineAssets() (engineManifest, error) {
 	return m, nil
 }
 
-// ---------------------------------------------------------------------------
-// Emplacements
-// ---------------------------------------------------------------------------
-
-// engineRoot : backends/engine. Un sous-dossier par version épinglée ; il n'en
-// reste qu'un après une installation réussie.
 func engineRoot() string { return filepath.Join(backendsDir(), "engine") }
 
 func engineDir(tag string) string { return filepath.Join(engineRoot(), tag) }
 
 const engineMarker = "engine.json"
 
-// engineInfo : ce qui est installé (engine.json, écrit en DERNIER : sa présence
-// vaut « installation complète et sondée »).
 type engineInfo struct {
 	Tag         string   `json:"tag"`
-	Variant     string   `json:"variant"` // cuda | rocm | vulkan | metal | cpu
+	Variant     string   `json:"variant"`
 	Label       string   `json:"label"`
 	Asset       string   `json:"asset"`
-	Bin         string   `json:"bin"`                    // relatif au dossier du moteur
-	LibDirs     []string `json:"lib_dirs,omitempty"`     // dossiers des bibliothèques GPU livrées (relatifs)
-	ExtraSHA256 string   `json:"extra_sha256,omitempty"` // archive des bibliothèques GPU (cudart)
+	Bin         string   `json:"bin"`
+	LibDirs     []string `json:"lib_dirs,omitempty"`
+	ExtraSHA256 string   `json:"extra_sha256,omitempty"`
 	InstalledAt string   `json:"installed_at"`
 
 	dir string
@@ -141,7 +111,6 @@ func readEngineInfo(dir string) *engineInfo {
 	return &e
 }
 
-// engineInstalled : le moteur de la version épinglée, ou nil s'il manque.
 func engineInstalled() *engineInfo {
 	e := readEngineInfo(engineDir(enginePin()))
 	if e == nil || e.Tag != enginePin() {
@@ -150,9 +119,6 @@ func engineInstalled() *engineInfo {
 	return e
 }
 
-// engineDevBin : AJEAN_ENGINE_BIN désigne un llama-server à utiliser à la place
-// du moteur livré. Réservé au développement (valider une version candidate
-// avant de l'épingler) : rien dans l'interface ne le propose.
 func engineDevBin() string {
 	if p := strings.TrimSpace(os.Getenv("AJEAN_ENGINE_BIN")); p != "" && isFile(p) {
 		return p
@@ -160,9 +126,6 @@ func engineDevBin() string {
 	return ""
 }
 
-// engineBin : chemin du llama-server à lancer, "" si le moteur n'est pas
-// (encore) installé. C'est LE point d'entrée pour tout le code qui a besoin du
-// binaire : plus personne ne lit la clé BIN.
 func engineBin() string {
 	if p := engineDevBin(); p != "" {
 		return p
@@ -173,9 +136,6 @@ func engineBin() string {
 	return ""
 }
 
-// engineLibDirsFor : dossiers de bibliothèques à ajouter au chemin de recherche
-// quand on lance le binaire situé dans binDir (les bibliothèques CUDA livrées
-// avec le moteur vivent dans leur propre sous-dossier).
 func engineLibDirsFor(binDir string) []string {
 	e := engineInstalled()
 	if e == nil || !samePath(filepath.Dir(e.binPath()), binDir) {
@@ -184,8 +144,6 @@ func engineLibDirsFor(binDir string) []string {
 	return e.libPaths()
 }
 
-// samePath compare deux chemins sans se laisser piéger par la casse ou les
-// séparateurs (Windows).
 func samePath(a, b string) bool {
 	if a == "" || b == "" {
 		return false
@@ -197,16 +155,11 @@ func samePath(a, b string) bool {
 	return na == nb
 }
 
-// ---------------------------------------------------------------------------
-// Choix de la variante
-// ---------------------------------------------------------------------------
-
-// engineVariant : une façon d'installer le moteur sur cette machine.
 type engineVariant struct {
-	ID    string // cuda | rocm | vulkan | metal | cpu
+	ID    string
 	Label string
 	Main  engineAsset
-	Extra *engineAsset // bibliothèques GPU livrées à part (cudart), nil sinon
+	Extra *engineAsset
 }
 
 var engineVariantIDs = []string{"cuda", "rocm", "vulkan", "metal", "cpu"}
@@ -222,15 +175,6 @@ func validEngineVariant(id string) bool {
 
 var reCudaAssetVer = regexp.MustCompile(`cuda-([0-9]+\.[0-9]+)`)
 
-// engineCandidates renvoie les variantes à essayer, de la plus rapide à la plus
-// sûre. Fonction pure : tout ce qui dépend de la machine est dans hw.
-//
-//	Windows x64 : CUDA (carte NVIDIA) → ROCm (si installé) → Vulkan → CPU
-//	Windows arm : CPU
-//	macOS       : Metal
-//	Linux       : ROCm (si installé) → CUDA (carte NVIDIA) → Vulkan → CPU
-//
-// forced (cuda | rocm | vulkan | cpu…) restreint la liste à cette variante.
 func engineCandidates(assets []engineAsset, hw engineHW, forced string) ([]engineVariant, error) {
 	find := func(frags ...string) *engineAsset {
 		for i, a := range assets {
@@ -256,9 +200,6 @@ func engineCandidates(assets []engineAsset, hw engineHW, forced string) ([]engin
 			out = append(out, engineVariant{ID: id, Label: label, Main: *a})
 		}
 	}
-	// CUDA : toutes les versions que le pilote sait faire tourner, la plus récente
-	// d'abord (pilote de version inconnue : la plus ancienne d'abord, la plus
-	// compatible). Chacune vient avec son archive de bibliothèques (cudart).
 	addCuda := func(osTag, arch, ext, sys string) {
 		type cv struct {
 			ver  float64
@@ -296,7 +237,7 @@ func engineCandidates(assets []engineAsset, hw engineHW, forced string) ([]engin
 				}
 			}
 			if v.Extra == nil {
-				continue // sans ses bibliothèques, la variante ne démarrerait pas
+				continue
 			}
 			out = append(out, v)
 		}
@@ -360,9 +301,6 @@ func engineCandidates(assets []engineAsset, hw engineHW, forced string) ([]engin
 	return out, nil
 }
 
-// engineForcedVariant : la variante imposée sur cette machine ("" = automatique).
-// Réglage machine (« aidros engine repair --variant=vulkan »), l'équivalent du
-// OLLAMA_LLM_LIBRARY d'Ollama : pour une carte que la détection sert mal.
 func engineForcedVariant() string {
 	v := strings.ToLower(strings.TrimSpace(getStr(bkState, "engine_variant")))
 	if !validEngineVariant(v) {
@@ -382,20 +320,11 @@ func setEngineForcedVariant(v string) error {
 	return putStr(bkState, "engine_variant", v)
 }
 
-// ---------------------------------------------------------------------------
-// Restes des versions précédentes
-// ---------------------------------------------------------------------------
-
-// engineLegacy : un dossier laissé par l'ancienne gestion des moteurs.
 type engineLegacy struct {
 	Path string `json:"path"`
 	What string `json:"what"`
 }
 
-// engineLegacyDirs liste ce que les versions d'avant la 0.20 ont pu laisser et
-// qu'Aidros n'utilise plus : moteur compilé, moteurs personnalisés, ExLlama.
-// AJEAN ne les supprime pas de lui-même (ils peuvent contenir des modèles ou
-// des sources modifiées) : il les signale.
 func engineLegacyDirs() []engineLegacy {
 	var out []engineLegacy
 	if entries, err := os.ReadDir(backendsDir()); err == nil {
@@ -420,10 +349,6 @@ func engineLegacyDirs() []engineLegacy {
 	return out
 }
 
-// removedEngine : nom du moteur retiré que réclame cette configuration, "" si
-// elle utilise llama.cpp. Les presets ENGINE=moe / ENGINE=exl3 / CLOUD=modal d'avant la 0.20
-// ne peuvent plus démarrer : on le dit clairement au lieu de lancer llama.cpp
-// sur un modèle qui n'est pas un GGUF.
 func removedEngine(cfg map[string]string) string {
 	switch strings.ToLower(strings.TrimSpace(cfg["ENGINE"])) {
 	case "moe":

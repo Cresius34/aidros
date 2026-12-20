@@ -13,25 +13,8 @@ import (
 	"strings"
 )
 
-// migrate_019.go — retour d'une installation passée par la 0.19.
-//
-// La 0.19 avait remplacé les presets par des « services » (services.json), un
-// par modèle, chacun avec son unité système (ajean-svc-<id>). Elle n'a ni
-// modifié ni supprimé les fichiers de presets : ceux de la 0.18 sont donc
-// toujours là. Reste à reprendre, une seule fois :
-//
-//   - les services CRÉÉS en 0.19 (sans preset d'origine) : ils deviennent des
-//     presets Service (commande) ou API (adresse seule) ;
-//   - les unités ajean-svc-* : arrêtées et désactivées, sinon elles gardent le
-//     port et la mémoire du modèle à côté du moteur de la 0.20 ;
-//   - la configuration active : remise sur le preset du modèle que le chat
-//     utilisait.
-//
-// services.json n'est pas touché : revenir en 0.19 reste possible.
-
 const migrated019Key = "migrated_019"
 
-// service019 : ce qu'on relit d'une entrée de services.json.
 type service019 struct {
 	ID         string            `json:"id"`
 	Name       string            `json:"name"`
@@ -72,7 +55,6 @@ func quoteArg019(a string) string {
 
 var envKey019 = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 
-// presetContent019 écrit le preset 0.20 équivalent à un service 0.19.
 func presetContent019(s service019) string {
 	ctx := ""
 	if s.Context > 0 {
@@ -100,7 +82,6 @@ func presetContent019(s service019) string {
 		}
 		line("SERVICE_ENV", strings.Join(env, " "))
 	}
-	// Réglages de génération du service (TEMP, TOP_P…, REASONING_EFFORT).
 	keys := make([]string, 0, len(s.ChatParams))
 	for k := range s.ChatParams {
 		if envKey019.MatchString(k) {
@@ -114,9 +95,6 @@ func presetContent019(s service019) string {
 	return b.String()
 }
 
-// retire019Unit arrête et désactive l'unité système d'un service 0.19. Au mieux :
-// sans les droits, elle reste en place et retire019Units (appelée par
-// « aidros install », en administrateur) la reprendra.
 var retire019Unit = func(id string) error {
 	name := "ajean-svc-" + id
 	run := func(bin string, args ...string) error { return exec.Command(bin, args...).Run() }
@@ -138,13 +116,13 @@ var retire019Unit = func(id string) error {
 		return err
 	case "windows":
 		if run("sc.exe", "query", name) != nil {
-			return nil // pas de service de ce nom
+			return nil
 		}
 		err := run("sc.exe", "stop", name)
 		if e := run("sc.exe", "config", name, "start=", "demand"); e != nil {
 			return e
 		}
-		_ = err // « déjà arrêté » n'est pas un échec
+		_ = err
 		return nil
 	case "darwin":
 		label := "com.ajean.svc." + id
@@ -156,8 +134,6 @@ var retire019Unit = func(id string) error {
 	return nil
 }
 
-// unitExists019 : l'unité système existe-t-elle encore ? Hors Linux, la clé
-// EXTERNAL_SERVICE n'existe pas : on répond oui pour ne rien réécrire.
 var unitExists019 = func(name string) bool {
 	if runtime.GOOS != "linux" {
 		return true
@@ -170,10 +146,6 @@ var unitExists019 = func(name string) bool {
 	return false
 }
 
-// revive018Preset : un preset 0.18 qui démarrait son moteur par une unité
-// (EXTERNAL_SERVICE=ajean-…) pointe, après la 0.19, vers une unité disparue :
-// la 0.19 l'avait remplacée par le service s. Le preset devient un preset
-// Service avec la commande de s ; ses autres réglages sont gardés.
 func revive018Preset(s service019) error {
 	cmd := s.commandLine()
 	if cmd == "" {
@@ -206,14 +178,12 @@ func revive018Preset(s service019) error {
 	if err := os.WriteFile(path, []byte(strings.Join(out, "\n")+"\n"), 0o600); err != nil {
 		return err
 	}
-	// Plus rien à arrêter sous ce nom à la prochaine bascule.
 	if getStr(bkState, stateExtService) == unit {
 		_ = putStr(bkState, stateExtService, "")
 	}
 	return nil
 }
 
-// read019Services relit services.json. nil = jamais passé par la 0.19.
 func read019Services() []service019 {
 	b, err := os.ReadFile(filepath.Join(AidrosHome(), "services.json"))
 	if err != nil {
@@ -232,8 +202,6 @@ func read019Services() []service019 {
 	return list
 }
 
-// retire019Units arrête les unités de tous les services 0.19. Renvoie celles
-// qui n'ont pas pu l'être.
 func retire019Units() []string {
 	var left []string
 	for _, s := range read019Services() {
@@ -247,8 +215,6 @@ func retire019Units() []string {
 	return left
 }
 
-// migrateFrom019 : appelée au démarrage de l'interface et du moteur. Sans effet
-// sur une installation qui n'a jamais connu la 0.19, ni une seconde fois.
 func migrateFrom019() {
 	list := read019Services()
 	if list == nil || getStr(bkState, migrated019Key) == "1" {
@@ -270,9 +236,6 @@ func migrateFrom019() {
 			continue
 		}
 		if s.Preset != "" && have[s.Preset] {
-			// Issu d'un preset 0.18 toujours présent : rien à recréer, sauf si
-			// ce preset lançait une unité (EXTERNAL_SERVICE) que la 0.19 a
-			// retirée au profit de son service.
 			if err := revive018Preset(s); err != nil {
 				fmt.Fprintf(os.Stderr, "[aidros] reprise du preset %s : %v\n", s.Preset, err)
 			}
@@ -305,8 +268,6 @@ func migrateFrom019() {
 	if left := retire019Units(); len(left) > 0 {
 		fmt.Fprintf(os.Stderr, "[aidros] unités de la 0.19 encore actives (droits insuffisants) : %s. Lancez « aidros install » en administrateur pour les retirer.\n", strings.Join(left, ", "))
 	}
-	// Configuration active : le preset du modèle que le chat utilisait en 0.19,
-	// sinon celui qui était actif avant elle.
 	target := chatPreset
 	if target == "" {
 		if id := getStr(bkState, "active_preset"); have[id] {

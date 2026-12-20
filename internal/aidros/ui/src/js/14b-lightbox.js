@@ -1,12 +1,3 @@
-// ===== Visionneuse d'images (lightbox) ======================================
-// Un clic sur une image (pièce jointe du fil ou du composeur, image insérée par
-// l'IA) l'ouvre en grand. L'image part de sa vignette et s'agrandit jusqu'au
-// centre (technique FLIP : on la pose à sa place finale, puis on anime depuis la
-// position de la vignette), sur un fond flouté. Les images voisines (même message,
-// même composeur, même réponse) se parcourent avec ← → ou les flèches à l'écran.
-// Double-clic / double-tap : zoom ×2.5 à l'endroit visé, puis on glisse pour se
-// déplacer. Sur mobile, glisser vers le bas ferme. Tout passe par transform et
-// opacity (pas de layout pendant les animations) pour rester fluide.
 let LB = null;
 const LB_EASE = 'cubic-bezier(.2,.8,.2,1)';
 function lbReduced(){ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -49,23 +40,17 @@ function lbBuild(){
   return LB;
 }
 
-// Les images « voisines » : celles du même message / composeur / réponse, déjà
-// chargées (une vignette encore vide n'a rien à montrer en grand).
 function lbGroup(img){
   const scope=img.closest('#jf-list, .msg-files, #attach-list, .body, .msg') || img.parentNode || document.body;
   return [...scope.querySelectorAll('img.it-img, img.chat-img, img.jf-img')].filter(i=>i.src && i.naturalWidth);
 }
 
-// Taille d'affichage « ajustée » : l'image tient dans l'écran (marges comprises)
-// sans jamais être agrandie au-delà de sa taille réelle.
 function lbFit(w, h){
   const mw=Math.max(80, innerWidth - (innerWidth<600 ? 16 : 120)), mh=Math.max(80, innerHeight - (innerWidth<600 ? 120 : 140));
   const s=Math.min(1, mw/w, mh/h);
   return {w:Math.round(w*s), h:Math.round(h*s)};
 }
 function lbLayout(){
-  // Dimensions de l'original : connues d'avance (data-w/h de la vignette) même si
-  // l'image pleine résolution n'est pas encore décodée.
   const im=LB.img, src=LB.list[LB.idx]||{dataset:{}};
   const W=+src.dataset.w||im.naturalWidth||src.naturalWidth||1, H=+src.dataset.h||im.naturalHeight||src.naturalHeight||1;
   const f=lbFit(W, H);
@@ -75,8 +60,6 @@ function lbLayout(){
 function lbApply(){ LB.img.style.transform = (LB.z!==1||LB.tx||LB.ty) ? `translate(${LB.tx}px,${LB.ty}px) scale(${LB.z})` : ''; }
 function lbResetZoom(){ LB.z=1; LB.tx=0; LB.ty=0; LB.root.classList.remove('zoomed'); lbApply(); }
 
-// Transformation qui ramène l'image affichée (position finale) sur un rectangle
-// source (la vignette) : base de l'animation d'ouverture et de fermeture.
 function lbFromRect(r){
   const im=LB.img, W=parseFloat(im.style.width), H=parseFloat(im.style.height);
   const L=parseFloat(im.style.left), T=parseFloat(im.style.top);
@@ -84,7 +67,6 @@ function lbFromRect(r){
   const dx=(r.left+r.width/2)-(L+W/2), dy=(r.top+r.height/2)-(T+H/2);
   return `translate(${dx}px,${dy}px) scale(${s})`;
 }
-// La vignette d'origine est-elle encore à l'écran ? (fermeture vers elle, sinon fondu)
 function lbVisibleRect(el){
   if(!el || !el.isConnected) return null;
   const r=el.getBoundingClientRect();
@@ -94,7 +76,6 @@ function lbVisibleRect(el){
 
 function openLightbox(img){
   if(!img || !img.src || !img.naturalWidth) return;
-  // Le fil n'affiche qu'une vignette : l'original n'est chargé qu'ici.
   if(typeof loadFullOnDemand==='function') loadFullOnDemand(img);
   lbBuild();
   let list=lbGroup(img), idx=list.indexOf(img);
@@ -109,12 +90,8 @@ function openLightbox(img){
 
 function lbShow(fromThumb, dir){
   const src=LB.list[LB.idx], im=LB.img;
-  if(typeof loadFullOnDemand==='function') loadFullOnDemand(src); // image suivante/précédente aussi
+  if(typeof loadFullOnDemand==='function') loadFullOnDemand(src); 
   lbResetZoom();
-  // On démarre avec la VIGNETTE (déjà décodée, mêmes proportions) : poser d'emblée
-  // l'original, pas encore décodé, faisait démarrer l'animation sur une image vide
-  // puis la faisait apparaître en plein vol (saccade). L'original est décodé à part
-  // et prend la place, sans transition visible, dès qu'il est prêt.
   im.src=src.src; im.alt=src.alt||'';
   const full=src.dataset.full;
   if(full && full!==src.src){
@@ -129,7 +106,6 @@ function lbShow(fromThumb, dir){
   if(lbReduced()){ LB.root.classList.add('in'); return; }
   const r=fromThumb ? lbVisibleRect(src) : null;
   if(r){
-    // Ouverture : la vignette « grandit » jusqu'au centre, le fond se floute.
     im.animate([{transform:lbFromRect(r), opacity:.9}, {transform:'none', opacity:1}],
       {duration:320, easing:LB_EASE});
     requestAnimationFrame(()=>LB.root.classList.add('in'));
@@ -175,13 +151,10 @@ function lbDownload(){
   document.body.appendChild(a); a.click(); a.remove();
 }
 
-// Gestes : double-clic/tap = zoom ; glisser = déplacer (zoomé) ou fermer vers le
-// bas (non zoomé) ; molette = zoom progressif sur ordinateur.
 function lbGestures(){
   const im=LB.img;
   let down=null, lastTap=0;
   const zoomAt=(cx, cy, z)=>{
-    // Zoom centré sur le point visé : on garde ce point immobile sous le doigt.
     const r=im.getBoundingClientRect();
     const ox=cx-(r.left+r.width/2), oy=cy-(r.top+r.height/2);
     const k=z/LB.z;
@@ -202,7 +175,6 @@ function lbGestures(){
   }, {passive:false});
   im.addEventListener('pointerdown', (e)=>{
     if(e.button>0) return;
-    // Double-tap tactile (le dblclick n'arrive pas toujours sur mobile).
     const now=Date.now();
     if(e.pointerType==='touch' && now-lastTap<300){ lastTap=0; zoomAt(e.clientX, e.clientY, LB.z>1 ? 1 : 2.5); return; }
     lastTap=now;
@@ -215,7 +187,6 @@ function lbGestures(){
     if(!down.moved && Math.hypot(dx,dy)<4) return;
     down.moved=true; LB.root.classList.add('dragging');
     if(LB.z>1){ LB.tx=down.tx+dx; LB.ty=down.ty+dy; lbApply(); return; }
-    // Non zoomé : l'image suit le doigt verticalement, le fond s'estompe.
     const k=Math.min(1, Math.abs(dy)/300);
     im.style.transform=`translate(${dx*0.3}px,${dy}px) scale(${1-k*0.15})`;
     LB.back.style.opacity=String(1-k*0.8);
@@ -226,12 +197,9 @@ function lbGestures(){
     LB.root.classList.remove('dragging');
     if(!moved || LB.z>1) return;
     if(Math.abs(dy)>110){ closeLightbox(); return; }
-    // Pas assez loin : retour en place.
     im.animate([{transform:im.style.transform}, {transform:'none'}], {duration:200, easing:LB_EASE});
     im.style.transform=''; LB.back.style.opacity='';
   };
   im.addEventListener('pointerup', up);
   im.addEventListener('pointercancel', up);
-  // Clic simple sur l'image non zoomée : rien (seul le fond ferme), pour ne pas
-  // fermer par erreur en visant un détail.
 }

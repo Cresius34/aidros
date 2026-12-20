@@ -1,22 +1,5 @@
 package aidros
 
-// aidros_fiches.go — 3ᵉ rangement de la mémoire de Jean : les FICHES (procédures,
-// recettes, notices, guides de style…). Même principe que les skills : le NOM et
-// une ligne « quand s'en servir » sont toujours sous les yeux de Jean (quelques
-// tokens par fiche, dans le bloc Jean memory) ; le CONTENU, lui, n'entre dans le
-// contexte que quand Jean l'ouvre avec jean_read. Un petit modèle oublie souvent
-// de chercher : voir que la fiche existe est ce qui lui fait penser à l'ouvrir.
-//
-// Une fiche = <dossier du mode>/fiche-<nom>.md, soit memory/_aidros aujourd'hui
-// et memory/_jean sur un poste qui n'a pas encore basculé (à plat, comme le
-// reste : chiffrement
-// et sauvegarde la prennent en charge). Format :
-//
-//	# <nom>
-//	when: <quand s'en servir>
-//
-//	<contenu>
-
 import (
 	"fmt"
 	"os"
@@ -30,17 +13,16 @@ const (
 	aidrosFichePrefix     = "fiche-"
 	aidrosFicheMaxChars   = 20000
 	aidrosFicheWhenMax    = 160
-	aidrosFicheIndexLimit = 100 // au-delà, l'index n'affiche que les plus récentes (le reste par aidros_search)
+	aidrosFicheIndexLimit = 100
 )
 
 var aidrosFicheNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,47}$`)
 
 type aidrosFiche struct {
 	Name, When, Content string
-	ModTime             int64 // epoch ms
+	ModTime             int64
 }
 
-// normFicheName : « Déployer AJEAN » → « deployer-aidros ».
 func normFicheName(n string) string {
 	n = foldSearch(n)
 	var b strings.Builder
@@ -77,7 +59,6 @@ func parseFiche(name, s string) aidrosFiche {
 	return f
 }
 
-// jeanFiches liste les fiches (sans le contenu si full=false), récentes d'abord.
 func aidrosFiches(full bool) []aidrosFiche {
 	ents, _ := os.ReadDir(aidrosDir())
 	var out []aidrosFiche
@@ -89,7 +70,7 @@ func aidrosFiches(full bool) []aidrosFiche {
 		name := strings.TrimSuffix(strings.TrimPrefix(n, aidrosFichePrefix), ".md")
 		s, err := aidrosRead(n)
 		if err != nil {
-			continue // chiffrée et verrouillée
+			continue
 		}
 		f := parseFiche(name, s)
 		if info, err := e.Info(); err == nil {
@@ -104,7 +85,6 @@ func aidrosFiches(full bool) []aidrosFiche {
 	return out
 }
 
-// JeanSave crée ou REMPLACE une fiche (même nom = nouvelle version).
 func AidrosSave(name, when, content string) (string, error) {
 	name = normFicheName(name)
 	if !aidrosFicheNameRe.MatchString(name) {
@@ -129,9 +109,6 @@ func AidrosSave(name, when, content string) (string, error) {
 	if n := len([]rune(content)); n > aidrosFicheLimit(prevLen) {
 		return "", fmt.Errorf("fiche trop longue (%d car., max %d) : découpe-la en plusieurs fiches", n, aidrosFicheLimit(prevLen))
 	}
-	// Nouvelle fiche qui double une existante : refusée, sinon la mémoire se
-	// remplit de deux procédures pour la même chose (vu en vrai : youtube-vues
-	// puis youtube-alice-views). Jean complète l'existante à la place.
 	if !aidrosFicheExists(name) {
 		if f, dup := aidrosSimilarFiche(name, when); dup {
 			return "", fmt.Errorf("une fiche couvre déjà ça : « %s » (when: %s). Ne crée pas de doublon : complète-la (aidros_read puis aidros_patch, ou aidros_save sous le nom « %s »)", f.Name, f.When, f.Name)
@@ -151,7 +128,6 @@ func AidrosSave(name, when, content string) (string, error) {
 	return fmt.Sprintf("[ok] fiche « %s » enregistrée", name), nil
 }
 
-// jeanDeleteFiche supprime une fiche (trace gardée au journal).
 func aidrosDeleteFiche(name string) error {
 	name = normFicheName(name)
 	aidrosMu.Lock()

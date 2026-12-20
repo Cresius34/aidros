@@ -1,26 +1,10 @@
 package aidros
 
-// tool_args_repair.go — les arguments d'appel d'outil qu'un petit modèle écrit
-// presque bien, réparés au lieu d'être refusés.
-//
-// Chaque refus coûte un aller-retour complet, et le modèle réécrit souvent
-// l'appel de travers à l'identique (mesuré : une virgule finale
-// refusée trois fois de suite). On répare donc les erreurs habituelles : bloc
-// Markdown autour du JSON, texte autour de l'objet, JSON encodé deux fois,
-// virgule avant une fermeture, saut de ligne brut dans une chaîne, guillemets
-// simples, True/False/None de Python, accolade fermante manquante.
-//
-// Un appel COUPÉ (une chaîne encore ouverte à la fin, typiquement à la limite
-// de longueur) n'est jamais « réparé » : refermé, il écrivait la moitié d'un
-// fichier et répondait [ok].
-
 import (
 	"encoding/json"
 	"strings"
 )
 
-// repairToolArgs : raw réparé en objet JSON valide, re-sérialisé. ok=false
-// quand aucune réparation simple ne suffit ou que l'appel a été coupé.
 func repairToolArgs(raw string) (string, bool) {
 	obj, ok := repairArgsObject(raw)
 	if !ok {
@@ -33,7 +17,6 @@ func repairToolArgs(raw string) (string, bool) {
 	return string(b), true
 }
 
-// repairArgsObject : s réparé en objet JSON, quand une réparation suffit.
 func repairArgsObject(s string) (map[string]any, bool) {
 	try := func(s string) (map[string]any, bool) {
 		a := map[string]any{}
@@ -43,7 +26,6 @@ func repairArgsObject(s string) (map[string]any, bool) {
 	if a, ok := try(s); ok {
 		return a, true
 	}
-	// Encodé deux fois : une chaîne JSON qui contient l'objet.
 	var inner string
 	if strings.HasPrefix(s, `"`) && json.Unmarshal([]byte(s), &inner) == nil {
 		s = strings.TrimSpace(inner)
@@ -51,7 +33,6 @@ func repairArgsObject(s string) (map[string]any, bool) {
 			return a, true
 		}
 	}
-	// Du texte avant ou après l'objet (« Voici l'appel : {...} »).
 	if i := strings.Index(s, "{"); i > 0 {
 		s = s[i:]
 	}
@@ -71,34 +52,28 @@ func repairArgsObject(s string) (map[string]any, bool) {
 	return try(fixed)
 }
 
-// stripArgsFence retire un bloc de code Markdown autour de s.
 func stripArgsFence(s string) string {
 	if !strings.HasPrefix(s, "```") {
 		return s
 	}
 	s = strings.TrimPrefix(s, "```")
 	if nl := strings.IndexByte(s, '\n'); nl >= 0 && !strings.ContainsAny(s[:nl], "{[\"") {
-		s = s[nl+1:] // l'étiquette de langage
+		s = s[nl+1:]
 	}
 	return strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), "```"))
 }
 
-// sanitizeArgs réécrit du presque-JSON en JSON, en une passe : dans les chaînes,
-// les caractères de contrôle bruts sont échappés et les chaînes entre guillemets
-// simples passent entre guillemets doubles ; hors des chaînes, les virgules
-// finales disparaissent, les littéraux Python deviennent ceux de JSON, et ce qui
-// est resté ouvert est refermé à la fin. cut : une chaîne était encore ouverte.
 func sanitizeArgs(s string) (out string, cut bool) {
 	var b strings.Builder
-	var stack []byte // les fermetures attendues : } ou ]
-	quote := byte(0) // le délimiteur de la chaîne en cours, 0 hors chaîne
+	var stack []byte
+	quote := byte(0)
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		if quote != 0 {
 			switch {
 			case c == '\\' && i+1 < len(s):
 				if quote == '\'' && s[i+1] == '\'' {
-					b.WriteByte('\'') // \' vaut ' dans une chaîne entre guillemets simples
+					b.WriteByte('\'')
 				} else {
 					b.WriteByte(c)
 					b.WriteByte(s[i+1])
@@ -107,7 +82,7 @@ func sanitizeArgs(s string) (out string, cut bool) {
 			case c == quote:
 				b.WriteByte('"')
 				quote = 0
-			case c == '"': // un guillemet double dans une chaîne entre guillemets simples
+			case c == '"':
 				b.WriteString(`\"`)
 			case c == '\n':
 				b.WriteString(`\n`)
@@ -136,7 +111,6 @@ func sanitizeArgs(s string) (out string, cut bool) {
 			}
 			b.WriteByte(c)
 		case ',':
-			// Une virgule juste avant une fermeture disparaît.
 			j := i + 1
 			for j < len(s) && strings.IndexByte(" \t\r\n", s[j]) >= 0 {
 				j++
@@ -161,7 +135,6 @@ func sanitizeArgs(s string) (out string, cut bool) {
 	return out, quote != 0
 }
 
-// pyArgsLiteral : un littéral Python (mot entier) qui commence en s[i].
 func pyArgsLiteral(s string, i int) (py, js string, ok bool) {
 	if i > 0 && isArgsWordByte(s[i-1]) {
 		return "", "", false

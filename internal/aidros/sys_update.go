@@ -19,38 +19,6 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-// aidros update — met à jour le binaire depuis les releases GitHub du projet.
-// Périmètre minimal : compare la version, télécharge l'asset correspondant à
-// l'OS/arch courant, remplace le binaire en place, puis affiche quoi redémarrer.
-// AUCUN redémarrage de service automatique (choix volontaire, plus sûr).
-
-// updateRepo : OU l'on se met à jour. Retourne le 21/11 vers notre dépôt : la
-// scission est actée, v1.0.x de nathaninline est un projet sans ancêtre commun
-// et ses étiquettes ne sont pas les nôtres (mesuré : `git merge-base HEAD
-// upstream/main` ne rend rien). Continuer à pointer chez eux ferait proposer
-// LEUR binaire à chaque mise à jour — et avec notre millésime à 1.0.0, leur
-// v1.0.10 passerait même pour « plus récent » (semver.Compare, ligne ~163).
-//
-// ⚠ Ce dépôt n'a PAS ENCORE de release publiée (mesuré le 21/11 : l'API
-// GitHub répond 404 sur releases/latest). checkForUpdate sert alors son erreur
-// tant qu'aucun résultat frais n'est en cache : ni « à jour », ni « disponible
-// », une erreur. Publier la release v1.0.0+rev0 éteint ça.
-//
-// NE PAS retourner avec celui-ci : moeReleaseBase (backend_moe.go:50) télécharge
-// le PAQUET DU MOTEUR MoE chez nathaninline, où les assets existent. Le
-// retourner là casserait l'installation du moteur, pas notre mise à jour.
-//
-// Passé à « Cresius34/aidros » le 21/11 au soir, quand le dépôt a été créé sous
-// le nom de la marque. Deux choses mesurées, pas supposées :
-//   - l'appel ci-dessous est NON AUTHENTIFIÉ (http.NewRequest sans en-tête
-//     Authorization) : le dépôt doit donc rester PUBLIC, sinon chaque appel
-//     tombe sur le quota non authentifié de GitHub (60/h par IP) ou sur un 404,
-//     et l'UI affiche une erreur de mise à jour. Le dépôt aïeul était public
-//     (mesuré : HTTP 200 sans jeton) ; le nouveau l'est aussi.
-//   - le build PORTABLE, celui qui tourne chez la voisine, ne lit jamais cette
-//     constante : parallel_profile.go:213 sert « available: false » avant
-//     d'arriver ici, avec sa raison au message (« cette version portable se met
-//     à jour à la main »). Changer cette ligne ne change donc RIEN pour elle.
 const updateRepo = "Cresius34/aidros"
 
 type ghRelease struct {
@@ -63,21 +31,8 @@ type ghRelease struct {
 	} `json:"assets"`
 }
 
-// updateAssetName est le nom de l'asset de release pour la plateforme courante :
-// aidros-linux, aidros-linux-arm, aidros-macos, aidros-macos-arm, aidros-windows.exe,
-// aidros-windows-arm.exe. Un seul nom publié, un seul nom cherché.
-//
-// Ces noms sont volontairement lisibles — « macos » plutôt que « darwin », pas
-// de « amd64 » pour le cas courant — et volontairement DIFFÉRENTS du schéma
-// ajean-<GOOS>-<GOARCH> qu'utilisaient les versions 0.7 : leur mise à jour
-// automatique ne trouve donc aucun asset et échoue sans rien remplacer, au lieu
-// d'installer un binaire 0.8 sur une machine encore agencée en 0.7 — ce qui
-// laissait le service de lien en boucle d'échec. La 0.7 se met à jour à la main,
-// par réinstallation.
 func updateAssetName() string { return assetNameFor(runtime.GOOS, runtime.GOARCH) }
 
-// assetNameFor est séparée pour être vérifiable sur les six plateformes, et pas
-// seulement sur celle qui exécute les tests.
 func assetNameFor(goos, goarch string) string {
 	name := "aidros-" + map[string]string{
 		"darwin":  "macos",
@@ -93,8 +48,6 @@ func assetNameFor(goos, goarch string) string {
 	return name
 }
 
-// pickAsset trouve dans la release l'asset de cette plateforme. Renvoie son nom
-// (celui qui servira à vérifier le SHA-256), son URL et sa taille.
 func pickAsset(rel *ghRelease) (name, url string, size int64) {
 	want := updateAssetName()
 	for _, a := range rel.Assets {
@@ -105,7 +58,6 @@ func pickAsset(rel *ghRelease) (name, url string, size int64) {
 	return "", "", 0
 }
 
-// ensureV préfixe "v" si absent, pour comparer via golang.org/x/mod/semver.
 func ensureV(s string) string {
 	s = strings.TrimSpace(s)
 	if s != "" && !strings.HasPrefix(s, "v") {
@@ -133,7 +85,6 @@ func fetchLatestRelease() (*ghRelease, error) {
 	return &rel, nil
 }
 
-// updateInfo décrit l'état de mise à jour (partagé CLI + UI web).
 type updateInfo struct {
 	Current   string `json:"current"`
 	Latest    string `json:"latest"`
@@ -141,10 +92,6 @@ type updateInfo struct {
 	URL       string `json:"url"`
 }
 
-// Cache du check de MAJ : l'UI appelle /api/update à CHAQUE chargement de page
-// (bandeau + vérification serveur), et l'API GitHub anonyme est limitée à ~60
-// requêtes/h → sans cache, quelques rechargements suffisaient à déclencher
-// « GitHub a répondu 403 Forbidden » et à casser la vérification de MAJ.
 var (
 	updCacheMu   sync.Mutex
 	updCacheAt   time.Time
@@ -154,11 +101,6 @@ var (
 
 const updCacheTTL = 30 * time.Minute
 
-// checkForUpdate interroge GitHub (au plus une fois par updCacheTTL) et compare à
-// la version courante. Réutilisé par `aidros update` (CLI) et par l'endpoint web
-// /api/update. Un résultat frais en cache est renvoyé sans appel réseau ; en cas
-// d'erreur (réseau/quota), on sert le dernier résultat connu plutôt qu'une erreur
-// visible à l'écran.
 func checkForUpdate() (updateInfo, error) {
 	updCacheMu.Lock()
 	if updCacheOK && time.Since(updCacheAt) < updCacheTTL {
@@ -174,7 +116,7 @@ func checkForUpdate() (updateInfo, error) {
 	if err != nil {
 		updCacheMu.Lock()
 		defer updCacheMu.Unlock()
-		if updCacheOK { // quota/réseau KO → dernier résultat connu, sans erreur
+		if updCacheOK {
 			cached := updCacheInfo
 			cached.Current = Version
 			return cached, nil
@@ -196,13 +138,6 @@ func checkForUpdate() (updateInfo, error) {
 	return info, nil
 }
 
-// applyUpdate télécharge et installe le binaire de la dernière release pour
-// l'OS/arch courant. Renvoie la nouvelle version. Ne redémarre AUCUN service
-// (voir printRestartHint / le message renvoyé à l'UI).
-// updateMu empêche deux mises à jour simultanées (double clic, UI locale ET
-// app.ajean.link, bouton pendant un `aidros update`…). Elles écrivaient dans le
-// MÊME fichier temporaire : le binaire obtenu mélangeait les deux téléchargements
-// et la vérification échouait sur « somme SHA-256 invalide ».
 var updateMu sync.Mutex
 
 func applyUpdate() (string, error) {
@@ -235,16 +170,9 @@ func applyUpdate() (string, error) {
 	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = resolved
 	}
-	// Contrôle des droits AVANT de télécharger : sans ça, l'échec survient sur le
-	// os.Create du fichier temporaire et l'utilisateur reçoit un « open
-	// /usr/local/bin/.aidros-update.tmp: permission denied » incompréhensible,
-	// notamment depuis le bouton de l'UI web (aidros web lancé sans sudo).
 	if err := checkUpdateWritable(exe); err != nil {
 		return "", err
 	}
-	// Nom de fichier temporaire UNIQUE (même dossier que le binaire, pour que le
-	// remplacement final reste un simple rename) : un autre Aidros (CLI pendant que le
-	// service tourne) ne peut plus écrire dans le même fichier.
 	tf, err := os.CreateTemp(filepath.Dir(exe), ".aidros-update-*.tmp")
 	if err != nil {
 		if os.IsPermission(err) {
@@ -255,9 +183,6 @@ func applyUpdate() (string, error) {
 	tmp := tf.Name()
 	tf.Close()
 
-	// Deux essais : un téléchargement abîmé en route (proxy, coupure, antivirus
-	// qui intercepte) se rattrape souvent en recommençant, plutôt que de laisser
-	// l'utilisateur face à une erreur de somme de contrôle.
 	for attempt := 1; ; attempt++ {
 		if err := downloadTo(url, tmp); err != nil {
 			os.Remove(tmp)
@@ -297,21 +222,13 @@ func applyUpdate() (string, error) {
 	return strings.TrimPrefix(latest, "v"), nil
 }
 
-// updatePermissionError formule le seul message utile quand ajean n'a pas les
-// droits d'écrire son propre binaire : la commande exacte à lancer.
 func updatePermissionError(exe string) error {
 	if runtime.GOOS == "windows" {
-		// Windows renvoie le MÊME code (5, accès refusé) pour « droits
-		// insuffisants » et pour « fichier utilisé par un processus » : on nomme
-		// les deux causes au lieu d'affirmer la mauvaise.
 		return fmt.Errorf("impossible de remplacer %s : soit un autre Aidros utilise ce fichier (ferme l'application et arrête le service, puis réessaie), soit les droits manquent (relance Aidros en administrateur)", exe)
 	}
 	return fmt.Errorf("droits insuffisants pour remplacer %s (le binaire appartient à root) — lance la mise à jour en ligne de commande : sudo aidros update", exe)
 }
 
-// checkUpdateWritable vérifie qu'on peut écrire dans le dossier du binaire, en
-// créant réellement un fichier témoin (les bits de permission seuls ne suffisent
-// pas : root, groupes, ACL, montage en lecture seule…).
 func checkUpdateWritable(exe string) error {
 	dir := filepath.Dir(exe)
 	probe, err := os.CreateTemp(dir, ".aidros-update-probe-*")
@@ -382,10 +299,6 @@ func downloadTo(url, dst string) error {
 	return cErr
 }
 
-// verifyChecksum vérifie le SHA-256 du binaire téléchargé contre le fichier
-// SHA256SUMS publié dans la release (format `sha256sum` : "<hex>  <nom>").
-// Si la release n'en publie pas (anciennes versions), on ne vérifie rien —
-// le contrôle de taille reste le seul garde-fou, comme avant.
 func verifyChecksum(rel *ghRelease, assetName, path string) error {
 	var sumsURL string
 	for _, a := range rel.Assets {
@@ -414,7 +327,6 @@ func verifyChecksum(rel *ghRelease, assetName, path string) error {
 	want := ""
 	for _, line := range strings.Split(string(b), "\n") {
 		f := strings.Fields(line)
-		// sha256sum peut préfixer le nom de "*" (mode binaire).
 		if len(f) == 2 && strings.TrimPrefix(f[1], "*") == assetName {
 			want = strings.ToLower(f[0])
 			break
@@ -446,10 +358,6 @@ func fileSize(p string) int64 {
 	return -1
 }
 
-// replaceBinary échange le binaire en place. Sous Unix, rename() dans le même
-// dossier est atomique et fonctionne même si l'ancien binaire tourne encore
-// (l'inode ouvert reste valide). Sous Windows on ne peut pas écraser un .exe en
-// cours : on renomme l'ancien en .old (supprimé au prochain lancement).
 func replaceBinary(exe, tmp string) error {
 	if runtime.GOOS == "windows" {
 		old, err := renameAside(exe)
@@ -457,29 +365,15 @@ func replaceBinary(exe, tmp string) error {
 			return err
 		}
 		if err := os.Rename(tmp, exe); err != nil {
-			_ = os.Rename(old, exe) // rollback
+			_ = os.Rename(old, exe)
 			return err
 		}
-		_ = os.Remove(old) // échoue si l'exe tourne encore → nettoyé au prochain run
+		_ = os.Remove(old)
 		return nil
 	}
 	return os.Rename(tmp, exe)
 }
 
-// renameAside écarte un fichier en le renommant sous un nom UNIQUE.
-//
-// Un nom FIXE (« .old ») est un piège sous Windows : si un processus tourne
-// ENCORE depuis le .old d'une mise à jour précédente, ce fichier ne peut être ni
-// supprimé ni écrasé. Le renommage échoue alors avec « Accès refusé » (errno 5),
-// que os.IsPermission rapporte comme un problème de droits — d'où le message
-// « relance AJEAN en administrateur », un conseil FAUX : aucun privilège ne
-// permet de remplacer l'image d'un exécutable en cours d'exécution. Reproduit
-// puis vérifié corrigé sur banc d'essai, deux processus vivants sur les deux
-// noms : avec un suffixe unique le renommage passe.
-// asideSeq départage deux écartements rapprochés. UnixNano seul ne suffit PAS :
-// la granularité de l'horloge Windows peut rendre la même valeur à deux appels
-// consécutifs, et les deux écartements se disputaient alors le même nom — le
-// second renommage écrasant le premier, donc le binaire précédent perdu.
 var asideSeq atomic.Uint64
 
 func renameAside(path string) (string, error) {
@@ -490,9 +384,6 @@ func renameAside(path string) (string, error) {
 	return aside, nil
 }
 
-// removeOldBinaries supprime les écartements laissés par les remplacements
-// précédents (nom fixe hérité ET noms uniques). Best-effort : ceux dont le
-// processus tourne encore résistent, on réessaiera au prochain lancement.
 func removeOldBinaries(path string) {
 	_ = os.Remove(path + ".old")
 	matches, _ := filepath.Glob(path + ".old-*")
@@ -501,15 +392,11 @@ func removeOldBinaries(path string) {
 	}
 }
 
-// cleanupOldBinary supprime silencieusement le .old laissé par une MAJ Windows
-// précédente (le fichier n'était pas supprimable tant que l'exe tournait).
 func cleanupOldBinary() {
 	exe, err := os.Executable()
 	if err != nil {
 		return
 	}
-	// Téléchargements de MAJ abandonnés (process tué en route) : ~16 Mo chacun.
-	// Plus d'une heure = forcément orphelin, jamais une MAJ en cours ailleurs.
 	left, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".aidros-update*.tmp"))
 	avant, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".ajean-update*.tmp"))
 	left = append(left, avant...)
@@ -524,14 +411,9 @@ func cleanupOldBinary() {
 		return
 	}
 	removeOldBinaries(exe)
-	// L'alias hérite laisse le même reliquat quand il était en cours d'exécution
-	// au moment où on l'a remplacé (voir replaceExe). Le nom vient de
-	// aliasAvecCote, pas d'un littéral : le renommage du binaire installé ne doit
-	// pas laisser derrière lui un nom que plus personne n'écrit.
 	removeOldBinaries(aliasAvecCote(exe))
 }
 
-// handleUpdateCheck (GET /api/update) : renvoie l'état de mise à jour pour l'UI.
 func handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	info, err := checkForUpdate()
 	if err != nil {
@@ -541,14 +423,9 @@ func handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, info)
 }
 
-// handleUpdateApply (POST /api/update/apply) : télécharge et installe la dernière
-// version. Sur un serveur Linux/systemd, relance ensuite AUTOMATIQUEMENT le service
-// d'UI (ajean-ui : il sert l'UI, le chat et le tunnel) pour appliquer la MAJ sans
-// avoir à SSH — voir restartAfterUpdate. Renvoie la version + le message de statut.
 func handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	newVer, err := applyUpdate()
 	if err != nil {
-		// 500 : un client script peut tester le statut HTTP ; l'UI, elle, lit le JSON.
 		sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
@@ -559,20 +436,7 @@ func handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "version": newVer, "restart": msg, "restarting": restarting})
 }
 
-// restartAfterUpdate relance le service d'UI (uiServiceName, « ajean-ui » : il sert
-// l'interface, le chat et le tunnel) juste après une MAJ déclenchée depuis l'UI, pour
-// éviter le SSH manuel. Conditions : Linux/systemd + service actif. On NE touche PAS à
-// ajean-engine (llama-server) pour ne pas recharger le modèle (long et inattendu depuis
-// un bouton « mettre à jour »). Le redémarrage est DIFFÉRÉ (la réponse HTTP doit partir
-// d'abord) et lancé en --no-block : systemd enregistre le job puis nous arrête/relance ;
-// la clé E2E (.e2e_key) survit au restart, donc pas de ré-appairage et l'UI se reconnecte
-// toute seule (boucle de reconnexion du flux). Renvoie (déclenché, message). Non-serveur
-// (poste client, Windows) → (false, "").
 func restartAfterUpdate() (bool, string) {
-	// Windows : pas de superviseur pour nous relancer, on delegue a un
-	// accompagnateur detache (voir sys_restart_windows.go). C'est aussi ce qui
-	// cree la fenetre ou plus rien ne tient le dossier de donnees, donc ou la
-	// migration peut aboutir.
 	if runtime.GOOS == "windows" {
 		return scheduleAppRestart()
 	}
@@ -580,19 +444,7 @@ func restartAfterUpdate() (bool, string) {
 		return false, ""
 	}
 	go func() {
-		time.Sleep(1500 * time.Millisecond) // laisser la réponse HTTP atteindre le client
-		// Le service tourne souvent en User=<utilisateur> (pas root) : systemctl brut
-		// échouerait alors (polkit). On repli sur « sudo -n systemctl » comme
-		// uiServiceCtl, les sudoers /etc/sudoers.d/ajean-ui autorisant le restart.
-		//
-		// SURTOUT PAS de --no-block : la règle sudoers (« systemctl restart <unit> »)
-		// matche les arguments À L'IDENTIQUE, donc « --no-block restart <unit> » n'est
-		// PAS couvert → sudo exige un mot de passe → échec silencieux, le service ne
-		// redémarrait jamais et l'utilisateur restait sur l'ancienne version tout en
-		// voyant « installé ✓ ». Le restart bloquant est fiable : systemd tue tout le
-		// cgroup (ce process ET le client systemctl) d'un coup, le job de restart est
-		// déjà enregistré côté PID 1 et aboutit. C'est la MÊME invocation que le switch
-		// de preset et « aidros ui restart », qui eux marchaient déjà.
+		time.Sleep(1500 * time.Millisecond)
 		bin, args := "systemctl", []string{"restart", uiServiceName()}
 		if os.Geteuid() != 0 {
 			bin, args = "sudo", append([]string{"-n", "systemctl"}, args...)

@@ -1,7 +1,3 @@
-// Moteur ExLlama (quants EXL3, servis par TabbyAPI) : installation, mise à jour
-// et modèles dans la section Moteur (backend_exl3.go), réglages par preset dans
-// l'éditeur de modèle (ENGINE=exl3). L'installation et les téléchargements sont
-// des tâches comme celles de llama.cpp : même suivi (#lc-job), même annulation.
 let exl3State = null;
 
 async function loadExl3(check){
@@ -10,8 +6,6 @@ async function loadExl3(check){
   exl3State = s;
   const env = s.env || {};
   const row = document.getElementById('lc-mode-exl3');
-  // visible dès qu'une carte NVIDIA est là : un pilote trop ancien est expliqué
-  // plutôt que de faire disparaître le moteur
   const visible = !!(env.supported || (env.gpus||[]).length);
   if(row){
     row.hidden = !visible;
@@ -42,7 +36,6 @@ function exl3Date(iso){
 }
 function exl3Kv(a, b){ return '<div class="moe-kv"><span>'+escHtml(a)+'</span><span>'+b+'</span></div>'; }
 
-// « vérifier » : dernière version de TabbyAPI, sans rien installer.
 async function exl3Check(){
   toast(t('llamacpp.checking'));
   const s = await loadExl3(true);
@@ -101,7 +94,6 @@ function exl3ModelDesc(m){
   return parts.join(' · ');
 }
 
-// Installation (commit validé) ou mise à jour (dernier commit de TabbyAPI).
 async function exl3Install(latest){
   const s = exl3State || await loadExl3();
   if(!s) return;
@@ -123,7 +115,6 @@ async function exl3Uninstall(){
   exl3RenderModal();
 }
 
-// Suivi d'une tâche dans la section Moteur du panneau.
 function exl3FollowJob(){
   const side = document.getElementById('side');
   if(side && !side.classList.contains('open') && typeof toggleSide === 'function') toggleSide();
@@ -143,21 +134,15 @@ async function exl3Download(){
   exl3FollowJob();
 }
 
-// ---------------------------------------------------------------------------
-// Éditeur de preset (ENGINE=exl3)
-// ---------------------------------------------------------------------------
 
 function exl3Installed(){ return !!(exl3State && exl3State.installed); }
 
-// Le modal montre les blocs ExLlama à la place de ceux de llama.cpp.
 function syncEngineView(){
   const on = cfgReadKey('ENGINE') === 'exl3';
   document.getElementById('modal').classList.toggle('eng-exl3', on);
   if(on) populateExl3Fields();
 }
 
-// Bascule vers ExLlama depuis le sélecteur de moteur : valeurs de départ mesurées
-// sur le serveur de test (cache 8 bits, lecture par blocs de 2048).
 function exl3Select(){
   cfgWriteKey('ENGINE', 'exl3');
   if(!cfgReadKey('EXL3_CACHE_MODE')) cfgWriteKey('EXL3_CACHE_MODE', '8,8');
@@ -177,10 +162,6 @@ function exl3Model(){
   return ((exl3State && exl3State.models) || []).find(m => m.path === cur || m.name === cur) || null;
 }
 
-// Cartes d'un preset ExLlama : clé EXL3_GPUS (ordre PCI, celui de nvidia-smi ;
-// vide = toutes), jamais CUDA_VISIBLE_DEVICES, réglage machine de llama.cpp
-// reporté d'un preset à l'autre. Un preset écrit par la 0.18.13 y avait mis ses
-// cartes : on les déplace.
 function exl3FixGpus(){
   const old = cfgReadKey('CUDA_VISIBLE_DEVICES');
   if(old){
@@ -189,8 +170,6 @@ function exl3FixGpus(){
   }
 }
 
-// Les cartes que voit le moteur (EXL3_GPUS, vide = toutes), dans
-// l'ordre CUDA : c'est cet ordre que suivent la répartition et cuda:N.
 function exl3VisibleGpus(){
   const all = ((exl3State && exl3State.env) || {}).gpus || [];
   const sel = cfgReadKey('EXL3_GPUS').split(',').map(x=>x.trim()).filter(Boolean);
@@ -213,7 +192,6 @@ function populateExl3Fields(){
   }
   if(cur && !known) html = opt(cur, cur, true) + html;
   document.getElementById('s-exl3-model').innerHTML = html;
-  // modèle brouillon : un autre dossier EXL3 (même tokenizer)
   const dm = cfgReadKey('EXL3_DRAFT_MODEL');
   document.getElementById('s-exl3-dmodel').innerHTML = opt('', '—', !dm)
     + models.filter(m => m.path !== cur).map(m => opt(m.path, m.name, m.path === dm || m.name === dm)).join('');
@@ -234,7 +212,6 @@ function populateExl3Fields(){
   requestAnimationFrame(fitSelects);
 }
 
-// Lignes qui dépendent d'un autre réglage.
 function syncExl3Rows(){
   const draft = document.getElementById('s-exl3-draft').value;
   document.getElementById('s-exl3-dtok-row').hidden = draft === 'disabled';
@@ -269,7 +246,6 @@ function syncExl3Rows(){
   if(resRow) resRow.hidden = !!cfgReadKey('EXL3_GPU_SPLIT');
 }
 
-// Cartes graphiques : utilisée ou non, et Go de poids sur chacune (vide = auto).
 function renderExl3Gpus(){
   const all = ((exl3State && exl3State.env) || {}).gpus || [];
   const grp = document.getElementById('m-exl3-gpu');
@@ -295,7 +271,6 @@ function onExl3Use(){
   const used = [...document.querySelectorAll('.exl3-use')].filter(c => c.checked).map(c => c.dataset.gpu);
   if(!used.length){ toast(t('preset.exl3_need_gpu')); renderExl3Gpus(); return; }
   cfgWriteKey('EXL3_GPUS', used.length === all.length ? '' : used.join(','));
-  // l'ordre a changé : la répartition et la carte de la vision ne correspondent plus
   cfgWriteKey('EXL3_GPU_SPLIT', '');
   cfgWriteKey('EXL3_VISION_DEVICE', '');
   if(used.length < 2) cfgWriteKey('EXL3_TP', '');
@@ -309,7 +284,6 @@ function onExl3Split(){
     const el = document.querySelector('.exl3-split[data-gpu="'+g.index+'"]');
     return el ? el.value.trim() : '';
   });
-  // une répartition n'a de sens que complète
   cfgWriteKey('EXL3_GPU_SPLIT', vals.every(v => v !== '' && +v >= 0) ? vals.join(',') : '');
   syncExl3Rows();
 }
@@ -328,8 +302,6 @@ function onExl3Draft(){
   syncExl3Rows();
 }
 
-// Le même interrupteur que celui des réglages llama.cpp (masqués) : saveItem
-// lit s-reasoning pour écrire REASONING.
 function onExl3Reasoning(on){
   const rsw = document.getElementById('s-reasoning');
   if(rsw) rsw.checked = on;
@@ -337,8 +309,6 @@ function onExl3Reasoning(on){
   syncExl3Rows();
 }
 
-// Téléchargement depuis l'éditeur : suivi sous le champ, le modèle est choisi
-// une fois arrivé.
 let exl3DlTimer = null;
 async function exl3PresetDownload(){
   const inp = document.getElementById('s-exl3-dl'), note = document.getElementById('s-exl3-dl-note');
@@ -352,9 +322,6 @@ async function exl3PresetDownload(){
   if(exl3DlTimer) clearInterval(exl3DlTimer);
   exl3DlTimer = setInterval(async () => {
     let j;
-    // Depuis la 0.20, le journal d'installation se lit sur /api/engine/job : mêmes
-    // champs (running, phase, error), même paramètre from. La route llama.cpp est
-    // partie avec la page d'installation que l'humain a retirée.
     try{ j = await jget('/api/engine/job?from=999999'); }catch(_){ return; }
     if(!document.getElementById('modal').classList.contains('eng-exl3')){ clearInterval(exl3DlTimer); exl3DlTimer = null; return; }
     if(j.running){ note.textContent = j.phase || '…'; return; }

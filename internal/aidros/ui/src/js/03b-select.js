@@ -1,11 +1,4 @@
-// 03b-select.js — listes déroulantes maison, partout dans l'app.
-//
-// Les <select> restent dans le HTML (valeur, onchange, mise en page et style
-// fermé inchangés) : on intercepte seulement leur OUVERTURE pour afficher le menu
-// commun (03f-menu.js) au lieu de la liste native. Choisir une option pose la
-// valeur et déclenche « change » comme un vrai choix. Délégation : vaut aussi
-// pour les listes créées plus tard.
-let CSEL = null; // { sel, items, idx } de la liste ouverte
+let CSEL = null; 
 
 function cselOpen(sel){
   const menu = document.getElementById('csel-menu'); if(!menu) return;
@@ -45,13 +38,12 @@ const cselOk = (s)=> s && s.tagName === 'SELECT' && !s.multiple && !s.disabled &
 function cselToggle(e){
   const sel = e.target.closest && e.target.closest('select');
   if(!cselOk(sel)) return;
-  e.preventDefault(); // pas de liste native (roue iOS comprise)
+  e.preventDefault(); 
   if(menuOpenFor(sel)) closeMenu(); else cselOpen(sel);
 }
 document.addEventListener('mousedown', (e)=>{ if(e.button === 0) cselToggle(e); }, true);
 document.addEventListener('touchend', cselToggle, {capture:true, passive:false});
 
-// Clavier : Entrée / Espace / Alt+↓ / F4 ouvrent ; dans la liste ↑ ↓ Entrée, Tab ferme.
 document.addEventListener('keydown', (e)=>{
   if(CSEL){
     const {items} = CSEL; let i = CSEL.idx;

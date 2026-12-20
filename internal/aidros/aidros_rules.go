@@ -1,22 +1,5 @@
 package aidros
 
-// aidros_rules.go — les RÈGLES APPLIQUÉES par le harnais, pas par le modèle.
-//
-// Une leçon dépend de la mémoire du modèle : il y pense presque toujours, pas
-// toujours. Certaines règles sont MÉCANIQUES (« jamais de tiret cadratin »,
-// « pas de listes numérotées », « 5 éléments max ») : du code peut les tenir
-// à 100 %. Jean les déclare avec jean_rule ; le harnais les applique ensuite à
-// tout ce qu'il écrit, pendant la diffusion même (aucune latence ajoutée) :
-//
-//   - replace           : un texte interdit est remplacé à la volée ;
-//   - no_numbered_lists : « 1. » en début de ligne devient « - » ;
-//   - max_list_items    : ne se corrige pas à la volée (il faudrait réécrire),
-//     mais l'infraction est DÉTECTÉE après la réponse et renvoyée à Jean comme
-//     une correction urgente : il apprend sans que l'utilisateur ait rien vu à
-//     signaler.
-//
-// Jamais dans les blocs de code (``` … ```) : un script doit rester exact.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -33,7 +16,7 @@ const (
 
 type jeanRule struct {
 	N    int    `json:"n"`
-	Kind string `json:"kind"` // replace | no_numbered_lists | max_list_items
+	Kind string `json:"kind"`
 	From string `json:"from,omitempty"`
 	To   string `json:"to,omitempty"`
 	Max  int    `json:"max,omitempty"`
@@ -70,7 +53,6 @@ func aidrosRules() []jeanRule {
 	return aidrosRulesLocked()
 }
 
-// JeanRule (outil jean_rule) : ajoute ou retire une règle appliquée.
 func AidrosRule(action, kind, from, to string, max int, why string) (string, error) {
 	aidrosMu.Lock()
 	defer aidrosMu.Unlock()
@@ -92,7 +74,7 @@ func AidrosRule(action, kind, from, to string, max int, why string) (string, err
 	}
 	r := jeanRule{Kind: strings.TrimSpace(kind), From: from, To: to, Max: max, Why: strings.TrimSpace(why)}
 	if strings.TrimSpace(r.To) == "-" {
-		r.To = "," // un tiret simple à la place d'un tiret long se lit mal ; voir jeanReplaceVariants
+		r.To = ","
 	}
 	switch r.Kind {
 	case "replace":
@@ -113,7 +95,7 @@ func AidrosRule(action, kind, from, to string, max int, why string) (string, err
 	next := 1
 	for i, o := range rs {
 		if o.Kind == r.Kind && o.From == r.From {
-			rs[i].To, rs[i].Max, rs[i].Why = r.To, r.Max, r.Why // même règle : mise à jour
+			rs[i].To, rs[i].Max, rs[i].Why = r.To, r.Max, r.Why
 			if err := aidrosSaveRulesLocked(rs); err != nil {
 				return "", err
 			}
@@ -151,7 +133,6 @@ func aidrosRulesSummary(rs []jeanRule) string {
 	return strings.Join(p, " ; ")
 }
 
-// jeanRulesBlock : la section du bloc Jean memory (le modèle sait qu'elles existent).
 func aidrosRulesBlock() string {
 	rs := aidrosRules()
 	if len(rs) == 0 {
@@ -165,23 +146,17 @@ func aidrosRulesBlock() string {
 	return b.String()
 }
 
-// ---- application pendant la diffusion -------------------------------------------
-
 var (
 	aidrosNumItemRe    = regexp.MustCompile(`^(\s*)\d{1,3}[.)]\s`)
 	aidrosNumPendingRe = regexp.MustCompile(`^\d{1,3}[.)]?$`)
 )
 
-// jeanStreamFilter applique les règles à un texte qui arrive par morceaux. Il ne
-// retient que le strict nécessaire : le début d'une ligne tant qu'on ne sait pas
-// si c'est un élément numéroté, et les quelques derniers octets qui pourraient
-// commencer un texte interdit.
 type aidrosStreamFilter struct {
 	rules []jeanRule
 
-	numbered   bool // règle no_numbered_lists active
+	numbered   bool
 	pend       string
-	prefixDone bool // début de la ligne courante déjà traité
+	prefixDone bool
 	inFence    bool
 }
 
@@ -196,7 +171,6 @@ func newAidrosStreamFilter(rs []jeanRule) *aidrosStreamFilter {
 			f.numbered = true
 		}
 	}
-	// Le plus long d'abord : « rien — pas » doit prendre la variante avec espaces.
 	sort.SliceStable(f.rules, func(i, j int) bool { return len(f.rules[i].From) > len(f.rules[j].From) })
 	if len(f.rules) == 0 && !f.numbered {
 		return nil
@@ -204,7 +178,6 @@ func newAidrosStreamFilter(rs []jeanRule) *aidrosStreamFilter {
 	return f
 }
 
-// Push reçoit un morceau et renvoie ce qui peut déjà partir.
 func (f *aidrosStreamFilter) Push(s string) string {
 	if f == nil {
 		return s
@@ -225,7 +198,6 @@ func (f *aidrosStreamFilter) Push(s string) string {
 	return out.String()
 }
 
-// Flush rend tout ce qui reste (fin de réponse).
 func (f *aidrosStreamFilter) Flush() string {
 	if f == nil || f.pend == "" {
 		return ""
@@ -235,15 +207,13 @@ func (f *aidrosStreamFilter) Flush() string {
 	return f.finishLine(line)
 }
 
-// linePrefix traite le début de ligne : bascule de bloc de code, numérotation.
-// ok=false : pas encore assez de texte pour décider.
 func (f *aidrosStreamFilter) linePrefix(s string, final bool) (string, bool) {
 	t := strings.TrimLeft(s, " \t")
 	if strings.HasPrefix(t, "```") {
 		return s, true
 	}
 	if !final && len(t) < 3 && strings.Trim(t, "`0123456789.)") == "" {
-		return "", false // « 1 », « 12. », « `` » : on attend la suite
+		return "", false
 	}
 	if f.numbered && !f.inFence {
 		if m := aidrosNumItemRe.FindString(s); m != "" {
@@ -251,7 +221,7 @@ func (f *aidrosStreamFilter) linePrefix(s string, final bool) (string, bool) {
 			return ws + "- " + s[len(m):], true
 		}
 		if !final && aidrosNumPendingRe.MatchString(t) {
-			return "", false // « 10 », « 10) » : l'espace qui suit décidera
+			return "", false
 		}
 	}
 	return s, true
@@ -272,7 +242,6 @@ func (f *aidrosStreamFilter) finishLine(line string) string {
 	return f.replaceAll(line)
 }
 
-// partial : morceau de ligne en cours, émis jusqu'au point sûr.
 func (f *aidrosStreamFilter) partial() string {
 	if f.pend == "" {
 		return ""
@@ -280,7 +249,7 @@ func (f *aidrosStreamFilter) partial() string {
 	var out strings.Builder
 	if !f.prefixDone {
 		if strings.HasPrefix(strings.TrimLeft(f.pend, " \t"), "``") {
-			return "" // bloc de code qui s'ouvre ou se ferme : la ligne entière décide
+			return ""
 		}
 		p, ok := f.linePrefix(f.pend, false)
 		if !ok {
@@ -294,7 +263,6 @@ func (f *aidrosStreamFilter) partial() string {
 		f.pend = ""
 		return out.String()
 	}
-	// Remplacements jusqu'au point où un texte interdit pourrait encore commencer.
 	i := 0
 	for i < len(f.pend) {
 		if r, ok := f.matchAt(f.pend[i:]); ok {
@@ -303,7 +271,7 @@ func (f *aidrosStreamFilter) partial() string {
 			continue
 		}
 		if f.couldStart(f.pend[i:]) {
-			break // peut-être le début d'un texte interdit : on attend la suite
+			break
 		}
 		_, sz := utf8.DecodeRuneInString(f.pend[i:])
 		out.WriteString(f.pend[i : i+sz])
@@ -322,7 +290,6 @@ func (f *aidrosStreamFilter) matchAt(s string) (jeanRule, bool) {
 	return jeanRule{}, false
 }
 
-// couldStart : s (fin du tampon) est-il le début incomplet d'un texte interdit ?
 func (f *aidrosStreamFilter) couldStart(s string) bool {
 	for _, r := range f.rules {
 		if len(s) < len(r.From) && strings.HasPrefix(r.From, s) {
@@ -339,7 +306,6 @@ func (f *aidrosStreamFilter) replaceAll(s string) string {
 	return s
 }
 
-// jeanApplyRules : version d'un bloc (messages de tâche, textes déjà complets).
 func aidrosApplyRules(s string) string {
 	f := newAidrosStreamFilter(aidrosRules())
 	if f == nil {
@@ -348,12 +314,8 @@ func aidrosApplyRules(s string) string {
 	return f.Push(s) + f.Flush()
 }
 
-// ---- vérification après la réponse ----------------------------------------------
-
 var aidrosListItemRe = regexp.MustCompile(`^\s*([-*•]|\d{1,3}[.)])\s+\S`)
 
-// jeanRuleViolations : règles enfreintes par une réponse (celles qu'on ne
-// corrige pas à la volée). Chaque niveau d'indentation compte comme une liste.
 func aidrosRuleViolations(text string) []string {
 	var out []string
 	for _, r := range aidrosRules() {
@@ -375,7 +337,6 @@ func aidrosRuleViolations(text string) []string {
 				run++
 				worst = max(worst, run)
 			case strings.TrimSpace(l) == "" || strings.HasPrefix(l, "  ") || strings.HasPrefix(l, "\t"):
-				// ligne vide ou sous-élément : la liste continue
 			default:
 				run = 0
 			}
@@ -387,10 +348,6 @@ func aidrosRuleViolations(text string) []string {
 	return out
 }
 
-// jeanReplaceVariants : une règle « — → , » doit donner « rien, pas même » et non
-// « rien , pas même » ni « rien,pas ». Quand le remplacement est une ponctuation,
-// on décline les espaces autour du texte interdit : la ponctuation se colle au
-// mot d'avant et garde une espace après. Un tiret simple devient une virgule.
 func jeanReplaceVariants(r jeanRule) []jeanRule {
 	from := strings.TrimSpace(r.From)
 	to := strings.TrimSpace(r.To)
@@ -401,10 +358,6 @@ func jeanReplaceVariants(r jeanRule) []jeanRule {
 		return []jeanRule{r}
 	}
 	mk := func(f, t string) jeanRule { v := r; v.From, v.To = f, t; return v }
-	// Tiret simple : il vit aussi DANS les mots, noms de fichiers et liens
-	// (capture-2026….png, Saint-Jean). Seul le tiret de ponctuation, entouré
-	// d'espaces, est visé. Vu en test : l'image ne s'affichait plus, son nom
-	// était devenu « capture, 20261003, 182751.png ».
 	if from == "-" {
 		return []jeanRule{mk(" - ", to+" ")}
 	}

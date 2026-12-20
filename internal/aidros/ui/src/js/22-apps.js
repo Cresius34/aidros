@@ -1,16 +1,3 @@
-// 22-apps.js — écran Applications et exécution des apps créées par l'IA (voir
-// apps.go / apps_web.go côté serveur).
-//
-// Une app s'ouvre dans une iframe sandbox="allow-scripts" SANS allow-same-origin,
-// construite en srcdoc : son document n'a pas d'origine, il ne lit ni la page,
-// ni les cookies, ni le stockage d'AIDROS, et une CSP (meta, nonce tiré à chaque
-// ouverture) lui ferme tout le réseau. Elle ne parle qu'au pont window.aidros,
-// relayé ici par un MessageChannel propre à cette ouverture. window.ajean lui est
-// rendu IDENTIQUE : une app écrite avant la campagne du 26/11 a son code EN BASE,
-// sous le nom d'hier — le retirer la casserait sans un mot. C'est la page qui
-// appelle /api/apps/<id>/… (jfetch, donc E2E derrière app.ajean.link) avec l'id
-// de l'app OUVERTE : une app n'atteint que ses propres scripts et sa mémoire.
-
 const APPS_TXT = {
   fr: {
     title:'Applications', empty:'Aucune app pour l\'instant. Demandez à l\'IA : « Crée-moi une app qui… »',
@@ -44,18 +31,14 @@ function at(k, vars){
 
 let APPS = [], APPS_Q = '';
 
-// ---------- liste des apps (vue du menu latéral, comme l'historique) ----------
-// Le bouton grille de l'en-tête bascule menu / applications ; ouvrir une app la
-// montre dans la zone de conversation, le menu reste en place.
 async function openAppsView(){
   if(typeof SIDE_VIEW !== 'undefined' && SIDE_VIEW === 'apps'){ showSideView('main'); return; }
   document.getElementById('apps-title').textContent = at('title');
   document.getElementById('apps-new-txt').textContent = at('new_app');
   const q = document.getElementById('apps-search'); q.placeholder = at('search'); q.value = APPS_Q;
   showSideView('apps');
-  await loadApps(); // après la bascule : l'animation n'attend pas le réseau
+  await loadApps(); 
 }
-// Compat : l'ancien écran se fermait ; la liste reste maintenant dans le menu.
 function closeAppsView(){}
 async function loadApps(){
   try{ const j = await jget('/api/apps'); APPS = (j && j.apps) || []; }catch(e){ APPS = []; }
@@ -93,12 +76,9 @@ function renderApps(){
 async function newAppPrompt(){
   closeAppRun();
   if(document.body.classList.contains('drawer-open')) toggleSide();
-  // L'outil app n'existe qu'en Projet et en Jean : Rapide n'a que le terminal,
-  // Modèle de base aucun outil. Sans bascule, la demande partait dans un mode
-  // où elle ne pouvait pas aboutir.
   if(MODE !== 'project' && MODE !== MODE_VAL){
     await pickMode('project');
-    if(MODE !== 'project') return; // mode agent refusé
+    if(MODE !== 'project') return; 
   }
   const ta = document.getElementById('input');
   ta.value = at('new_prompt'); autoGrow(ta); if(typeof syncSendBtn==='function') syncSendBtn();
@@ -133,17 +113,11 @@ function appVersions(a, anchor){
     label: at('version')+' '+v.n+(v.n===a.version?' ('+at('current')+')':'')+(v.note?' · '+v.note:''),
     run: ()=>openApp(a.id, v.n),
   }));
-  // Le menu de la tuile vient de se fermer : on rouvre au même endroit.
   setTimeout(()=>popMenu(anchor, items.slice(0, 15)), 0);
 }
 
-// ---------- exécution ----------
-let APP_RUN = null; // {id, version, name, port, errors[], frame}
-// Le kit CSS des apps vient du serveur (apps_check.go : appKitCSS), le même
-// que celui de la vérification headless.
+let APP_RUN = null; 
 
-// Pont exécuté DANS l'app (avant son code). Il ne fait confiance à rien : il
-// attend son port de la page, puis numérote les appels.
 const APP_BRIDGE_JS = `(function(){
   var port=null, queue=[], seq=0, pend={};
   function send(m){ if(port) port.postMessage(m); else queue.push(m); }
@@ -220,15 +194,12 @@ async function openApp(id, version){
   const fr = document.createElement('iframe');
   fr.setAttribute('sandbox', 'allow-scripts allow-forms');
   fr.setAttribute('referrerpolicy', 'no-referrer');
-  // Caméra : seule permission accordée (scanner, photo). Le navigateur ne la
-  // donne qu'en https (app.ajean.link), pas sur une adresse http du réseau local.
   fr.setAttribute('allow', 'camera');
   fr.className = 'app-frame';
   const run = {id: a.id, version: n, name: a.name, frame: fr, port: null, errors: [], loads: 0};
   APP_RUN = run;
   fr.addEventListener('load', ()=>{
     if(APP_RUN !== run) return;
-    // Un 2e chargement = l'app a navigué son cadre : on l'arrête.
     if(++run.loads > 1){ closeAppRun(); return; }
     const ch = new MessageChannel();
     run.port = ch.port1;
@@ -238,7 +209,6 @@ async function openApp(id, version){
   fr.srcdoc = doc;
   const host = document.getElementById('app-run-body'); host.innerHTML = ''; host.appendChild(fr);
   renderApps();
-  // Téléphone : le menu est un tiroir par-dessus, on le referme pour voir l'app.
   if(document.body.classList.contains('drawer-open')) toggleSide();
 }
 function closeAppRun(){
@@ -258,8 +228,6 @@ async function appBridgeMsg(run, d){
   const reply = (ok, value, error, code)=>{ if(APP_RUN === run) run.port.postMessage({id: d.id, ok, value, error, code}); };
   const a = d.args || {};
   const base = '/api/apps/'+encodeURIComponent(run.id);
-  // waitS : délai propre à l'appel (script long, gros morceau de fichier sur
-  // une connexion lente) ; jfetch couperait sinon à 30 s.
   const post = async (path, body, waitS)=>{
     const ac = new AbortController(); const tm = setTimeout(()=>ac.abort(), (waitS||30)*1000);
     try{
@@ -298,8 +266,6 @@ async function appBridgeMsg(run, d){
       case 'files.delete': await post('/file_delete', {name: a.name}); return reply(true, true);
       case 'files.download': appSaveBlob(await appFileBlob(post, a.name), a.name); return reply(true, true);
       case 'files.share': {
-        // Partage natif (téléphone : mail, messagerie…) si le navigateur sait
-        // partager ce fichier, sinon téléchargement.
         const blob = await appFileBlob(post, a.name);
         const f = new File([blob], a.name, {type: blob.type});
         if(navigator.canShare && navigator.canShare({files: [f]})){
@@ -317,7 +283,6 @@ async function appBridgeMsg(run, d){
       }
       case 'ai.complete': {
         const body = {system: a.system, prompt: a.prompt, messages: a.messages, max_tokens: a.max_tokens};
-        // Délai long : un modèle local peut mettre du temps à répondre.
         const ac = new AbortController(); const tm = setTimeout(()=>ac.abort(), 200000);
         try{
           const r = await jfetch(base+'/ai', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body), signal: ac.signal});
@@ -327,8 +292,6 @@ async function appBridgeMsg(run, d){
         } finally { clearTimeout(tm); }
       }
       case 'ui.openUrl': {
-        // Un lien peut porter des données dans son adresse : on montre l'URL
-        // entière et on attend l'accord de l'utilisateur.
         let u; try{ u = new URL(String(a.url||'')); }catch(_){ u = null; }
         if(!u || (u.protocol!=='https:' && u.protocol!=='http:')) throw Object.assign(new Error('adresse http(s) attendue'), {code:'invalid'});
         if(!await askConfirm(at('open_url', {n: run.name}) + '\n\n' + u.href, {okText: at('open')})) return reply(true, false);
@@ -341,13 +304,11 @@ async function appBridgeMsg(run, d){
   }catch(e){ reply(false, null, String(e.message||e), e.code||'error'); }
 }
 
-// ---------- fichiers des apps ----------
 const APP_MIME = {pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp', gif:'image/gif',
   txt:'text/plain', csv:'text/csv', json:'application/json', html:'text/html', zip:'application/zip', mp3:'audio/mpeg', mp4:'video/mp4'};
 function appMime(n){ return APP_MIME[String(n).split('.').pop().toLowerCase()] || 'application/octet-stream'; }
 function appB64(u){ let s=''; for(let i=0; i<u.length; i+=32768) s += String.fromCharCode.apply(null, u.subarray(i, i+32768)); return btoa(s); }
 function appUnB64(b){ const s=atob(b||''), u=new Uint8Array(s.length); for(let i=0; i<s.length; i++) u[i]=s.charCodeAt(i); return u; }
-// Lit un fichier de l'app par morceaux (relais ajean.link) et rend un Blob.
 async function appFileBlob(post, name){
   const parts = []; let off = 0, size = 1;
   while(off < size){
@@ -358,7 +319,6 @@ async function appFileBlob(post, name){
   }
   return new Blob(parts, {type: appMime(name)});
 }
-// Téléchargement fait par la page AJEAN : le cadre sandbox n'a pas le droit.
 function appSaveBlob(blob, name){
   const u = URL.createObjectURL(blob), el = document.createElement('a');
   el.href = u; el.download = name; document.body.appendChild(el); el.click(); el.remove();
@@ -377,9 +337,6 @@ function appShowError(run, err){
 }
 function appAskFix(){
   const run = APP_RUN; if(!run) return;
-  // Les messages viennent de l'app (donc potentiellement de données piégées) :
-  // une ligne chacun, bornés, chevrons neutralisés, dans un bloc présenté comme
-  // des données.
   const lines = run.errors.map(e=>('- '+e.kind+(e.line?' ligne '+e.line:'')+' : '+e.message).replace(/[<>]/g,' ').replace(/\s+/g,' '));
   const msg = at('fix_msg', {n: run.name, id: run.id, v: run.version}) + '\n<erreurs_app>\n' + lines.join('\n') + '\n</erreurs_app>';
   closeAppRun(); closeAppsView();
@@ -388,9 +345,6 @@ function appAskFix(){
   send();
 }
 
-// ---------- bulle de l'outil app ----------
-// Libellé de la bulle selon l'action (premier mot du label « action cible »),
-// suivi de la cible : « Création de l'app · Stats », « Test du script · fetch.py ».
 const APP_ACT = {
   fr: {guide:'Lecture du guide des apps', list:'Liste des apps', read:"Lecture de l'app", create:"Création de l'app", update:"Modification de l'app",
        script_write:'Écriture du script', script_read:'Lecture du script', script_delete:'Suppression du script', script_test:'Test du script', check:"Test de l'app", export:"Export de l'app", data_get:"Lecture des données de l'app", data_set:"Mise à jour des données de l'app", '':'App'},
@@ -402,17 +356,13 @@ function appToolActLabel(label){
   const act = i < 0 ? s : s.slice(0, i), tgt = i < 0 ? '' : s.slice(i+1);
   const d = APP_ACT[currentLang()] || APP_ACT.en;
   const name = d[act] || d[''];
-  // Pour un script, la cible utile est le nom du fichier (après « / »).
   const short = /^script_/.test(act) && tgt.indexOf(' / ') >= 0 ? tgt.split(' / ').pop() : tgt;
   return short ? name+' · '+short : name;
 }
 
-// ---------- carte dans le fil ----------
-// Résultat exact d'un create/update de l'outil app : « … [app:<id>:<n>] » en fin.
 const APP_CARD_RE = /^App « .+ » (créée|modifiée) : version \d+ \(id [a-z0-9-]+\)\. \[app:([a-z0-9-]+):(\d+)\]\s*$/;
 function appCardFor(el, tu){
   if(!tu || tu.name !== 'app' || !tu.done || typeof tu.result !== 'string') return;
-  // Le marqueur est sur la 1re ligne ; la suite est le rapport de vérification.
   const m = APP_CARD_RE.exec(tu.result.trim().split('\n')[0]);
   if(!m) return;
   const id = m[2], n = +m[3];
@@ -428,6 +378,5 @@ function appCardFor(el, tu){
   const btn = card.querySelector('.app-card-open'); btn.textContent = at('open');
   btn.onclick = ()=>openApp(id, n);
   el.after(card);
-  // Icône actuelle de l'app (choisie par l'IA), lue dans la liste.
   jget('/api/apps/'+id).then(j=>{ if(j && j.app && j.app.icon) card.querySelector('.app-ico').textContent = j.app.icon; }).catch(()=>{});
 }

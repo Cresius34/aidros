@@ -1,12 +1,3 @@
-// 03d-details-anim.js — ouverture / fermeture des sections du menu.
-//
-// Ouverture : la section s'ouvre d'un coup et son contenu apparaît en fondu
-// rapide (pas de dépliement). Fermeture : le contenu s'efface PENDANT que la
-// section se resserre en douceur. Sans ce resserrement, la page perdait toute
-// la hauteur de la section en une image : en bas du menu, le navigateur recalait
-// alors le défilement d'un coup et la liste « claquait » vers le haut.
-// L'état open/close reste celui du <details> ; les boutons posés dans un summary
-// (+ des presets, ? d'aide) bloquent déjà le clic : on les ignore.
 (function(){
   const IN = 150, OUT = 190;
   const EASE = 'cubic-bezier(.4,0,.2,1)';
@@ -19,7 +10,7 @@
     const sum = e.target.closest && e.target.closest('#side details>summary');
     if(!sum || e.defaultPrevented) return;
     const d = sum.parentElement;
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return; // comportement natif
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return; 
     e.preventDefault();
     if(!d.open || d._closing){
       stop(d);
@@ -29,9 +20,7 @@
       return;
     }
     stop(d);
-    d._closing = true; d.classList.add('closing'); // le « + » des presets s'efface dès le début
-    // Hauteur fermée = le titre + la bordure du haut (sans basculer open, pour ne
-    // pas déclencher d'événements « toggle » parasites).
+    d._closing = true; d.classList.add('closing'); 
     const cs = getComputedStyle(d);
     const closedH = sum.offsetHeight + (parseFloat(cs.borderTopWidth) || 0);
     const fromH = d.offsetHeight;

@@ -1,19 +1,5 @@
 package aidros
 
-// aidros_lessons.go — 4ᵉ rangement de la mémoire de Jean : les LEÇONS (inspiré de
-// MEMORY.md d'Hermes Agent). Le profil dit qui est l'utilisateur ; les leçons
-// disent ce que Jean a appris à ses dépens : une correction de l'utilisateur, une
-// méthode qui a échoué avant celle qui marche, une bizarrerie de l'environnement.
-//
-//   - Leçon GÉNÉRALE : lessons.md, des lignes `- [lecon-N] texte` TOUJOURS injectées (sous
-//     le profil). Budget dur comme le profil : plein = refus, Jean doit fusionner
-//     ou oublier (jean_forget lecon-N). C'est la contrainte qui consolide.
-//   - Leçon d'une FICHE : ajoutée à la section « ## Pièges » de la fiche, lue
-//     avec elle au moment où elle sert (et pas avant : zéro coût de contexte).
-//
-// jean_patch complète : retoucher une fiche par remplacement exact, sans la
-// réécrire entière (un petit modèle qui recopie 5 000 caractères en perd).
-
 import (
 	"fmt"
 	"strconv"
@@ -22,15 +8,12 @@ import (
 
 const (
 	aidrosLessonsFile     = "lessons.md"
-	aidrosLessonsSeqFile  = "lessons-seq.txt" // prochain numéro de leçon (jamais réutilisé)
-	aidrosLessonsMaxChars = 2500              // ~600 tokens toujours injectés : à ne pas gonfler
+	aidrosLessonsSeqFile  = "lessons-seq.txt"
+	aidrosLessonsMaxChars = 2500
 	aidrosLessonMaxChars  = 300
 	aidrosPitfallsHead    = "## Pièges"
 )
 
-// Chaque leçon garde son numéro à vie : avec une liste renumérotée, retirer
-// lecon-1 puis lecon-2 effaçait la mauvaise (vu en essai : le modèle oublie
-// plusieurs leçons d'affilée en se fiant aux numéros qu'il a sous les yeux).
 type aidrosLessonT struct {
 	N    int
 	Text string
@@ -80,7 +63,6 @@ func aidrosLessons() ([]aidrosLessonT, error) {
 	return parseAidrosLessons(s), nil
 }
 
-// JeanLesson (outil jean_lesson) : une leçon générale, ou attachée à une fiche.
 func AidrosLesson(text, fiche string) (string, error) {
 	text = strings.Join(strings.Fields(text), " ")
 	if text == "" {
@@ -105,9 +87,6 @@ func AidrosLesson(text, fiche string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Un numéro n'est JAMAIS réutilisé, même après un oubli : sinon « oublier
-	// lecon-1 puis en écrire une » redonnait lecon-1, et un appel en retard
-	// (révision, consolidation) visait la nouvelle au lieu de l'ancienne.
 	next := 1
 	if s, _ := aidrosRead(aidrosLessonsSeqFile); s != "" {
 		next, _ = strconv.Atoi(strings.TrimSpace(s))
@@ -144,8 +123,6 @@ func numberedLessons(ls []aidrosLessonT) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// jeanForgetLesson retire « lecon-N » (trace gardée au journal). Les autres
-// leçons gardent leur numéro.
 func aidrosForgetLesson(key string) (string, bool, error) {
 	k, isLesson := strings.ToLower(strings.TrimSpace(key)), false
 	for _, p := range []string{"lecon-", "leçon-", "lecon ", "leçon "} {
@@ -181,7 +158,6 @@ func aidrosForgetLesson(key string) (string, bool, error) {
 	return "", true, fmt.Errorf("lecon-%d n'existe pas. Leçons :\n%s", n, numberedLessons(ls))
 }
 
-// jeanLessonsBlock : la section injectée dans le bloc Jean memory.
 func aidrosLessonsBlock() string {
 	ls, err := aidrosLessons()
 	if err != nil || len(ls) == 0 {
@@ -190,7 +166,6 @@ func aidrosLessonsBlock() string {
 	return "\nLessons you learned (follow them; edit with aidros_lesson / aidros_forget lecon-N):\n" + numberedLessons(ls) + "\n"
 }
 
-// jeanFicheAddPitfall ajoute une leçon à la section « Pièges » d'une fiche.
 func jeanFicheAddPitfall(name, text string) (string, error) {
 	aidrosMu.Lock()
 	defer aidrosMu.Unlock()
@@ -206,7 +181,6 @@ func jeanFicheAddPitfall(name, text string) (string, error) {
 		return "[ok] piège déjà noté dans la fiche", nil
 	}
 	if i := strings.Index(f.Content, aidrosPitfallsHead); i >= 0 {
-		// Ajout en fin de section (avant le titre ## suivant s'il y en a un).
 		rest := f.Content[i+len(aidrosPitfallsHead):]
 		end := len(f.Content)
 		if j := strings.Index(rest, "\n## "); j >= 0 {
@@ -226,8 +200,6 @@ func jeanFicheAddPitfall(name, text string) (string, error) {
 	return fmt.Sprintf("[ok] piège ajouté à la fiche « %s »", name), nil
 }
 
-// JeanPatch (outil jean_patch) : remplacement exact dans une fiche. old doit y
-// figurer une seule fois ; new vide = suppression du passage.
 func AidrosPatch(name, old, repl string) (string, error) {
 	name = normFicheName(name)
 	if old == "" {

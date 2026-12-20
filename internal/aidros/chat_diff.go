@@ -1,37 +1,19 @@
 package aidros
 
-// chat_diff.go — petit diff ligne à ligne pour l'interface : quand l'IA modifie
-// un fichier (outil `edit`) ou une page de mémoire (`mem_edit`, `mem_add`), on
-// envoie à l'UI le détail des lignes ajoutées et retirées, qu'elle affiche en
-// vert (+) et rouge (-). Aucune dépendance : LCS classique sur les lignes, avec
-// des garde-fous pour ne jamais transformer un gros remplacement en pavé.
-//
-// Les lignes envoyées sont bornées (diffMaxShown), mais les compteurs +N / -N
-// sont calculés AVANT la coupe et renvoyés à part : l'UI les comptait dans le
-// diff tronqué, d'où un « +500 » pendant l'écriture qui retombait à « +120 ».
-
 import "strings"
 
 const (
-	diffMaxLines   = 400 // au-delà (partie modifiée), on compare sans détail (LCS trop lente)
-	diffMaxShown   = 120 // lignes envoyées à l'UI (le reste est résumé)
-	diffContext    = 3   // lignes identiques gardées autour d'un changement
+	diffMaxLines   = 400
+	diffMaxShown   = 120
+	diffContext    = 3
 	diffOmitPrefix = "…"
 )
 
-// DiffLine est une ligne de diff : Op vaut " " (contexte), "-" ou "+".
 type DiffLine struct {
 	Op   string `json:"op"`
 	Text string `json:"text"`
 }
 
-// lineDiff compare deux blocs de texte ligne à ligne et renvoie les lignes à
-// afficher (bornées) avec le nombre RÉEL de lignes ajoutées et retirées.
-//
-// Les lignes communes en tête et en queue sont écartées avant la LCS : un
-// changement d'une ligne dans un gros bloc reste un +1 -1 lisible (au lieu d'un
-// « tout retiré, tout ajouté ») et le changement n'est pas repoussé hors des
-// lignes affichées par des centaines de lignes de contexte.
 func lineDiff(oldText, newText string) (lines []DiffLine, added, removed int) {
 	a := splitLines(oldText)
 	b := splitLines(newText)
@@ -47,8 +29,6 @@ func lineDiff(oldText, newText string) (lines []DiffLine, added, removed int) {
 
 	var mid []DiffLine
 	if len(ma) > diffMaxLines || len(mb) > diffMaxLines {
-		// Partie modifiée énorme : pas de LCS (coût quadratique), l'ancien en
-		// retrait puis le nouveau en ajout.
 		mid = make([]DiffLine, 0, len(ma)+len(mb))
 		for _, l := range ma {
 			mid = append(mid, DiffLine{Op: "-", Text: l})
@@ -68,7 +48,6 @@ func lineDiff(oldText, newText string) (lines []DiffLine, added, removed int) {
 		}
 	}
 
-	// Contexte autour du changement : quelques lignes, le reste résumé.
 	var out []DiffLine
 	if pre > diffContext {
 		out = append(out, DiffLine{Op: " ", Text: omitted(pre - diffContext)})
@@ -86,7 +65,6 @@ func lineDiff(oldText, newText string) (lines []DiffLine, added, removed int) {
 	return capLines(out), added, removed
 }
 
-// lcsDiff : diff exact par plus longue sous-séquence commune.
 func lcsDiff(a, b []string) []DiffLine {
 	n, m := len(a), len(b)
 	lcs := make([][]int, n+1)
@@ -129,8 +107,6 @@ func lcsDiff(a, b []string) []DiffLine {
 	return out
 }
 
-// addedDiff présente un contenu entièrement nouveau (création d'une page ou
-// d'un fichier) : toutes ses lignes en ajout.
 func addedDiff(text string) (lines []DiffLine, added int) {
 	ls := splitLines(text)
 	out := make([]DiffLine, 0, len(ls))
@@ -142,7 +118,6 @@ func addedDiff(text string) (lines []DiffLine, added int) {
 
 func splitLines(s string) []string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
-	// Un saut de ligne final termine la dernière ligne, il n'en ouvre pas une vide.
 	s = strings.TrimSuffix(s, "\n")
 	if s == "" {
 		return nil
@@ -157,7 +132,6 @@ func omitted(n int) string {
 	return diffOmitPrefix + "(" + itoa(n) + " lignes identiques)"
 }
 
-// capLines borne la taille envoyée à l'UI et signale ce qui a été coupé.
 func capLines(d []DiffLine) []DiffLine {
 	if len(d) <= diffMaxShown {
 		return d

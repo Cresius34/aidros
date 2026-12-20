@@ -1,20 +1,11 @@
-// 19-tracker.js — les TRACKERS côté UI (3ᵉ type de mémoire : données datées qui
-// s'accumulent). Le modal liste les trackers du projet actif ; chaque tracker porte un
-// menu ⋮ (déplacer vers un projet / supprimer), comme les conversations. Ouvrir un
-// tracker affiche sa frise par année (année en cours dépliée) avec ajout / édition /
-// suppression de points. Le « quand » est un sélecteur date + heure FACULTATIVE :
-// sans heure, le point n'a pas d'heure (pas de faux « minuit »).
+let TRACKER_CUR = null;  
+let TRACKER_EDIT = null; 
+let TRACKER_WHEN_AUTO = null; 
 
-let TRACKER_CUR = null;  // {slug, name} du tracker ouvert, ou null en vue liste
-let TRACKER_EDIT = null; // point en cours d'édition (mode inline), ou null
-let TRACKER_WHEN_AUTO = null; // {date,time} préremplis par le reset (pour détecter « inchangé »)
-
-let TRACKER_PROJ = ''; // projet dont on voit les trackers ('' = projet actif)
-// Ouvert depuis le menu ⋯ d'un projet : ses trackers, sans basculer dessus.
+let TRACKER_PROJ = ''; 
 function openTrackerHub(slug){ TRACKER_PROJ = slug || ''; showModal('tracker-modal'); trackerBack(); if(typeof loadProjects==='function' && (typeof PROJECTS==='undefined' || !PROJECTS.length)) loadProjects(); }
 function closeTrackerModal(){ hideModal('tracker-modal'); }
 
-// Vue LISTE (referme le détail).
 function trackerBack(){
   TRACKER_CUR = null; trackerClearForm();
   const lv=document.getElementById('tracker-list-view'), dv=document.getElementById('tracker-detail-view');
@@ -42,7 +33,6 @@ function trackerRow(s){
   sub.textContent = s.count ? (s.count+' '+(s.count>1?t('tracker.point_plural'):t('tracker.point_singular'))+' · '+t('tracker.updated')+' '+(s.last||'')) : t('tracker.empty_single');
   main.appendChild(name); main.appendChild(sub);
   if(s.latest){ const val=document.createElement('div'); val.className='tracker-card-val'; val.textContent=s.latest; main.appendChild(val); }
-  // Tuile d'icône, comme les pages mémoire.
   const ic=document.createElement('span'); ic.className='mem-item-ic';
   ic.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 16l3-4 3 2 4-6"/></svg>';
   card.appendChild(ic);
@@ -53,7 +43,6 @@ function trackerRow(s){
   return card;
 }
 
-// Menu ⋮ d'un tracker : renommer / déplacer vers un projet / supprimer.
 function openTrackerMenu(anchor, s){
   popMenu(anchor, [
     {icon:'pencil', label:t('tracker.rename'), run:()=>trackerRename(s)},
@@ -69,8 +58,6 @@ async function trackerRename(s){
   let r; try{ r=await jpost('/api/tracker/rename', {project:TRACKER_PROJ, slug:s.slug, name:nn}); }catch(_){ toast(t('tracker.network_error')); return; }
   if(!r.ok){ toast(r.error||t('tracker.rename_failed')); return; }
   toast(t('tracker.renamed'));
-  // Le slug a pu changer (dérivé du nom) : on repart de la liste plutôt que de garder
-  // l'ancien slug ouvert. Si le détail du tracker renommé était ouvert, on le rouvre.
   const newSlug=(nn.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'tracker');
   if(TRACKER_CUR && TRACKER_CUR.slug===s.slug) openTrackerDetail(newSlug, nn); else loadTrackers();
 }
@@ -92,7 +79,6 @@ async function trackerDelete(s){
   if(TRACKER_CUR && TRACKER_CUR.slug===s.slug) trackerBack(); else loadTrackers();
 }
 
-// Créer un tracker = poser son premier point.
 async function newTrackerUI(){
   const name=await askPrompt(t('tracker.new_name_prompt'), {title:t('tracker.new_title'), okText:t('tracker.new_next'), placeholder:t('tracker.new_name_placeholder')});
   if(name===null) return; if(!name.trim()){ toast(t('tracker.empty_name')); return; }
@@ -119,9 +105,7 @@ async function renderTrackerEvents(){
   let r; try{ r=await jget('/api/tracker/events?slug='+encodeURIComponent(TRACKER_CUR.slug)+'&project='+encodeURIComponent(TRACKER_PROJ)); }catch(_){ box.innerHTML='<span class="muted" style="font-size:12px">'+t('tracker.error')+'</span>'; return; }
   if(!r.ok){ box.innerHTML='<span class="muted" style="font-size:12px">'+(r.error||t('tracker.error'))+'</span>'; return; }
   TRACKER_CUR.name = r.name || TRACKER_CUR.name;
-  const evs=(r.events||[]).slice().sort((a,b)=>b.ts-a.ts); // plus récent d'abord
-  // Héros compact : nom + étendue seulement. Le dernier point n'est PAS répété ici :
-  // la frise ci-dessous l'affiche en tête (plus récent d'abord).
+  const evs=(r.events||[]).slice().sort((a,b)=>b.ts-a.ts); 
   if(hero){
     hero.innerHTML='';
     const nm=document.createElement('div'); nm.className='tracker-hero-name'; nm.textContent=r.name;
@@ -163,19 +147,13 @@ function trackerEventRow(e){
   return row;
 }
 
-// Construit la valeur `when` à partir des sélecteurs date + heure : vide = maintenant,
-// date seule = pas d'heure, date + heure = les deux.
 function trackerWhenValue(){
   const d=(document.getElementById('tracker-date')||{}).value||'';
   const tv=(document.getElementById('tracker-time')||{}).value||'';
-  // Ajout, champs inchangés depuis le préremplissage auto → « maintenant » (le serveur
-  // horodate à l'instant réel de soumission, pas à l'ouverture du formulaire).
   if(!TRACKER_EDIT && TRACKER_WHEN_AUTO && d===TRACKER_WHEN_AUTO.date && tv===TRACKER_WHEN_AUTO.time) return '';
   if(!d.trim()) return '';
   return tv.trim() ? (d.trim()+' '+tv.trim()) : d.trim();
 }
-// Réinitialise le formulaire d'ajout : note vide + Date/Heure préremplies à
-// l'instant présent (jamais de champ vide, qui s'affiche en boîte noire sur iOS).
 function trackerClearForm(){
   TRACKER_EDIT=null;
   const tx=document.getElementById('tracker-text'); if(tx) tx.value='';
@@ -186,8 +164,6 @@ function trackerClearForm(){
   const btn=document.getElementById('tracker-add-btn'); if(btn) btn.textContent=t('tracker.add');
 }
 
-// Ouvre le modal d'ajout (e absent) ou d'édition (e = point). Le formulaire vit
-// désormais dans sa propre modale, empilée par-dessus le hub des trackers.
 function openTrackerPtModal(e){
   if(!TRACKER_CUR) return;
   if(e) editTrackerPoint(e); else trackerClearForm();
@@ -212,8 +188,6 @@ async function trackerAddPoint(){
   renderTrackerEvents();
 }
 
-// Préremplit le formulaire (partagé ajout/édition, vit dans tracker-pt-modal) avec le
-// point visé et bascule le bouton sur « Enregistrer ».
 function editTrackerPoint(e){
   TRACKER_EDIT=e;
   const parts=(e.when||'').split(' ');

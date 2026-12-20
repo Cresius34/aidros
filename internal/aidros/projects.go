@@ -1,20 +1,5 @@
 package aidros
 
-// projects.go — les PROJETS d'Aidros. Un projet cloisonne une mémoire (un dossier
-// de pages .md + un index MEMORY.md, façon Claude Code) ET son propre jeu de
-// sessions de chat. Fini la mémoire globale fourre-tout : on crée un projet par
-// chantier, chacun avec sa mémoire et ses conversations indépendantes.
-//
-// Sur disque : memory/<slug>/*.md (+ MEMORY.md). Le `slug` est l'identité STABLE
-// (il ne bouge jamais, même à un renommage) ; le `Name` est le libellé affiché.
-// memoryDir() (run.go) pointe sur le dossier du projet ACTIF, donc tout le
-// code mémoire existant (mem_io, chat_memory, snapshots) hérite du cloisonnement
-// sans le savoir. Les sessions sont tagguées d'un champ Project et filtrées à
-// l'affichage (chat_history.go).
-//
-// Le registre (liste + projet actif) vit dans le bucket state, EN CLAIR : ce sont
-// des noms de projets et un slug, pas des données de conversation.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -27,36 +12,23 @@ import (
 	"time"
 )
 
-// Project décrit un projet. CreatedAt sert au tri (plus ancien d'abord : le projet
-// « Générale » historique reste en tête).
 type Project struct {
 	Slug      string `json:"slug"`
 	Name      string `json:"name"`
 	CreatedAt int64  `json:"created_at"`
-	// Desc = description libre de ce à quoi sert le projet. Fournie À L'IA en tête
-	// de conversation (projectContextMessage) pour qu'elle sache d'emblée sur quoi
-	// elle travaille, sans avoir à le lui réexpliquer à chaque nouvelle session.
-	Desc string `json:"desc,omitempty"`
-	// MemMode = mode mémoire PROPRE à ce projet (off/ondemand/always/search). Vide
-	// = pas encore réglé → repli sur l'ancien global MEM_MODE (voir memMode). Permet
-	// à chaque projet de choisir entre index injecté (always) et recherche d'abord
-	// (search), ou de couper la mémoire, indépendamment des autres.
-	MemMode string `json:"mem_mode,omitempty"`
+	Desc      string `json:"desc,omitempty"`
+	MemMode   string `json:"mem_mode,omitempty"`
 }
 
 const (
 	defaultProjectSlug = "generale"
 	defaultProjectName = "Générale"
-	stProjectsKey      = "projects"       // bkState : []Project (JSON, clair)
-	stActiveProjectKey = "active_project" // bkState : slug du projet actif
+	stProjectsKey      = "projects"
+	stActiveProjectKey = "active_project"
 )
 
-// projectsRoot est le dossier racine de la mémoire, qui contient un sous-dossier
-// par projet (memory/<slug>/...). C'est l'ancien dossier `memory` plat, promu en
-// racine de projets.
 func projectsRoot() string { return filepath.Join(AidrosHome(), "memory") }
 
-// projectMemoryDir renvoie le dossier mémoire d'un projet donné (par slug).
 func projectMemoryDir(slug string) string {
 	if slug == "" {
 		slug = defaultProjectSlug
@@ -64,19 +36,14 @@ func projectMemoryDir(slug string) string {
 	return filepath.Join(projectsRoot(), slug)
 }
 
-// --- projet actif (avec cache RAM + override pour les tâches) ------------------
-
 var (
 	activeProjMu    sync.Mutex
-	activeProjCache string // "" = pas encore lu ; sinon slug mémorisé
+	activeProjCache string
 
 	projOverrideMu sync.Mutex
-	projOverride   string // non vide = force le projet actif (exécution d'une tâche)
+	projOverride   string
 )
 
-// activeProjectSlug renvoie le slug du projet actif. Priorité : override d'exécution
-// de tâche (RAM), puis cache, puis la valeur persistée, puis le défaut. Lecture PURE :
-// ne crée jamais de dossier (l'amorçage se fait dans ensureDefaultProject au boot).
 func activeProjectSlug() string {
 	projOverrideMu.Lock()
 	o := projOverride
@@ -97,7 +64,6 @@ func activeProjectSlug() string {
 	return s
 }
 
-// setActiveProject persiste le projet actif et rafraîchit le cache.
 func setActiveProject(slug string) error {
 	slug = strings.TrimSpace(slug)
 	if slug == "" {
@@ -112,20 +78,12 @@ func setActiveProject(slug string) error {
 	return nil
 }
 
-// setProjectOverride force (ou libère avec "") le projet actif VU PAR memoryDir(),
-// le temps de l'exécution d'une tâche planifiée sur un projet précis. Sans effet
-// sur le projet actif persisté / l'UI. Sûr car une seule inférence tourne à la
-// fois (gate de génération), donc pas de course avec un tour utilisateur.
 func setProjectOverride(slug string) {
 	projOverrideMu.Lock()
 	projOverride = slug
 	projOverrideMu.Unlock()
 }
 
-// --- registre -----------------------------------------------------------------
-
-// listProjects renvoie les projets connus, le plus ancien d'abord. Garantit au
-// moins le projet par défaut (base neuve).
 func listProjects() []Project {
 	var out []Project
 	if b := getBytes(bkState, stProjectsKey); len(b) > 0 {
@@ -146,7 +104,6 @@ func saveProjects(list []Project) error {
 	return putBytes(bkState, stProjectsKey, b)
 }
 
-// projectExists indique si un slug correspond à un projet connu.
 func projectExists(slug string) bool {
 	for _, p := range listProjects() {
 		if p.Slug == slug {
@@ -156,7 +113,6 @@ func projectExists(slug string) bool {
 	return false
 }
 
-// projectName renvoie le libellé affiché d'un slug (le slug lui-même à défaut).
 func projectName(slug string) string {
 	for _, p := range listProjects() {
 		if p.Slug == slug {
@@ -166,7 +122,6 @@ func projectName(slug string) string {
 	return slug
 }
 
-// projectDesc renvoie la description d'un projet (vide si aucune / introuvable).
 func projectDesc(slug string) string {
 	for _, p := range listProjects() {
 		if p.Slug == slug {
@@ -178,16 +133,10 @@ func projectDesc(slug string) string {
 
 const caracteresParJetonContexte = 2.8
 
-// caracteresDuContexte : la fenetre du poste (config.env CTX, en jetons) exprimee
-// en CARACTERES, pour que l'interface dise quelle fraction d'un contexte un texte
-// injecte a chaque tour occupe. Le facteur est celui que le depot applique deja a
-// chat_compact.go pour plafonner une transcription avant de la resumer.
 func caracteresDuContexte() int {
 	return int(float64(ctxWindow()) * caracteresParJetonContexte)
 }
 
-// setProjectDesc enregistre la description d'un projet. Une chaîne vide efface
-// la description. Aucune troncature : l'interface avertit, elle ne coupe pas.
 func setProjectDesc(slug, desc string) error {
 	desc = strings.TrimSpace(desc)
 	list := listProjects()
@@ -205,8 +154,6 @@ func setProjectDesc(slug, desc string) error {
 	return saveProjects(list)
 }
 
-// projectMemMode renvoie le mode mémoire propre à un projet ("" si non réglé, ce
-// qui déclenche le repli global dans memMode).
 func projectMemMode(slug string) string {
 	for _, p := range listProjects() {
 		if p.Slug == slug {
@@ -216,13 +163,10 @@ func projectMemMode(slug string) string {
 	return ""
 }
 
-// setProjectMemMode enregistre le mode mémoire d'un projet. Une valeur vide efface
-// le réglage propre (retour au repli global).
 func setProjectMemMode(slug, mode string) error {
 	mode = strings.ToLower(strings.TrimSpace(mode))
 	switch mode {
 	case "", "off", "ondemand", "always", "search":
-		// ok
 	default:
 		return fmt.Errorf("mode mémoire invalide: %s", mode)
 	}
@@ -243,8 +187,6 @@ func setProjectMemMode(slug, mode string) error {
 
 var slugStripRe = regexp.MustCompile(`[^a-z0-9]+`)
 
-// slugify réduit un nom à un slug de fichier sûr (minuscules, alphanum + tirets).
-// Les accents courants sont translittérés pour ne pas tout perdre.
 func slugify(name string) string {
 	s := strings.ToLower(strings.TrimSpace(name))
 	repl := map[rune]string{'à': "a", 'â': "a", 'ä': "a", 'á': "a", 'ã': "a",
@@ -267,15 +209,12 @@ func slugify(name string) string {
 	return slug
 }
 
-// memorySeed est le contenu initial de l'index MEMORY.md d'un nouveau projet.
 func memorySeed(name string) string {
 	return "# Index mémoire — " + name + "\n\n" +
 		"Une ligne par page de ce projet (`- [titre](fichier.md) — accroche`). " +
 		"Tiens cet index à jour quand tu ajoutes, modifies ou supprimes une page.\n"
 }
 
-// createProject crée un projet à partir d'un nom d'affichage : slug unique, dossier
-// memory, index MEMORY.md amorcé. Renvoie le projet créé.
 func createProject(name string) (Project, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -288,7 +227,6 @@ func createProject(name string) (Project, error) {
 	if base == "" {
 		base = "projet"
 	}
-	// Slug unique : suffixe -2, -3… en cas de collision.
 	list := listProjects()
 	taken := map[string]bool{}
 	for _, p := range list {
@@ -302,10 +240,6 @@ func createProject(name string) (Project, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return Project{}, err
 	}
-	// Index MEMORY.md (respecte le chiffrement via writeMemFile, qui écrit dans le
-	// projet actif) : on écrit directement le fichier, en clair — un nouveau projet
-	// n'a pas encore de raison d'être chiffré page par page, et le chiffrement
-	// global le reprendra au besoin.
 	idx := filepath.Join(dir, "MEMORY.md")
 	if _, err := os.Stat(idx); os.IsNotExist(err) {
 		_ = os.WriteFile(idx, []byte(memorySeed(name)), 0o600)
@@ -318,8 +252,6 @@ func createProject(name string) (Project, error) {
 	return p, nil
 }
 
-// renameProject change le LIBELLÉ d'un projet (le slug, les chemins et les sessions
-// ne bougent pas).
 func renameProject(slug, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -343,9 +275,6 @@ func renameProject(slug, name string) error {
 	return saveProjects(list)
 }
 
-// deleteProject supprime un projet : son dossier mémoire ET ses sessions. Refuse
-// de supprimer le dernier projet restant. Si c'était le projet actif, on rebascule
-// sur un autre (voir web_projects.go pour la conversation).
 func deleteProject(slug string) error {
 	list := listProjects()
 	if len(list) <= 1 {
@@ -363,9 +292,6 @@ func deleteProject(slug string) error {
 	if !found {
 		return fmt.Errorf("projet introuvable")
 	}
-	// Sessions du projet. Les conversations RAPIDES n'appartiennent à aucun projet
-	// (elles ont leur propre historique) : elles ne partent pas avec lui, elles
-	// rejoignent le premier projet restant.
 	for _, m := range listArchivesForProject(slug) {
 		if quickMode(m.Mode) {
 			if a, ok := loadArchive(m.ID); ok {
@@ -376,32 +302,22 @@ func deleteProject(slug string) error {
 		}
 		_ = deleteArchive(m.ID)
 	}
-	// Dossier disque du projet.
 	_ = os.RemoveAll(projectMemoryDir(slug))
 	if err := saveProjects(kept); err != nil {
 		return err
 	}
-	// Réassigne l'actif si nécessaire.
 	if activeProjectSlug() == slug {
 		_ = setActiveProject(kept[0].Slug)
 	}
 	return nil
 }
 
-// withProject exécute fn en forçant temporairement le projet vu par memoryDir()
-// (index mémoire scopé au bon projet). Séquentiel et bref : sûr tant qu'aucune
-// génération ne tourne (le déplacement est une action utilisateur, gardée en amont).
 func withProject(slug string, fn func()) {
 	setProjectOverride(slug)
 	defer setProjectOverride("")
 	fn()
 }
 
-// moveMemPage déplace une page mémoire (.md) d'un projet vers un autre. Le FICHIER
-// est déplacé tel quel : son nom ne change pas et la DEK de chiffrement est GLOBALE,
-// donc un blob chiffré reste déchiffrable dans le projet cible (déplacement possible
-// même mémoire verrouillée). Les deux index MEMORY.md sont ensuite mis à jour
-// (best-effort : reconcileMemIndex répare au pire au prochain démarrage de conv).
 func moveMemPage(name, fromSlug, toSlug string) error {
 	if strings.TrimSpace(fromSlug) == strings.TrimSpace(toSlug) {
 		return fmt.Errorf("déjà dans ce projet")
@@ -437,11 +353,7 @@ func moveMemPage(name, fromSlug, toSlug string) error {
 	return nil
 }
 
-// ensureDefaultProject amorce le projet « Générale » et MIGRE l'existant (mémoire
-// plate + sessions + keyvault) au premier démarrage de cette version. Idempotent.
 func ensureDefaultProject() {
-	// 1. Le registre PERSISTÉ contient-il le projet par défaut ? On lit le brut (pas
-	//    listProjects, qui synthétise toujours un défaut) pour savoir s'il faut écrire.
 	var stored []Project
 	if b := getBytes(bkState, stProjectsKey); len(b) > 0 {
 		_ = json.Unmarshal(b, &stored)
@@ -454,7 +366,6 @@ func ensureDefaultProject() {
 		}
 	}
 	if !hasDefault {
-		// Base neuve OU migration : on inscrit « Générale » en tête et on persiste.
 		stored = append([]Project{{Slug: defaultProjectSlug, Name: defaultProjectName, CreatedAt: time.Now().UnixMilli()}}, stored...)
 		_ = saveProjects(stored)
 	}
@@ -462,11 +373,6 @@ func ensureDefaultProject() {
 	genMem := projectMemoryDir(defaultProjectSlug)
 	_ = os.MkdirAll(genMem, 0o755)
 
-	// 2. Migration de la mémoire plate historique (AJEAN_HOME/memory/*) vers le
-	//    dossier du projet Générale. Les pages plates vivaient à la RACINE de memory/,
-	//    qui accueille désormais les sous-dossiers de projet : on ne déplace donc que
-	//    les FICHIERS restés à la racine (les sous-dossiers, déjà des projets, sont
-	//    ignorés par le `e.IsDir()` ci-dessous).
 	oldMem := projectsRoot()
 	if oldMem != genMem {
 		if entries, err := os.ReadDir(oldMem); err == nil {
@@ -476,8 +382,6 @@ func ensureDefaultProject() {
 				}
 				name := e.Name()
 				src := filepath.Join(oldMem, name)
-				// Le keyvault mémoire devient GLOBAL (AJEAN_HOME/.keyvault) : la DEK est
-				// unique pour tous les projets.
 				if name == ".keyvault" {
 					dst := filepath.Join(AidrosHome(), ".keyvault")
 					if _, err := os.Stat(dst); os.IsNotExist(err) {
@@ -493,25 +397,17 @@ func ensureDefaultProject() {
 		}
 	}
 
-	// 3. Index MEMORY.md du projet Générale s'il manque.
 	idx := filepath.Join(genMem, "MEMORY.md")
 	if _, err := os.Stat(idx); os.IsNotExist(err) {
 		_ = os.WriteFile(idx, []byte(memorySeed(defaultProjectName)), 0o600)
 	}
 
-	// 4. Tag des sessions historiques sans projet → Générale.
 	tagOrphanArchives(defaultProjectSlug)
 
-	// 5. Projet actif par défaut.
 	if strings.TrimSpace(getStr(bkState, stActiveProjectKey)) == "" {
 		_ = setActiveProject(defaultProjectSlug)
 	}
 
-	// 6. Index de Générale : les pages migrées (déplacées sur le disque) n'ont jamais
-	//    été indexées → on complète MEMORY.md depuis les pages réelles. Best-effort et
-	//    sans effet si la mémoire est chiffrée+verrouillée (repris à la 1re conversation
-	//    déverrouillée, voir StartTurn). On force temporairement le projet vu par
-	//    memoryDir sur Générale (sûr au boot, aucune génération en cours).
 	setProjectOverride(defaultProjectSlug)
 	reconcileMemIndex()
 	setProjectOverride("")

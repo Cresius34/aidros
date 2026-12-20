@@ -1,24 +1,3 @@
-// assemble-ui reconstruit internal/aidros/ui/index.html à partir des sources
-// internal/aidros/ui/src/ (remplace l'ancien ui/assemble.ps1 — multiplateforme).
-//
-// index.html est un fichier GÉNÉRÉ mais committé : go:embed (web_server.go) et
-// ajean-app/build-server-ui.ps1 le lisent tel quel. Pour modifier l'UI : éditer
-// ui/src/ (index.tmpl.html, styles.css, js/NN-*.js concaténés dans l'ordre
-// alphabétique, tout en scope global) puis relancer :
-//
-//	go generate ./internal/aidros        (ou : go run ./tools/assemble-ui)
-//
-// Les marqueurs @@CSS@@ / @@JS@@ du template sont remplacés avec LEUR fin de
-// ligne (LF ou CRLF) ; chaque source apporte ses propres fins de ligne.
-//
-// ⭐ @@MARQUE@@ et @@MARQUE_INLINE@@ viennent du CODE GO, pas d'un fichier : la
-// marque (l'hydre-ouroboros) se dessine une seule fois, dans internal/aidros
-// (sys_brand_icon.go), et ce générateur la pose là où l'interface en a besoin —
-// le favicon, le voile de chargement, la ligne d'activité, le manifeste PWA,
-// l'icône des notifications push. Mesuré le 22/11 au soir, ces cinq endroits
-// portaient QUATRE copies écrites à la main du « J » d'avant, et l'humain le
-// voyait encore à l'écran. Un filet qui surveille une copie ne l'empêche pas
-// d'être périmée, il le dit APRÈS. Dessiner une fois règle les cinq à la fois.
 package main
 
 import (
@@ -74,8 +53,6 @@ func run(uiDir string) error {
 		js = append(js, b...)
 	}
 
-	// Commentaires de développement retirés de la page publiée (voir strip.go). Le
-	// JS nettoyé est vérifié équivalent à l'original avant d'être écrit.
 	jsOut, err := stripJSComments(string(js))
 	if err != nil {
 		return fmt.Errorf("retrait des commentaires JS : %w", err)
@@ -96,17 +73,8 @@ func run(uiDir string) error {
 		html = re.ReplaceAllStringFunc(html, func(string) string { return content })
 	}
 
-	// La marque, dessinée par le code Go du paquet (voir l'en-tête de ce fichier).
-	// Ces deux marqueurs sont EN LIGNE — dans un href, dans une chaîne JS — et non
-	// seuls sur leur ligne comme le CSS et le JS : d'où un remplacement littéral,
-	// qui ne se pose pas la question d'un éventuel `$1`.
 	marque := aidros.BrandMarqueSVG()
 	marqueNu := aidros.BrandMarqueSVGInline()
-	// apple-touch-icon : iOS n'accepte pas le SVG pour l'icône d'accueil, il lui
-	// faut un PNG. BrandIconPNG le dessine — le SIXIÈME dessin de la marque était
-	// un PNG en base64 relu DIFFÉRENT de cmd/aidros/icon.png du dépôt (mesuré
-	// 22/11, l'en-tête de sys_brand_icon.go le racontait). Il sort donc du même
-	// code, à 180 px comme l'exige iOS.
 	marquePNG180 := base64.StdEncoding.EncodeToString(aidros.BrandIconPNG(180))
 	for _, m := range []struct{ marqueur, valeur string }{
 		{"@@MARQUE@@", marque},
@@ -119,11 +87,7 @@ func run(uiDir string) error {
 		html = strings.ReplaceAll(html, m.marqueur, m.valeur)
 	}
 
-	// Le manifeste PWA et le service worker portent la marque eux aussi — l'icône
-	// d'installation, l'icône des notifications push. Comme le reste des sources ils
-	// vivent sous ui/src/ avec @@MARQUE@@ ; leurs copies sous ui/ sont le produit,
 	// go:embed les embarque (web_server.go:22). Leurs commentaires sont GARDÉS :
-	// ce sont des fichiers qu'on lit à la main, pas la page publiée.
 	for _, nom := range []string{"manifest.webmanifest", "sw.js"} {
 		brut, err := os.ReadFile(filepath.Join(srcDir, nom))
 		if err != nil {

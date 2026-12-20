@@ -1,13 +1,5 @@
 package aidros
 
-// cli_app.go — expérience « application » de AJEAN.
-//
-// Quand on double-clique sur le binaire (aucun argument, console fraîche), au
-// lieu d'afficher l'aide dans une console qui se ferme, AJEAN démarre son UI web,
-// l'ouvre dans le navigateur ET pose une icône dans la zone de notification
-// Windows (voir sys_tray_windows.go) : on voit que AJEAN tourne et on le pilote
-// (« Ouvrir Aidros » / « Quitter »).
-
 import (
 	"bytes"
 	"context"
@@ -20,20 +12,10 @@ import (
 	"time"
 )
 
-// Le port de l'interface se lit par la voie commune aux deux builds
-// (portDeLInterface) ; le port réellement écouté se note à l'écouteur.
-
-// cmdApp lance l'UI web, l'ouvre dans le navigateur et fait tourner l'icône de
-// la zone de notification (Windows). Sur une machine vierge, il crée d'abord le
-// dossier de données + config.env pour que l'interface s'ouvre quand même
-// (l'écran d'accueil prendra le relais pour le choix du modèle).
 func cmdApp(args []string) error {
 	port := portDeLInterfaceEnEntier()
 	url := fmt.Sprintf("http://localhost:%d", port)
 
-	// Premier lancement : prépare le dossier de données et, sous Windows, propose
-	// explicitement l'installation (voir sys_firstrun_windows.go). Si l'app a été
-	// relancée depuis la copie installée, ce process n'a plus rien à faire.
 	if appFirstRun() {
 		return nil
 	}
@@ -41,17 +23,7 @@ func cmdApp(args []string) error {
 	addr := fmt.Sprintf("0.0.0.0:%d", port)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		// Le port est pris — mais par QUI ? On le demande au lieu de le
-		// supposer. Annoncer « AJEAN est déjà lancé » à propos d'un autre
-		// logiciel ouvrait sa page à sa place, et le retour anticipé privait
-		// l'utilisateur jusqu'à l'icône de la zone de notification (observé en
-		// usage réel le 2026-10-16 : un `python -m http.server` laissé par
-		// l'aperçu d'un IDE ; la fenêtre montrait un listing de dossier).
 		if aidrosAnswersOn(port) {
-			// Une autre instance d'Aidros sert déjà. Si sa fenêtre est ouverte, on
-			// la ramène au premier plan : en ouvrir une autre donnait deux
-			// fenêtres AJEAN côte à côte. Sinon on ouvre la sienne. Pas d'icône
-			// de zone de notification ici, la sienne existe déjà.
 			if focusAppWindow() {
 				fmt.Println("Aidros est déjà lancé — fenêtre ramenée au premier plan")
 				return nil
@@ -70,38 +42,27 @@ func cmdApp(args []string) error {
 	}
 	noteLePortEcoule(ln.Addr())
 
-	// UN SEUL process propriétaire de la conversation, comme le service ajean-ui
-	// sous Linux : l'app sert l'UI locale elle-même. Deux process qui servent la
-	// conversation (objet en mémoire persisté dans conversation.json) donnent
-	// deux fils divergents entre le local et l'app — le bug qu'on a vécu avec le
-	// worker détaché.
 	appWebMux = newWebMux()
 	go func() { _ = http.Serve(ln, appWebMux) }()
 	armerLesVeillesDuCluster()
 
-	// Relance après mise à jour : l'ancienne fenêtre est encore ouverte et se
-	// reconnecte seule. En rouvrir une donnait deux fenêtres AJEAN côte à côte.
-	// Si l'utilisateur l'a fermée entre-temps, on l'ouvre comme d'habitude.
 	restarted := os.Getenv(envRestarted) == "1"
 	os.Unsetenv(envRestarted)
 	if (restarted && appWindowAlive()) || focusAppWindow() {
-		// (ou une fenêtre AJEAN est restée ouverte après un arrêt : on la reprend)
 		waitServerReady(url)
 	} else {
 		sp := showSplash("Lancement d'Aidros en cours…")
 		waitServerReady(url)
 		_ = openAppWindow(url)
-		time.Sleep(900 * time.Millisecond) // laisse le navigateur s'afficher par-dessus le splash
+		time.Sleep(900 * time.Millisecond)
 		sp.close()
 	}
 
-	go keepAppWindowIcon() // icône nette dans la barre des tâches (Windows)
-	runTray(url)           // icône zone de notification ; bloque jusqu'à « Quitter »
+	go keepAppWindowIcon()
+	runTray(url)
 	return nil
 }
 
-// waitServerReady attend que l'UI réponde (jusqu'à ~4 s) pour n'ouvrir le
-// navigateur qu'une fois le serveur prêt.
 func waitServerReady(url string) {
 	c := &http.Client{Timeout: 400 * time.Millisecond}
 	for i := 0; i < 20; i++ {
@@ -113,12 +74,6 @@ func waitServerReady(url string) {
 	}
 }
 
-// ajeanAnswersOn : est-ce bien un Aidros qui répond sur ce port ?
-//
-// On le sonde au lieu de le déduire — n'importe quel logiciel peut occuper 8090,
-// et lui ouvrir la fenêtre à sa place est pire que d'échouer franchement.
-//
-// /api/ping est le discriminant : il répond {"ok":true,"service":"aidros",…}.
 func aidrosAnswersOn(port int) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
 	defer cancel()
@@ -132,9 +87,6 @@ func aidrosAnswersOn(port int) bool {
 		return false
 	}
 	defer resp.Body.Close()
-	// Instance protégée par une clé de pilotage : elle refuse le ping (le serveur
-	// ne garde que l'empreinte de la clé, on n'a rien à présenter), mais son refus
-	// porte la signature d'Aidros (requireWebAuth).
 	if resp.StatusCode == http.StatusUnauthorized {
 		return strings.Contains(resp.Header.Get("WWW-Authenticate"), `realm="aidros"`)
 	}

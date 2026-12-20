@@ -8,18 +8,10 @@ import (
 	"os/exec"
 )
 
-// sys_install_linux.go — la part systemd de l'installation. Le parcours commun
-// (dossiers, lien du binaire, /etc/default, chown) vit dans sys_install_unix.go.
-
-// sudoersTemplate autorise l'utilisateur à piloter UNE unité sans mot de passe.
-// Posé pour les deux : l'interface, qui tourne sans privilèges, doit pouvoir
-// redémarrer le moteur (bascule de preset) comme elle-même (nouveau jeton).
 const sudoersTemplate = `# Permet à %[1]s de piloter l'unité %[2]s sans mot de passe (posé par aidros install).
 %[1]s ALL=(root) NOPASSWD: /bin/systemctl start %[2]s, /bin/systemctl stop %[2]s, /bin/systemctl restart %[2]s, /bin/systemctl enable %[2]s, /bin/systemctl disable %[2]s
 `
 
-// engineUnitTemplate — le moteur : exec llama-server, supervisé directement par
-// systemd. Champs : User, WorkingDirectory, ExecStart.
 const engineUnitTemplate = `[Unit]
 Description=Aidros — moteur llama.cpp
 After=network.target
@@ -46,9 +38,6 @@ CPUSchedulingPolicy=other
 WantedBy=multi-user.target
 `
 
-// uiUnitTemplate — l'interface : UI web locale, tunnel du relais et endpoint
-// OpenAI, servis par un SEUL process (donc une seule conversation).
-// Champs : unité du moteur (dépendance), User, WorkingDirectory, ExecStart.
 const uiUnitTemplate = `[Unit]
 Description=Aidros — interface web + accès distant
 After=network-online.target %s.service
@@ -90,15 +79,8 @@ func installServices(targetUser, ajeanHome string) error {
 	return nil
 }
 
-// uninstallServices arrête, désactive et efface les deux unités. L'interface
-// passe AVANT le moteur : elle sait le redémarrer, l'ordre inverse pourrait le
-// relancer sous nos pieds.
 func uninstallServices() {
 	svc := serviceName()
-	// L'unité NEUVE et l'unité D'HIER : un poste installé avant la campagne du
-	// 26/11 porte « ajean-ui » gravé dans son fichier systemd. Ne chercher que le
-	// nom neuf laisserait une unité orpheline en place, démarrée à chaque boot,
-	// sans que personne ne la nomme plus.
 	noms := append([]string{aidrosUnitName, svc}, aidrosUnitNamesAvant()...)
 	for _, name := range noms {
 		_ = exec.Command("systemctl", "stop", name).Run()

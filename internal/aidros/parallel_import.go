@@ -42,8 +42,6 @@ func portableFilesEqual(a, b string) (bool, error) {
 	return string(ha.Sum(nil)) == string(hb.Sum(nil)), nil
 }
 
-// Copy to a temporary sibling, then reserve the final name exclusively. An
-// existing file is reused only after a full SHA-256 comparison, never replaced.
 func copyPortableFile(source, target string) error {
 	if err := parallelWritablePath(target); err != nil {
 		return err
@@ -159,8 +157,6 @@ func importPortableModel(source string) (string, error) {
 	return filepath.Base(source), nil
 }
 
-// Copy the runtime directory only: DLLs/shared libraries and adjacent runtime
-// files. A source checkout's absolute CMake/Ninja build cache is never imported.
 func importPortableBackend(sourceHome, bin string) (string, error) {
 	runtimeDir := filepath.Dir(bin)
 	name := "imported-" + filepath.Base(runtimeDir)
@@ -268,10 +264,6 @@ func importPortableExtraArgs(sourceHome, extra string) (string, error) {
 	return strings.Join(args, " "), nil
 }
 
-// A native preset edit may still carry an absolute path from revision 1, or
-// select a model from an additional model directory. Stage those dependencies
-// when the user saves/selects the preset, rather than rejecting the edit. Keep
-// ordinary config writes strict: startup and status reads must not copy files.
 func prepareParallelPreset(cfg map[string]string) (map[string]string, error) {
 	delete(cfg, "HOST")
 	if err := validateEmbeddingPreset(cfg); err != nil {
@@ -295,8 +287,6 @@ func prepareParallelPreset(cfg map[string]string) (map[string]string, error) {
 			continue
 		}
 		if !filepath.IsAbs(p) {
-			// Bare GGUF names may resolve to a user-declared external directory.
-			// An incomplete preset is still editable if the file is not present.
 			if key == "BIN" || strings.ContainsAny(p, `/\`) {
 				continue
 			}
@@ -324,8 +314,6 @@ func prepareParallelPreset(cfg map[string]string) (map[string]string, error) {
 			return nil, fmt.Errorf("copie portable %s : %w", key, err)
 		}
 	}
-	// Import the same file-valued arguments handled by Copier-Presets, but only
-	// if this edit actually references an external absolute file.
 	for _, arg := range splitArgs(next["EXTRA_ARGS"]) {
 		value := arg
 		if strings.HasPrefix(arg, "-") {

@@ -1,14 +1,5 @@
 package aidros
 
-// web_focus.go — web_open avec un focus : une longue page rendue par ses
-// passages qui parlent de ce que le modèle cherche.
-//
-// Les horaires d'une piscine municipale étaient en bas de sa page, sous les
-// actualités : lue par tranches, un petit modèle feuilletait menus et articles,
-// ou s'arrêtait à la première tranche en disant que les horaires n'y étaient
-// pas. Une personne fait défiler jusqu'à la partie qui répond. Les passages
-// gardent leurs numéros de ligne : web_read lit la suite autour.
-
 import (
 	"fmt"
 	"math"
@@ -18,22 +9,19 @@ import (
 )
 
 const (
-	focusChars  = 6000 // ce que remplissent les passages choisis
-	focusTop    = 10   // les meilleurs passages regardés, au plus
+	focusChars  = 6000
+	focusTop    = 10
 	passageMin  = 600
 	passageMax  = 900
-	focusSmall  = focusChars // une page plus courte est rendue entière
+	focusSmall  = focusChars
 	headingMark = "#"
 )
 
-// pagePassage : des lignes consécutives de la page (from, to : 1 = première).
 type pagePassage struct {
 	from, to int
 	text     string
 }
 
-// pageBlocks : les paragraphes de la page (entre lignes vides) ; un bloc de code
-// délimité n'est jamais coupé à ses lignes vides.
 func pageBlocks(lines []string) []pagePassage {
 	var out []pagePassage
 	start, fence := -1, false
@@ -57,8 +45,6 @@ func pageBlocks(lines []string) []pagePassage {
 	return out
 }
 
-// pagePassages regroupe les paragraphes en passages de 600 à 900 caractères,
-// coupés avant un titre ; un paragraphe trop long est découpé par lignes.
 func pagePassages(lines []string) []pagePassage {
 	var out []pagePassage
 	var cur *pagePassage
@@ -74,7 +60,7 @@ func pagePassages(lines []string) []pagePassage {
 		if curLen > 0 && (curLen+n > passageMax || curLen >= passageMin || strings.HasPrefix(b.text, headingMark) && curLen >= passageMin/2) {
 			flush()
 		}
-		if n > passageMax { // un long paragraphe ou bloc de code : en morceaux de lignes
+		if n > passageMax {
 			flush()
 			from, size := b.from, 0
 			for i := b.from; i <= b.to; i++ {
@@ -98,9 +84,6 @@ func pagePassages(lines []string) []pagePassage {
 	return out
 }
 
-// passagesByKeywords : les passages qui contiennent des mots du focus, les
-// meilleurs d'abord. Un mot présent dans peu de passages pèse plus qu'un mot
-// présent partout (le nom du site est sur toutes les lignes de sa page).
 func passagesByKeywords(focus string, ps []pagePassage) []int {
 	ts := webTerms(focus)
 	if len(ts) == 0 {
@@ -137,9 +120,6 @@ func passagesByKeywords(focus string, ps []pagePassage) []int {
 	return order
 }
 
-// focusedPage : les passages de la page sur focus, dans l'ordre de la page,
-// numérotés comme web_read, puis comment lire autour. "" quand rien ne
-// correspond (l'appelant rend alors le plan habituel).
 func focusedPage(e *cacheEntry, focus string) string {
 	chars := 0
 	for _, l := range e.lines {

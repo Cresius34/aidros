@@ -1,17 +1,5 @@
 package aidros
 
-// cli_chat.go : « aidros chat », le chat en terminal. Volontairement simple et
-// rapide, dans l'esprit de pi : une conversation locale (rien n'est partagé avec
-// l'interface web), trois outils (bash, write, edit) qui agissent dans le dossier
-// courant, pas de mémoire ni de projets. L'interface reste « en ligne » : le
-// texte défile dans le terminal, seules la saisie et la ligne d'état sont
-// redessinées.
-//
-//	aidros chat                     session interactive
-//	aidros chat "question"          session interactive, premier message envoyé
-//	aidros chat -p "question"     une réponse puis sortie (scripts)
-//	echo texte | aidros chat "…"   idem, l'entrée standard est ajoutée au message
-
 import (
 	"context"
 	"encoding/base64"
@@ -30,8 +18,6 @@ import (
 	"unicode/utf8"
 )
 
-// terminalSystemPrompt : prompt système du chat terminal, court à dessein (voir
-// baseSystemPrompt : un préambule verbeux fait sur-raisonner les modèles).
 func terminalSystemPrompt(caps Caps) string {
 	var b strings.Builder
 	where := "running in the user's terminal on this machine"
@@ -56,7 +42,6 @@ func terminalSystemPrompt(caps Caps) string {
 	return b.String()
 }
 
-// chatSession : état d'une conversation terminal.
 type chatSession struct {
 	ui        *chatUI
 	msgs      []Message
@@ -80,7 +65,6 @@ func (s *chatSession) history() []Message {
 	return append(out, s.msgs...)
 }
 
-// cmdChat : point d'entrée de « aidros chat ».
 func cmdChat(args []string) error {
 	var system, first string
 	printMode, tools := false, true
@@ -105,9 +89,6 @@ func cmdChat(args []string) error {
 		}
 	}
 	first = strings.TrimSpace(strings.Join(rest, " "))
-	// Entrée redirigée (echo … | aidros chat) : son contenu rejoint le message et
-	// on passe en réponse unique, faute de clavier pour la suite.
-	// Sortie redirigée (aidros chat "…" > fichier) : pas d'interface, juste la réponse.
 	if !stdoutIsTerminal() && first != "" {
 		printMode = true
 	}
@@ -122,17 +103,11 @@ func cmdChat(args []string) error {
 		}
 		printMode = true
 	}
-	// Les outils agissent dans le dossier d'où « aidros chat » est lancé, comme
-	// un outil de ligne de commande (et non dans le workspace de l'app web).
 	if cwd, err := os.Getwd(); err == nil {
-		// Les DEUX noms : ce que nous posons ici est lu par nos outils, mais aussi par
-		// ce que l'humain a écrit autour de nous (scripts, apps). Poser le seul nom neuf
-		// serait leur retirer une variable sans rien leur dire.
 		_ = os.Setenv(workspaceEnv, cwd)
 		_ = os.Setenv(workspaceEnvAvant, cwd)
 	}
 	s := &chatSession{system: system, tools: tools}
-	// CTX pilote aussi la jauge d'un preset externe (voir externalPresetContent).
 	if v, err := strconv.Atoi(ReadConfig()["CTX"]); err == nil && v > 0 {
 		s.ctxMax = v
 	} else if !externalActive() {
@@ -162,7 +137,6 @@ Les outils (bash, write, edit) agissent dans le dossier courant.
 Dans la session, /help liste les commandes.
 `
 
-// printOnce : réponse unique, texte brut sur stdout (le reste sur stderr).
 func (s *chatSession) printOnce(msg string) error {
 	if err := waitEngineQuiet(); err != nil {
 		return err
@@ -187,7 +161,6 @@ func (s *chatSession) printOnce(msg string) error {
 	return err
 }
 
-// waitEngineQuiet : mode non interactif, on n'attend pas un chargement.
 func waitEngineQuiet() error {
 	if healthCheck() {
 		return nil
@@ -208,7 +181,7 @@ func (s *chatSession) interactive(first string) error {
 	out := crlfWriter{os.Stdout}
 	ui := &chatUI{out: out, raw: raw}
 	s.ui = ui
-	fmt.Fprint(out, "\x1b[?2004h") // collage encadré (bracketed paste)
+	fmt.Fprint(out, "\x1b[?2004h")
 	defer fmt.Fprint(out, "\x1b[?2004l")
 	keys := newKeyReader(terminalInput())
 	ui.keys = keys.ch
@@ -270,7 +243,6 @@ func (s *chatSession) interactive(first string) error {
 	}
 }
 
-// banner : en-tête de session, une seule fois.
 func (s *chatSession) banner() {
 	out := s.ui.out
 	model := chatModelName()
@@ -288,7 +260,6 @@ func (s *chatSession) banner() {
 	if s.tools {
 		tools = "bash, write, edit"
 	}
-	// Chemin trop long : on garde la fin, la partie parlante.
 	if w := termWidth() - 10; visibleWidth(cwd) > w && w > 10 {
 		r := []rune(cwd)
 		for visibleWidth(string(r)) > w-1 {
@@ -320,8 +291,6 @@ func chatModelName() string {
 	return strings.TrimSuffix(filepath.Base(cfg["MODEL"]), ".gguf")
 }
 
-// ensureEngine : attend que le modèle réponde, en proposant de démarrer le
-// moteur s'il est arrêté. false = abandon.
 func (s *chatSession) ensureEngine() bool {
 	if healthCheck() {
 		return true
@@ -349,7 +318,6 @@ func (s *chatSession) ensureEngine() bool {
 	return s.waitReady("Chargement du modèle")
 }
 
-// waitReady : spinner jusqu'à ce que le moteur réponde (Échap/Ctrl-C abandonne).
 func (s *chatSession) waitReady(label string) bool {
 	ui := s.ui
 	ui.spinStart(label)
@@ -377,8 +345,6 @@ func (s *chatSession) waitReady(label string) bool {
 	}
 }
 
-// turn envoie un message et affiche la réponse. Rend ce qui a été tapé pendant
-// la génération (pré-rempli dans la saisie suivante).
 func (s *chatSession) turn(text string) string {
 	ui := s.ui
 	s.lastUser = text
@@ -386,8 +352,6 @@ func (s *chatSession) turn(text string) string {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Pendant la réponse : Échap / Ctrl-C interrompent, le reste de la frappe
-	// est mis de côté pour la saisie suivante.
 	var typed []rune
 	stop := make(chan struct{})
 	watcherDone := make(chan struct{})
@@ -471,20 +435,15 @@ func (s *chatSession) turn(text string) string {
 		s.msgs = append(s.msgs, Message{Role: "assistant", Content: reply})
 		s.lastReply = reply
 	case reply != "":
-		// Interrompu : on garde ce qui a été écrit, pour que la suite ait le fil.
 		s.msgs = append(s.msgs, Message{Role: "assistant", Content: reply + "\n\n[réponse interrompue]"})
 		s.lastReply = reply
 	default:
-		// Rien de produit : on retire le message pour pouvoir le renvoyer tel quel
-		// (seulement s'il est bien le dernier : une compaction a pu tout remplacer).
 		if n := len(s.msgs); n > 0 && s.msgs[n-1].Role == "user" && msgText(s.msgs[n-1]) == text {
 			s.msgs = s.msgs[:n-1]
 		}
 	}
 	return string(typed)
 }
-
-// ─── commandes « / » ───────────────────────────────────────────────────────
 
 type chatCommand struct {
 	name, args, help string
@@ -537,13 +496,10 @@ func chatCommandHint(buf string) string {
 	return strings.Join(names, "  ")
 }
 
-// copyToClipboard : en plus de la séquence OSC 52 (terminaux récents, SSH
-// compris), passe par l'outil du système quand il existe.
 func copyToClipboard(s string) {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		// clip.exe lit l'UTF-16 avec BOM : sans ça les accents sont abîmés.
 		cmd = exec.Command("clip")
 		u := []byte{0xff, 0xfe}
 		for _, r := range utf16Encode(s) {
@@ -567,7 +523,6 @@ func copyToClipboard(s string) {
 	}
 }
 
-// command exécute une commande « / ». Rend quit, ou un message à renvoyer.
 func (s *chatSession) command(text string) (quit bool, resend string) {
 	ui := s.ui
 	f := strings.Fields(text)
@@ -723,8 +678,6 @@ func (s *chatSession) modelCommand(arg string) {
 		return
 	}
 	ui.spinStart("Bascule sur " + list[n-1].Name)
-	// Même logique que l'UI web (handleSwitch) : preset externe = on arrête le
-	// moteur local au lieu de le redémarrer (il n'a pas de modèle à charger).
 	ui.cooked(func() {
 		devnull, _ := os.Open(os.DevNull)
 		old := os.Stdout
@@ -753,14 +706,10 @@ func (s *chatSession) modelCommand(arg string) {
 		s.ctxMax = v
 	}
 	s.ctxUsed = 0
-	// API externe : rien à attendre. GPU cloud : on attend le déploiement
-	// (healthCheck suit cloudReady), comme un modèle local qui charge.
 	if isExternalConfig(ReadConfig()) || s.waitReady("Chargement de "+list[n-1].Name) {
 		ui.note("modèle actif : " + chatModelName())
 	}
 }
-
-// ─── rendu ─────────────────────────────────────────────────────────────────
 
 type chatUI struct {
 	mu        sync.Mutex
@@ -770,15 +719,15 @@ type chatUI struct {
 	showThink bool
 
 	md          mdRenderer
-	partial     string // ligne de réponse en cours d'écriture (brute)
+	partial     string
 	reply       strings.Builder
 	stats       *StatsEvent
 	turnStart   time.Time
 	thinkStart  time.Time
 	thinkChars  int
 	thinking    bool
-	thinkLineOn bool // raisonnement affiché : une ligne est en cours
-	needGap     bool // un bloc (outil, résumé de réflexion) précède : ligne vide avant le texte
+	thinkLineOn bool
+	needGap     bool
 
 	spinOn    bool
 	spinDrawn bool
@@ -789,8 +738,6 @@ type chatUI struct {
 }
 
 var spinFrames = func() []string {
-	// La console Windows historique (conhost, hors Windows Terminal) n'a pas les
-	// glyphes braille dans ses polices par défaut.
 	if runtime.GOOS == "windows" && os.Getenv("WT_SESSION") == "" && os.Getenv("TERM_PROGRAM") == "" {
 		return []string{"|", "/", "-", "\\"}
 	}
@@ -849,7 +796,6 @@ func (u *chatUI) drawSpinner(i int) {
 	u.spinDrawn = true
 }
 
-// clearSpinLocked efface la ligne du spinner (verrou tenu).
 func (u *chatUI) clearSpinLocked() {
 	if u.spinDrawn {
 		fmt.Fprint(u.out, "\r\x1b[2K")
@@ -883,8 +829,6 @@ func (u *chatUI) beginTurn() {
 	u.spinStart("Réflexion")
 }
 
-// reasoning : raisonnement du modèle. Masqué par défaut (le spinner compte),
-// résumé en une ligne quand la réponse commence.
 func (u *chatUI) reasoning(s string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -913,7 +857,6 @@ func (u *chatUI) reasoning(s string) {
 	}
 }
 
-// endThinkingLocked referme le raisonnement (résumé si masqué).
 func (u *chatUI) endThinkingLocked() {
 	if !u.thinking {
 		return
@@ -946,7 +889,6 @@ func (u *chatUI) content(s string) {
 	u.endThinkingLocked()
 	u.stopSpinLocked()
 	u.reply.WriteString(s)
-	// Pas de ligne vide en tête de réponse ; une seule après un bloc d'outils.
 	if u.partial == "" && (u.reply.Len() == len(s) || u.needGap) {
 		s = strings.TrimLeft(s, "\n")
 		if s == "" {
@@ -972,7 +914,6 @@ func (u *chatUI) content(s string) {
 	}
 }
 
-// finishLineLocked remplace la ligne brute en cours par sa version mise en forme.
 func (u *chatUI) finishLineLocked() {
 	width := termWidth()
 	rows := rowsFor(visibleWidth(u.partial), width)
@@ -1006,7 +947,6 @@ func (u *chatUI) tool(t *ToolUsedEvent) {
 		u.endThinkingLocked()
 		u.flushPartialLocked()
 		u.stopSpinLocked()
-		// Du texte précède l'outil : une ligne vide pour détacher le bloc.
 		if u.reply.Len() > 0 && !u.needGap {
 			fmt.Fprint(u.out, "\n")
 		}
@@ -1047,7 +987,6 @@ func (u *chatUI) errorLine(s string) {
 	fmt.Fprint(u.out, red("✗ "+s)+"\n")
 }
 
-// endTurn clôt l'affichage de la réponse et rend son texte.
 func (u *chatUI) endTurn(interrupted bool) string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -1086,8 +1025,6 @@ func (u *chatUI) footer(used, max int) {
 	fmt.Fprint(u.out, dim("  "+strings.Join(parts, " · "))+"\n")
 }
 
-// ─── utilitaires d'affichage ───────────────────────────────────────────────
-
 func toolTitle(name string) string {
 	switch name {
 	case "bash":
@@ -1104,7 +1041,6 @@ func toolTitle(name string) string {
 	return name
 }
 
-// toolResultLines : résumé du résultat sous l'appel (« ⎿ … »).
 func toolResultLines(t *ToolUsedEvent, width int, took time.Duration) string {
 	pre := dim("  ⎿ ")
 	ind := "    "
@@ -1139,7 +1075,6 @@ func toolResultLines(t *ToolUsedEvent, width int, took time.Duration) string {
 		}
 	default:
 		if len(t.Diff) > 0 {
-			// Vrais totaux (le diff est tronqué) ; à défaut, décompte du diff.
 			add, del := t.Added, t.Removed
 			if add == 0 && del == 0 {
 				for _, d := range t.Diff {
@@ -1259,7 +1194,6 @@ func fmtTokens(n int) string {
 	return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1) + "k"
 }
 
-// truncateANSI coupe une chaîne colorée à w colonnes visibles.
 func truncateANSI(s string, w int) string {
 	if visibleWidth(s) <= w {
 		return s
@@ -1287,8 +1221,6 @@ func truncateANSI(s string, w int) string {
 
 func utf16Encode(s string) []uint16 { return utf16.Encode([]rune(s)) }
 
-// fmtCtxWindow : taille de fenêtre de contexte, en « k » binaires quand elle tombe
-// juste (32768 → 32k, comme l'écrivent les presets et llama.cpp).
 func fmtCtxWindow(n int) string {
 	if n >= 1024 && n%1024 == 0 {
 		return strconv.Itoa(n/1024) + "k"

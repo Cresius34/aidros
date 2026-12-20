@@ -16,29 +16,15 @@ import (
 	"time"
 )
 
-// La clé de pilotage n'est plus stockée en CLAIR : seule son EMPREINTE (SHA-256)
-// est persistée, sous bkState "web_key_hash". Ainsi le serveur peut VALIDER un
-// Bearer présenté (il compare les empreintes) mais ne détient jamais la clé
-// elle-même — condition pour que cette même clé serve à ouvrir le coffre du
-// chiffrement sans que le serveur puisse l'ouvrir seul.
-
 func hashWebKey(k string) string {
 	sum := sha256.Sum256([]byte(k))
 	return hex.EncodeToString(sum[:])
 }
 
-// webKeyHashErr renvoie l'empreinte stockée en distinguant « aucune clé » d'une
-// lecture ratée (voir requireWebAuth : une lecture ratée FERME l'API).
-//
-// requireWebAuth la consulte à CHAQUE requête : sans cache, chacune payait une
-// ouverture complète de la base (issue #120). On garde donc la dernière lecture
-// RÉUSSIE, invalidée comme cachedKV (écriture de ce process, date/taille du
-// fichier pour les autres process, une seconde au plus). Une lecture ratée n'est
-// jamais mise en cache : elle remonte, et l'API reste fermée.
 var webKeyCache struct {
 	sync.Mutex
 	ok    bool
-	path  string // la base lue (AJEAN_HOME peut changer, tests compris)
+	path  string
 	hash  string
 	when  time.Time
 	mtime time.Time
@@ -66,21 +52,16 @@ func webKeyHashErr() (string, error) {
 	return string(b), nil
 }
 
-// webKeyCacheBust : à appeler après toute écriture de l'empreinte.
 func webKeyCacheBust() {
 	webKeyCache.Lock()
 	webKeyCache.ok = false
 	webKeyCache.Unlock()
 }
 
-// webKeyConfigured indique qu'une clé de pilotage est définie (empreinte présente).
 func webKeyConfigured() bool { h, _ := webKeyHashErr(); return h != "" }
 
-// storeWebKey enregistre la clé de pilotage sous forme d'EMPREINTE uniquement
-// (jamais le clair), et efface tout ancien clair résiduel. key vide = protection
-// retirée.
 func storeWebKey(key string) error {
-	_ = putStr(bkState, "web_key", "") // le clair ne doit plus jamais traîner
+	_ = putStr(bkState, "web_key", "")
 	hash := ""
 	if key != "" {
 		hash = hashWebKey(key)
@@ -89,8 +70,6 @@ func storeWebKey(key string) error {
 	return putStr(bkState, "web_key_hash", hash)
 }
 
-// migrateWebKeyToHash convertit une ancienne clé stockée en clair vers son
-// empreinte (une fois), puis efface le clair. Appelé au démarrage.
 func migrateWebKeyToHash() {
 	plain := getStr(bkState, "web_key")
 	if plain == "" {
@@ -100,16 +79,8 @@ func migrateWebKeyToHash() {
 		_ = putStr(bkState, "web_key_hash", hashWebKey(plain))
 		webKeyCacheBust()
 	}
-	_ = putStr(bkState, "web_key", "") // le clair ne doit plus jamais traîner
+	_ = putStr(bkState, "web_key", "")
 }
-
-// --- Authentification par identité E2E (contexte, non falsifiable) ------------
-//
-// Une requête arrivée par le tunnel ajean.link est DÉJÀ authentifiée par
-// l'identité E2E de l'utilisateur (voir handleE2EReq → e2eAuthOpenReq). On la
-// marque alors via le CONTEXTE de la requête — impossible à forger par un client
-// HTTP externe, contrairement à un en-tête. requireWebAuth l'accepte donc sans
-// exiger la clé de pilotage : plus besoin que le serveur détienne cette clé.
 
 type ctxKey int
 
@@ -124,30 +95,14 @@ func isE2EAuthed(r *http.Request) bool {
 	return v
 }
 
-// web_auth.go protège l'API de pilotage (aidros web) quand elle est exposée sur
-// internet — c.-à-d. l'API que tout client (navigateur, app mobile, script…)
-// utilise pour switcher de preset, redémarrer le service, lire le status, etc.
-//
-// La clé de pilotage est volontairement DISTINCTE de .api_key (qui, elle,
-// protège llama-server / les complétions). On veut pouvoir donner à un client
-// un accès aux complétions sans lui donner le droit de redémarrer la machine,
-// et inversement. Elle est relue à chaque requête (pas de cache) pour qu'un
-// changement de clé prenne effet sans redémarrer le serveur web.
-
-// requireWebAuth wraps an HTTP handler, rejecting requests that don't present
-// the configured Bearer token. When no key is configured the handler is left
-// open (pratique en local) — cmdWeb avertit alors bruyamment au démarrage.
 func requireWebAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// Requête arrivée par le tunnel ajean.link : déjà authentifiée par l'identité
-		// E2E de l'utilisateur (contexte non falsifiable). On n'exige pas la clé.
 		if isE2EAuthed(r) {
 			next(w, r)
 			return
 		}
 		hash, err := webKeyHashErr()
 		if err != nil {
-			// On ne sait pas si une clé protège cette API : on ferme.
 			sendJSON(w, http.StatusServiceUnavailable,
 				map[string]any{"error": "configuration illisible — réessaie dans un instant"})
 			return
@@ -169,10 +124,6 @@ func requireWebAuth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// checkBearer reports whether the request carries a Bearer whose EMPREINTE égale
-// wantHash. On ne compare jamais la clé en clair (le serveur ne la détient pas) :
-// on hache le Bearer présenté et on compare à temps constant. PAS de repli
-// ?key=<clé> en query string (fuite dans les logs proxy / l'historique).
 func checkBearer(r *http.Request, wantHash string) bool {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		got := hashWebKey(strings.TrimSpace(h[len("Bearer "):]))
@@ -183,14 +134,6 @@ func checkBearer(r *http.Request, wantHash string) bool {
 	return false
 }
 
-// cmdSetWebKey sets (or clears) the control-API key in $AJEAN_HOME/.web_key.
-//
-//	ajean set-web-key <clé>     définit la clé
-//	ajean set-web-key           génère une clé aléatoire
-//	ajean set-web-key ""        supprime la protection (API ouverte)
-//
-// Contrairement à set-api-key, aucun redémarrage n'est nécessaire : le serveur
-// web relit la clé à chaque requête.
 func cmdSetWebKey(args []string) error {
 	var key string
 	switch {
@@ -219,22 +162,6 @@ func cmdSetWebKey(args []string) error {
 	return nil
 }
 
-// crossSiteReject refuse les requêtes qu'un SITE TIERS ouvert dans le navigateur
-// de la machine (ou du réseau local) ferait en douce vers l'API. Sans clé (le
-// défaut), l'API est ouverte : une page malveillante pouvait envoyer un POST
-// « simple » (text/plain, sans pré-vérification CORS) à localhost:8090 et piloter
-// ajean, jusqu'à faire exécuter des commandes à l'agent. Renvoie "" si la requête
-// est acceptable, sinon la raison du refus.
-//
-//   - Sec-Fetch-Site: cross-site → refus (navigateurs récents, couvre aussi les GET
-//     déclenchés par une balise <img>/<form>).
-//   - Origin présent et différent de l'hôte appelé → refus (tous les navigateurs
-//     envoient Origin sur un POST cross-origin). Les clients hors navigateur
-//     (scripts, curl, apps) n'envoient pas d'Origin : non concernés.
-//   - Sans clé seulement : l'hôte appelé doit être local (IP, localhost, nom de la
-//     machine, nom sans point, .local/.lan…). Bloque le « DNS rebinding », où un
-//     domaine malveillant se fait résoudre en 127.0.0.1 pour paraître même-origine.
-//     Avec une clé, inutile : le navigateur n'envoie jamais le Bearer tout seul.
 func crossSiteReject(r *http.Request, keyed bool) string {
 	if strings.EqualFold(r.Header.Get("Sec-Fetch-Site"), "cross-site") {
 		return "requête d'un site tiers refusée"
@@ -253,8 +180,6 @@ func crossSiteReject(r *http.Request, keyed bool) string {
 	return ""
 }
 
-// localHostName : l'hôte désigne-t-il la machine ou le réseau local (et non un
-// domaine public, seul utilisable pour un DNS rebinding) ?
 func localHostName(hostport string) bool {
 	h := hostport
 	if hh, _, err := net.SplitHostPort(hostport); err == nil {

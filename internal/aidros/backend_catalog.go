@@ -1,13 +1,5 @@
 package aidros
 
-// backend_catalog.go — récupère la liste de modèles curatée servie par ajean.link et la
-// combine avec les infos matérielles locales, pour que l'écran d'accueil (à
-// venir) propose « en un clic » un modèle adapté à la machine.
-//
-// La liste vit sur https://ajean.link/models.json (éditée par l'opérateur, voir
-// ajean-relay/models_catalog.go). Si le réseau échoue, on retombe sur un
-// catalogue minimal embarqué (fallbackCatalogJSON) pour ne jamais bloquer.
-
 import (
 	"encoding/json"
 	"net/http"
@@ -39,7 +31,6 @@ type hardwareInfo struct {
 	RAMGB float64 `json:"ram_gb"`
 }
 
-// fetchCatalog récupère le catalogue distant, avec repli embarqué.
 func fetchCatalog() catalog {
 	var c catalog
 	client := &http.Client{Timeout: 8 * time.Second}
@@ -57,8 +48,6 @@ func detectHardware() hardwareInfo {
 	return hardwareInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, RAMGB: totalRAMGB()}
 }
 
-// handleCatalog : renvoie le catalogue + le matériel local. L'UI s'en sert pour
-// marquer chaque modèle « tient / trop lourd » et proposer le bon par défaut.
 func handleCatalog(w http.ResponseWriter, r *http.Request) {
 	resp := struct {
 		Hardware hardwareInfo   `json:"hardware"`
@@ -68,7 +57,6 @@ func handleCatalog(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-// fallbackCatalogJSON — repli minimal si ajean.link/models.json est injoignable.
 const fallbackCatalogJSON = `{
   "version": 1,
   "models": [

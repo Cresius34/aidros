@@ -1,9 +1,5 @@
 package aidros
 
-// aidros_api.go — la fenêtre « Mémoire de Jean » de l'interface : corriger le profil,
-// lire et modifier les fiches, parcourir, filtrer et nettoyer le journal. Passe par
-// le serveur, qui seul a la clé : marche donc aussi avec la mémoire chiffrée.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -16,13 +12,11 @@ import (
 
 type aidrosEntryJSON struct {
 	ID   string `json:"id"`
-	When int64  `json:"when"` // epoch ms
+	When int64  `json:"when"`
 	Kind string `json:"kind"`
 	Text string `json:"text"`
 }
 
-// handleAidrosMemory (GET ?q=&offset=&limit=) : profil, liste des fiches et journal
-// (récent d'abord, filtré sans casse ni accents si q).
 func handleAidrosMemory(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	aidrosMu.Lock()
@@ -85,9 +79,6 @@ func handleAidrosMemory(w http.ResponseWriter, r *http.Request) {
 		"profile_max": aidrosProfileMaxChars, "journal": out, "total": total, "entries": len(all)})
 }
 
-// handleAidrosProfile (POST {key, value, old_key}) : pose/remplace une ligne du
-// profil ; value vide = la retirer ; old_key ≠ key = renommer. Le renommage écrit
-// d'abord la nouvelle ligne : si elle est refusée, l'ancienne reste en place.
 func handleAidrosProfile(w http.ResponseWriter, r *http.Request) {
 	var b map[string]string
 	if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
@@ -108,7 +99,6 @@ func handleAidrosProfile(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleAidrosJournalDelete (POST {id}) : supprime une entrée du journal.
 func handleAidrosJournalDelete(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		ID string `json:"id"`
@@ -121,7 +111,6 @@ func handleAidrosJournalDelete(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// jeanDeleteEntry retire l'entrée `id` du fichier de mois qui la contient.
 func aidrosDeleteEntry(id string) error {
 	if id == "" {
 		return fmt.Errorf("id manquant")
@@ -156,7 +145,6 @@ func aidrosDeleteEntry(id string) error {
 				break
 			}
 		}
-		// La ligne vide qui précède l'en-tête part avec l'entrée.
 		if start > 0 && strings.TrimSpace(lines[start-1]) == "" {
 			start--
 		}
@@ -166,8 +154,6 @@ func aidrosDeleteEntry(id string) error {
 	return fmt.Errorf("entrée introuvable")
 }
 
-// handleAidrosFiche : GET ?name= renvoie une fiche ; POST {name, when, content,
-// old_name} l'enregistre (old_name différent = renommage).
 func handleAidrosFiche(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		name := normFicheName(r.URL.Query().Get("name"))
@@ -197,7 +183,6 @@ func handleAidrosFiche(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "name": normFicheName(b["name"])})
 }
 
-// handleAidrosFicheDelete (POST {name}) : supprime une fiche.
 func handleAidrosFicheDelete(w http.ResponseWriter, r *http.Request) {
 	var b map[string]string
 	_ = json.NewDecoder(r.Body).Decode(&b)
@@ -208,7 +193,6 @@ func handleAidrosFicheDelete(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
-// handleAidrosLessonDelete (POST {n}) : retire la leçon lecon-N.
 func handleAidrosLessonDelete(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		N int `json:"n"`

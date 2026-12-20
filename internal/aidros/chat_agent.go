@@ -4,14 +4,6 @@ import (
 	"fmt"
 )
 
-// Le « mode agent » est l'unique interrupteur qui donne à l'IA l'accès à ses
-// outils : le shell (run_shell), l'écriture de fichiers et sa mémoire
-// (mem_search/mem_read/mem_add/mem_edit).
-
-// Il est ACTIF D'OFFICE : tous les modes d'Aidros (Projet, Jean) reposent sur ces
-// outils, et sans eux le modèle ne peut rien faire d'utile ici. Seul un arrêt
-// explicite (« aidros agent off ») le coupe ; il est noté "0", l'absence de
-// réglage valant « actif ».
 func agentEnabled() bool { return getStr(bkState, "agent") != "0" }
 
 func setAgentEnabled(on bool) error {

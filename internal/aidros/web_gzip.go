@@ -7,16 +7,6 @@ import (
 	"sync"
 )
 
-// web_gzip.go — compression gzip des réponses du serveur web LOCAL.
-//
-// L'interface (≈ 850 Ko de HTML/JS/CSS) et les réponses JSON volumineuses (liste
-// des sessions, résultats d'outils, journal d'une conversation relue) partaient en
-// clair. gzip les divise typiquement par 4 à 8, ce qui se sent sur un téléphone en
-// Wi-Fi. La décision se prend au PREMIER octet, d'après le Content-Type choisi par
-// le handler : les flux (text/event-stream), les binaires et ce qui est déjà
-// compressé passent tels quels — un flux SSE compressé retiendrait ses événements
-// dans le tampon de gzip au lieu de les livrer en direct.
-
 var gzPool = sync.Pool{New: func() any { w, _ := gzip.NewWriterLevel(nil, gzip.BestSpeed); return w }}
 
 func gzipHandler(next http.Handler) http.Handler {
@@ -37,7 +27,6 @@ type gzipWriter struct {
 	gz      *gzip.Writer
 }
 
-// compressible : types textuels uniquement, jamais un flux ni un contenu déjà encodé.
 func compressible(h http.Header) bool {
 	if h.Get("Content-Encoding") != "" {
 		return false
@@ -68,7 +57,6 @@ func (g *gzipWriter) decide() {
 }
 
 func (g *gzipWriter) WriteHeader(code int) {
-	// Pas de corps pour ces statuts : ne jamais annoncer un encodage.
 	if code == http.StatusNoContent || code == http.StatusNotModified || code < 200 {
 		g.decided = true
 	}
@@ -84,8 +72,6 @@ func (g *gzipWriter) Write(b []byte) (int, error) {
 	return g.ResponseWriter.Write(b)
 }
 
-// Flush : les handlers qui diffusent (SSE) doivent continuer à pouvoir vider leur
-// tampon ; dans ce cas ils ne sont de toute façon pas compressés (voir compressible).
 func (g *gzipWriter) Flush() {
 	if g.gz != nil {
 		_ = g.gz.Flush()
@@ -95,7 +81,6 @@ func (g *gzipWriter) Flush() {
 	}
 }
 
-// Unwrap laisse http.ResponseController atteindre le writer d'origine.
 func (g *gzipWriter) Unwrap() http.ResponseWriter { return g.ResponseWriter }
 
 func (g *gzipWriter) finish() {

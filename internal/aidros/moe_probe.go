@@ -1,7 +1,5 @@
 package aidros
 
-// An explicit smoke test against the running engine. HTTP health alone does
-// not demonstrate generation or OpenAI tool-call support. No tool is executed.
 import (
 	"bytes"
 	"context"

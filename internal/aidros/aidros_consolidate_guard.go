@@ -1,20 +1,5 @@
 package aidros
 
-// aidros_consolidate_guard.go — le garde-fou de la consolidation : RIEN de ce que
-// l'utilisateur a appris à Jean ne doit se perdre pendant le ménage.
-//
-// La consolidation a le droit de déplacer, fusionner, reformuler. Elle n'a pas
-// le droit de perdre. Après son passage, chaque ligne disparue (une leçon, une
-// ligne du profil, une étape ou un piège de fiche) doit se retrouver ailleurs
-// dans la mémoire, au moins par ses mots importants. Sinon elle est restaurée
-// telle quelle. Vérification déterministe, sans IA : c'est ce qui permet de
-// faire confiance au ménage sans jamais aller le relire.
-//
-// Exception voulue : une ligne que la mémoire CONTREDIT désormais (remplacée
-// par une version plus récente sous la même clé de profil) n'est pas restaurée.
-// L'avant-dernier état complet reste aussi copié dans consolidation-avant/,
-// pour un retour arrière à la main.
-
 import (
 	"fmt"
 	"os"
@@ -25,12 +10,11 @@ import (
 
 const (
 	aidrosGuardDir      = "consolidation-avant"
-	aidrosGuardCoverage = 0.6 // part des mots importants à retrouver ailleurs
+	aidrosGuardCoverage = 0.6
 )
 
-type aidrosMemSnap map[string]string // fichier → contenu déchiffré
+type aidrosMemSnap map[string]string
 
-// jeanSnapMemory lit profil, leçons et fiches (et en garde copie sur disque).
 func aidrosSnapMemory() aidrosMemSnap {
 	aidrosMu.Lock()
 	defer aidrosMu.Unlock()
@@ -45,8 +29,6 @@ func aidrosSnapMemory() aidrosMemSnap {
 			snap[n] = s
 		}
 	}
-	// Une copie DATÉE par sommeil, les jeanSleepKeep dernières gardées : la
-	// personne peut voir ce qu'un sommeil a changé et revenir avant lui.
 	id := time.Now().Format("20060102-150405")
 	dir := filepath.Join(aidrosDir(), aidrosGuardDir, id)
 	aidrosLastSnapID = id
@@ -61,7 +43,6 @@ func aidrosSnapMemory() aidrosMemSnap {
 	return snap
 }
 
-// jeanUnits : les lignes porteuses d'information d'un fichier de mémoire.
 func jeanUnits(name, s string) []string {
 	var out []string
 	for _, l := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
@@ -70,14 +51,13 @@ func jeanUnits(name, s string) []string {
 			continue
 		}
 		if len([]rune(t)) < 12 {
-			continue // « - Lait », séparateurs : trop court pour juger
+			continue
 		}
 		out = append(out, t)
 	}
 	return out
 }
 
-// jeanKeyTerms : mots importants d'une ligne (4 lettres et plus, sans clé de profil).
 func jeanKeyTerms(line string) []string {
 	if m := aidrosLineRe.FindStringSubmatch(line); m != nil {
 		line = m[2]
@@ -94,8 +74,6 @@ func jeanKeyTerms(line string) []string {
 	return out
 }
 
-// jeanGuardCheck compare la mémoire avant/après et restaure ce qui s'est perdu.
-// Renvoie la liste lisible des restaurations.
 func aidrosGuardCheck(before aidrosMemSnap) []string {
 	after := aidrosSnapCurrent()
 	var all strings.Builder
@@ -126,9 +104,8 @@ func aidrosGuardCheck(before aidrosMemSnap) []string {
 				}
 			}
 			if float64(found)/float64(len(terms)) >= aidrosGuardCoverage {
-				continue // déplacé ou reformulé : rien de perdu
+				continue
 			}
-			// Clé de profil réécrite avec une autre valeur : remplacement voulu.
 			if m := aidrosLineRe.FindStringSubmatch(u); m != nil && name == aidrosProfileFile && newFacts[m[1]] {
 				continue
 			}
@@ -157,10 +134,6 @@ func aidrosGuardCheck(before aidrosMemSnap) []string {
 				}
 			}
 		default:
-			// Fiche supprimée : on la remet entière. Fiche modifiée : on y remet
-			// seulement les lignes perdues, dans une section que la prochaine
-			// consolidation intégrera proprement (revenir à l'ancienne version
-			// annulerait aussi ce que la consolidation y a fusionné à raison).
 			content := old
 			if cur != "" {
 				content = strings.TrimRight(cur, "\n") + "\n\n" + jeanRestoredHead + "\n"
@@ -206,7 +179,6 @@ func aidrosGuardReport(restored []string) string {
 	return fmt.Sprintf("Garde-fou : %d élément(s) que la consolidation avait perdus, restaurés : %s", len(restored), strings.Join(restored, " · "))
 }
 
-// jeanRestoredHead : section où le garde-fou remet les lignes perdues d'une fiche.
 const jeanRestoredHead = "## Restauré (à réintégrer)"
 
 func startsWithDigitDot(s string) bool {

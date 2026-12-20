@@ -10,26 +10,12 @@ import (
 	"sync"
 )
 
-// chat_images.go — images d'une conversation stockées PAR RÉFÉRENCE.
-//
-// Une image vue par le modèle (pièce jointe, see_image, capture du navigateur) est
-// une partie `image_url` en base64 dans un message. Gardée telle quelle dans
-// l'historique, elle y pesait des Mo (une conversation de 14 messages : 36 Mo), et
-// l'historique entier est réécrit à chaque fin de tour et relu à chaque ouverture.
-//
-// On la range donc UNE fois sur disque, sous AJEAN_HOME/chatimg/<empreinte>.<ext>
-// (hors du dossier de travail, que l'IA peut vider), et l'historique n'en garde
-// que l'adresse « ajean-img:<nom> ». Juste avant l'envoi au modèle,
-// expandImageRefs remet les octets exacts (cache mémoire) : pour le modèle, rien
-// ne change. Mêmes octets, même empreinte → aucune copie en double.
-
 const imgRefScheme = "ajean-img:"
 
 func chatImgDir() string { return filepath.Join(AidrosHome(), "chatimg") }
 
 var imgExtByMime = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp"}
 
-// storeChatImage range les octets d'une image et renvoie sa référence.
 func storeChatImage(b []byte, mime string) (string, error) {
 	ext := imgExtByMime[mime]
 	if ext == "" {
@@ -54,8 +40,6 @@ func storeChatImage(b []byte, mime string) (string, error) {
 	return imgRefScheme + name, nil
 }
 
-// Cache des data-URL reconstituées : un tour d'agent renvoie tout l'historique à
-// CHAQUE étape, on ne relit pas le disque à chaque fois. Borné en taille.
 var (
 	imgCacheMu    sync.Mutex
 	imgCache      = map[string]string{}
@@ -103,8 +87,6 @@ func chatImageDataURL(ref string) (string, bool) {
 	return u, true
 }
 
-// contentParts renvoie les parties d'un contenu multimodal, sous l'une ou l'autre
-// forme (fraîche []map, ou relue du JSON []any).
 func contentParts(content any) []map[string]any {
 	switch v := content.(type) {
 	case []map[string]any:
@@ -133,9 +115,6 @@ func partImageURL(p map[string]any) (map[string]any, string) {
 	return iu, u
 }
 
-// refImagesInMessages remplace EN PLACE les images en base64 des messages par des
-// références (voir plus haut). Renvoie true si quelque chose a changé. Une image
-// qui ne peut pas être rangée (disque plein…) reste en base64 : rien ne se perd.
 func refImagesInMessages(msgs []Message) bool {
 	changed := false
 	for _, m := range msgs {
@@ -163,8 +142,6 @@ func refImagesInMessages(msgs []Message) bool {
 	return changed
 }
 
-// refDataURLs remplace, dans une valeur JSON quelconque (chaîne, objet, tableau),
-// chaque data-URL d'image par sa référence. Renvoie la valeur et true si modifiée.
 func refDataURLs(v any) (any, bool) {
 	switch x := v.(type) {
 	case string:
@@ -206,7 +183,6 @@ func refDataURLs(v any) (any, bool) {
 	return v, false
 }
 
-// hasInlineImages : au moins une image encore en base64 dans ces messages ?
 func hasInlineImages(msgs []Message) bool {
 	for _, m := range msgs {
 		for _, p := range contentParts(m.Content) {
@@ -218,10 +194,6 @@ func hasInlineImages(msgs []Message) bool {
 	return false
 }
 
-// expandImageRefs renvoie une COPIE des messages prête pour le modèle : chaque
-// référence d'image redevient sa data-URL. Les messages sans référence sont
-// partagés tels quels. Une image introuvable (dossier supprimé à la main) devient
-// une mention textuelle plutôt qu'une requête qui échouerait.
 func expandImageRefs(msgs []Message) []Message {
 	out := msgs
 	copied := false

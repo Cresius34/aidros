@@ -1,14 +1,5 @@
 package aidros
 
-// tools_grouped.go — appels d'outils REGROUPÉS par domaine (memory, task,
-// recall, web, browser, see, jean, file, avec un paramètre `action`).
-//
-// La 0.18.2 envoyait au modèle un outil par domaine ; c'est abandonné (le modèle
-// appelait nettement plus souvent de travers) et il revoit les outils séparés.
-// Restent les conversations de cette période, et un modèle qui imiterait leurs
-// appels : expandToolCall retraduit un appel regroupé vers l'outil interne AVANT
-// tout le reste, et toolCallLegacy relit l'historique sous les noms internes.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -19,11 +10,8 @@ import (
 
 type toolGroup struct {
 	name, intro string
-	// action → outil interne, dans l'ordre d'affichage.
-	members [][2]string
-	// renommage de paramètres pour un membre (conflit avec `action`) :
-	// outil interne → {nom interne: nom dans le groupe}.
-	rename map[string]map[string]string
+	members     [][2]string
+	rename      map[string]map[string]string
 }
 
 var toolGroups = []toolGroup{
@@ -49,7 +37,6 @@ var toolGroups = []toolGroup{
 		rename: map[string]map[string]string{"aidros_rule": {"action": "rule_action"}}},
 }
 
-// groupOf : groupe et action d'un outil interne.
 var groupOf = func() map[string][2]string {
 	m := map[string][2]string{}
 	for _, g := range toolGroups {
@@ -60,21 +47,10 @@ var groupOf = func() map[string][2]string {
 	return m
 }()
 
-// domainesAvant : le domaine s'appelait du nom d'hier. Rien ne l'annonce au modèle
-// (depuis la 0.18.2 il voit les outils séparés, les groupes sont un filet), mais les
-// fils d'avant portent ses appels dans la base : expandToolCall doit le reconnaître.
 var domainesAvant = map[string]string{
 	"jean": "aidros",
 }
 
-// outilsModeAvant : les outils du mode portaient le nom d'hier (jean_read, jean_save,
-// …). Ils écrivent celui d'aujourd'hui depuis le 27/11, mais l'ANCIEN reste compris, et
-// ce n'est pas une précaution abstraite : un fil déjà enregistré dans la base porte le
-// nom d'hier dans ses tool_calls, et toolCallLegacy le rencontre à chaque relecture
-// (fiches ouvertes, « répondre avant de sauver », compactage, garde-fou de répétition).
-// Sans cette table, l'appel ressort sous son vieil orthographe, ne correspond plus aux
-// comparaisons qui cherchent le nom interne d'aujourd'hui, et la fiche ouverte ne compte
-// plus — rien ne rougit, la mesure devient simplement plus petite. Patron de dbPath.
 var outilsModeAvant = map[string]string{
 	"jean_search":       "aidros_search",
 	"jean_remember":     "aidros_remember",
@@ -91,9 +67,6 @@ var outilsModeAvant = map[string]string{
 	"jean_project_file": "aidros_project_file",
 }
 
-// domaineLa : le nom d'aujourd'hui d'un domaine, celui d'hier accepté. Un seul point
-// pour les deux lecteurs (expandToolCall, legacyToolName) — deux comparaisons séparées
-// sont deux endroits où l'oublier.
 func domaineLa(name string) string {
 	if neuf, ok := domainesAvant[name]; ok {
 		return neuf
@@ -101,9 +74,6 @@ func domaineLa(name string) string {
 	return name
 }
 
-// expandToolCall traduit un appel d'outil de domaine vers l'outil interne et
-// ses arguments. Un outil hors groupe passe tel quel. errMsg non vide : action
-// manquante ou inconnue (l'appel n'est pas exécuté).
 func expandToolCall(name string, args map[string]any) (string, map[string]any, string) {
 	name = domaineLa(name)
 	var g *toolGroup
@@ -113,17 +83,12 @@ func expandToolCall(name string, args map[string]any) (string, map[string]any, s
 		}
 	}
 	if g == nil {
-		// Outil du mode appelé sous son nom d'hier (un fil enregistré avant le 27/11,
-		// ou le modèle qui imite ce nom dans une conversation re-lue) : on rend le nom
-		// d'aujourd'hui, sinon les comparaisons en aval ratent l'appel sans un mot.
 		if neuf, ok := outilsModeAvant[name]; ok {
 			return neuf, args, ""
 		}
 		return name, args, ""
 	}
 	act := strings.ToLower(strings.TrimSpace(str(args["action"])))
-	// see : l'action se déduit de l'extension quand elle manque.
-	// recall(id) sans action (comme le citent les résumés de compactage) = lire.
 	if act == "" && g.name == "recall" {
 		act = "read"
 	}
@@ -159,14 +124,9 @@ func expandToolCall(name string, args map[string]any) (string, map[string]any, s
 	return legacy, out, ""
 }
 
-// legacyToolName : nom interne d'après le nom de domaine et l'action (même
-// partielle, pendant la frappe). "" si on ne sait pas encore.
 func legacyToolName(name, action string) string {
 	name = domaineLa(name)
 	if neuf, ok := outilsModeAvant[name]; ok {
-		// Le libellé de frappe d'un outil du mode appelé sous son nom d'hier : même
-		// traduction qu'à l'exécution, sinon l'UI annoncerait une chose et l'exécuterait
-		// sous une autre.
 		return neuf
 	}
 	if _, ok := groupOf[name]; ok {
@@ -186,14 +146,6 @@ func legacyToolName(name, action string) string {
 	return name
 }
 
-// outilInconnu : le message rendu quand un tool_call ne correspond à aucun outil
-// annoncé. Le modèle appelle parfois un nom plausible bâti par analogie : « mem_grep »
-// était de ceux-là, calqué sur web_grep (cité 6 fois dans le journal du moteur) — il
-// est déclaré depuis le 2026-11-01, mais la classe reste : le nom seul n'aide pas, le
-// modèle retente la même variante ou se rabat sur un outil sans rapport. On rend donc
-// le périmètre visé — les outils du groupe dont le préfixe (mem_, web_, browser_…)
-// ouvre l'appel — et, à défaut, la liste
-// des domaines. Coût : quelques lignes, seulement sur un tour déjà raté.
 func outilInconnu(name string) string {
 	s := "[erreur] outil inconnu: " + name
 	lower := strings.ToLower(strings.TrimSpace(name))
@@ -227,22 +179,6 @@ func outilInconnu(name string) string {
 	return s + " — outils de ce domaine : " + strings.Join(membres, ", ")
 }
 
-// memeNomsRefuses : la liste des noms refusés est-elle identique à celle du tour
-// précédent ? Le moteur les rend dans l'ordre d'apparition, ce qui dépend de la
-// frappe du modèle : on compare donc des ensembles, triés, sans doublon.
-//
-// Pourquoi ce garde (arbitré par l'humain le 2026-11-01, voie « amont ») : la
-// relance avec la liste des outils valides a été mesurée inefficace. Le journal
-// du moteur montre deux refus AUX MÊMES NOMS (`L32104` puis `L32180` :
-// `mem_grep, web_foo` à chaque fois) — le modèle a réécrit exactement le même
-// appel après avoir reçu la liste. Chaque tour gaspillé repaie le préambule
-// complet (mesuré : 12 232 caractères, ~3058 tokens) plus l'historique.
-//
-// La relance garde sa première chance : un nom inconnu croisé pour la première
-// fois reçoit bien la liste. Elle est coupée seulement quand le même nom revient,
-// là où rien ne dit qu'une autre formulation aurait fait mieux. L'amont, face à
-// un appel d'outil fantôme, ne relance pas davantage : « on ignore donc l'appel :
-// le modèle répond en texte » (llm_client.go:1292-1298).
 func memeNomsRefuses(precedent, courant []string) bool {
 	if len(precedent) == 0 || len(courant) == 0 {
 		return false
@@ -260,8 +196,6 @@ func memeNomsRefuses(precedent, courant []string) bool {
 	return true
 }
 
-// normaliseNoms : noms en minuscules, sans doublon, triés — comparaison
-// d'ensembles, insensible à l'ordre et aux répétitions dans un même tour.
 func normaliseNoms(noms []string) []string {
 	vus := map[string]bool{}
 	out := make([]string, 0, len(noms))
@@ -285,8 +219,6 @@ func videoExt(f string) bool {
 	return false
 }
 
-// toolCallLegacy : un appel d'outil de l'historique, ramené à l'outil interne
-// (pour les relectures de l'historique qui cherchent par exemple les mem_read).
 func toolCallLegacy(tc ToolCall) (string, map[string]any) {
 	var args map[string]any
 	_ = json.Unmarshal([]byte(tc.Function.Arguments), &args)

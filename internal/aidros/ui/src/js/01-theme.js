@@ -1,12 +1,4 @@
-// ===== Apparence =============================================================
-// Un seul thème, en deux variantes : sombre (par défaut) et claire. La variante
-// est portée par l'attribut data-theme de <html> ('dark' ou 'light') ; tout le
-// reste est du CSS (voir la section « Palette »). Persistée dans localStorage
-// pour être appliquée sans clignotement au chargement, puis alignée sur le
-// serveur par loadPrefs() — voir 02-prefs.js.
 function applyTheme(id){
-  // Tolère les anciens identifiants (ajean, gpt-dark, soft…) : seule compte
-  // désormais la variante, déduite du suffixe.
   const dark = id==='dark' || (typeof id==='string' && id.endsWith('-dark'));
   document.documentElement.setAttribute('data-theme', dark?'dark':'light');
   try{ localStorage.setItem('aidros-theme', dark?'dark':'light'); }catch(e){}
@@ -20,10 +12,6 @@ function initTheme(){
   let id='dark'; try{ id=localStorage.getItem('aidros-theme')||'dark'; }catch(e){}
   applyTheme(id);
 }
-// ===== Affichage ============================================================
-// Quatre interrupteurs indépendants. Chacun pose un attribut sur <html> ; le CSS
-// fait le reste, sauf « replier les bulles » qui est un comportement (voir
-// 08-chat-render).
 const VIEW_OPTS=[
   {id:'hide-reasoning', label:'masquer le raisonnement'},
   {id:'hide-tools',     label:"masquer les appels d'outils"},
@@ -37,9 +25,7 @@ function applyView(id, on){
   document.documentElement.setAttribute('data-'+id, on?'1':'0');
   try{ localStorage.setItem('aidros-'+id, on?'1':'0'); }catch(e){}
   const box=document.getElementById('view-'+id); if(box) box.checked=!!on;
-  // Le libellé sous le champ reflète le mode Entrée/Maj+Entrée (issue #48).
   if(id==='enter-newline' && typeof refreshSendHint==='function') refreshSendHint();
-  // La barre latérale peut rester ouverte quand on repasse en mode fixe.
   if(id==='hide-side' && !on){
     document.getElementById('side').classList.remove('open');
     document.getElementById('backdrop').classList.remove('open');

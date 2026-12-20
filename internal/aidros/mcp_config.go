@@ -8,51 +8,19 @@ import (
 	"sync"
 )
 
-// Configuration des serveurs MCP (Model Context Protocol).
-//
-// ajean peut se connecter à des serveurs MCP tiers pour enrichir la palette
-// d'outils de l'IA (accès fichiers rapide type desktop-commander, bases de
-// données, APIs métier…). Deux transports :
-//
-//   - stdio : aidros lance un process local (command + args) et parle en
-//     JSON-RPC sur stdin/stdout. C'est le cas de desktop-commander, du serveur
-//     filesystem officiel, etc. — lancés via npx/uvx/un binaire.
-//   - http  : aidros parle à un serveur MCP distant en Streamable HTTP (url +
-//     éventuels en-têtes d'auth).
-//
-// Le format du fichier mcp.json reprend celui de Claude Desktop (clé
-// "mcpServers" indexée par nom) pour que les utilisateurs puissent copier-coller
-// leurs configs existantes. On ajoute un champ "enabled" par serveur.
-//
-// IMPORTANT (sécurité) : un serveur MCP stdio exécute un process arbitraire sur
-// la machine où tourne ajean — même niveau de confiance que l'outil `bash` du
-// mode agent. La configuration MCP est donc réservée au propriétaire local de la
-// machine et ne doit JAMAIS être pilotable depuis le relais/accès distant.
-
-// MCPServerConfig décrit un serveur MCP configuré. Un seul des deux transports
-// est renseigné : Command => stdio, URL => http.
 type MCPServerConfig struct {
-	// Transport stdio.
 	Command string            `json:"command,omitempty"`
 	Args    []string          `json:"args,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
 
-	// Transport http (Streamable HTTP).
 	URL     string            `json:"url,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`
 
-	// Enabled : le serveur n'est connecté et ses outils exposés que s'il est
-	// activé. Un serveur nouvellement ajouté est actif par défaut (voir
-	// UnmarshalJSON) pour coller à l'intuition « je l'ajoute, il marche ».
 	Enabled bool `json:"enabled"`
 
-	// DisabledTools : outils du serveur à NE PAS exposer à l'IA (par nom réel,
-	// non namespacé). Permet de garder un serveur connecté tout en masquant
-	// certains de ses outils. Vide = tous les outils exposés.
 	DisabledTools []string `json:"disabledTools,omitempty"`
 }
 
-// ToolDisabled indique si un outil (nom réel) est masqué pour ce serveur.
 func (c MCPServerConfig) ToolDisabled(tool string) bool {
 	for _, t := range c.DisabledTools {
 		if t == tool {
@@ -62,16 +30,9 @@ func (c MCPServerConfig) ToolDisabled(tool string) bool {
 	return false
 }
 
-// enabledDefaultTrue est un alias utilisé pour appliquer enabled=true par défaut
-// quand le champ est absent du JSON (compat configs Claude Desktop sans
-// "enabled").
 type mcpServerConfigAlias MCPServerConfig
 
-// UnmarshalJSON applique enabled=true par défaut lorsque la clé est absente,
-// pour rester compatible avec les fichiers mcp.json qui ne connaissent pas ce
-// champ (Claude Desktop, etc.).
 func (c *MCPServerConfig) UnmarshalJSON(b []byte) error {
-	// Sonde la présence de la clé "enabled".
 	var probe map[string]json.RawMessage
 	if err := json.Unmarshal(b, &probe); err != nil {
 		return err
@@ -87,7 +48,6 @@ func (c *MCPServerConfig) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Transport renvoie "stdio", "http" ou "" (mal configuré : ni command ni url).
 func (c MCPServerConfig) Transport() string {
 	switch {
 	case strings.TrimSpace(c.Command) != "":
@@ -99,7 +59,6 @@ func (c MCPServerConfig) Transport() string {
 	}
 }
 
-// Validate vérifie qu'exactement un transport est renseigné.
 func (c MCPServerConfig) Validate() error {
 	hasCmd := strings.TrimSpace(c.Command) != ""
 	hasURL := strings.TrimSpace(c.URL) != ""
@@ -112,11 +71,8 @@ func (c MCPServerConfig) Validate() error {
 	return nil
 }
 
-// mcpConfigMu sérialise les accès concurrents à la déclaration des serveurs
-// MCP (l'UI web et les tours de chat peuvent lire/écrire en parallèle).
 var mcpConfigMu sync.Mutex
 
-// LoadMCPConfig lit les serveurs MCP déclarés. Aucun => map vide, pas d'erreur.
 func LoadMCPConfig() (map[string]MCPServerConfig, error) {
 	mcpConfigMu.Lock()
 	defer mcpConfigMu.Unlock()
@@ -136,8 +92,6 @@ func saveMCPConfigLocked(servers map[string]MCPServerConfig) error {
 	return putJSON(bkState, "mcp", servers)
 }
 
-// SetMCPServer ajoute ou remplace un serveur nommé, puis invalide le pool de
-// sessions pour que le changement prenne effet au prochain tour.
 func SetMCPServer(name string, cfg MCPServerConfig) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -165,7 +119,6 @@ func SetMCPServer(name string, cfg MCPServerConfig) error {
 	return nil
 }
 
-// DeleteMCPServer retire un serveur et ferme sa session si ouverte.
 func DeleteMCPServer(name string) error {
 	mcpConfigMu.Lock()
 	servers, err := loadMCPConfigLocked()
@@ -187,7 +140,6 @@ func DeleteMCPServer(name string) error {
 	return nil
 }
 
-// SetMCPServerEnabled active/désactive un serveur existant.
 func SetMCPServerEnabled(name string, on bool) error {
 	mcpConfigMu.Lock()
 	servers, err := loadMCPConfigLocked()
@@ -211,8 +163,6 @@ func SetMCPServerEnabled(name string, on bool) error {
 	return nil
 }
 
-// SetMCPToolEnabled masque/démasque un outil précis d'un serveur (via sa liste
-// DisabledTools), puis invalide la session pour recalculer les outils exposés.
 func SetMCPToolEnabled(server, tool string, on bool) error {
 	mcpConfigMu.Lock()
 	servers, err := loadMCPConfigLocked()
@@ -225,7 +175,6 @@ func SetMCPToolEnabled(server, tool string, on bool) error {
 		mcpConfigMu.Unlock()
 		return fmt.Errorf("serveur MCP inconnu: %s", server)
 	}
-	// Reconstruit la liste sans l'outil concerné, puis l'ajoute si on désactive.
 	next := cfg.DisabledTools[:0:0]
 	for _, t := range cfg.DisabledTools {
 		if t != tool {
@@ -246,8 +195,6 @@ func SetMCPToolEnabled(server, tool string, on bool) error {
 	return nil
 }
 
-// sortedServerNames renvoie les noms triés, pour un ordre d'affichage/itération
-// stable.
 func sortedServerNames(servers map[string]MCPServerConfig) []string {
 	names := make([]string, 0, len(servers))
 	for n := range servers {

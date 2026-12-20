@@ -1,15 +1,3 @@
-// 00a-i18n-data.js — dictionnaires de traduction. Un objet par langue, même
-// jeu de clés partout (le français est le texte source, référence en cas de
-// trou ailleurs — voir t() dans 00b-i18n.js). Nommage des clés :
-// "section.sous-clé" (namespacé par panneau pour éviter les collisions au fil
-// des extractions).
-//
-// Pour ajouter/compléter une langue, voir docs/TRANSLATING.md (guide pas à
-// pas, y compris pour quelqu'un qui ne connaît ni Go ni JS). En bref : copier
-// un bloc entier ci-dessous, traduire les valeurs (JAMAIS les clés), ajouter
-// le code dans LANG_NAMES (00b-i18n.js) — c'est TOUT, #lang-select dans
-// index.tmpl.html se remplit tout seul depuis LANG_NAMES. Vérifier avec
-// `go run ./tools/verify-i18n` (compare chaque langue au jeu de clés fr).
 var I18N = {
 fr: {
   "chat.tool.tracker_lbl": "Tracker",
@@ -105,9 +93,6 @@ fr: {
   "sidebar.svc_log_copy_button": "copier",
   "sidebar.svc_log_refresh_title": "rafraîchir",
   "sidebar.paths_title": "Emplacements",
-  // Le lien du dépôt, dans la ligne sous le logo (build portable). Demande du
-  // 22/11 : ce que l'humain voyait là, c'était le nom du dossier — il voulait un
-  // accès au dépôt. L'URL vient de updateRepo côté Go, seul ce texte est ici.
   "sidebar.repo_link": "Dépôt GitHub ici",
   "device.title": "Appareil",
   "config.title": "Configuration",
@@ -817,9 +802,6 @@ fr: {
   "status.cmdline_copy": "copier",
   "status.cmdline_copied": "commande llama-server copiée",
   "status.engine_prebuilt": "llama.cpp précompilé",
-  // Le moteur MoE s'appelle Strata (demande de l'humain, 31/10 au soir). Le
-  // panneau « CONFIGURATION » ne doit plus dire « AJEAN MoE » : c'est le nom
-  // d'Ajean, pas celui du moteur. La version se lit sur la ligne de la carte.
   "status.engine_moe": "Strata",
   "status.engine_compiled": "llama.cpp compilé",
   "status.engine_custom_prefix": "llama.cpp personnalisé :",
@@ -935,9 +917,6 @@ fr: {
   "settings.network.open_title": "Ouvrir sur le réseau",
   "settings.network.close_title": "Fermer sur le réseau",
   "settings.network.restart_ok": "Redémarrer",
-  // Le titre nomme le MOTEUR, pas le modèle : Strata décide des familles
-  // proposées, et huit familles ne s'appellent pas « Qwen3.8 Flash Next ».
-  // La version du moteur est ajoutée par loadMoe()/openMoe() côté appelant.
   "moe.mode_title": "Strata",
   "moe.mode_desc": "moteur optimisé, installation en un clic",
   "moe.state_installed": "{n} modèle(s) installé(s)",
@@ -1519,14 +1498,6 @@ fr: {
   "models.dl.downloaded": "téléchargé",
   "models.dl.remaining": "reste",
   "models.dl.file_n_prefix": "fichier ",
-  // ---- La carte Réseau des Aidros -------------------------------------
-  // Écrite EN FRANÇAIS EN DUR jusqu'ici : la carte entière restait française
-  // quand la langue passait à l'anglais (mesuré par OCR sur la capture
-  // anglaise du 23/11, trois trous vus à l'œil : le titre, son badge, et le
-  // nom du projet par défaut). applyI18n() ne touchait que les éléments marqués
-  // data-i18n, et aucun de ces éléments ne l'était.
-  // Les valeurs marquées ⚠ html portent du balisage : l'élément doit porter
-  // data-i18n-html, sinon le <b>/<code> s'affiche en texte.
   "reseau.title": "Réseau des Aidros",
   "reseau.address_label": "Adresse locale de cet Aidros",
   "reseau.address_help": "À coller dans un autre Aidros avec la clé API ci-dessous",
@@ -1587,9 +1558,6 @@ fr: {
   "bridge.pilot_stale": "Preset introuvable dans la liste relue",
   "bridge.pilot_switched": "« {0} » passe sur {1} — son application redémarre, le canal se coupe quelques secondes",
   "bridge.peer_error": "Voisin {0} : {1}",
-  // Le même message quand AUCUN nom de voisin n'est en cause (déclarer, retirer) :
-  // « Voisin : l'adresse est mauvaise ». Une seule clé, pas de remplacement
-  // bricolé sur le texte rendu — le texte rendu dépend de la langue.
   "bridge.peer_error_plain": "Voisin : {0}",
   "bridge.peer_need_fields": "Nom et adresse du voisin requis",
   "bridge.refused": "refusé",
@@ -1673,10 +1641,6 @@ fr: {
   "cluster.models_line": "modèles chargés : {0} · lus par : {1}",
   "cluster.error": "Cluster : {0}",
   "cluster.jeton_expire": "expire à {0}",
-  // Le nom du projet par défaut : le serveur en porte un, figé (« Générale »),
-  // et l'affiche tel quel dans le sélecteur, la liste rapide et l'en-tête de
-  // l'historique. projects.default_name sert à l'AFFICHER dans la langue ; le
-  // nom de stockage ne bouge pas, c'est lui qui nomme le dossier mémoire.
   "projects.default_name": "Générale",
   "semantic.title": "Mémoire sémantique",
   "semantic.help": "Cette carte suit l'<b>encodeur</b> qui transforme tes notes en vecteurs, et son indexation. Elle ne remplace pas les notes Markdown : elles restent la source de vérité.",
@@ -3230,14 +3194,6 @@ en: {
   "models.dl.downloaded": "downloaded",
   "models.dl.remaining": "remaining",
   "models.dl.file_n_prefix": "file ",
-  // ---- The Aidros↔Aidros bridge card -------------------------------------
-  // Written in hard French until now: the whole card stayed French when the
-  // language switched to English (measured by OCR on the English capture of
-  // 23/11 — three holes seen by eye: the title, its badge, and the default
-  // project name). applyI18n() only touched elements marked data-i18n, and
-  // none of these were.
-  // Keys marked ⚠ html carry markup: the element must have data-i18n-html, or
-  // the <b>/<code> shows up as text.
   "reseau.title": "Aidros network",
   "reseau.address_label": "Local address of this Aidros",
   "reseau.address_help": "Paste it into another Aidros, with the API key below",
@@ -3298,9 +3254,6 @@ en: {
   "bridge.pilot_stale": "Preset not found in the re-read list",
   "bridge.pilot_switched": "\"{0}\" moves to {1} — its app restarts, the channel drops for a few seconds",
   "bridge.peer_error": "Neighbour {0}: {1}",
-  // Same message when NO neighbour name is at stake (declaring, removing):
-  // "Neighbour: the address is wrong". One key, no patched-up string on the
-  // rendered text — the rendered text depends on the language.
   "bridge.peer_error_plain": "Neighbour: {0}",
   "bridge.peer_need_fields": "Neighbour name and address required",
   "bridge.refused": "refused",
@@ -3384,10 +3337,6 @@ en: {
   "cluster.models_line": "loaded models: {0} · read by: {1}",
   "cluster.error": "Cluster: {0}",
   "cluster.jeton_expire": "expires at {0}",
-  // The default project's name: the server carries one, frozen ("Générale"),
-  // and shows it as-is in the picker, the quick list and the history header.
-  // projects.default_name is for SHOWING it in the language; the stored name
-  // does not move — it is what names the memory folder.
   "projects.default_name": "General",
   "semantic.title": "Semantic memory",
   "semantic.help": "This card follows the <b>encoder</b> that turns your notes into vectors, and its indexing. It does not replace the Markdown notes: they stay the source of truth.",
@@ -11923,4 +11872,3 @@ pt: {
   "semantic.dimensions": "Dimensões",
 },
 };
-

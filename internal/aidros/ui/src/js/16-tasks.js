@@ -1,25 +1,16 @@
-// ─── Tâches planifiées ───────────────────────────────────────────────────────
-// L'IA exécute une consigne toute seule sur une fréquence réglable (intervalle
-// simple ou cron). Chaque tâche tourne ISOLÉE de la conversation : elle livre son
-// résultat via les propres outils de l'IA (mail via MCP, shell…). L'interrupteur
-// maître (« suspendre toutes les tâches ») permet de tout figer d'un coup pour
-// discuter tranquille. Réutilise le gabarit visuel des serveurs MCP (mcp-row).
 let tasksList = [];
-let taskEditing = null; // id en cours d'édition ('' = nouvelle, null = fermé)
-let TASK_RUNNING = '';  // id de la tâche en cours d'exécution ('' = aucune)
-let TASK_PRESETS = [];  // presets disponibles (pour le sélecteur de la modale)
-let TASK_PROJECTS = []; // projets disponibles (pour le sélecteur « mémoire du projet »)
-let TASK_MEM_ON = true; // état mémoire global (défaut d'une nouvelle tâche)
-let TASK_WEB_ON = true; // état web global (défaut d'une nouvelle tâche)
-let TASK_SCRIPTS = []; // scripts durables disponibles (pour une tâche « script seul »)
-let TASK_AIDROS_SCRIPTS = []; // scripts du mode (dossier séparé)
+let taskEditing = null; 
+let TASK_RUNNING = '';  
+let TASK_PRESETS = [];  
+let TASK_PROJECTS = []; 
+let TASK_MEM_ON = true; 
+let TASK_WEB_ON = true; 
+let TASK_SCRIPTS = []; 
+let TASK_AIDROS_SCRIPTS = []; 
 let tasksPollTimer = null;
 
 async function loadTasks(){ renderTasks(await jget('/api/tasks')); }
 
-// Tant qu'une tâche tourne, on rafraîchit la liste toutes les 2 s (l'exécution est
-// isolée du fil : sans sondage, on ne verrait ni son démarrage ni sa fin). On
-// arrête le sondage dès qu'aucune tâche ne tourne — pas de poll permanent.
 function ensureTasksPoll(){
   if(TASK_RUNNING && !tasksPollTimer){
     tasksPollTimer = setInterval(loadTasks, 2000);
@@ -36,20 +27,14 @@ function renderTasks(r){
   TASK_MEM_ON = !r || r.mem_on !== false;
   TASK_WEB_ON = !r || r.web_on !== false;
   TASK_SCRIPTS = (r && r.scripts) || [];
-  // Scripts du mode : le serveur rend les deux noms (aidros_scripts écrit,
-  // jean_scripts toléré). Cette page peut être celle d'un poste d'avant, encore
-  // chargée dans un navigateur qui n'a pas été vidé, face à un serveur d'aujourd'hui.
   TASK_AIDROS_SCRIPTS = (r && (r.aidros_scripts || r.jean_scripts)) || [];
   TASK_PROJECTS = (r && r.projects) || [];
   TASK_RUNNING = (r && r.running_id) || '';
   ensureTasksPoll();
   const pc = document.getElementById('tasks-pause-toggle');
   if(pc) pc.checked = paused;
-  // Avertissement : sans mode agent, une tâche n'a aucun outil pour agir.
   const warn = document.getElementById('tasks-agent-warn');
   if(warn) warn.style.display = (tasksList.length && !agentOn) ? '' : 'none';
-  // Pastille : « en cours » l'emporte, puis l'interrupteur maître (tout suspendu),
-  // sinon le nombre de tâches actives.
   const nActive = tasksList.filter(t=>t.enabled).length;
   if(TASK_RUNNING) setBadge('tasks-badge', 'warn', t('tasks.status_running'));
   else if(paused && tasksList.length) setBadge('tasks-badge', 'warn', t('tasks.status_paused'));
@@ -58,7 +43,7 @@ function renderTasks(r){
   const list = document.getElementById('tasks-list');
   list.textContent = '';
   if(!tasksList.length){
-    list.innerHTML = ''; // aucune tâche : rien
+    list.innerHTML = ''; 
     return;
   }
   tasksList.forEach(tk=>{
@@ -69,7 +54,6 @@ function renderTasks(r){
     const dot = document.createElement('span');
     dot.className = 'mcp-dot';
     if(running){
-      // Point animé pendant l'exécution.
       dot.classList.add('mcp-dot-ok','task-dot-run');
     } else if(!tk.enabled){ dot.classList.add('mcp-dot-off'); }
     else if(tk.last_run && !tk.last_ok){ dot.classList.add('mcp-dot-err'); }
@@ -96,23 +80,18 @@ function renderTasks(r){
         sc.textContent = t('tasks.script_tag'); sc.title = t('tasks.script_title_prefix')+(tk.script||'');
         meta.appendChild(sc);
       }
-      // (Le nom du modèle/preset n'est PLUS affiché dans la liste : on garde juste la
-      // planification, plus lisible. Le preset reste réglable dans l'édition.)
       if(tk.enabled && tk.next_run){
         const nx = document.createElement('span'); nx.className = 'mcp-tools';
         nx.textContent = '→ '+fmtWhen(tk.next_run);
         nx.title = t('tasks.next_run_title_prefix')+fmtWhen(tk.next_run);
         meta.appendChild(nx);
       }
-      // L'échec se lit à la pastille rouge ; le message est dans son infobulle.
     }
     info.appendChild(nm); info.appendChild(meta);
 
     row.appendChild(dot); row.appendChild(info);
 
     if(running){
-      // Bouton arrêter : /api/tasks/stop annule le bon contexte selon le type —
-      // conv.Stop pour une tâche IA, le registre des scripts pour une tâche script.
       const st = document.createElement('button');
       st.className = 'task-stop-btn'; st.textContent = t('tasks.stop_btn');
       st.onclick = (e)=>{ e.stopPropagation(); stopRunningTask(tk.id); };
@@ -124,7 +103,6 @@ function renderTasks(r){
       cb.onchange = ()=>toggleTask(tk.id, cb.checked);
       const sl = document.createElement('span'); sl.className = 'slider';
       sw.appendChild(cb); sw.appendChild(sl);
-      // Pas de bouton « éditer » : cliquer la ligne ouvre déjà la tâche en édition.
       row.appendChild(sw);
     }
     row.onclick = ()=> running ? null : openTask(tk.id);
@@ -138,8 +116,6 @@ async function stopRunningTask(id){
   setTimeout(loadTasks, 800);
 }
 
-// fmtWhen met en forme un epoch ms dans le FUSEAU du navigateur (jj/mm HH:MM) —
-// le serveur envoie l'horodatage brut, sinon il serait figé en UTC (décalage).
 function fmtWhen(ms){
   if(!ms) return '';
   const d = new Date(ms);
@@ -147,7 +123,6 @@ function fmtWhen(ms){
   return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes());
 }
 
-// fmtDur met une durée en ms sous forme lisible (« 8 s », « 2 min 5 s »).
 function fmtDur(ms){
   const s = ms/1000;
   if(s < 60) return (s<10 ? s.toFixed(1) : Math.round(s))+' '+t('tasks.unit_seconds');
@@ -155,7 +130,6 @@ function fmtDur(ms){
   return m+' '+t('tasks.unit_minutes')+(r ? ' '+r+' '+t('tasks.unit_seconds') : '');
 }
 
-// scheduleLabel rend une fréquence lisible pour la pastille de la liste.
 function scheduleLabel(s){
   s = (s||'').trim();
   const m = /^@every\s+(.+)$/i.exec(s);
@@ -164,7 +138,6 @@ function scheduleLabel(s){
     const mm = /^(\d+)(m|h|d)(?:@(\d{1,2}:\d{2}))?$/.exec(d);
     if(mm){
       let n = parseInt(mm[1], 10), u = mm[2]; const tm = mm[3];
-      // Anciennes tâches « jours » stockées en heures (multiple de 24).
       if(u === 'h' && n % 24 === 0 && n >= 24){ n = n/24; u = 'd'; }
       const ul = {m:t('tasks.unit_minutes'), h:t('tasks.unit_hour'), d:t('tasks.unit_day')}[u] || u;
       let lbl = t('tasks.every_prefix')+n+' '+ul+((u==='d'&&n>1)?'s':'');
@@ -189,7 +162,6 @@ async function toggleTasksPause(){
   loadTasks();
 }
 
-// Ouvre la modale d'ajout (id='') ou d'édition (id existant).
 function openTask(id){
   taskEditing = id || '';
   const tk = id ? tasksList.find(x=>x.id===id) : null;
@@ -197,21 +169,16 @@ function openTask(id){
   document.getElementById('task-name').value = tk ? tk.name : '';
   document.getElementById('task-prompt').value = tk ? tk.prompt : '';
   document.getElementById('task-enabled').checked = tk ? !!tk.enabled : true;
-  // Accès mémoire/web : sur une tâche existante on lit son réglage (no_mem/no_web,
-  // stockés en négation) ; sur une nouvelle on suit l'état global de la machine.
   document.getElementById('task-mem').checked = tk ? !tk.no_mem : TASK_MEM_ON;
   document.getElementById('task-web').checked = tk ? !tk.no_web : TASK_WEB_ON;
   document.getElementById('task-catchup').checked = tk ? !tk.no_catchup : true;
   fillPresetSelect(tk ? (tk.preset||'') : '');
   fillProjectSelect(tk ? (tk.project||'') : '');
-  // Type de tâche (IA ou script) + sélecteur de script.
   fillScriptSelect(tk ? (tk.script||'') : '');
   const tp = document.getElementById('task-project');
   if(tp) tp.onchange = ()=>fillScriptSelect(document.getElementById('task-script').value);
   setTaskKind(tk && tk.kind === 'script' ? 'script' : 'agent');
 
-  // Décompose le schedule en intervalle (par défaut) ou cron. Forme intervalle :
-  // « @every N(m|h|d)[@HH:MM] » (l'heure n'existe que pour les jours).
   const sched = tk ? (tk.schedule||'') : '@every 2h';
   const m = /^@every\s+(\d+)(m|h|d)(?:@(\d{1,2}:\d{2}))?\s*$/i.exec(sched);
   document.getElementById('task-time').value = '09:00';
@@ -234,9 +201,6 @@ function openTask(id){
   showModal('task-modal');
 }
 
-// renderTaskResult remplit le panneau « Dernier résultat » avec le compte-rendu
-// COMPLET (défilable), l'état (ok / échec / en cours) et l'horodatage. Masqué pour
-// une tâche neuve ou jamais exécutée.
 function renderTaskResult(tk){
   renderTaskHistory(tk);
   const block = document.getElementById('task-result-block');
@@ -265,8 +229,6 @@ function renderTaskResult(tk){
   else { box.classList.add('report-empty'); box.textContent = t('tasks.result_empty'); }
 }
 
-// renderTaskHistory : les passages précédents (le dernier est déjà affiché
-// au-dessus), une ligne chacun, la réponse se déplie au clic (#143).
 function renderTaskHistory(tk){
   const block = document.getElementById('task-history-block');
   const box = document.getElementById('task-history');
@@ -300,8 +262,6 @@ function renderTaskHistory(tk){
 
 function closeTask(){ hideModal('task-modal'); taskEditing = null; }
 
-// fillPresetSelect peuple le sélecteur de preset. Première option = « preset
-// actif » (vide) : la tâche utilise le modèle en cours au moment de l'exécution.
 function fillPresetSelect(selected){
   const sel = document.getElementById('task-preset');
   sel.textContent = '';
@@ -315,11 +275,6 @@ function fillPresetSelect(selected){
   sel.value = selected || '';
 }
 
-// fillProjectSelect peuple le sélecteur de projet (mémoire de la tâche). La
-// sélection est OBLIGATOIRE : la tâche lit/écrit dans la mémoire de ce projet. Pour
-// une tâche existante on garde son projet ; pour une nouvelle on présélectionne
-// « Jean » en mode Jean, sinon le projet actif (ACTIVE_PROJECT, défini par
-// 18-projects.js), sinon le premier vrai projet (jamais « Jean » par défaut).
 function fillProjectSelect(selected){
   const sel = document.getElementById('task-project');
   if(!sel) return;
@@ -328,19 +283,14 @@ function fillProjectSelect(selected){
     const o = document.createElement('option'); o.value = p.slug; o.textContent = p.name;
     sel.appendChild(o);
   });
-  // Le pseudo-projet du mode, sous son nom d'aujourd'hui comme sous celui
-  // d'hier : une tâche d'avant le porte encore dans sa sauvegarde.
   const firstProject = TASK_PROJECTS.find(p=>p.slug!=='_aidros' && p.slug!=='_jean');
   const fallback = (MODE===MODE_VAL && '_aidros') ||
     (typeof ACTIVE_PROJECT !== 'undefined' && ACTIVE_PROJECT) ||
     (firstProject && firstProject.slug) || '';
   sel.value = selected || fallback;
-  // Si le projet enregistré n'existe plus (supprimé), on retombe sur le fallback.
   if(!sel.value && sel.options.length) sel.selectedIndex = 0;
 }
 
-// setTaskKind bascule le formulaire entre tâche IA (consigne + preset + accès) et
-// tâche script (sélecteur de script). Masque les groupes sans objet.
 function setTaskKind(kind){
   const r = document.querySelector('input[name="task-kind"][value="'+kind+'"]');
   if(r) r.checked = true;
@@ -351,12 +301,8 @@ function setTaskKind(kind){
   document.getElementById('task-script-group').style.display = isScript ? '' : 'none';
 }
 
-// fillScriptSelect peuple le sélecteur de script. Vide s'il n'y a aucun script.
 function fillScriptSelect(selected){
   const sel = document.getElementById('task-script');
-  // Une tâche Jean ne voit que les scripts de Jean, un projet que ceux des projets.
-  // Scripts du mode ou des projets : le sélecteur porte le nom d'aujourd'hui
-  // (le serveur l'écrit), une tâche d'avant peut porter celui d'hier.
   const selProj = (document.getElementById('task-project')||{}).value;
   const list = (selProj==='_aidros' || selProj==='_jean') ? TASK_AIDROS_SCRIPTS : TASK_SCRIPTS;
   sel.textContent = '';
@@ -369,7 +315,6 @@ function fillScriptSelect(selected){
     const o = document.createElement('option'); o.value = s.name; o.textContent = s.name;
     sel.appendChild(o);
   });
-  // Script choisi absent de cette liste (on vient de changer de projet) : le premier.
   sel.value = list.some(s=>s.name===selected) ? selected : list[0].name;
 }
 
@@ -383,22 +328,18 @@ function taskFreqUI(mode){
   document.getElementById('task-cron-fields').style.display = mode==='cron' ? '' : 'none';
   taskUnitUI();
 }
-// taskUnitUI : la ligne « À (heure) » n'apparaît que pour un intervalle en JOURS
-// (« tous les N jours à HH:MM »). Sans intérêt pour des minutes/heures.
 function taskUnitUI(){
   const mode = (document.querySelector('input[name="task-freq-mode"]:checked')||{}).value;
   const unit = document.getElementById('task-interval-unit').value;
   document.getElementById('task-time-row').style.display = (mode==='interval' && unit==='d') ? '' : 'none';
 }
 
-// buildSchedule sérialise l'état du formulaire de fréquence en chaîne serveur.
 function buildSchedule(){
   const mode = (document.querySelector('input[name="task-freq-mode"]:checked')||{}).value || 'interval';
   if(mode==='cron') return document.getElementById('task-cron').value.trim();
   const n = parseInt(document.getElementById('task-interval-n').value, 10);
   const u = document.getElementById('task-interval-unit').value;
   if(!n || n < 1) return '';
-  // Jours : on ancre à une heure de la journée (« @every Nd@HH:MM »).
   if(u === 'd'){
     const tm = document.getElementById('task-time').value || '09:00';
     return '@every '+n+'d@'+tm;
@@ -450,8 +391,6 @@ async function runTaskNow(){
     st.textContent = t('tasks.run_started');
     st.style.color = '';
     closeTask();
-    // Rafraîchit tout de suite : loadTasks détecte running_id et lance le sondage
-    // qui suivra l'exécution jusqu'à la fin.
     setTimeout(loadTasks, 400);
   } else {
     st.textContent = (r && r.error) || t('tasks.run_failed');

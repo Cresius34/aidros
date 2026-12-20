@@ -1,5 +1,3 @@
-// ajean-memory-test is the portable proof build. The regular cmd/aidros entry
-// and its platform resources retain their official identity and defaults.
 package main
 
 import "github.com/cresius34/aidros/internal/aidros"

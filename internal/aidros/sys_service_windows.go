@@ -17,24 +17,14 @@ import (
 	"unsafe"
 )
 
-// On Windows there is no systemd, so "the service" is a background copy of
-// `aidros serve` that this process launches detached. We track it with a PID file
-// and stream its output to a log file under AJEAN_HOME. This needs no admin
-// rights and no external tools beyond the always-present tasklist/taskkill.
-
 const (
-	createNewProcessGroup = 0x00000200 // CREATE_NEW_PROCESS_GROUP
-	detachedProcess       = 0x00000008 // DETACHED_PROCESS
-	createNoWindow        = 0x08000000 // CREATE_NO_WINDOW (aucune console pour l'enfant)
+	createNewProcessGroup = 0x00000200
+	detachedProcess       = 0x00000008
+	createNoWindow        = 0x08000000
 )
 
 func pidFilePath() string { return filepath.Join(AidrosHome(), serviceName()+".pid") }
 
-// engineLogInUse = chemin RÉELLEMENT écrit pour le journal du moteur. Vide tant
-// qu'aucun démarrage n'a résolu le chemin ; renseigné par openEngineLog, qui bascule
-// sur un repli si le journal principal n'est pas accessible en écriture (issue #88 :
-// un `.log` créé par un `aidros start` élevé appartient à l'admin, et l'ajean-ui non
-// élevé ne peut plus y écrire → l'ouverture échouait et bloquait tout le démarrage).
 var engineLogInUse string
 
 func logFilePath() string {
@@ -44,11 +34,6 @@ func logFilePath() string {
 	return filepath.Join(AidrosHome(), serviceName()+".log")
 }
 
-// openEngineLog ouvre le journal du moteur en écriture, avec repli : d'abord dans
-// AJEAN_HOME, sinon dans le dossier temporaire de l'utilisateur (toujours accessible).
-// Renvoie nil si AUCUN chemin n'est ouvrable — dans ce cas le moteur démarre quand
-// même, simplement sans journal redirigé : ne jamais faire échouer le démarrage juste
-// parce qu'on n'a pas pu ouvrir un fichier de log.
 func openEngineLog() *os.File {
 	primary := filepath.Join(AidrosHome(), serviceName()+".log")
 	if err := os.MkdirAll(AidrosHome(), 0o755); err == nil {
@@ -66,11 +51,6 @@ func openEngineLog() *os.File {
 	return nil
 }
 
-// svcMu sérialise start/stop/restart. Chaque bascule de preset lance son
-// redémarrage en arrière-plan : deux clics rapprochés faisaient courir deux
-// restart en parallèle, chacun lisant un fichier PID périmé et lançant SON
-// `aidros serve` → deux modèles en RAM et « port 8080 déjà utilisé » (issue #114).
-// systemd sérialise de lui-même sous Linux ; ici c'est à nous de le faire.
 var svcMu sync.Mutex
 
 func serviceAction(action string) error {
@@ -79,7 +59,6 @@ func serviceAction(action string) error {
 	}
 	svcMu.Lock()
 	defer svcMu.Unlock()
-	// Preset API : aucun processus local, démarrer revient à arrêter.
 	action = presetServiceAction(action)
 	switch action {
 	case "start":
@@ -87,8 +66,6 @@ func serviceAction(action string) error {
 	case "stop":
 		return svcStop(true)
 	case "restart":
-		// Un stop refusé (moteur lancé en admin, restart sans élévation) laissait
-		// l'ancien moteur tourner ; on le signale au lieu de faire comme si (#80).
 		if err := svcStop(false); err != nil {
 			return err
 		}
@@ -117,9 +94,6 @@ func svcStart() error {
 	if err := os.MkdirAll(AidrosHome(), 0o755); err != nil {
 		return err
 	}
-	// Journal résilient : un échec d'ouverture ne DOIT PAS empêcher le moteur de
-	// démarrer (issue #88). openEngineLog bascule sur un repli, ou renvoie nil (aucun
-	// journal) — dans ce cas la sortie de l'enfant est simplement ignorée.
 	logf := openEngineLog()
 	if logf != nil {
 		defer logf.Close()
@@ -130,9 +104,7 @@ func svcStart() error {
 		cmd.Stdout = logf
 		cmd.Stderr = logf
 	}
-	cmd.Dir = AidrosHome() // les chemins relatifs de config.env se résolvent depuis AJEAN_HOME
-	// createNoWindow + HideWindow : le service enfant (`aidros serve`) ne doit JAMAIS
-	// faire clignoter de console noire quand AJEAN est lancé en mode app (double-clic).
+	cmd.Dir = AidrosHome()
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: createNewProcessGroup | detachedProcess | createNoWindow,
@@ -141,13 +113,9 @@ func svcStart() error {
 		return fmt.Errorf("démarrage de 'aidros serve': %w", err)
 	}
 	pid := cmd.Process.Pid
-	// Écriture du PID en best-effort : si le dossier n'est pas accessible en écriture,
-	// on n'abandonne PAS un moteur déjà lancé (issue #88) — on avertit seulement, quitte
-	// à ce que le suivi (stop/status) soit dégradé jusqu'au prochain démarrage propre.
 	if err := os.WriteFile(pidFilePath(), []byte(strconv.Itoa(pid)), 0o644); err != nil {
 		fmt.Printf("%s PID non enregistré (%v) — le moteur tourne (PID %d) mais stop/status peuvent être imprécis\n", yellow("[avert]"), err, pid)
 	}
-	// Don't wait — let it run detached.
 	_ = cmd.Process.Release()
 	return checkStarted(pid)
 }
@@ -177,16 +145,11 @@ func svcStop(verbose bool) error {
 		}
 		return nil
 	}
-	// taskkill /T tue aussi le processus enfant llama-server.
 	cmd := hideCmd(exec.Command("taskkill", "/PID", strconv.Itoa(pid), "/T", "/F"))
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("arrêt du PID %d: %w\n%s", pid, err, string(out))
 	}
-	// taskkill /F rend la main AVANT que Windows ait fini de détruire les processus :
-	// la mémoire du modèle (verrouillée par le pilote) et le port restent pris un
-	// moment. Relancer tout de suite empilait deux modèles en RAM et faisait échouer
-	// le nouveau sur « port déjà utilisé » (issue #114). On attend la vraie fin.
 	waitServiceGone(pid, 30*time.Second)
 	_ = os.Remove(pidFilePath())
 	if verbose {
@@ -195,9 +158,6 @@ func svcStop(verbose bool) error {
 	return nil
 }
 
-// waitServiceGone attend que le processus du service soit terminé et que le port
-// du moteur ne réponde plus (llama-server, son enfant, le tient jusqu'au bout).
-// Borné par max : au pire on relance quand même et l'erreur éventuelle remonte.
 func waitServiceGone(pid int, max time.Duration) {
 	port := strings.TrimSpace(ReadConfig()["PORT"])
 	if port == "" {
@@ -212,7 +172,6 @@ func waitServiceGone(pid int, max time.Duration) {
 	}
 }
 
-// portListening : vrai si quelque chose accepte des connexions sur ce port local.
 func portListening(port string) bool {
 	c, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", port), 300*time.Millisecond)
 	if err != nil {
@@ -240,7 +199,6 @@ func serviceLogs() error {
 		return fmt.Errorf("aucun log à %s (le service a-t-il déjà démarré ?): %w", path, err)
 	}
 	defer f.Close()
-	// Print the tail, then follow appended bytes (poor man's tail -f).
 	fmt.Print(tailFile(path, 80))
 	if _, err := f.Seek(0, io.SeekEnd); err != nil {
 		return err
@@ -261,7 +219,6 @@ func serviceLogs() error {
 	}
 }
 
-// serviceIsActive reports whether the background server is running.
 func serviceIsActive() bool {
 	if parallelBuild() {
 		return parallelEngineActive()
@@ -279,11 +236,6 @@ func readServicePID() int {
 	return pid
 }
 
-// processAlive reports whether a PID is currently running. On utilise l'API
-// Win32 (OpenProcess + GetExitCodeProcess) plutôt que `tasklist` : l'ancien
-// appel externe faisait CLIGNOTER une fenêtre de console à CHAQUE vérification,
-// or l'UI web poll le statut en boucle → rafale de fenêtres noires. L'API ne
-// lance aucun process.
 func processAlive(pid int) bool {
 	if pid <= 0 {
 		return false
@@ -306,7 +258,6 @@ func processAlive(pid int) bool {
 	return code == stillActive
 }
 
-// tailFile returns the last n lines of the file at path (best-effort).
 func tailFile(path string, n int) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -319,21 +270,14 @@ func tailFile(path string, n int) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// serviceLogTail renvoie les n dernières lignes du journal du service (pour
-// l'UI web).
 func serviceLogTail(n int) string { return tailFile(logFilePath(), n) }
 
-// unitAction : les services externes de preset (EXTERNAL_SERVICE) ne sont gérés
-// que sous Linux (systemd).
 func unitAction(unit, action string) error {
 	return fmt.Errorf("EXTERNAL_SERVICE n'est pris en charge que sous Linux")
 }
 
-// waitGPUsReleased : voir la version Linux (EXTERNAL_SERVICE n'y existe pas).
 func waitGPUsReleased(pids []int, max time.Duration) {}
 
-// unitPIDs : voir la version Linux.
 func unitPIDs(unit string) []int { return nil }
 
-// unitActiveState : pas de services externes hors Linux.
 func unitActiveState(unit string) string { return "" }

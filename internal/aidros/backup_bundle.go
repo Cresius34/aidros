@@ -1,20 +1,5 @@
 package aidros
 
-// backup_bundle.go — construit et restaure un paquet de sauvegarde
-// {mémoire, presets, réglages}, CHIFFRÉ côté agent avant de quitter la machine.
-//
-// Le relais ne voit qu'un blob opaque (voir jean-relay/backup.go). Comme le tar
-// entier est chiffré, même les noms de fichiers et de presets sont cachés.
-//
-// Format du blob :
-//   magic "AJBK1" || uint32(len entête) || entête JSON || corps
-//   entête  : { v, salt, kdf, box_pw, box_rec } — la DEK de sauvegarde wrappée
-//             par la KEK(mot de passe) ET par la KEK(clé de récupération).
-//   corps   : gcmSeal(backupDEK, tar.gz du bundle).
-//
-// Restauration : mot de passe → KEK → déballe la DEK → déchiffre le corps. Ne
-// dépend d'AUCUN état de l'ancienne machine : un serveur vierge suffit.
-
 import (
 	"archive/tar"
 	"bytes"
@@ -29,13 +14,10 @@ import (
 	"strings"
 )
 
-var backupMagic = []byte("AJBK2") // v2 : entête = keyvault, corps chiffré par la DEK
+var backupMagic = []byte("AJBK2")
 
 const backupBodyAAD = "ajean-backup-body"
 
-// buildBundleTar empaquète mémoire + presets + réglages en un tar.gz.
-// Les fichiers mémoire sont pris TELS QUELS (chiffrés si le chiffrement est
-// actif) : le bundle reste donc chiffré même avant l'enveloppe de sauvegarde.
 func buildBundleTar() ([]byte, error) {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
@@ -44,7 +26,7 @@ func buildBundleTar() ([]byte, error) {
 	addDir := func(prefix, dir string) error {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
-			return nil // dossier absent = rien à ajouter
+			return nil
 		}
 		for _, e := range entries {
 			if e.IsDir() {
@@ -65,7 +47,6 @@ func buildBundleTar() ([]byte, error) {
 		return nil
 	}
 
-	// Mémoire de TOUS les projets : un sous-dossier par projet (memory/<slug>/...).
 	if roots, err := os.ReadDir(projectsRoot()); err == nil {
 		for _, d := range roots {
 			if !d.IsDir() {
@@ -79,7 +60,6 @@ func buildBundleTar() ([]byte, error) {
 	if err := addDir("presets", presetsDir()); err != nil {
 		return nil, err
 	}
-	// Réglages (bucket config) sérialisés en JSON.
 	cfg, _ := json.Marshal(ReadConfig())
 	if err := tw.WriteHeader(&tar.Header{Name: "config.json", Mode: 0o600, Size: int64(len(cfg))}); err != nil {
 		return nil, err
@@ -97,12 +77,6 @@ func buildBundleTar() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// buildBackupBlob assemble le paquet chiffré : magic || uint32(len keyvault) ||
-// keyvault JSON || gcmSeal(DEK, tar). AUCUN mot de passe de sauvegarde : le corps
-// est chiffré avec la DEK de la mémoire (déjà en RAM), et le keyvault (la DEK
-// wrappée par la clé d'API + la clé de récupération) voyage en entête. La
-// restauration n'a donc besoin que de la clé d'API. Le relais ne voit qu'un blob
-// opaque : le keyvault en entête ne contient que la DEK CHIFFRÉE.
 func buildBackupBlob(v *keyVault, dek, tarData []byte) ([]byte, error) {
 	kv, err := json.Marshal(v)
 	if err != nil {
@@ -122,8 +96,6 @@ func buildBackupBlob(v *keyVault, dek, tarData []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// openBackupBlob lit l'entête keyvault, l'ouvre avec secret (clé d'API OU clé de
-// récupération) pour retrouver la DEK, puis déchiffre le corps.
 func openBackupBlob(blob []byte, secret string) ([]byte, error) {
 	if !bytes.HasPrefix(blob, backupMagic) {
 		return nil, fmt.Errorf("format de sauvegarde non reconnu")
@@ -152,8 +124,6 @@ func openBackupBlob(blob []byte, secret string) ([]byte, error) {
 	return gcmOpen(dek, body, []byte(backupBodyAAD))
 }
 
-// restoreBundleTar réécrit mémoire + presets + réglages depuis un tar.gz. Prend
-// D'ABORD un snapshot de sécurité de la mémoire, puis écrit de façon vérifiée.
 func restoreBundleTar(tarData []byte) error {
 	if _, err := snapshotMemory("avant-restauration-relais"); err != nil {
 		return fmt.Errorf("snapshot de sécurité impossible, restauration annulée : %w", err)
@@ -176,20 +146,15 @@ func restoreBundleTar(tarData []byte) error {
 		if err != nil {
 			return err
 		}
-		// Les chemins tar sont TOUJOURS à séparateur « / » (jamais l'OS) : on
-		// raisonne en slash, sinon le préfixe "memory/" casse sous Windows.
 		name := path.Clean("/" + strings.ReplaceAll(hdr.Name, "\\", "/"))[1:]
 		if strings.Contains(name, "..") {
-			continue // sécurité : jamais de traversée
+			continue
 		}
 		base := path.Base(name)
 		switch {
 		case name == "config.json":
 			cfgJSON = b
 		case strings.HasPrefix(name, "memory/"):
-			// Chemin relatif SOUS memory/ (memory/<slug>/page.md). Les sauvegardes
-			// d'avant les projets stockaient les pages à plat (memory/page.md) : on
-			// les rattache au projet par défaut.
 			rel := strings.TrimPrefix(name, "memory/")
 			if !strings.Contains(rel, "/") {
 				rel = defaultProjectSlug + "/" + rel

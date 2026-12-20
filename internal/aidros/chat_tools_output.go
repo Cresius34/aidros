@@ -1,12 +1,5 @@
 package aidros
 
-// chat_tools_output.go — la sortie d'une commande telle que le modèle la lit :
-// sans les codes qu'un terminal interpréterait (couleurs,
-// déplacements du curseur, barre de progression redessinée cent fois avec \r :
-// npm et pip en remplissaient le résultat) et, quand elle est trop longue, son
-// DÉBUT et sa FIN, la sortie entière étant gardée dans un fichier que le modèle
-// peut fouiller (grep) au lieu de relancer la commande.
-
 import (
 	"fmt"
 	"os"
@@ -17,17 +10,12 @@ import (
 )
 
 const (
-	cmdOutputHead = 3000 // caractères gardés au début d'une sortie trop longue (le reste : la fin)
-	keptCmdOutput = 10   // sorties complètes gardées sur disque ; les plus anciennes partent
-	cmdOutputGlob = "aidros-sortie-*.txt"
-	// cmdOutputGlobAvant : les sorties écrites sous le nom d'hier. Sans ce second
-	// glob, le ramassage des dix dernières sorties laisse les fichiers d'hier en
-	// place à chaque tour — un fichier qui fuit par tour, sans un mot.
+	cmdOutputHead      = 3000
+	keptCmdOutput      = 10
+	cmdOutputGlob      = "aidros-sortie-*.txt"
 	cmdOutputGlobAvant = "ajean-sortie-*.txt"
 )
 
-// cmdOutput : s nettoyée des codes de terminal, puis bornée à toolMaxOutput
-// caractères (début + fin) avec la sortie entière gardée dans un fichier.
 func cmdOutput(s string) string {
 	s = cleanTermOutput(s)
 	if utf8.RuneCountInString(s) <= toolMaxOutput {
@@ -42,9 +30,6 @@ func cmdOutput(s string) string {
 	return head + fmt.Sprintf("\n… [%d caractères coupés : %s] …\n", len(r)-toolMaxOutput, how) + tail
 }
 
-// cleanTermOutput : s sans séquences d'échappement de terminal (CSI, OSC et les
-// autres) ni caractères de contrôle hors sauts de ligne et tabulations ; une
-// ligne redessinée avec \r ne garde que son dernier dessin.
 func cleanTermOutput(s string) string {
 	dirty := false
 	for i := 0; i < len(s); i++ {
@@ -62,7 +47,7 @@ func cleanTermOutput(s string) string {
 		switch c := s[i]; {
 		case c == 0x1b:
 			i = termEscapeEnd(s, i)
-		case c == '\b': // une roue (« |\b/\b- ») ou une surfrappe : le caractère d'avant part
+		case c == '\b':
 			if n := len(b); n > 0 && b[n-1] != '\n' && b[n-1] != '\r' {
 				_, w := utf8.DecodeLastRune(b)
 				b = b[:n-w]
@@ -98,13 +83,12 @@ func cleanTermOutput(s string) string {
 	return strings.Join(lines, "\n")
 }
 
-// termEscapeEnd : où finit la séquence d'échappement qui commence en s[i] (ESC).
 func termEscapeEnd(s string, i int) int {
 	if i+1 >= len(s) {
 		return len(s)
 	}
 	switch c := s[i+1]; {
-	case c == '[': // CSI : des paramètres, puis un octet final
+	case c == '[':
 		j := i + 2
 		for j < len(s) && s[j] >= 0x20 && s[j] <= 0x3f {
 			j++
@@ -113,32 +97,30 @@ func termEscapeEnd(s string, i int) int {
 			return j + 1
 		}
 		return j
-	case c == ']' || c == 'P' || c == 'X' || c == '^' || c == '_': // OSC et chaînes : jusqu'à BEL ou ESC \
+	case c == ']' || c == 'P' || c == 'X' || c == '^' || c == '_':
 		for j := i + 2; j < len(s); j++ {
 			switch {
 			case s[j] == 0x07:
 				return j + 1
 			case s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\':
 				return j + 2
-			case s[j] == '\n': // jamais refermée : la ligne n'est pas mangée
+			case s[j] == '\n':
 				return j
 			}
 		}
 		return len(s)
-	case c >= 0x20 && c <= 0x2f: // un choix de jeu de caractères (ESC ( B) et assimilés
+	case c >= 0x20 && c <= 0x2f:
 		j := i + 1
 		for j < len(s) && s[j] >= 0x20 && s[j] <= 0x2f {
 			j++
 		}
 		return min(j+1, len(s))
-	case c < 0x20 || c >= 0x80: // un ESC isolé : le saut de ligne ou le « é » qui suit reste
+	case c < 0x20 || c >= 0x80:
 		return i + 1
 	}
 	return i + 2
 }
 
-// saveCmdOutput écrit s dans un nouveau fichier du dossier temporaire et renvoie
-// son chemin, "" en cas d'échec.
 func saveCmdOutput(s string) string {
 	f, err := os.CreateTemp("", cmdOutputGlob)
 	if err != nil {
@@ -156,7 +138,6 @@ func saveCmdOutput(s string) string {
 	return f.Name()
 }
 
-// pruneCmdOutputs supprime les sorties gardées sauf les keptCmdOutput plus récentes.
 func pruneCmdOutputs() {
 	files, _ := filepath.Glob(filepath.Join(os.TempDir(), cmdOutputGlob))
 	avant, _ := filepath.Glob(filepath.Join(os.TempDir(), cmdOutputGlobAvant))

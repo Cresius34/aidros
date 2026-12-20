@@ -78,20 +78,6 @@ func battementLocalDuNoeud() (map[string]any, *ClusterErreur) {
 	if battu.Version != Version {
 		battu.Version = Version
 	}
-	// Le registre ne ressaisit que sa PROPRE ligne, jamais celle d'un nœud
-	// distant : le battement que le Hub reçoit (NodeHeartbeat, contracts.go) ne
-	// porte aucun de ces champs, et les inventiver écraserait ce que le poste
-	// distant a déclaré à son inscription. TestLeBattementRecuParLeHubNeChangePasLaVersion
-	// tient cette porte.
-	//
-	// Ces trois-là se relisent CHEZ NOUS, à l'heure du battement, par les mêmes
-	// voies que l'inscription : systemeDuNoeud() et portInterfaceDeclare()
-	// (cluster_agent.go:49 et :53), rolesDeTravailDuNoeud() (:186). Un poste qui
-	// change de binaire, d'interface ou de capacité voyait donc sa ligne rester
-	// figée au jour de son appairage — mesuré le 15/12 sur le poste de Julien :
-	// port_interface 18293 alors que le poste écoute 18090, et roles, système et
-	// version gelés. Le Hub place aussi sur ces champs : un poste qui a perdu son
-	// GPU se voyait encore prêter du travail de GPU.
 	if battu.Systeme != systemeDuNoeud() {
 		battu.Systeme = systemeDuNoeud()
 	}
@@ -101,11 +87,6 @@ func battementLocalDuNoeud() (map[string]any, *ClusterErreur) {
 	if !slices.Equal(battu.Roles, rolesDeTravailDuNoeud()) {
 		battu.Roles = rolesDeTravailDuNoeud()
 	}
-	// La ligne s'écrit, sans garde « seulement si ça change » : battementNoeud
-	// (cluster_registre.go:133-136) vient déjà de la réécrire pour dater
-	// DerniereVue, à chaque battement. Une garde de plus ne sauvait aucune
-	// écriture et n'était gardée par aucun filet — la casse B07 du banc du 15/12
-	// la laissait muette.
 	if err := putJSON(bkNoeuds, cleNoeud+":"+battu.NodeID, battu); err != nil {
 		return nil, &ClusterErreur{Code: "registre_illisible", Message: "l'identité de ce poste n'a pas pu être rappelée au registre", Recu: err.Error(), Attendu: "aucune erreur du magasin", Champ: "version", Remediable: true}
 	}
@@ -240,13 +221,6 @@ func demarrerVeilleDuBattement() {
 	})
 }
 
-// armerLesVeillesDuCluster arme la boucle qui déclare le poste à l'heure et
-// celle qui repasse la file de ses jobs. UNE SEULE fonction, appelée par les
-// trois voies qui tiennent une interface (l'app du double-clic, « aidros web »,
-// le profil portable) : armée sur une seule, un poste bâti sur une autre entrée
-// se tait devant le Hub. Les deux boucles s'endorment sans rien écrire quand le
-// registre est éteint et qu'aucun Hub n'est indiqué, et jamais moins d'une
-// seconde : un intervalle vide tournerait en boucle serrée.
 func armerLesVeillesDuCluster() {
 	demarrerVeilleDuBattement()
 	demarrerVeilleDuRepasseur()

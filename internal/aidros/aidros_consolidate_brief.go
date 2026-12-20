@@ -1,15 +1,5 @@
 package aidros
 
-// aidros_consolidate_brief.go — ce que la consolidation regarde EN PLUS de la
-// mémoire elle-même : les erreurs qui reviennent (ses correctifs). Ranger ne
-// suffit pas : une erreur rencontrée encore et encore doit être dite par une
-// leçon ou une fiche.
-//
-// Les demandes refaites sans fiche ont été essayées puis retirées : sans le
-// nombre d'actions de chaque échange (que le journal ne garde pas), le tri par
-// mots ne remontait sur un vrai journal que du bavardage. Court par construction
-// (8 lignes, 90 jours) : chaque ligne de bruit coûte à la consolidation.
-
 import (
 	"fmt"
 	"sort"
@@ -22,8 +12,6 @@ const (
 	aidrosBriefLines = 8
 )
 
-// jeanRecurringErrors : les erreurs rencontrées plusieurs fois (journal des
-// correctifs), avec le dernier correctif. jeanMu tenu.
 func aidrosRecurringErrors(all []aidrosEntry, now time.Time) string {
 	since := now.AddDate(0, 0, -aidrosBriefDays)
 	type agg struct {
@@ -64,8 +52,6 @@ func aidrosRecurringErrors(all []aidrosEntry, now time.Time) string {
 	return b.String()
 }
 
-// jeanBriefSections : ce qui est ajouté au dump de la consolidation ("" quand il
-// n'y a rien à signaler). jeanMu tenu.
 func aidrosBriefSections() string {
 	all := aidrosJournalAll()
 	now := time.Now()
