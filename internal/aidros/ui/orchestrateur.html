@@ -57,6 +57,7 @@ a{color:var(--accent)}
 #deplacement{position:absolute;left:0;top:0;width:0;height:0}
 #cables{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .cable{fill:none;stroke:var(--bord2);stroke-width:2.5}
+.cable.fam-declencheur{stroke:var(--accent)}.cable.fam-base{stroke:var(--vert)}.cable.fam-logique{stroke:var(--ambre)}.cable.fam-monde{stroke:var(--rouge)}.cable.fam-rejet{stroke:var(--dim)}
 .cable.actif{stroke:var(--vert)}
 .cable.choisi{stroke:var(--accent)}
 .port{stroke:var(--fond);stroke-width:2}
@@ -78,7 +79,8 @@ a{color:var(--accent)}
 .boutons-noem button.rouge:hover{color:var(--rouge)}
 .broche{position:absolute;width:11px;height:11px;border-radius:99px;background:var(--carte2);border:2px solid var(--bord2)}
 .broche.sortie{cursor:crosshair}
-.broche:hover{border-color:var(--accent);background:var(--accent)}
+.broche.fam-declencheur{border-color:var(--accent)}.broche.fam-base{border-color:var(--vert)}.broche.fam-logique{border-color:var(--ambre)}.broche.fam-monde{border-color:var(--rouge)}.broche.fam-rejet{border-color:var(--dim)}
+.broche.entree:hover,.broche.sortie:hover{border-color:var(--texte);background:var(--texte)}
 .note{position:absolute;width:190px;min-height:96px;background:#2A2117;border:1px solid #4A3B22;border-radius:var(--rayon);padding:8px;box-shadow:var(--ombre);cursor:grab}
 :root[data-theme="light"] .note{background:#FFF7E6;border-color:#F0DCA8}
 .note textarea{width:100%;min-height:78px;background:transparent;border:0;resize:vertical;color:#F5D9A8;font-size:12px;padding:0}
@@ -280,7 +282,9 @@ fr: {
  "porte_presets": "ouvrir les presets du poste",
  "reglage_presets_actif": "preset actif du poste",
  "reglage_hors_liste": "ce nom n'est dans la liste d'aucun preset du poste",
- "presets_refus": "l'application n'a pas ouvert la porte des presets"
+ "presets_refus": "l'application n'a pas ouvert la porte des presets",
+ "lien_entree_prise": "cette entrée reçoit déjà un lien : un seul par entrée",
+ "lien_aucune_entree": "ce nœud n'a aucune entrée libre à brancher"
 },
 en: {
  "titre": "Aidros · Mobius Orchestrator",
@@ -345,7 +349,9 @@ en: {
  "porte_presets": "open the post's presets",
  "reglage_presets_actif": "the post's active preset",
  "reglage_hors_liste": "this name is not in any preset of the post",
- "presets_refus": "the app did not open the presets door"
+ "presets_refus": "the app did not open the presets door",
+ "lien_entree_prise": "this input already takes a link: one per input",
+ "lien_aucune_entree": "this node has no free input to wire"
 },
 es: {
  "titre": "Aidros · Orquestador Mobius",
@@ -410,7 +416,9 @@ es: {
  "porte_presets": "abrir los presets del equipo",
  "reglage_presets_actif": "preset activo del equipo",
  "reglage_hors_liste": "ese nombre no está en ningún preset del equipo",
- "presets_refus": "la aplicación no abrió la puerta de los presets"
+ "presets_refus": "la aplicación no abrió la puerta de los presets",
+ "lien_entree_prise": "esta entrada ya recibe un enlace: uno por entrada",
+ "lien_aucune_entree": "este nodo no tiene ninguna entrada libre que conectar"
 },
 de: {
  "titre": "Aidros · Mobius-Orchestrator",
@@ -475,7 +483,9 @@ de: {
  "porte_presets": "Presets des Rechners öffnen",
  "reglage_presets_actif": "aktiver Preset des Rechners",
  "reglage_hors_liste": "dieser Name steht in keinem Preset des Rechners",
- "presets_refus": "die Anwendung hat die Preset-Tür nicht geöffnet"
+ "presets_refus": "die Anwendung hat die Preset-Tür nicht geöffnet",
+ "lien_entree_prise": "dieser Eingang hat schon eine Verbindung: eine pro Eingang",
+ "lien_aucune_entree": "dieser Knoten hat keinen freien Eingang zum Verbinden"
 },
 it: {
  "titre": "Aidros · Orchestratore Mobius",
@@ -540,7 +550,9 @@ it: {
  "porte_presets": "apri i preset del computer",
  "reglage_presets_actif": "preset attivo del computer",
  "reglage_hors_liste": "quel nome non è in nessun preset del computer",
- "presets_refus": "l'applicazione non ha aperto la porta dei preset"
+ "presets_refus": "l'applicazione non ha aperto la porta dei preset",
+ "lien_entree_prise": "questa entrata riceve già un collegamento: uno per entrata",
+ "lien_aucune_entree": "questo nodo non ha nessuna entrata libera da collegare"
 },
 nl: {
  "titre": "Aidros · Mobius-orkestrator",
@@ -605,7 +617,9 @@ nl: {
  "porte_presets": "open de presets van de machine",
  "reglage_presets_actif": "actieve preset van de machine",
  "reglage_hors_liste": "die naam staat in geen enkele preset van de machine",
- "presets_refus": "de applicatie heeft de presets-deur niet geopend"
+ "presets_refus": "de applicatie heeft de presets-deur niet geopend",
+ "lien_entree_prise": "deze ingang krijgt al een verbinding: een per ingang",
+ "lien_aucune_entree": "deze knoop heeft geen vrije ingang om te verbinden"
 },
 pt: {
  "titre": "Aidros · Orquestrador Mobius",
@@ -670,7 +684,9 @@ pt: {
  "porte_presets": "abrir os presets da máquina",
  "reglage_presets_actif": "preset ativo da máquina",
  "reglage_hors_liste": "esse nome não está em nenhum preset da máquina",
- "presets_refus": "a aplicação não abriu a porta dos presets"
+ "presets_refus": "a aplicação não abriu a porta dos presets",
+ "lien_entree_prise": "esta entrada já recebe uma ligação: uma por entrada",
+ "lien_aucune_entree": "este nó não tem nenhuma entrada livre para ligar"
 }
 };
 var CLE_LANGUE = 'aidros-lang', CLE_THEME = 'aidros-theme', CLE_API = 'aidros-api-key', CLE_BROUILLON = 'aidros-mobius-brouillon';
@@ -859,6 +875,34 @@ function rangDuPort(tp,cote,nom){
   for(var i=0;i<liste.length;i++)if(liste[i]===nom)return i;
   return 0;
 }
+var FAMILLES_VALABLES=['declencheur','base','logique','monde','rejet'];
+function familleDuNoeud(tp){
+  var c=tp?tp.categorie:'';
+  return FAMILLES_VALABLES.indexOf(c)>=0?c:'autre';
+}
+function familleDuPort(tp,cote,nom){
+  if(cote==='sortie'&&nom==='rejetes')return 'rejet';
+  return familleDuNoeud(tp);
+}
+function classeDeFamille(f){return FAMILLES_VALABLES.indexOf(f)>=0?' fam-'+f:''}
+function familleDuLien(l){
+  var a=noeudParId(l.de);if(!a)return '';
+  return familleDuPort(noeudDuType(a.type),'sortie',l.sortie||'sortie');
+}
+function regoitPlusDunLiens(tp){return !!(tp&&tp.voit_la_liste)}
+function entreeLibre(vers,tp){
+  var liste=portsDe(tp,'entree');
+  for(var i=0;i<liste.length;i++)if(!lienSurEntree(vers,liste[i]))return liste[i];
+  return regoitPlusDunLiens(tp)&&liste.length?liste[0]:'';
+}
+function lienSurEntree(vers,entree){
+  var liens=etatPage.trame&&etatPage.trame.liens?etatPage.trame.liens:[];
+  for(var i=0;i<liens.length;i++){
+    var l=liens[i];
+    if(l.vers===vers&&(l.entree||'entree')===(entree||'entree'))return true;
+  }
+  return false;
+}
 function indexDesCables(){
   var idx={};
   if(!etatPage.trame)return idx;
@@ -868,14 +912,21 @@ function indexDesCables(){
   }
   return idx;
 }
+function courbureDuCable(pa,pb){
+  var dx=Math.abs(pb.x-pa.x),dy=Math.abs(pb.y-pa.y);
+  return Math.max(8,Math.min(120,Math.max(dx*0.42,dy*0.28)));
+}
+function cheminDe(pa,pb){
+  var d=courbureDuCable(pa,pb);
+  return 'M'+pa.x+','+pa.y+' C'+(pa.x+d)+','+pa.y+' '+(pb.x-d)+','+pb.y+' '+pb.x+','+pb.y;
+}
 function cheminDuCable(l){
   var a=noeudParId(l.de),b=noeudParId(l.vers);
   if(!a||!b)return '';
   var ta=noeudDuType(a.type),tb=noeudDuType(b.type);
   var pa=portPosition(a,'sortie',rangDuPort(ta,'sortie',l.sortie||'sortie'));
   var pb=portPosition(b,'entree',rangDuPort(tb,'entree',l.entree||'entree'));
-  var d=Math.max(48,Math.abs(pb.x-pa.x)*0.42);
-  return 'M'+pa.x+','+pa.y+' C'+(pa.x+d)+','+pa.y+' '+(pb.x-d)+','+pb.y+' '+pb.x+','+pb.y;
+  return cheminDe(pa,pb);
 }
 function appliquerLaVue(){
   var v=etatPage.vue;
@@ -892,7 +943,7 @@ function dessinerScene(){
   for(var i=0;i<t.liens.length;i++){
     var l=t.liens[i];
     var p=document.createElementNS('http://www.w3.org/2000/svg','path');
-    p.setAttribute('class','cable'+(etatPage.passe&&cableActif(l)?' actif':''));
+    p.setAttribute('class','cable'+classeDeFamille(familleDuLien(l))+(etatPage.passe&&cableActif(l)?' actif':''));
     p.setAttribute('d',cheminDuCable(l));
     p.dataset.de=l.de;p.dataset.vers=l.vers;
     svg.append(p);
@@ -927,12 +978,12 @@ function elementDuNoem(n){
     +'</div>';
   var tpb=noeudDuType(n.type);
   (tpb?(tpb.entrees||[]):[]).forEach(function(pt,i){
-    var b=document.createElement('span');b.className='broche entree';
+    var b=document.createElement('span');b.className='broche entree'+classeDeFamille(familleDuPort(tpb,'entree',pt));
     b.style.left='-6px';b.style.top=(TETE_NOEM+2+i*PAS_PORT)+'px';
     b.title=pt;e.append(b);
   });
   (tpb?(tpb.sorties||[]):[]).forEach(function(pt,i){
-    var b=document.createElement('span');b.className='broche sortie';
+    var b=document.createElement('span');b.className='broche sortie'+classeDeFamille(familleDuPort(tpb,'sortie',pt));
     b.style.left=(LARGEUR_NOEM-5)+'px';b.style.top=(TETE_NOEM+2+i*PAS_PORT)+'px';
     b.title=pt;b.dataset.noeud=n.id;b.dataset.sortie=pt;
     e.append(b);
@@ -1445,8 +1496,7 @@ function brancherLesGestes(){
       var a=noeudParId(geste.de);if(!a)return;
       var pa=portPosition(a,'sortie',rangDuPort(noeudDuType(a.type),'sortie',geste.sortie));
       var p={x:(c.x-etatPage.vue.x)/etatPage.vue.k,y:(c.y-etatPage.vue.y)/etatPage.vue.k};
-      var d=Math.max(48,Math.abs(p.x-pa.x)*0.42);
-      geste.chemin.setAttribute('d','M'+pa.x+','+pa.y+' C'+(pa.x+d)+','+pa.y+' '+(p.x-d)+','+p.y+' '+p.x+','+p.y);
+      geste.chemin.setAttribute('d',cheminDe(pa,p));
     }
   });
   scene.addEventListener('pointerup',function(ev){
@@ -1457,10 +1507,13 @@ function brancherLesGestes(){
       var noem=cible&&cible.closest&&cible.closest('.noem');
       if(noem&&noem.dataset.id!==geste.de){
         var b=noeudParId(noem.dataset.id),tb=noeudDuType(b.type);
-        var entree=(tb&&(tb.entrees||[])[0])||'';
-        if(entree){
-          var dup=etatPage.trame.liens.some(function(l){return l.de===geste.de&&l.vers===b.id});
-          if(!dup)etatPage.trame.liens.push({de:geste.de,sortie:geste.sortie,vers:b.id,entree:entree});
+        var entree=entreeLibre(b.id,tb);
+        if(!entree){
+          if(portsDe(tb,'entree').length)toast(tr('lien_entree_prise'));
+          else toast(tr('lien_aucune_entree'));
+        }
+        else{
+          etatPage.trame.liens.push({de:geste.de,sortie:geste.sortie,vers:b.id,entree:entree});
           dessinerScene();
         }
       }
