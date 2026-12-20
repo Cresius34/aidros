@@ -1017,3 +1017,135 @@ func valeurDeClePlate(bloc, cle string) (string, bool) {
 	}
 	return m[1], true
 }
+
+// TestLaBoucleQuiChercheUnIdentifiantLeFaitAvancer : unIdLibre faisait son « rang++
+// » HORS de sa boucle, puis « for(;;) » sur le meme identifiant. Le compteur ne
+// bougeant pas dans la boucle, le test se repetait a l'identique : des qu'un noeud
+// portait deja le prochain identifiant, la page tournait sans fin dans le clic. Vu
+// par l'humain le 19/12 : « ca fige quand tu cliques dans un noeud ». Le chemin
+// d'entree est le brouillon local — 969d37d l'a pose, il rend des noeuds nommes n1,
+// n2... sur une page ou var rang repart a 0 a chaque ouverture.
+//
+// Quatre choses ne se jugent pas ici, et les juger aurait interdit une reparation
+// juste : le NOM du compteur (un renommage n'a rien casse), la FORME du mot-cle
+// (for ou while), la TAILLE de la ligne, et le PLAFOND (une boucle bornee rend le
+// meme service qu'une boucle qui avance). La propriete jugee est celle que l'humain
+// ressent : la boucle doit finir. Donc une boucle sans plafond doit avancer son
+// compteur, DANS la boucle — un « rang++ » ecrit apres elle ne la fait pas avancer,
+// c'est meme la casse d'origine ; les accolades sont appariees pour le savoir.
+func TestLaBoucleQuiChercheUnIdentifiantLeFaitAvancer(t *testing.T) {
+	page := lireLaPageDeLOrchestrateur(t)
+
+	corps := regexp.MustCompile(`(?s)function\s+unIdLibre\s*\(\s*\)\s*\{(.*?)\n\}`).FindStringSubmatch(page)
+	if corps == nil {
+		t.Fatal("unIdLibre est introuvable : le filet ne peut plus juger l'identifiant pose sur un noeud")
+	}
+
+	boucle, trouvee := corpsDeLaBoucle(corps[1])
+	if !trouvee {
+		t.Fatal("aucune boucle dans unIdLibre : le filet ne sait plus juger sa sortie")
+	}
+	tete := teteDeLaBoucle(boucle)
+
+	if !strings.Contains(boucle, "noeudParId") {
+		t.Error("la boucle ne consulte plus les noeuds poses : elle rendrait un identifiant deja pris")
+	}
+	if borne(tete) {
+		return
+	}
+
+	compteur := regexp.MustCompile(`["']n["']\s*\+\s*([A-Za-z_$][\w$]*)`).FindStringSubmatch(boucle)
+	if compteur == nil {
+		t.Fatal("l'identifiant ne s'appuie plus sur un compteur dans une boucle sans plafond : rien ne prouve qu'elle avance")
+	}
+	nom := compteur[1]
+	if regexp.MustCompile(`(?:\+\+|--)\s*`+nom+`\b|\b`+nom+`\s*(?:\+\+|--|\+=)`).FindString(boucle) == "" {
+		t.Errorf("la boucle teste 'n'+%s et le rend sans jamais avancer %s : elle tourne sans fin des que l'identifiant est pris", nom, nom)
+	}
+}
+
+// borne dit si la tete d'une boucle porte une condition de sortie : un « for(;;) »
+// n'en porte aucune, un « for(var i=0;i<400;i++) » en porte une. Un plafond rend la
+// terminaison evidente, personne n'a alors a exiger l'avancement du compteur.
+func borne(tete string) bool {
+	return strings.Contains(tete, "<") || strings.Contains(tete, ">") || strings.Contains(tete, "!=")
+}
+
+// teteDeLaBoucle rend ce qui se lit entre les parentheses de la boucle, en
+// appariant les parentheses : un « for(;;) » rend « ;; », un
+// « for(var i=0;i<400;i++) » rend la ligne entiere, y compris un appel de fonction
+// dans la condition. La tete ne sert qu'a savoir si la boucle est bornee ;
+// l'avancement se cherche dans la boucle entiere, car « for(;;rang++) » avance
+// depuis sa tete sans etre bornee pour autant.
+func teteDeLaBoucle(boucle string) string {
+	p := strings.IndexByte(boucle, '(')
+	if p < 0 {
+		return boucle
+	}
+
+	i := p + 1
+	profondeur := 1
+	for i < len(boucle) && profondeur > 0 {
+		if boucle[i] == '(' {
+			profondeur++
+		}
+		if boucle[i] == ')' {
+			profondeur--
+			if profondeur == 0 {
+				break
+			}
+		}
+		i++
+	}
+	return boucle[p+1 : min(i, len(boucle))]
+}
+
+// corpsDeLaBoucle rend la premiere boucle for ou while du texte, de son mot-cle a
+// son accolade fermee. Les accolades sont appariees, car une expression reguliere
+// non gloutonne s'arreterait a la premiere accolade fermee : une boucle qui en
+// contient une (un bloc if, un litteral) perdrait sa ligne d'avancement et
+// rougirait sans faute. Le second retour dit si une boucle a ete trouvee — « pas de
+// boucle » se lit comme un filet ampute, jamais comme un verdict.
+func corpsDeLaBoucle(texte string) (string, bool) {
+	ou := regexp.MustCompile(`(?:for|while)\s*\(`).FindStringIndex(texte)
+	if ou == nil {
+		return "", false
+	}
+
+	i := ou[1]
+	profondeur := 1
+	for i < len(texte) && profondeur > 0 {
+		if texte[i] == '(' {
+			profondeur++
+		}
+		if texte[i] == ')' {
+			profondeur--
+		}
+		i++
+	}
+	for i < len(texte) && (texte[i] == ' ' || texte[i] == '\t') {
+		i++
+	}
+	if i >= len(texte) || texte[i] != '{' {
+		return "", false
+	}
+
+	i++
+	profondeur = 1
+	for i < len(texte) && profondeur > 0 {
+		if texte[i] == '{' {
+			profondeur++
+		}
+		if texte[i] == '}' {
+			profondeur--
+			if profondeur == 0 {
+				break
+			}
+		}
+		i++
+	}
+	if profondeur != 0 {
+		return "", false
+	}
+	return texte[ou[0] : i+1], true
+}

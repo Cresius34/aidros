@@ -767,8 +767,7 @@ function cableParId(id){
 }
 var rang=0;
 function unIdLibre(){
-  rang++;
-  for(;;){var id='n'+rang;if(!noeudParId(id))return id}
+  for(;;){rang++;var id='n'+rang;if(!noeudParId(id))return id}
 }
 function ajouterNoeud(type,x,y){
   var tp=noeudDuType(type);if(!tp)return null;
