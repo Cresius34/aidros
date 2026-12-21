@@ -223,7 +223,7 @@ func TestPanneauRendLeCatalogue(t *testing.T) {
 	if len(src) == 0 {
 		t.Skip("catalogue indisponible : rien à vérifier sur ce poste")
 	}
-	resp := strataPanelResponse(e, src, nil, nil, cat, catErr)
+	resp := strataPanelResponse(e, src, nil, nil, cat, catErr, "")
 	if resp["catalogue"] != "moteur" {
 		t.Errorf("catalogue = %v, attendu « moteur »", resp["catalogue"])
 	}
@@ -239,7 +239,7 @@ func TestPanneauRendLeCatalogue(t *testing.T) {
 	t.Logf("panneau : %d familles, source %v, contextes %v",
 		len(src), resp["catalogue_source"], resp["contexts"])
 	// Le repli doit etre visible, pas silencieux.
-	repli := strataPanelResponse(e, moeFamilies, nil, nil, nil, errors.New("serveur absent"))
+	repli := strataPanelResponse(e, moeFamilies, nil, nil, nil, errors.New("serveur absent"), "")
 	if repli["catalogue"] != "local" || repli["catalogue_error"] == nil {
 		t.Error("le repli ne dit pas que le catalogue du moteur est indisponible")
 	}
@@ -345,7 +345,7 @@ func TestPanneauFitsJamaisNull(t *testing.T) {
 		t.Fatalf("familles fabriquées = %d, attendu 2", len(fams))
 	}
 
-	brut, err := json.Marshal(strataPanelResponse(e, fams, nil, nil, nil, nil))
+	brut, err := json.Marshal(strataPanelResponse(e, fams, nil, nil, nil, nil, ""))
 	if err != nil {
 		t.Fatalf("marshage du panneau : %v", err)
 	}

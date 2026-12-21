@@ -155,7 +155,7 @@ func TestLesArchesDontLaFormeNestPasLueNeFontPasEchouerLeLecteur(t *testing.T) {
 }
 
 func TestLeTableauDesMoteursSeRendVideEtNonNul(t *testing.T) {
-	brut, err := json.Marshal(strataPanelResponse(moeEnv{}, []strataPanelFamily{}, nil, nil, nil, nil))
+	brut, err := json.Marshal(strataPanelResponse(moeEnv{}, []strataPanelFamily{}, nil, nil, nil, nil, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestLeTableauDesMoteursSeRendVideEtNonNul(t *testing.T) {
 }
 
 func TestLaReponseDuPanneauPorteLesMoteursRecus(t *testing.T) {
-	brut, err := json.Marshal(strataPanelResponse(moeEnv{}, []strataPanelFamily{}, nil, nil, nil, nil,
+	brut, err := json.Marshal(strataPanelResponse(moeEnv{}, []strataPanelFamily{}, nil, nil, nil, nil, "",
 		moteurStrataPose{Mill: "9.9.9", Forme: "nemochonk", Complet: true}))
 	if err != nil {
 		t.Fatal(err)
