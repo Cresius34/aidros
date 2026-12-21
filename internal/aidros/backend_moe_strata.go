@@ -481,14 +481,14 @@ func normalizeStrataInstall(r moeInstallReq) (moeInstallReq, error) {
 		return r, errors.New("réserve VRAM hors limites")
 	}
 	if !moeKnowsChoice(r.Family, r.Quant) {
-		if cat, err := strataCatalogueGet(); err == nil {
+		if cat, err := strataCatalogueDuMoteur(r.Moteur, r.Backend); err == nil {
 			if s := strataSize(cat, r.Family, r.Quant); s == nil || s.Experimental {
-				return r, errors.New("famille ou quantification inconnue du moteur")
+				return r, fmt.Errorf("famille %s en %s : le moteur %s ne la connait pas, choisir ce moteur dans la liste ou un autre modele", r.Family, r.Quant, moteurConsulte(r.Moteur))
 			} else if why := strataFamilyBlocked(r.Family, r.Backend); why != "" {
 				return r, errors.New(why)
 			}
 		} else {
-			return r, errors.New("famille ou quantification inconnue")
+			return r, fmt.Errorf("le catalogue du moteur %s est indisponible : famille %s en %s non verifiee", moteurConsulte(r.Moteur), r.Family, r.Quant)
 		}
 	}
 	if r.GGUFDir != "" {
@@ -530,6 +530,15 @@ func gardeMoteurDemande(moteur, manifeste string) error {
 		return fmt.Errorf("manifeste du moteur embarqué sans engine_version : installation impossible, reprendre la publication")
 	}
 	return fmt.Errorf("le moteur %s est demandé, l'installeur embarqué ne pose que le %s", moteur, manifeste)
+}
+
+func moteurConsulte(moteur string) string {
+	for _, m := range moteursStrataPoses() {
+		if m.Mill == moteur {
+			return moteur
+		}
+	}
+	return strataVersion
 }
 
 func strataAbsPath(p string) string {
@@ -587,7 +596,7 @@ func moeStrataInstall(req moeInstallReq) {
 		return
 	}
 	qq := moeQuants[r.Quant]
-	if cat, err := strataCatalogueGet(); err == nil {
+	if cat, err := strataCatalogueDuMoteur(r.Moteur, r.Backend); err == nil {
 		if s := strataSize(cat, r.Family, r.Quant); s != nil {
 			qq = strataQuant(s)
 		}
