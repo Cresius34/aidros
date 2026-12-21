@@ -499,7 +499,7 @@
 <div id="moe-modal" class="modal-ov" style="display:none" onclick="if(event.target===this)closeMoe()">
   <div class="modal-card" style="max-width:520px">
     <div class="modal-head">
-      <strong id="moe-modal-title" data-i18n="moe.modal_title">Strata</strong>
+      <select id="moe-moteur" class="moe-titre" data-i18n="moe.moteur_label" data-i18n-attr="aria-label" aria-label="Moteur posé" onchange="moeChoisirMoteur()"></select>
       <button class="modal-x" onclick="closeMoe()" aria-label="Fermer" data-i18n="moe.close_aria" data-i18n-attr="aria-label">×</button>
     </div>
     <div class="modal-body mform">
@@ -508,7 +508,6 @@
         <label class="fld-l">Moteur Windows portable</label>
         <div class="slist moe-details">
           <div class="moe-kv"><span>Accélération</span><select id="moe-backend" onchange="moeChangeBackend()"><option value="hip">AMD · HIP</option><option value="cuda">NVIDIA · CUDA</option></select></div>
-          <div data-moe-install-only class="moe-kv" id="moe-moteur-row" hidden><span data-i18n="moe.moteur_label">Moteur posé</span><select id="moe-moteur" onchange="moeChoisirMoteur()"></select></div>
           <div id="moe-moteur-note" class="muted" style="font-size:11px;line-height:1.5"></div>
           <div data-moe-install-only class="moe-kv" id="moe-toolkit-row"><span>Paquet CUDA</span><select id="moe-toolkit"><option value="13">CUDA 13 · RTX récentes</option><option value="12">CUDA 12 · compatibilité</option></select></div>
           <div data-moe-install-only class="moe-kv"><span>Contexte initial</span><input id="moe-install-context" type="number" min="32768" max="262144" step="4096" value="86016" style="width:95px"></div>

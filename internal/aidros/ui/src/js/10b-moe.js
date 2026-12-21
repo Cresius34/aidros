@@ -1,24 +1,31 @@
 let moeState = null, moeFam = '', moeQuant = '', moeTarget = '', moeBackend = '', moeMoteur = '';
+let moeVeille = 0;
 
 function moeMoteurChoisi(){
   const s = moeState || {};
   return (s.moteurs||[]).find(m=>m.mill===moeMoteur) || null;
 }
 
-function moeRenderMoteurs(){
+function moeOptionsMoteurs(){
   const s = moeState || {};
-  const sel = document.getElementById('moe-moteur');
-  const row = document.getElementById('moe-moteur-row');
-  if(!sel || !row) return;
   const poses = s.moteurs || [];
-  if(poses.length < 2){ row.hidden = true; sel.innerHTML = ''; return; }
-  row.hidden = false;
   if(!poses.some(m=>m.mill===moeMoteur)){
-    const epingle = poses.find(m=>m.defaut);
-    moeMoteur = (epingle||poses[0]).mill;
+    const secours = poses.find(m=>m.defaut) || poses[0] || {};
+    moeMoteur = secours.mill || '';
   }
-  sel.innerHTML = poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+'>'
-    +escHtml(moeEngineLabel(m.mill))+(m.forme?' · '+escHtml(m.forme):'')+(m.complet?'':' · '+t('moe.moteur_incomplet'))+'</option>').join('');
+  if(!poses.length) return '<option value="">'+escHtml(moeEngineLabel(s.version))+'</option>';
+  return poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+'>'
+    +escHtml(moeEngineLabel(m.mill))+(m.forme?' · '+escHtml(m.forme):'')
+    +(m.complet?'':' · '+t('moe.moteur_incomplet'))+'</option>').join('');
+}
+
+function moeRenderMoteurs(){
+  const sel = document.getElementById('moe-moteur');
+  if(!sel) return;
+  const poses = (moeState||{}).moteurs || [];
+  const options = moeOptionsMoteurs();
+  if(sel.innerHTML !== options) sel.innerHTML = options;
+  sel.disabled = poses.length < 2;
   moeNoteMoteur();
 }
 
@@ -31,19 +38,57 @@ function moeNoteMoteur(){
     : t('moe.moteur_incomplet_note').replace('{n}', m.mill);
 }
 
-function moeChoisirMoteur(){
+async function moeChoisirMoteur(){
   const sel = document.getElementById('moe-moteur');
   if(sel && sel.value) moeMoteur = sel.value;
-  moeNoteMoteur();
-  moeTitre();
+  moeFam = ''; moeQuant = '';
+  const s = await moeDemander();
+  if(s) moeState = s;
+  moeRemplir(true);
 }
 
-function moeTitre(){
-  const mt = document.getElementById('moe-modal-title');
-  if(!mt) return;
-  const s = moeState || {};
-  const m = moeMoteurChoisi();
-  mt.textContent = m ? moeEngineLabel(m.mill) : moeEngineLabel(s.version);
+async function moeDemander(){
+  const q = [];
+  if(moeBackend) q.push('backend='+encodeURIComponent(moeBackend));
+  if(moeMoteur) q.push('moteur='+encodeURIComponent(moeMoteur));
+  try{ return await jget('/api/moe'+(q.length?'?'+q.join('&'):'')); }catch(_){ return null; }
+}
+
+async function moeRelireMoteurs(){
+  const s = await moeDemander();
+  if(!s) return;
+  const ranges = o => (o.moteurs||[]).map(m=>m.mill).join(',');
+  if(ranges(s) === ranges(moeState||{})) return;
+  moeState = s;
+  if(!moeMoteurChoisi()) moeMoteur = '';
+  moeRemplir();
+}
+
+function moeRemplir(pickReco){
+  const s = moeState || {}, env = s.env || {};
+  const fams = s.families || [];
+  if(moeFam && !fams.some(f=>f.id===moeFam)) moeFam = '';
+  if(!moeFam) moeFam = fams[0] ? fams[0].id : '';
+  moeRenderMoteurs();
+  moeRenderFams();
+  moeRenderQuants(!!pickReco);
+  moeCatalogueLine();
+  const cards = (env.gpus||[]).filter(g=>g.index===env.main || g.index===env.helper)
+    .sort((a,b)=>(a.index===env.main?-1:1))
+    .map(g=>g.name.replace(/^NVIDIA GeForce /,'')+(g.vram_gb?' '+Math.round(g.vram_gb)+' Go':' · VRAM vérifiée à la préparation'));
+  const machine = document.getElementById('moe-machine');
+  if(machine && cards.length) machine.textContent =
+    t('moe.machine').replace('{gpus}', cards.join(' + '))
+      .replace('{ram}', Math.round(env.ram_gb)).replace('{disk}', Math.round(env.disk_free_gb));
+}
+
+function moeVeilleDemarrer(){
+  moeVeilleAnnuler();
+  moeVeille = setInterval(moeRelireMoteurs, 30000);
+}
+
+function moeVeilleAnnuler(){
+  if(moeVeille){ clearInterval(moeVeille); moeVeille = 0; }
 }
 
 function moeEngineLabel(v){
@@ -55,8 +100,8 @@ function moeEngineLabel(v){
 }
 
 async function loadMoe(){
-  let s;
-  try{ s = await jget('/api/moe'+(moeBackend?'?backend='+encodeURIComponent(moeBackend):'')); }catch(_){ return; }
+  const s = await moeDemander();
+  if(!s) return;
   moeState = s;
   const row = document.getElementById('lc-mode-moe');
   if(!row) return;
@@ -114,11 +159,11 @@ async function openMoe(presetId){
   moeRenderFams();
   moeRenderQuants(!moeTarget);
   moeRenderMoteurs();
-  moeTitre();
   showModal('moe-modal');
+  moeVeilleDemarrer();
   return true;
 }
-function closeMoe(){ hideModal('moe-modal'); }
+function closeMoe(){ moeVeilleAnnuler(); hideModal('moe-modal'); }
 
 function moeRenderFams(){
   const box = document.getElementById('moe-fams');

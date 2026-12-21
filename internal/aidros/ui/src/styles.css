@@ -727,6 +727,9 @@ textarea.sctl{min-height:76px;resize:vertical;line-height:1.5}
 .modal-card{position:relative;background:var(--bg);border:1px solid var(--border);border-radius:12px;width:100%;max-width:600px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 16px 50px rgba(0,0,0,.18)}
 .modal-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
 .modal-head strong{font-size:14px}
+.moe-titre{font:inherit;font-weight:600;font-size:15px;line-height:1.2;background:transparent;border:none;border-bottom:1px dashed var(--border);color:var(--text);padding:2px 4px;max-width:340px;cursor:pointer}
+.moe-titre:focus{outline:none;border-bottom-color:var(--accent)}
+.moe-titre:disabled{border-bottom-style:solid;cursor:default;-webkit-appearance:none;appearance:none}
 @media (max-width:720px){
   .modal-ov{padding:16px;align-items:center;
     padding-top:max(16px,env(safe-area-inset-top));

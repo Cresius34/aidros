@@ -65,9 +65,12 @@ var (
 )
 
 func strataCatalogueGet() (*strataCatalogue, error) {
+	return strataCatalogueDepuis(strataSourceDir(moeStrataEnvironment("").Backend, "13"))
+}
+
+func strataCatalogueDepuis(src string) (*strataCatalogue, error) {
 	strataCatMu.Lock()
 	defer strataCatMu.Unlock()
-	src := strataSourceDir(moeStrataEnvironment("").Backend, "13")
 	if strataCatValue != nil && time.Since(strataCatAt) < strataCatalogueTTL && strataCatKey == src {
 		return strataCatValue, strataCatErr
 	}
@@ -77,6 +80,17 @@ func strataCatalogueGet() (*strataCatalogue, error) {
 	cat, err := strataAskModels(src)
 	strataCatAt, strataCatKey, strataCatValue, strataCatErr = time.Now(), src, cat, err
 	return cat, err
+}
+
+func strataCatalogueDuMoteur(mill, backend string) (*strataCatalogue, error) {
+	if mill != "" && mill != strataVersion {
+		for _, m := range moteursStrataPoses() {
+			if m.Mill == mill {
+				return strataCatalogueDepuis(strataDossierDuMoteur(mill, backend, "13"))
+			}
+		}
+	}
+	return strataCatalogueGet()
 }
 
 func strataAskModels(src string) (*strataCatalogue, error) {

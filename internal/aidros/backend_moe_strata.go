@@ -51,11 +51,14 @@ var strataWindowsManifest []byte
 func isStrataMoe(c map[string]string) bool {
 	return isMoeConfig(c) && c["MOE_RUNTIME"] == "strata-windows"
 }
-func strataSourceDir(backend, toolkit string) string {
+func strataDossierDuMoteur(mill, backend, toolkit string) string {
 	if backend == "cuda" {
 		backend += toolkit
 	}
-	return filepath.Join(moeHome(), "strata-"+strataVersion+"-"+backend)
+	return filepath.Join(moeHome(), "strata-"+mill+"-"+backend)
+}
+func strataSourceDir(backend, toolkit string) string {
+	return strataDossierDuMoteur(strataVersion, backend, toolkit)
 }
 func strataPath(p string) string {
 	if p != "" && !filepath.IsAbs(p) {
@@ -743,8 +746,10 @@ type strataPanelFamily struct {
 }
 
 func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
-	e := moeStrataEnvironment(r.URL.Query().Get("backend"))
-	cat, catErr := strataCatalogueGet()
+	q := r.URL.Query()
+	e := moeStrataEnvironment(q.Get("backend"))
+	moteur := q.Get("moteur")
+	cat, catErr := strataCatalogueDuMoteur(moteur, e.Backend)
 	var installed []string
 	list, _ := ListPresets()
 	presets := map[string]map[string]string{}
