@@ -169,8 +169,8 @@ func TestLInstallateurNommeLeMoteurChoisi(t *testing.T) {
 		t.Fatalf("lire backend_moe_strata.go : %v", err)
 	}
 	installe := corpsFonction(t, strata, "func moeStrataInstall(")
-	if !strings.Contains(installe, "r.Moteur != strataVersion") {
-		t.Error("moeStrataInstall ne nomme plus le moteur choisi : il poserait le millésime épinglé sous une étiquette de l'autre")
+	if !strings.Contains(installe, "gardeMoteurDemande(r.Moteur, moteurDuManifesteEmbarque())") {
+		t.Error("moeStrataInstall ne confronte plus le moteur choisi au manifeste embarqué : il poserait le millésime épinglé sous une étiquette de l'autre")
 	}
 
 	js := sourceJs(t, "10b-moe.js")

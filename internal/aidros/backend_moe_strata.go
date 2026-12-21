@@ -510,6 +510,28 @@ func moeKnowsChoice(family, quant string) bool {
 	return false
 }
 
+type manifesteMoteurStrata struct {
+	EngineVersion string `json:"engine_version"`
+}
+
+func moteurDuManifesteEmbarque() string {
+	var m manifesteMoteurStrata
+	if err := json.Unmarshal(strataWindowsManifest, &m); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(m.EngineVersion)
+}
+
+func gardeMoteurDemande(moteur, manifeste string) error {
+	if moteur == "" || moteur == manifeste {
+		return nil
+	}
+	if manifeste == "" {
+		return fmt.Errorf("manifeste du moteur embarqué sans engine_version : installation impossible, reprendre la publication")
+	}
+	return fmt.Errorf("le moteur %s est demandé, l'installeur embarqué ne pose que le %s", moteur, manifeste)
+}
+
 func strataAbsPath(p string) string {
 	p = strings.TrimSpace(strings.Trim(p, "\""))
 	if filepath.IsAbs(p) {
@@ -555,11 +577,9 @@ func moeStrataInstall(req moeInstallReq) {
 		lcFail(err)
 		return
 	}
-	if r.Moteur != "" && r.Moteur != strataVersion {
-		if _, err := os.Stat(filepath.Join(moeHome(), "strata-"+r.Moteur+"-"+r.Backend)); err != nil {
-			lcFail(fmt.Errorf("le moteur %s n'est pas installé ici ; l'installeur ne pose que le %s", r.Moteur, strataVersion))
-			return
-		}
+	if err = gardeMoteurDemande(r.Moteur, moteurDuManifesteEmbarque()); err != nil {
+		lcFail(err)
+		return
 	}
 	env := moeStrataEnvironment(r.Backend)
 	if !env.Supported {
