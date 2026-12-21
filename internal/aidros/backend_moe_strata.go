@@ -768,7 +768,7 @@ func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
 		src = moeFamilies
 	}
 	families := strataPanelFamilies(e, cat, catErr, src, presets, active)
-	sendJSON(w, 200, strataPanelResponse(e, families, installed, backends, cat, catErr))
+	sendJSON(w, 200, strataPanelResponse(e, families, installed, backends, cat, catErr, moteursStrataPoses()...))
 }
 
 func strataPanelFamilies(e moeEnv, cat *strataCatalogue, catErr error, src []moeFamily,
@@ -814,9 +814,13 @@ func strataPanelFamilies(e moeEnv, cat *strataCatalogue, catErr error, src []moe
 }
 
 func strataPanelResponse(e moeEnv, families any, installed []string, backends map[string]string,
-	cat *strataCatalogue, catErr error) map[string]any {
+	cat *strataCatalogue, catErr error, moteurs ...moteurStrataPose) map[string]any {
+	if moteurs == nil {
+		moteurs = []moteurStrataPose{}
+	}
 	resp := map[string]any{"version": "Strata " + strataVersion, "env": e, "families": families,
 		"installed": installed, "preset_backends": backends, "modern": true,
+		"moteurs":         moteurs,
 		"default_context": 86016, "default_vram_reserve_mib": 4096,
 		"catalogue": "local"}
 	if catErr == nil && cat != nil {

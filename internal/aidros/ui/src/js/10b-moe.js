@@ -1,4 +1,50 @@
-let moeState = null, moeFam = '', moeQuant = '', moeTarget = '', moeBackend = '';
+let moeState = null, moeFam = '', moeQuant = '', moeTarget = '', moeBackend = '', moeMoteur = '';
+
+function moeMoteurChoisi(){
+  const s = moeState || {};
+  return (s.moteurs||[]).find(m=>m.mill===moeMoteur) || null;
+}
+
+function moeRenderMoteurs(){
+  const s = moeState || {};
+  const sel = document.getElementById('moe-moteur');
+  const row = document.getElementById('moe-moteur-row');
+  if(!sel || !row) return;
+  const poses = s.moteurs || [];
+  if(poses.length < 2){ row.hidden = true; sel.innerHTML = ''; return; }
+  row.hidden = false;
+  if(!poses.some(m=>m.mill===moeMoteur)){
+    const epingle = poses.find(m=>m.defaut);
+    moeMoteur = (epingle||poses[0]).mill;
+  }
+  sel.innerHTML = poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+'>'
+    +escHtml(moeEngineLabel(m.mill))+(m.forme?' · '+escHtml(m.forme):'')+(m.complet?'':' · '+t('moe.moteur_incomplet'))+'</option>').join('');
+  moeNoteMoteur();
+}
+
+function moeNoteMoteur(){
+  const el = document.getElementById('moe-moteur-note');
+  if(!el) return;
+  const m = moeMoteurChoisi();
+  if(!m){ el.textContent = ''; return; }
+  el.textContent = m.complet ? t('moe.moteur_pret').replace('{n}', m.mill)
+    : t('moe.moteur_incomplet_note').replace('{n}', m.mill);
+}
+
+function moeChoisirMoteur(){
+  const sel = document.getElementById('moe-moteur');
+  if(sel && sel.value) moeMoteur = sel.value;
+  moeNoteMoteur();
+  moeTitre();
+}
+
+function moeTitre(){
+  const mt = document.getElementById('moe-modal-title');
+  if(!mt) return;
+  const s = moeState || {};
+  const m = moeMoteurChoisi();
+  mt.textContent = m ? moeEngineLabel(m.mill) : moeEngineLabel(s.version);
+}
 
 function moeEngineLabel(v){
   const n = t('status.engine_moe');
@@ -67,8 +113,8 @@ async function openMoe(presetId){
   }
   moeRenderFams();
   moeRenderQuants(!moeTarget);
-  const mt = document.getElementById('moe-modal-title');
-  if(mt && s.version) mt.textContent = moeEngineLabel(s.version);
+  moeRenderMoteurs();
+  moeTitre();
   showModal('moe-modal');
   return true;
 }

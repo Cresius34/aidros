@@ -1,0 +1,120 @@
+package aidros
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+type moteurStrataPose struct {
+	Mill    string   `json:"mill"`
+	Forme   string   `json:"forme,omitempty"`
+	Piece   string   `json:"piece,omitempty"`
+	Arches  []string `json:"archs,omitempty"`
+	ROCm    string   `json:"rocm,omitempty"`
+	Complet bool     `json:"complet"`
+	Defaut  bool     `json:"defaut"`
+}
+
+var reArchPointVirgule = regexp.MustCompile(`[;\s]+`)
+
+func archesDuMoteur(meta map[string]any) []string {
+	switch v := meta["archs"].(type) {
+	case string:
+		var out []string
+		for _, a := range reArchPointVirgule.Split(v, -1) {
+			if a = strings.TrimSpace(a); a != "" {
+				out = append(out, a)
+			}
+		}
+		return out
+	case []any:
+		var out []string
+		for _, a := range v {
+			if s := strings.TrimSpace(fmt.Sprint(a)); s != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+var reMoteurStrataEcarte = regexp.MustCompile(`(?i)^strata-(device|vision)(-hip)?\.exe$`)
+
+func pieceDuMoteur(dossier string) string {
+	exes, err := filepath.Glob(filepath.Join(dossier, "engine", "*.exe"))
+	if err != nil || len(exes) == 0 {
+		return ""
+	}
+	var nom string
+	var poids int64 = -1
+	for _, e := range exes {
+		if reMoteurStrataEcarte.MatchString(filepath.Base(e)) {
+			continue
+		}
+		st, err := os.Stat(e)
+		if err != nil {
+			continue
+		}
+		if st.Size() > poids {
+			poids, nom = st.Size(), filepath.Base(e)
+		}
+	}
+	return nom
+}
+
+func lireMoteurStrata(dossier string) (moteurStrataPose, bool) {
+	meta, err := strataReadConfig(filepath.Join(dossier, "engine", "BUILD.json"))
+	if err != nil {
+		return moteurStrataPose{}, false
+	}
+	m := moteurStrataPose{Mill: strings.TrimSpace(fmt.Sprint(meta["version"]))}
+	if m.Mill == "" || m.Mill == "<nil>" {
+		return moteurStrataPose{}, false
+	}
+	if f := strings.TrimSpace(fmt.Sprint(meta["shape"])); f != "" && f != "<nil>" {
+		m.Forme = f
+	}
+	if r := strings.TrimSpace(fmt.Sprint(meta["rocm"])); r != "" && r != "<nil>" {
+		m.ROCm = r
+	}
+	m.Arches = archesDuMoteur(meta)
+	m.Piece = pieceDuMoteur(dossier)
+	m.Defaut = m.Mill == strataVersion
+	py := filepath.Join(dossier, "python", "python.exe")
+	srv := filepath.Join(dossier, "serve", "server.py")
+	m.Complet = m.Piece != "" && isFile(py) && isFile(srv) &&
+		isFile(filepath.Join(dossier, "engine", m.Piece))
+	return m, true
+}
+
+func moteursStrataPoses() []moteurStrataPose {
+	entrees, err := os.ReadDir(moeHome())
+	if err != nil {
+		return nil
+	}
+	var out []moteurStrataPose
+	for _, e := range entrees {
+		if !e.IsDir() {
+			continue
+		}
+		n := e.Name()
+		if !strings.HasPrefix(n, "strata-") {
+			continue
+		}
+		if m, ok := lireMoteurStrata(filepath.Join(moeHome(), n)); ok {
+			out = append(out, m)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if c := cmpVersion(out[i].Mill, out[j].Mill); c != 0 {
+			return c > 0
+		}
+		return out[i].Mill < out[j].Mill
+	})
+	return out
+}

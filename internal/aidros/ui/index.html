@@ -2722,6 +2722,8 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
         <label class="fld-l">Moteur Windows portable</label>
         <div class="slist moe-details">
           <div class="moe-kv"><span>Accélération</span><select id="moe-backend" onchange="moeChangeBackend()"><option value="hip">AMD · HIP</option><option value="cuda">NVIDIA · CUDA</option></select></div>
+          <div data-moe-install-only class="moe-kv" id="moe-moteur-row" hidden><span data-i18n="moe.moteur_label">Moteur posé</span><select id="moe-moteur" onchange="moeChoisirMoteur()"></select></div>
+          <div id="moe-moteur-note" class="muted" style="font-size:11px;line-height:1.5"></div>
           <div data-moe-install-only class="moe-kv" id="moe-toolkit-row"><span>Paquet CUDA</span><select id="moe-toolkit"><option value="13">CUDA 13 · RTX récentes</option><option value="12">CUDA 12 · compatibilité</option></select></div>
           <div data-moe-install-only class="moe-kv"><span>Contexte initial</span><input id="moe-install-context" type="number" min="32768" max="262144" step="4096" value="86016" style="width:95px"></div>
           <div data-moe-install-only class="moe-kv"><span>Réserve VRAM pour Windows / Unreal (Mio)</span><input id="moe-install-reserve" type="number" min="0" max="65536" step="256" value="4096" style="width:80px"></div>
@@ -4777,6 +4779,10 @@ fr: {
   "moe.mode_desc": "moteur optimisé, installation en un clic",
   "moe.state_installed": "{n} modèle(s) installé(s)",
   "moe.modal_title": "Strata",
+  "moe.moteur_label": "Moteur posé",
+  "moe.moteur_incomplet": "incomplet",
+  "moe.moteur_pret": "Moteur {n} complet sur ce disque",
+  "moe.moteur_incomplet_note": "Moteur {n} : il lui manque une pièce, l'installation le complétera",
   "moe.close_aria": "Fermer",
   "moe.machine": "Machine : {gpus}, {ram} Go de RAM, {disk} Go libres. Réglages automatiques.",
   "moe.version_label": "Version",
@@ -6472,6 +6478,10 @@ en: {
   "moe.mode_desc": "optimized engine, one-click install",
   "moe.state_installed": "{n} model(s) installed",
   "moe.modal_title": "Strata",
+  "moe.moteur_label": "Installed engine",
+  "moe.moteur_incomplet": "incomplete",
+  "moe.moteur_pret": "Engine {n} complete on this disk",
+  "moe.moteur_incomplet_note": "Engine {n}: a piece is missing, the install will complete it",
   "moe.close_aria": "Close",
   "moe.machine": "Machine: {gpus}, {ram} GB of RAM, {disk} GB free. Automatic settings.",
   "moe.version_label": "Version",
@@ -8167,6 +8177,10 @@ es: {
   "moe.mode_desc": "motor optimizado, instalación con un clic",
   "moe.state_installed": "{n} modelo(s) instalado(s)",
   "moe.modal_title": "Strata",
+  "moe.moteur_label": "Motor instalado",
+  "moe.moteur_incomplet": "incompleto",
+  "moe.moteur_pret": "Motor {n} completo en este disco",
+  "moe.moteur_incomplet_note": "Motor {n}: falta una pieza, la instalación la completará",
   "moe.close_aria": "Cerrar",
   "moe.machine": "Máquina: {gpus}, {ram} GB de RAM, {disk} GB libres. Ajustes automáticos.",
   "moe.version_label": "Versión",
@@ -9862,6 +9876,10 @@ de: {
   "moe.mode_desc": "optimierte Engine, Installation mit einem Klick",
   "moe.state_installed": "{n} Modell(e) installiert",
   "moe.modal_title": "Strata",
+  "moe.moteur_label": "Installierter Engine",
+  "moe.moteur_incomplet": "unvollständig",
+  "moe.moteur_pret": "Engine {n} vollständig auf dieser Disk",
+  "moe.moteur_incomplet_note": "Engine {n}: ein Teil fehlt, die Installation ergänzt ihn",
   "moe.close_aria": "Schließen",
   "moe.machine": "Maschine: {gpus}, {ram} GB RAM, {disk} GB frei. Automatische Einstellungen.",
   "moe.version_label": "Version",
@@ -11557,6 +11575,10 @@ it: {
   "moe.mode_desc": "motore ottimizzato, installazione con un clic",
   "moe.state_installed": "{n} modello/i installato/i",
   "moe.modal_title": "Strata",
+  "moe.moteur_label": "Motore installato",
+  "moe.moteur_incomplet": "incompleto",
+  "moe.moteur_pret": "Motore {n} completo su questo disco",
+  "moe.moteur_incomplet_note": "Motore {n}: manca un pezzo, l'installazione lo completerà",
   "moe.close_aria": "Chiudi",
   "moe.machine": "Macchina: {gpus}, {ram} GB di RAM, {disk} GB liberi. Impostazioni automatiche.",
   "moe.version_label": "Version",
@@ -13252,6 +13274,10 @@ nl: {
   "moe.mode_desc": "geoptimaliseerde engine, installatie met één klik",
   "moe.state_installed": "{n} model(len) geïnstalleerd",
   "moe.modal_title": "Strata",
+  "moe.moteur_label": "Engine geïnstalleerd",
+  "moe.moteur_incomplet": "onvolledig",
+  "moe.moteur_pret": "Engine {n} volledig op deze schijf",
+  "moe.moteur_incomplet_note": "Engine {n}: een onderdeel ontbreekt, de installatie vult het aan",
   "moe.close_aria": "Sluiten",
   "moe.machine": "Machine: {gpus}, {ram} GB RAM, {disk} GB vrij. Automatische instellingen.",
   "moe.version_label": "Versie",
@@ -14947,6 +14973,10 @@ pt: {
   "moe.mode_desc": "motor otimizado, instalação com um clique",
   "moe.state_installed": "{n} modelo(s) instalado(s)",
   "moe.modal_title": "Strata",
+  "moe.moteur_label": "Motor instalado",
+  "moe.moteur_incomplet": "incompleto",
+  "moe.moteur_pret": "Motor {n} completo neste disco",
+  "moe.moteur_incomplet_note": "Motor {n}: falta uma peça, a instalação vai completá-la",
   "moe.close_aria": "Fechar",
   "moe.machine": "Máquina: {gpus}, {ram} GB de RAM, {disk} GB livres. Ajustes automáticos.",
   "moe.version_label": "Versão",
@@ -20312,7 +20342,48 @@ function lcToggleLog(){
   if(pre.hasAttribute('hidden')){ pre.removeAttribute('hidden'); bar.classList.add('open'); pre.scrollTop = pre.scrollHeight; }
   else { pre.setAttribute('hidden',''); bar.classList.remove('open'); }
 }
-let moeState = null, moeFam = '', moeQuant = '', moeTarget = '', moeBackend = '';
+let moeState = null, moeFam = '', moeQuant = '', moeTarget = '', moeBackend = '', moeMoteur = '';
+function moeMoteurChoisi(){
+  const s = moeState || {};
+  return (s.moteurs||[]).find(m=>m.mill===moeMoteur) || null;
+}
+function moeRenderMoteurs(){
+  const s = moeState || {};
+  const sel = document.getElementById('moe-moteur');
+  const row = document.getElementById('moe-moteur-row');
+  if(!sel || !row) return;
+  const poses = s.moteurs || [];
+  if(poses.length < 2){ row.hidden = true; sel.innerHTML = ''; return; }
+  row.hidden = false;
+  if(!poses.some(m=>m.mill===moeMoteur)){
+    const epingle = poses.find(m=>m.defaut);
+    moeMoteur = (epingle||poses[0]).mill;
+  }
+  sel.innerHTML = poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+'>'
+    +escHtml(moeEngineLabel(m.mill))+(m.forme?' · '+escHtml(m.forme):'')+(m.complet?'':' · '+t('moe.moteur_incomplet'))+'</option>').join('');
+  moeNoteMoteur();
+}
+function moeNoteMoteur(){
+  const el = document.getElementById('moe-moteur-note');
+  if(!el) return;
+  const m = moeMoteurChoisi();
+  if(!m){ el.textContent = ''; return; }
+  el.textContent = m.complet ? t('moe.moteur_pret').replace('{n}', m.mill)
+    : t('moe.moteur_incomplet_note').replace('{n}', m.mill);
+}
+function moeChoisirMoteur(){
+  const sel = document.getElementById('moe-moteur');
+  if(sel && sel.value) moeMoteur = sel.value;
+  moeNoteMoteur();
+  moeTitre();
+}
+function moeTitre(){
+  const mt = document.getElementById('moe-modal-title');
+  if(!mt) return;
+  const s = moeState || {};
+  const m = moeMoteurChoisi();
+  mt.textContent = m ? moeEngineLabel(m.mill) : moeEngineLabel(s.version);
+}
 function moeEngineLabel(v){
   const n = t('status.engine_moe');
   const s = String(v||'').trim();
@@ -20377,8 +20448,8 @@ async function openMoe(presetId){
   }
   moeRenderFams();
   moeRenderQuants(!moeTarget);
-  const mt = document.getElementById('moe-modal-title');
-  if(mt && s.version) mt.textContent = moeEngineLabel(s.version);
+  moeRenderMoteurs();
+  moeTitre();
   showModal('moe-modal');
   return true;
 }
