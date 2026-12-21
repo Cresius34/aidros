@@ -501,6 +501,7 @@ func moeHas(list []string, s string) bool {
 type moeInstallReq struct {
 	Family      string `json:"family"`
 	Quant       string `json:"quant"`
+	Moteur      string `json:"moteur,omitempty"`
 	Backend     string `json:"backend,omitempty"`
 	Toolkit     string `json:"toolkit,omitempty"`
 	Context     int    `json:"context,omitempty"`
@@ -1257,6 +1258,22 @@ func handleMoeSettings(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, 200, map[string]any{"ok": true, "restarted": restarted})
 }
 
+func moeInstalleCeChoix(req moeInstallReq) bool {
+	if moeKnowsChoice(req.Family, req.Quant) {
+		return true
+	}
+	backend := req.Backend
+	if backend == "" {
+		backend = "hip"
+	}
+	cat, err := strataCatalogueDuMoteur(req.Moteur, backend)
+	if err != nil {
+		return false
+	}
+	s := strataSize(cat, req.Family, req.Quant)
+	return s != nil && !s.Experimental
+}
+
 func handleMoeInstall(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		sendJSON(w, 405, map[string]any{"ok": false, "error": "POST attendu"})
@@ -1267,13 +1284,7 @@ func handleMoeInstall(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	ok := false
-	for _, f := range moeFamilies {
-		if f.ID == req.Family && moeHas(f.Quants, req.Quant) {
-			ok = true
-		}
-	}
-	if !ok {
+	if !moeInstalleCeChoix(req) {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "version ou quant inconnu"})
 		return
 	}

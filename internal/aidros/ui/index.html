@@ -20580,7 +20580,7 @@ function moeRenderVerdict(fit){
   const el = document.getElementById('moe-engine-verdict');
   if(!el) return;
   if(!fit || (!fit.engine_verdict && !fit.engine_min)){ el.textContent=''; return; }
-  const mots = {fits:'tient sur ce poste', tight:'tient, mais juste', 'does not fit':'ne tient pas'};
+  const mots = {fits:'tient sur ce poste', tight:'tient, mais juste', 'may run slower':'tient, mais tournera plus lentement', 'does not fit':'ne tient pas'};
   const v = fit.engine_verdict || '';
   const lib = mots[v.toLowerCase()] || v;
   const parts = [];
@@ -20693,6 +20693,7 @@ async function moeInstall(){
   const msg = t('moe.confirm').replace('{name}', f.label+' '+moeQuant).replace('{gb}', Math.round(fit.disk_gb));
   if(!await askConfirm(msg, {title:t('moe.modal_title'), okText:t('moe.install')})) return;
   const body={family:moeFam, quant:moeQuant};
+  if(moeMoteur) body.moteur=moeMoteur;
   if(moeState.modern)Object.assign(body,{backend:moeBackend,toolkit:document.getElementById('moe-toolkit').value,context:+document.getElementById('moe-install-context').value,vram_reserve_mib:+document.getElementById('moe-install-reserve').value,vision:document.getElementById('moe-install-vision').checked});
   const gd=document.getElementById('moe-install-ggufdir');
   if(gd&&gd.value.trim())body.gguf_dir=gd.value.trim();

@@ -300,6 +300,34 @@ func strataVerdict(cat *strataCatalogue, fam, quant string) (why string, install
 	return "", false
 }
 
+func strataRecoDeLaFamille(cat *strataCatalogue, fam string, e moeEnv) string {
+	if cat != nil {
+		for i := range cat.Families {
+			if cat.Families[i].Family != fam {
+				continue
+			}
+			for j := range cat.Families[i].Sizes {
+				s := &cat.Families[i].Sizes[j]
+				if s.Recommande && !s.Experimental && strataVerdictDe(s.OnThisPC) {
+					return s.Model
+				}
+			}
+		}
+		if r := cat.Recommendation; r != nil && r.Family == fam && r.Model != "" {
+			return r.Model
+		}
+	}
+	return moeRecommend(fam, e)
+}
+
+func strataVerdictDe(verdict string) bool {
+	switch strings.ToLower(strings.TrimSpace(verdict)) {
+	case "does not fit", "":
+		return false
+	}
+	return true
+}
+
 func strataSize(cat *strataCatalogue, fam, quant string) *strataSizeInfo {
 	if cat == nil {
 		return nil
@@ -335,6 +363,35 @@ type strataSizeInfo struct {
 	OnThisPC     string  `json:"on_this_pc"`
 	Installed    bool    `json:"installed"`
 	ID           string  `json:"id"`
+	Recommande   bool    `json:"-"`
+}
+
+func strataTailleRecommande(brut map[string]json.RawMessage) bool {
+	for _, val := range brut {
+		var objet map[string]any
+		if json.Unmarshal(val, &objet) != nil {
+			continue
+		}
+		if reco, present := objet["recommended"]; present {
+			if valeur, estBooleen := reco.(bool); estBooleen && valeur {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (s *strataSizeInfo) UnmarshalJSON(data []byte) error {
+	type taille strataSizeInfo
+	if err := json.Unmarshal(data, (*taille)(s)); err != nil {
+		return err
+	}
+	var brut map[string]json.RawMessage
+	if err := json.Unmarshal(data, &brut); err != nil {
+		return nil
+	}
+	s.Recommande = strataTailleRecommande(brut)
+	return nil
 }
 
 func strataQuant(s *strataSizeInfo) moeQuant {

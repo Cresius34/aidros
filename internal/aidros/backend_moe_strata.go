@@ -509,6 +509,12 @@ func moeStrataInstall(req moeInstallReq) {
 		lcFail(err)
 		return
 	}
+	if r.Moteur != "" && r.Moteur != strataVersion {
+		if _, err := os.Stat(filepath.Join(moeHome(), "strata-"+r.Moteur+"-"+r.Backend)); err != nil {
+			lcFail(fmt.Errorf("le moteur %s n'est pas installé ici ; l'installeur ne pose que le %s", r.Moteur, strataVersion))
+			return
+		}
+	}
 	env := moeStrataEnvironment(r.Backend)
 	if !env.Supported {
 		lcFail(errors.New(env.Reason))
@@ -780,7 +786,7 @@ func strataPanelFamilies(e moeEnv, cat *strataCatalogue, catErr error, src []moe
 	presets map[string]map[string]string, active map[string]bool) []strataPanelFamily {
 	families := make([]strataPanelFamily, 0, len(src))
 	for _, f := range src {
-		v := strataPanelFamily{moeFamily: f, Fits: []moeFit{}, Recommend: moeRecommend(f.ID, e)}
+		v := strataPanelFamily{moeFamily: f, Fits: []moeFit{}, Recommend: strataRecoDeLaFamille(cat, f.ID, e)}
 		if why := strataFamilyBlocked(f.ID, e.Backend); why != "" {
 			v.Blocked = why
 		}
