@@ -639,6 +639,23 @@ func moeStrataInstall(req moeInstallReq) {
 		args = append(args, "-GGUFDir", r.GGUFDir)
 	}
 	lcPhase(fmt.Sprintf("Strata %s · %s %s : préparation portable puis ~%.0f Go de poids", strataVersion, r.Backend, r.Quant, qq.DownloadGB))
+	eteint, installe := false, false
+	if serviceIsActive() {
+		lcPhase("arrêt du moteur en place avant le lancement : sa mémoire doit être libre pour le nouveau")
+		if err = serviceAction("stop"); err != nil {
+			lcFail(fmt.Errorf("le moteur en place ne s'est pas arrêté : %w", err))
+			return
+		}
+		eteint = true
+		defer func() {
+			if !eteint || installe {
+				return
+			}
+			if relance := serviceAction("start"); relance != nil {
+				lcAppend("le moteur d'avant n'a pas redémarré (" + relance.Error() + ") : le relancer à la main")
+			}
+		}()
+	}
 	if err = runStrataInstallStep(moeHome(), script, args...); err != nil {
 		lcFail(fmt.Errorf("installation MoE : %w ; voir data/moe/logs/installation.log", err))
 		return
@@ -679,6 +696,7 @@ func moeStrataInstall(req moeInstallReq) {
 		lcFail(fmt.Errorf("installé, démarrage impossible : %w", err))
 		return
 	}
+	installe = true
 	lcDone("MoE installé ; chargement en cours, vérifier son état puis lancer le test du moteur")
 }
 
