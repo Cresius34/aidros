@@ -78,10 +78,17 @@ function Get-Verified($item){
     return $path
 }
 $sourceTout=$false
-if($manifest.control){$sourceItem=$manifest.control;$sourceTout=$true}else{$sourceItem=$manifest.source}
-$sourceRacine=[string]$sourceItem.root
-$sourceNoms=@('setup.py','requirements.txt','CMakeLists.txt','LICENSE','VERSION','serve','tools','include','src','cmake','third_party','strata_control','strata_cli')
-$sourceZip=Get-Verified $sourceItem
+if($EngineOnly){
+    $sourceItem=$null
+}elseif($manifest.control){$sourceItem=$manifest.control;$sourceTout=$true}else{$sourceItem=$manifest.source}
+if($EngineOnly){
+    $sourceRacine=''
+    $sourceNoms=@()
+}else{
+    $sourceRacine=[string]$sourceItem.root
+    $sourceNoms=@('setup.py','requirements.txt','CMakeLists.txt','LICENSE','VERSION','serve','tools','include','src','cmake','third_party','strata_control','strata_cli')
+    $sourceZip=Get-Verified $sourceItem
+}
 $engineArchive=Get-Verified $engine
 $suffix=if($Backend -eq 'hip'){'hip'}else{'cuda'+$Toolkit}
 $source=Join-Path $MoeHome ('strata-'+$manifest.engine_version+'-'+$suffix)
@@ -108,6 +115,7 @@ function MarqueurLa([string]$dossier,[string]$neuf,[string]$avant){
 $marker=ResoutMarqueur $source '.aidros-source-sha256' '.ajean-source-sha256'
 $staging=Join-Path $source '.aidros-installing'
 $sourceIncomplet=(Test-Path -LiteralPath $source) -and -not(Test-Path -LiteralPath (Join-Path $source 'setup.py'))
+if(-not $EngineOnly){
 if(-not(Test-Path -LiteralPath $marker) -or $sourceIncomplet){
     if((Test-Path -LiteralPath $source) -and (Get-ChildItem -LiteralPath $source -Force | Select-Object -First 1) -and -not(MarqueurLa $source '.aidros-installing' '.ajean-installing') -and -not $sourceIncomplet){throw 'Dossier source non gere conserve. Choisir un dossier TEST propre.'}
     New-Item -ItemType Directory -Path $source -Force | Out-Null
@@ -132,6 +140,7 @@ if(-not(Test-Path -LiteralPath $marker) -or $sourceIncomplet){
     Remove-Item -LiteralPath (Join-Path $source '.ajean-installing') -Force -ErrorAction SilentlyContinue
 }
 if([IO.File]::ReadAllText($marker).Trim() -ne $sourceItem.sha256){throw 'Sources d une autre version conservees.'}
+}
 # The engine itself: unpacked here, from the pinned .tar.gz, before setup runs.
 # setup.py then finds an installed ready-made engine (BUILD.json source=prebuilt)
 # for this card and never downloads or compiles one.

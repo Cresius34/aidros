@@ -508,6 +508,7 @@ type moeInstallReq struct {
 	VRAMReserve *int   `json:"vram_reserve_mib,omitempty"`
 	Vision      bool   `json:"vision,omitempty"`
 	GGUFDir     string `json:"gguf_dir,omitempty"`
+	MoteurSeul  bool   `json:"moteur_seul,omitempty"`
 }
 
 func moePresetName(family, quant string) string {

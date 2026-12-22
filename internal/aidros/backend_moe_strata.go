@@ -601,9 +601,11 @@ func moeStrataInstall(req moeInstallReq) {
 			qq = strataQuant(s)
 		}
 	}
-	if f := moeFitFor(qq, env, moeHaveGB(r.Family, r.Quant)); !f.OK {
-		lcFail(errors.New(f.Why))
-		return
+	if !r.MoteurSeul {
+		if f := moeFitFor(qq, env, moeHaveGB(r.Family, r.Quant)); !f.OK {
+			lcFail(errors.New(f.Why))
+			return
+		}
 	}
 	if why := strataFamilyBlocked(r.Family, r.Backend); why != "" {
 		lcFail(errors.New(why))
@@ -643,13 +645,20 @@ func moeStrataInstall(req moeInstallReq) {
 	if avis != "" {
 		lcAppend(avis)
 	}
+	if r.MoteurSeul {
+		args = append(args, "-EngineOnly")
+	}
 	if r.Vision {
 		args = append(args, "-Vision")
 	}
 	if r.GGUFDir != "" {
 		args = append(args, "-GGUFDir", r.GGUFDir)
 	}
-	lcPhase(fmt.Sprintf("Strata %s · %s %s : préparation portable puis ~%.0f Go de poids", moteurDuManifeste(manifeste), r.Backend, r.Quant, qq.DownloadGB))
+	if r.MoteurSeul {
+		lcPhase(fmt.Sprintf("Strata %s · %s : moteur seul, aucun poids touche", moteurDuManifeste(manifeste), r.Backend))
+	} else {
+		lcPhase(fmt.Sprintf("Strata %s · %s %s : préparation portable puis ~%.0f Go de poids", moteurDuManifeste(manifeste), r.Backend, r.Quant, qq.DownloadGB))
+	}
 	eteint, installe := false, false
 	if serviceIsActive() {
 		lcPhase("arrêt du moteur en place avant le lancement : sa mémoire doit être libre pour le nouveau")
@@ -669,6 +678,11 @@ func moeStrataInstall(req moeInstallReq) {
 	}
 	if err = runStrataInstallStep(moeHome(), script, args...); err != nil {
 		lcFail(fmt.Errorf("installation MoE : %w ; voir data/moe/logs/installation.log", err))
+		return
+	}
+	if r.MoteurSeul {
+		installe = true
+		lcDone("moteur Strata " + moteurDuManifeste(manifeste) + " en place ; aucun poids touche, aucun preset ecrit")
 		return
 	}
 	src := strataSourceDir(r.Backend, r.Toolkit)

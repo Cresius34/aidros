@@ -482,3 +482,59 @@ func TestLeManifesteAdaptePasseAuFlux(t *testing.T) {
 		t.Errorf("windows-manifest.json écrit %d fois dans le flux, attendu 1", n)
 	}
 }
+
+// TestLeModeMoteurSeulAtteintLeScript : le drapeau du script ne sert à rien si
+// aucune voie Go ne le passe. Le filet relit les deux bords — la porte Go et la
+// garde r6 qu'il recule — et exige que ce mode s'arrête avant d'écrire un preset :
+// un preset posé sur des poids non préparés prétend un modèle prêt.
+func TestLeModeMoteurSeulAtteintLeScript(t *testing.T) {
+	brut, err := os.ReadFile(filepath.Join("backend_moe_strata.go"))
+	if err != nil {
+		t.Fatalf("backend_moe_strata.go : %v", err)
+	}
+	corps := string(brut)[strings.Index(string(brut), "func moeStrataInstall("):]
+
+	porte := strings.Index(corps, "if r.MoteurSeul {\n\t\targs = append(args, \"-EngineOnly\")\n\t}")
+	if porte < 0 {
+		t.Error("le flux ne passe plus -EngineOnly : le mode moteur seul resterait dans le script seul")
+	}
+	script := strings.Index(corps, "runStrataInstallStep(moeHome(), script, args...)")
+	if porte < 0 || script < 0 {
+		t.Fatal("la porte ou l'appel au script introuvable : resserrer le filet")
+	}
+	if porte > script {
+		t.Errorf("la porte est posée après le script (%d > %d) : l'argument n'y arriverait pas", porte, script)
+	}
+
+	sortie := strings.Index(corps, "if r.MoteurSeul {\n\t\tinstalle = true")
+	if sortie < 0 {
+		t.Fatal("le mode moteur seul ne s'arrête plus après le script : il écrirait un preset sur des poids non préparés")
+	}
+	if sortie < script {
+		t.Errorf("le mode moteur seul s'arrête avant le script (%d < %d) : le moteur ne serait pas posé", sortie, script)
+	}
+	preset := strings.Index(corps, "SavePreset(id,")
+	if preset < sortie {
+		t.Errorf("SavePreset appelé avant la sortie du mode moteur seul (%d < %d)", preset, sortie)
+	}
+
+	r6 := string(strataInstallScript)
+	for _, voie := range []string{
+		"[switch]$EngineOnly",
+		"if(-not $EngineOnly){\nif(-not(Test-Path -LiteralPath $marker)",
+		"if($EngineOnly){\n    $sourceItem=$null",
+		"if($EngineOnly){\n    $buildPath=Join-Path $enginePath 'BUILD.json'",
+	} {
+		if !strings.Contains(r6, voie) {
+			t.Errorf("r6 ne tient plus %q : le mode moteur seul paierait la source, ou s'arrêterait trop tôt", voie)
+		}
+	}
+	if n := strings.Count(r6, "Dossier source non gere conserve"); n != 1 {
+		t.Errorf("le refus de la source apparaît %d fois dans r6, attendu 1", n)
+	}
+	garde := strings.Index(r6, "Dossier source non gere conserve")
+	seul := strings.Index(r6, "if(-not $EngineOnly){\nif(-not(Test-Path -LiteralPath $marker)")
+	if garde < seul {
+		t.Errorf("le refus de la source (%d) précède la porte du mode seul (%d) : la garde passerait avant", garde, seul)
+	}
+}

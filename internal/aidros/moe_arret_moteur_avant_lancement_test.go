@@ -40,7 +40,12 @@ func TestLeMoteurEnPlaceSarreteAvantLeLancement(t *testing.T) {
 	if n := strings.Count(corps, `serviceAction("start")`); n != 1 {
 		t.Errorf("serviceAction(\"start\") %d fois, 1 attendue : le moteur arrêté ne sera pas relancé si l'installation échoue entre les deux", n)
 	}
-	if n := strings.Count(corps, "installe = true"); n != 1 {
-		t.Errorf("« installe = true » %d fois, 1 attendue : la garde de relance ne sait plus si l'installation a réussi, elle relancerait par-dessus un modèle déjà chargé", n)
+	succes := strings.Count(corps, "lcDone(")
+	marque := strings.Count(corps, "installe = true")
+	if succes < 1 {
+		t.Fatal("aucun lcDone dans moeStrataInstall : le filet ne juge plus aucune sortie")
+	}
+	if marque != succes {
+		t.Errorf("« installe = true » %d fois pour %d sorties lcDone : une sortie de succès sans marque relancerait le moteur d'avant par-dessus le modèle déjà chargé", marque, succes)
 	}
 }
