@@ -1,6 +1,7 @@
 package aidros
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -67,6 +68,64 @@ func strataDossierInstalle(manifeste []byte, backend, toolkit string) string {
 		mill = strataVersion
 	}
 	return strataDossierDuMoteur(mill, backend, toolkit)
+}
+
+const strataReferenceComposant = "component:"
+
+const strataResoutExePython = "import json,sys\n" +
+	"from strata_control import engine_component as ec\n" +
+	"cfg=json.load(open(sys.argv[1],encoding='utf-8'))\n" +
+	"e=cfg.get('exe')\n" +
+	"try:\n" +
+	"    r=ec.expand(e,cfg,full=False) if ec.is_reference(e) else (e or '')\n" +
+	"except Exception as x:\n" +
+	"    sys.stderr.write('%s: %s\\n' % (type(x).__name__,x)); raise SystemExit(3)\n" +
+	"print(r)\n"
+
+var (
+	strataExeMu    sync.Mutex
+	strataExeAt    time.Time
+	strataExeKey   string
+	strataExeValue string
+	strataExeErr   error
+)
+
+func strataResoutExeDuMoteur(configPath string) (string, error) {
+	strataExeMu.Lock()
+	defer strataExeMu.Unlock()
+	if strataExeKey == configPath && time.Since(strataExeAt) < strataCatalogueTTL {
+		return strataExeValue, strataExeErr
+	}
+	if strataExeKey != configPath {
+		strataExeValue, strataExeErr = "", nil
+	}
+	chemin, err := demanderExeDuComposant(configPath)
+	strataExeAt, strataExeKey, strataExeValue, strataExeErr = time.Now(), configPath, chemin, err
+	return chemin, err
+}
+
+func demanderExeDuComposant(configPath string) (string, error) {
+	src := filepath.Dir(configPath)
+	py := filepath.Join(src, "python", "python.exe")
+	if !strataFileExists(py) {
+		return "", fmt.Errorf("le python du moteur est absent (%s)", py)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), strataCatalogueTimeout)
+	defer cancel()
+	cmd := hideCmd(exec.CommandContext(ctx, py, "-E", "-c", strataResoutExePython, configPath))
+	cmd.Dir = src
+	cmd.Env = upsertEnv(os.Environ(), "STRATA_NO_ACQUIRE=1")
+	var out, errOut bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errOut
+	if err := cmd.Run(); err != nil {
+		avis := strings.TrimSpace(errOut.String())
+		if avis == "" {
+			avis = err.Error()
+		}
+		return "", fmt.Errorf("le moteur ne sait pas résoudre son composant : %s", avis)
+	}
+	return strings.TrimSpace(out.String()), nil
 }
 func strataPath(p string) string {
 	if p != "" && !filepath.IsAbs(p) {
@@ -223,11 +282,21 @@ func moeStrataPreflight(c map[string]string) (string, map[string]any, error) {
 	}
 	base = value.(map[string]any)
 	exe, _ := base["exe"].(string)
+	resolu := false
+	if strings.HasPrefix(exe, strataReferenceComposant) {
+		chemin, err := strataResoutExeDuMoteur(path)
+		if err != nil {
+			return "", nil, err
+		}
+		exe, resolu = chemin, true
+	}
 	if !isFile(exe) {
 		return "", nil, fmt.Errorf("moteur MoE absent : %s", exe)
 	}
-	if err := parallelWritablePath(exe); err != nil {
-		return "", nil, err
+	if !resolu {
+		if err := parallelWritablePath(exe); err != nil {
+			return "", nil, err
+		}
 	}
 	meta, err := strataReadConfig(filepath.Join(filepath.Dir(exe), "BUILD.json"))
 	if err != nil {
@@ -399,6 +468,13 @@ func strataMillésimeDuMoteur(c map[string]string) (millésime, avis string) {
 	}
 	base, _ = decoded.(map[string]any)
 	exe, _ := base["exe"].(string)
+	if strings.HasPrefix(exe, strataReferenceComposant) {
+		chemin, err := strataResoutExeDuMoteur(path)
+		if err != nil {
+			return "", err.Error()
+		}
+		exe = chemin
+	}
 	if exe == "" || !isFile(strataPath(exe)) {
 		return "", "moteur MoE absent du disque"
 	}
