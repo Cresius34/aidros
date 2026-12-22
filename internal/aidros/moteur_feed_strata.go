@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ type paquetStrata struct {
 	Size     int64    `json:"size"`
 	Archs    []string `json:"archs"`
 	Entry    string   `json:"entry,omitempty"`
+	Notes    string   `json:"notes"`
 }
 
 type sectionStrata struct {
@@ -201,22 +203,28 @@ type demandeMoteurStrata struct {
 	Plateforme string
 	Backend    string
 	Variante   string
+	Arch       string
 	ClePaquet  string
 	Moteur     string
 	Famille    string
 }
 
-func choisirFormeStrata(f *feedStrata, plateforme, backend, forme, version string) (*paquetStrata, error) {
+func choisirFormeStrata(f *feedStrata, plateforme, backend, forme, version, arch string) (*paquetStrata, error) {
 	if f == nil {
 		return nil, errors.New("feed Strata indisponible")
 	}
 	var vues []string
+	var ecartees []string
 	for i := range f.ShapeEngines.Packages {
 		p := f.ShapeEngines.Packages[i]
 		if p.Shape != forme || p.Platform != plateforme || p.Backend != backend {
 			continue
 		}
 		vues = append(vues, p.Version)
+		if arch != "" && !paquetNommeLaCarte(p, arch) {
+			ecartees = append(ecartees, p.Version)
+			continue
+		}
 		if version != "" && p.Version != version {
 			continue
 		}
@@ -225,16 +233,90 @@ func choisirFormeStrata(f *feedStrata, plateforme, backend, forme, version strin
 		}
 		return &f.ShapeEngines.Packages[i], nil
 	}
+	if len(ecartees) > 0 {
+		return nil, fmt.Errorf("le feed ne nomme pas la forme %s en %s sur %s pour la carte %s (millésimes vus hors de cette carte : %s)",
+			forme, backend, plateforme, arch, strings.Join(ecartees, ", "))
+	}
 	if len(vues) > 0 {
 		return nil, fmt.Errorf("le feed ne nomme pas la forme %s en %s sur %s (millésimes vus : %s)", forme, backend, plateforme, strings.Join(vues, ", "))
 	}
 	return nil, fmt.Errorf("le feed ne nomme aucune forme %s en %s sur %s", forme, backend, plateforme)
 }
 
+func paquetNommeLaCarte(p paquetStrata, arch string) bool {
+	arch = strings.ToLower(strings.TrimSpace(arch))
+	if arch == "" {
+		return true
+	}
+	for _, a := range p.Archs {
+		if strings.ToLower(strings.TrimSpace(a)) == arch {
+			return true
+		}
+	}
+	return false
+}
+
+var reMotDuFabricant = regexp.MustCompile(`(?i)\b([a-z][a-z0-9.\-]{2,})\s+(?:build|runner|engine)\b`)
+
+func normaliseForme(s string) string {
+	b := make([]rune, 0, len(s))
+	for _, r := range strings.ToLower(strings.TrimSpace(s)) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b = append(b, r)
+		}
+	}
+	return string(b)
+}
+
+func formesDuCatalogue(f *feedStrata, plateforme, backend, famille string) []string {
+	if f == nil {
+		return nil
+	}
+	norme := normaliseForme(famille)
+	var out []string
+	for i := range f.ShapeEngines.Packages {
+		p := f.ShapeEngines.Packages[i]
+		if p.Platform != plateforme || p.Backend != backend {
+			continue
+		}
+		forme := normaliseForme(p.Shape)
+		if forme == "" {
+			continue
+		}
+		if strings.HasPrefix(norme, forme) {
+			if !contientFormeStrata(out, p.Shape) {
+				out = append(out, p.Shape)
+			}
+			continue
+		}
+		for _, mot := range reMotDuFabricant.FindAllStringSubmatch(p.Notes, -1) {
+			if mot[1] == "" || !strings.HasPrefix(norme, normaliseForme(mot[1])) {
+				continue
+			}
+			if !contientFormeStrata(out, p.Shape) {
+				out = append(out, p.Shape)
+			}
+			break
+		}
+	}
+	return out
+}
+
+func contientFormeStrata(formes []string, forme string) bool {
+	for _, f := range formes {
+		if f == forme {
+			return true
+		}
+	}
+	return false
+}
+
 func choisirPaquetMoteur(f *feedStrata, d demandeMoteurStrata) (*paquetStrata, error) {
 	if d.Famille != "" {
-		if p, err := choisirFormeStrata(f, d.Plateforme, d.Backend, d.Famille, d.Moteur); err == nil {
-			return p, nil
+		for _, forme := range formesDuCatalogue(f, d.Plateforme, d.Backend, d.Famille) {
+			if p, err := choisirFormeStrata(f, d.Plateforme, d.Backend, forme, d.Moteur, d.Arch); err == nil {
+				return p, nil
+			}
 		}
 	}
 	return choisirPaquetStrata(f, feedSectionMoteur, d.Plateforme, d.Backend, d.Variante)
@@ -291,6 +373,7 @@ func manifesteSelonLeFeed(f *feedStrata, embed []byte, backend, toolkit, arch, m
 		Plateforme: plateforme,
 		Backend:    backend,
 		Variante:   variante,
+		Arch:       strings.ToLower(strings.TrimSpace(arch)),
 		ClePaquet:  cle,
 		Moteur:     strings.TrimSpace(moteur),
 		Famille:    strings.TrimSpace(famille),

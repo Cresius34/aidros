@@ -31,7 +31,15 @@ const matiereFeedStrata = `{
   "shape_engines": { "packages": [
     {"shape":"nemochonk","version":"0.1.87","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"https://github.com/Niko1221/Strata/releases/download/v0.2.35/strata-nemochonk-0.1.87-windows-x86_64-hip.tar.gz","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":585679801,"archs":["gfx1200","gfx1201"]},
     {"shape":"nemochonk","version":"0.1.88","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"https://github.com/Niko1221/Strata/releases/download/v0.2.36/strata-nemochonk-0.1.88-windows-x86_64-hip.tar.gz","sha256":"341e12bfa0c3eab1f691df4c83454ed41dc9e285f6da81089a185a48e9831806","size":610634182,"archs":["gfx1200","gfx1201"]},
-    {"shape":"q4_lite","version":"0.1.89","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"strata-q4-lite-0.1.89-windows-x86_64-hip.tar.gz","sha256":"ed787a50c714c7f2b7a191548d62dcd8ad63e4f8665c5a7df0aaeed24374efde","size":855035499,"archs":["gfx1200","gfx1201"]}
+    {"shape":"q4_lite","version":"0.1.89","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"strata-q4-lite-0.1.89-windows-x86_64-hip.tar.gz","sha256":"ed787a50c714c7f2b7a191548d62dcd8ad63e4f8665c5a7df0aaeed24374efde","size":855035499,"archs":["gfx1200","gfx1201"],"notes":"AMD halo Qwen4 build: engine, CPU picture reader, GPU picture reader"},
+    {"shape":"hy4","version":"0.1.83","backend":"hip","variant":"rdna2","platform":"windows-x86_64","format":"tar.gz","url":"strata-hy4-0.1.83-windows-x86_64-hip-rdna2.tar.gz","sha256":"1abeea92927bd23e9fc434193fb758765fc1a2ea28b2a2dbb44d85ca30a8747d","size":56331929,"archs":["gfx1030","gfx1031","gfx1032"],"notes":"Hy4-Flash runner for AMD RX 6000 / RDNA2 (gfx1030/1031/1032)"},
+    {"shape":"hy4","version":"0.1.83","backend":"hip","variant":"rx9070","platform":"windows-x86_64","format":"tar.gz","url":"strata-hy4-0.1.83-windows-x86_64-hip-rx9070.tar.gz","sha256":"a8664c3b13605b78a5fade02abde3be570a2874b00777e8bef4d07a2552a79b4","size":57653780,"archs":["gfx1200","gfx1201"],"notes":"Hy4-Flash runner for AMD RX 9000 / RDNA4 (gfx1200/gfx1201)"},
+    {"shape":"inkling2","version":"0.1.83","backend":"hip","variant":"rx9070","platform":"windows-x86_64","format":"tar.gz","url":"strata-inkling2-0.1.83-windows-x86_64-hip-rx9070.tar.gz","sha256":"7eaca0a40287d47952b29e23001c5392e446c693ce1ac2c46a5cf6cead3e799a","size":60581883,"archs":["gfx1200","gfx1201"],"notes":"Inkling-2-Mini runner for AMD RX 9000 / RDNA4 (gfx1200/gfx1201)"},
+    {"shape":"ling32","version":"0.1.83","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"strata-ling32-0.1.83-windows-x86_64-hip.tar.gz","sha256":"d3654feb364a9917645989b9cc472df42cb0b4d513b2f9efc0723c69f4a451e5","size":16518050,"archs":["gfx1030","gfx1031","gfx1032","gfx1100","gfx1200","gfx1201"]},
+    {"shape":"glimmer","version":"0.1.90","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"strata-glimmer-0.1.90-windows-x86_64-hip.tar.gz","sha256":"b20b9d70a8f820b182b2cc26c980098750057de4a463044585961a7537d0392a","size":15322192,"archs":["gfx1030","gfx1100","gfx1200","gfx1201"],"notes":"Glimmer build: engine, the small one"},
+    {"shape":"glimmer","version":"0.1.89","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"strata-glimmer-0.1.89-windows-x86_64-hip.tar.gz","sha256":"c90fc90fc90fc90fc90fc90fc90fc90fc90fc90fc90fc90fc90fc90fc90fc90f","size":14900000,"archs":["gfx1030","gfx1200","gfx1201"]},
+    {"shape":"verre","version":"0.1.90","backend":"hip","variant":"rx9070","platform":"linux-x86_64","format":"tar.gz","url":"strata-verre-0.1.90-linux-x86_64-hip-rx9070.tar.gz","sha256":"f00df00df00df00df00df00df00df00df00df00df00df00df00df00df00df00d","size":12000000,"archs":["gfx1200","gfx1201"]},
+    {"shape":"--","version":"0.1.90","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"strata-0.1.90-windows-x86_64-hip.tar.gz","sha256":"a1b1a1b1a1b1a1b1a1b1a1b1a1b1a1b1a1b1a1b1a1b1a1b1a1b1a1b1a1b1a1b1","size":9000000,"archs":["gfx1200","gfx1201"]}
   ]}
 }`
 
@@ -536,5 +544,219 @@ func TestLeModeMoteurSeulAtteintLeScript(t *testing.T) {
 	seul := strings.Index(r6, "if(-not $EngineOnly){\nif(-not(Test-Path -LiteralPath $marker)")
 	if garde < seul {
 		t.Errorf("le refus de la source (%d) précède la porte du mode seul (%d) : la garde passerait avant", garde, seul)
+	}
+}
+
+// TestLaFamilleDuCatalogueTrouveLeMoteurDeSaForme : le catalogue du moteur nomme ses
+// familles dans son vocabulaire (hy4-flash, inkling-2-mini, qwen4-35b-a3b), le feed nomme
+// ses formes dans le sien (hy4, inkling2, q4_lite). Sans jointure, choisirPaquetMoteur
+// retombait sur la section engine : le manifeste posait le moteur général 0.1.84 sous le
+// nom d'une famille qui a son propre moteur, SANS LE DIRE. La jointure se joue par
+// préfixe normalisé, puis par le mot que le fabricant met dans ses notes.
+func TestLaFamilleDuCatalogueTrouveLeMoteurDeSaForme(t *testing.T) {
+	f := feedDeTest(t)
+	cas := []struct {
+		famille, forme, mill, variante string
+	}{
+		{"hy4-flash", "hy4", "0.1.83", "rx9070"},
+		{"inkling-2-mini", "inkling2", "0.1.83", "rx9070"},
+		{"ling-3.2-air", "ling32", "0.1.83", ""},
+		{"glimmer", "glimmer", "0.1.90", ""},
+		{"nemochonk", "nemochonk", "0.1.88", ""},
+		{"qwen4-35b-a3b", "q4_lite", "0.1.89", ""},
+	}
+	for _, c := range cas {
+		d := demandeDeTest()
+		d.Famille = c.famille
+		d.Moteur = c.mill
+		d.Arch = "gfx1201"
+		if formes := formesDuCatalogue(f, "windows-x86_64", "hip", c.famille); len(formes) != 1 || formes[0] != c.forme {
+			t.Errorf("%s joint %v : une famille ne doit joindre qu'une forme, %s attendue", c.famille, formes, c.forme)
+		}
+		p, err := choisirPaquetMoteur(f, d)
+		if err != nil {
+			t.Errorf("%s : %v — la famille n'a pas joint son moteur de forme", c.famille, err)
+			continue
+		}
+		if p.Shape != c.forme || p.Version != c.mill {
+			t.Errorf("%s : paquet %s %s, %s %s attendu", c.famille, p.Shape, p.Version, c.forme, c.mill)
+		}
+		if p.Variant != c.variante {
+			t.Errorf("%s : variante %q, %q attendue", c.famille, p.Variant, c.variante)
+		}
+	}
+}
+
+// TestLesFamillesGeneralesNeJoignentRien : huit familles du catalogue vivent sur le moteur
+// général. Une jointure trop large (le mot « contenu dans » plutôt que « préfixe ») ferait
+// joindre qwen au q4_lite par le mot « Qwen4 » des notes du fabricant, et poserait un moteur
+// de forme sous le nom de Qwen3.8. Le préfixe seul est ce qui les tient à l'écart.
+func TestLesFamillesGeneralesNeJoignentRien(t *testing.T) {
+	f := feedDeTest(t)
+	for _, famille := range []string{"qwen", "swift", "coder", "unsloth", "gyro", "nvfp4", "qwen36", "ornith"} {
+		if formes := formesDuCatalogue(f, "windows-x86_64", "hip", famille); len(formes) != 0 {
+			t.Errorf("%s joint %v : une famille générale doit rester sur le moteur général", famille, formes)
+		}
+		d := demandeDeTest()
+		d.Famille = famille
+		d.Arch = "gfx1201"
+		p, err := choisirPaquetMoteur(f, d)
+		if err != nil {
+			t.Errorf("%s : %v", famille, err)
+			continue
+		}
+		if p.Shape != "" || p.Version != "0.1.84" || p.Variant != "rx9070" {
+			t.Errorf("%s : retombée sur %s %s variante %q, moteur général 0.1.84 rx9070 attendu",
+				famille, p.Shape, p.Version, p.Variant)
+		}
+	}
+}
+
+// TestLaFormeSeFiltreSurLaCarteDuPoste : le feed nomme la même forme en plusieurs variantes
+// triées par carte. Sans le filtre, le premier paquet du feed était posé : sur ce poste
+// (gfx1201) le hy4 rdna2 passait avant le rx9070, et le moteur ne aurait rien su.
+func TestLaFormeSeFiltreSurLaCarteDuPoste(t *testing.T) {
+	f := feedDeTest(t)
+	for _, c := range []struct{ arch, variante string }{
+		{"gfx1201", "rx9070"},
+		{"gfx1030", "rdna2"},
+	} {
+		p, err := choisirFormeStrata(f, "windows-x86_64", "hip", "hy4", "", c.arch)
+		if err != nil {
+			t.Errorf("%s : %v", c.arch, err)
+			continue
+		}
+		if p.Variant != c.variante {
+			t.Errorf("%s : variante %q, %q attendue", c.arch, p.Variant, c.variante)
+		}
+	}
+
+	if _, err := choisirFormeStrata(f, "windows-x86_64", "hip", "glimmer", "", "gfx1150"); err == nil {
+		t.Error("gfx1150 accepté pour glimmer : le feed ne nomme pas cette carte pour cette forme")
+	} else if !strings.Contains(err.Error(), "gfx1150") {
+		t.Errorf("le refus ne nomme pas la carte : %q", err.Error())
+	}
+}
+
+// TestLaFormeRefuseLeMillésimeEtLaCarteNommee : un millésime que le feed ne nomme pas pour
+// la forme reste un refus nommé, et la carte doit être dite quand elle est la seule raison.
+func TestLaFormeRefuseLeMillésimeEtLaCarteNommee(t *testing.T) {
+	f := feedDeTest(t)
+	if _, err := choisirFormeStrata(f, "windows-x86_64", "hip", "hy4", "0.1.99", "gfx1201"); err == nil {
+		t.Error("hy4 0.1.99 accepté : le feed ne le nomme pas")
+	} else if !strings.Contains(err.Error(), "0.1.83") {
+		t.Errorf("le refus ne nomme pas le millésime vu : %q", err.Error())
+	}
+	if _, err := choisirFormeStrata(nil, "windows-x86_64", "hip", "hy4", "", "gfx1201"); err == nil {
+		t.Error("feed nil accepté comme un verdict")
+	}
+	if _, err := choisirFormeStrata(f, "windows-x86_64", "hip", "inconnue", "", "gfx1201"); err == nil {
+		t.Error("une forme que le feed ne nomme pas du tout a été acceptée")
+	}
+}
+
+// TestLaFormeQuiNeJoignePasRetombeNommee : une famille que le feed ne marie à aucune forme
+// part sur le moteur général, et le refus de la forme nomme la carte si c'est elle qui a
+// écarté les millésimes. Un refus muet sur la carte laisserait croire au millésime.
+func TestLaFormeQuiNeJoignePasRetombeNommee(t *testing.T) {
+	f := feedDeTest(t)
+	d := demandeDeTest()
+	d.Famille = "swift"
+	d.Moteur = "0.1.84"
+	d.Arch = "gfx1201"
+	if formes := formesDuCatalogue(f, "windows-x86_64", "hip", "swift"); len(formes) != 0 {
+		t.Fatalf("swift joint %v", formes)
+	}
+	p, err := choisirPaquetMoteur(f, d)
+	if err != nil {
+		t.Fatalf("la retombée sur le moteur général : %v", err)
+	}
+	if p.Shape != "" || p.Version != "0.1.84" {
+		t.Errorf("retombée : %s %s, moteur général 0.1.84 attendu", p.Shape, p.Version)
+	}
+
+	p, err = choisirFormeStrata(f, "windows-x86_64", "hip", "hy4", "", "gfx1150")
+	if err == nil {
+		t.Errorf("gfx1150 accepté pour hy4 (%s %s) : le feed ne nomme pas cette carte", p.Shape, p.Version)
+	} else if !strings.Contains(err.Error(), "gfx1150") {
+		t.Errorf("le refus ne nomme pas la carte : %q", err.Error())
+	}
+}
+
+// TestLaFamilleDeLaRouteTraverseJusquauManifeste : la carte du poste et la famille du
+// catalogue entrent par manifesteSelonLeFeed. Si la carte n'est pas transmise a la jointure,
+// le premier paquet de la forme part au manifeste : ici le hy4 rdna2 de Bekka, pose sous le
+// nom d'un poste en rx9070. Le filet joue la route, pas la fonction de jointure seule.
+func TestLaFamilleDeLaRouteTraverseJusquauManifeste(t *testing.T) {
+	f := feedDeTest(t)
+	brut, installeur, avis := manifesteSelonLeFeed(f, embedDeTest(), "hip", "13", "gfx1201", "0.1.83", "hy4-flash")
+	if avis != "" {
+		t.Fatalf("la famille de forme est tombee au secours : %q", avis)
+	}
+	if installeur.Arch != "gfx1201" {
+		t.Errorf("la carte transmise a la jointure : %q, gfx1201 attendu", installeur.Arch)
+	}
+	if moteurDuManifeste(brut) != "0.1.83" {
+		t.Errorf("engine_version : %s, 0.1.83 attendu", moteurDuManifeste(brut))
+	}
+	var m manifesteAdapte
+	if err := json.Unmarshal(brut, &m); err != nil {
+		t.Fatalf("relire le manifeste rendu : %v", err)
+	}
+	moteur := m.Engines["hip-rx9070"]
+	if moteur.Name != "strata-hy4-0.1.83-windows-x86_64-hip-rx9070.tar.gz" {
+		t.Errorf("paquet moteur rendu pour hy4-flash sur gfx1201 : %q — le rdna2 de la voisine ne vaut rien ici", moteur.Name)
+	}
+	if moteur.SHA256 != "a8664c3b13605b78a5fade02abde3be570a2874b00777e8bef4d07a2552a79b4" {
+		t.Errorf("sha256 du paquet hy4 rx9070 : %q", moteur.SHA256)
+	}
+
+	brut, _, avis = manifesteSelonLeFeed(f, embedDeTest(), "hip", "13", "gfx1030", "0.1.83", "hy4-flash")
+	if avis != "" {
+		t.Fatalf("hy4-flash sur gfx1030 : %q", avis)
+	}
+	if err := json.Unmarshal(brut, &m); err != nil {
+		t.Fatalf("relire le manifeste rendu pour gfx1030 : %v", err)
+	}
+	if m.Engines["hip-rdna2"].Name != "strata-hy4-0.1.83-windows-x86_64-hip-rdna2.tar.gz" {
+		t.Errorf("paquet moteur rendu pour hy4-flash sur gfx1030 : %q", m.Engines["hip-rdna2"].Name)
+	}
+}
+
+// TestLaNormalisationDesNoms : la jointure ne garde que lettres et chiffres, en minuscules.
+// Les deux vocabulaires du fabricant (hy4-flash / hy4, inkling-2-mini / inkling2,
+// q4_lite / Qwen4) se rejoignent là, et un nom vide ne joint rien.
+func TestLaNormalisationDesNoms(t *testing.T) {
+	cas := map[string]string{
+		"hy4-flash":      "hy4flash",
+		"inkling-2-mini": "inkling2mini",
+		"q4_lite":        "q4lite",
+		"Q4_Lite":        "q4lite",
+		"  ling32  ":     "ling32",
+		"":               "",
+		"   ":            "",
+		"é-ç":            "",
+	}
+	for brut, attend := range cas {
+		if got := normaliseForme(brut); got != attend {
+			t.Errorf("%q normalisé en %q, %q attendu", brut, got, attend)
+		}
+	}
+	if formesDuCatalogue(feedDeTest(t), "windows-x86_64", "hip", "") != nil {
+		t.Error("une famille vide joint des formes : toutes les installations partiraient sur une forme")
+	}
+	if formesDuCatalogue(nil, "windows-x86_64", "hip", "hy4-flash") != nil {
+		t.Error("feed nil : des formes sont sorties de rien")
+	}
+
+	// La matiere du feed porte une forme dont le nom normalise est vide ("--"). Un
+	// HasPrefix sur une forme vide est toujours vrai : sans la garde, cette forme
+	// joindrait TOUTES les familles, generales comprises.
+	for _, famille := range []string{"hy4-flash", "qwen", "glimmer"} {
+		for _, forme := range formesDuCatalogue(feedDeTest(t), "windows-x86_64", "hip", famille) {
+			if normaliseForme(forme) == "" {
+				t.Errorf("%s joint la forme %q au nom vide : un prefixe vide est toujours satisfait", famille, forme)
+			}
+		}
 	}
 }
