@@ -60,7 +60,7 @@ func TestLeCatalogueVientDuMoteurChoisi(t *testing.T) {
 	// comme une ligne morte. Ce qui compte n'est pas le nom de la famille, ce sont
 	// les tailles que le panneau pourra proposer.
 	panneau := strataPanelFamilies(moeStrataEnvironment("hip"), choisi, nil,
-		strataFamilies(choisi, "hip"), nil, nil)
+		strataFamilies(choisi, "hip"), nil, nil, nil)
 	avecTailles := 0
 	for _, f := range panneau {
 		if len(f.Fits) > 0 {

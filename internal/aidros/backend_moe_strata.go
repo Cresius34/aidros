@@ -948,9 +948,11 @@ func moeStrataEnvironment(backend string) moeEnv {
 
 type strataPanelFamily struct {
 	moeFamily
-	Fits      []moeFit `json:"fits"`
-	Recommend string   `json:"recommend"`
-	Blocked   string   `json:"blocked,omitempty"`
+	Fits         []moeFit `json:"fits"`
+	Recommend    string   `json:"recommend"`
+	Blocked      string   `json:"blocked,omitempty"`
+	Moteurs      []string `json:"moteurs_compatibles,omitempty"`
+	MoteurRecent string   `json:"moteur_recent,omitempty"`
 }
 
 func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
@@ -980,17 +982,68 @@ func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
 	if len(src) == 0 {
 		src = moeFamilies
 	}
-	families := strataPanelFamilies(e, cat, catErr, src, presets, active)
+	arch := ""
+	if e.Backend == "hip" {
+		arch = archDuMoteurHIP()
+	}
+	plateforme := plateformeStrata(runtime.GOOS, runtime.GOARCH)
+	feed := lireFeedStrataEnCache()
 	poses := moteursStrataPoses()
 	mill := versionMoteurChoisi(moteur, poses, versionMoteurServi(presets, active), strataVersion)
-	sendJSON(w, 200, strataPanelResponse(e, families, installed, backends, cat, catErr, mill, poses...))
+	familles := strataPanelFamilies(e, cat, catErr, src, presets, active, func(famille string) []string {
+		return millésimesCompatibles(feed, cat, mill, plateforme, e.Backend, arch, famille)
+	})
+	sendJSON(w, 200, strataPanelResponse(e, familles, installed, backends, cat, catErr, mill, poses...))
+}
+
+func millésimesCompatibles(f *feedStrata, cat *strataCatalogue, choisi, plateforme, backend, arch, famille string) []string {
+	var tous []string
+	garde := func(version string) {
+		version = strings.TrimSpace(version)
+		if version == "" {
+			return
+		}
+		for _, v := range tous {
+			if v == version {
+				return
+			}
+		}
+		tous = append(tous, version)
+	}
+	for _, v := range millésimesStrataDuFeed(f, plateforme, backend, arch, famille) {
+		garde(v)
+	}
+	if familleDansLeCatalogue(cat, famille) {
+		garde(choisi)
+	}
+	sort.Slice(tous, func(i, j int) bool { return cmpVersion(tous[i], tous[j]) > 0 })
+	return tous
+}
+
+func familleDansLeCatalogue(cat *strataCatalogue, famille string) bool {
+	if cat == nil {
+		return false
+	}
+	for _, fam := range cat.Families {
+		if fam.Family == famille {
+			return true
+		}
+	}
+	return false
 }
 
 func strataPanelFamilies(e moeEnv, cat *strataCatalogue, catErr error, src []moeFamily,
-	presets map[string]map[string]string, active map[string]bool) []strataPanelFamily {
+	presets map[string]map[string]string, active map[string]bool,
+	resolveurMillésimes func(string) []string) []strataPanelFamily {
 	families := make([]strataPanelFamily, 0, len(src))
 	for _, f := range src {
 		v := strataPanelFamily{moeFamily: f, Fits: []moeFit{}, Recommend: strataRecoDeLaFamille(cat, f.ID, e)}
+		if resolveurMillésimes != nil {
+			v.Moteurs = resolveurMillésimes(f.ID)
+			if len(v.Moteurs) > 0 {
+				v.MoteurRecent = v.Moteurs[0]
+			}
+		}
 		if why := strataFamilyBlocked(f.ID, e.Backend); why != "" {
 			v.Blocked = why
 		}

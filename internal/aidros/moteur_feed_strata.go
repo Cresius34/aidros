@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"regexp"
 	"runtime"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -335,6 +337,44 @@ func clePaquetInstalleur(backend, toolkit, arch string) (cle, variante string) {
 
 const urlFeedStrata = "https://github.com/Niko1221/Strata/releases/latest/download/strata-feed.json"
 
+const dureeCacheFeedStrata = 30 * time.Minute
+
+var cacheFeedStrata struct {
+	sync.Mutex
+	feed    *feedStrata
+	at      time.Time
+	enCours bool
+}
+
+func lireFeedStrataEnCache() *feedStrata {
+	cacheFeedStrata.Lock()
+	feed, at, enCours := cacheFeedStrata.feed, cacheFeedStrata.at, cacheFeedStrata.enCours
+	cacheFeedStrata.Unlock()
+	if feed != nil && time.Since(at) < dureeCacheFeedStrata {
+		return feed
+	}
+	if !enCours {
+		cacheFeedStrata.Lock()
+		if !cacheFeedStrata.enCours {
+			cacheFeedStrata.enCours = true
+			go rafraichirFeedStrata()
+		}
+		cacheFeedStrata.Unlock()
+	}
+	return feed
+}
+
+func rafraichirFeedStrata() {
+	f, _ := lireFeedStrataADistance()
+	cacheFeedStrata.Lock()
+	defer cacheFeedStrata.Unlock()
+	cacheFeedStrata.enCours = false
+	cacheFeedStrata.at = time.Now()
+	if f != nil {
+		cacheFeedStrata.feed = f
+	}
+}
+
 func lireFeedStrataADistance() (*feedStrata, error) {
 	req, err := http.NewRequest(http.MethodGet, urlFeedStrata, nil)
 	if err != nil {
@@ -399,6 +439,56 @@ func manifesteDuMoteurDemande(r moeInstallReq) ([]byte, demandeMoteurStrata, str
 	}
 	f, _ := lireFeedStrataADistance()
 	return manifesteSelonLeFeed(f, strataWindowsManifest, r.Backend, r.Toolkit, arch, r.Moteur, r.Family)
+}
+
+func millésimesStrataDuFeed(f *feedStrata, plateforme, backend, arch, famille string) []string {
+	if f == nil || plateforme == "" {
+		return nil
+	}
+	var out []string
+	garde := func(version string) {
+		if version == "" {
+			return
+		}
+		for _, v := range out {
+			if v == version {
+				return
+			}
+		}
+		out = append(out, version)
+	}
+	if famille != "" {
+		for _, forme := range formesDuCatalogue(f, plateforme, backend, famille) {
+			for i := range f.ShapeEngines.Packages {
+				p := f.ShapeEngines.Packages[i]
+				if p.Shape != forme || p.Platform != plateforme || p.Backend != backend {
+					continue
+				}
+				if !paquetNommeLaCarte(p, arch) {
+					continue
+				}
+				if p.URL == "" || p.SHA256 == "" {
+					continue
+				}
+				garde(p.Version)
+			}
+		}
+	}
+	for i := range f.Engine.Packages {
+		p := f.Engine.Packages[i]
+		if p.Platform != plateforme || p.Backend != backend {
+			continue
+		}
+		if !paquetNommeLaCarte(p, arch) {
+			continue
+		}
+		if p.URL == "" || p.SHA256 == "" {
+			continue
+		}
+		garde(p.Version)
+	}
+	sort.Slice(out, func(i, j int) bool { return cmpVersion(out[i], out[j]) > 0 })
+	return out
 }
 
 func manifesteDepuisLeFeed(f *feedStrata, embed []byte, d demandeMoteurStrata) ([]byte, string, error) {

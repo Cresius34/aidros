@@ -339,7 +339,7 @@ func TestPanneauFitsJamaisNull(t *testing.T) {
 		{ID: "nvfp4", Label: "Qwen3.8-Flash-Next (NVFP4)", About: "b", Quants: nil},
 	}
 	fams := strataPanelFamilies(e, nil, errors.New("catalogue non consulté : on teste le contrat, pas le moteur"),
-		src, map[string]map[string]string{}, map[string]bool{})
+		src, map[string]map[string]string{}, map[string]bool{}, nil)
 
 	if len(fams) != 2 {
 		t.Fatalf("familles fabriquées = %d, attendu 2", len(fams))

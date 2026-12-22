@@ -6,14 +6,29 @@ function moeMoteurChoisi(){
   return (s.moteurs||[]).find(m=>m.mill===moeMoteur) || null;
 }
 
-function moeOptionsMoteurs(){
+function moeFamille(){
   const s = moeState || {};
-  const poses = s.moteurs || [];
+  return (s.families||[]).find(f=>f.id===moeFam) || null;
+}
+
+function moeMoteursCompat(){
+  const poses = (moeState||{}).moteurs || [];
+  const f = moeFamille();
+  const compatibles = (f && f.moteurs_compatibles) || [];
+  if(!compatibles.length) return poses;
+  const trie = compatibles.map(m=>poses.find(p=>p.mill===m)).filter(p=>!!p);
+  const courant = poses.find(p=>p.mill===moeMoteur);
+  if(courant && !compatibles.includes(courant.mill)) trie.unshift(courant);
+  return trie;
+}
+
+function moeOptionsMoteurs(){
+  const poses = moeMoteursCompat();
+  if(!poses.length) return '<option value="">'+escHtml(moeEngineLabel((moeState||{}).version))+'</option>';
   if(!poses.some(m=>m.mill===moeMoteur)){
-    const secours = poses.find(m=>m.defaut) || poses[0] || {};
+    const secours = poses.find(m=>m.complet) || poses.find(m=>m.defaut) || poses[0] || {};
     moeMoteur = secours.mill || '';
   }
-  if(!poses.length) return '<option value="">'+escHtml(moeEngineLabel(s.version))+'</option>';
   return poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+'>'
     +escHtml(moeEngineLabel(m.mill))+(m.forme?' · '+escHtml(m.forme):'')
     +(m.complet?'':' · '+t('moe.moteur_incomplet'))+'</option>').join('');
@@ -22,7 +37,7 @@ function moeOptionsMoteurs(){
 function moeRenderMoteurs(){
   const sel = document.getElementById('moe-moteur');
   if(!sel) return;
-  const poses = (moeState||{}).moteurs || [];
+  const poses = moeMoteursCompat();
   const options = moeOptionsMoteurs();
   if(sel.innerHTML !== options) sel.innerHTML = options;
   sel.disabled = poses.length < 2;
@@ -33,7 +48,12 @@ function moeNoteMoteur(){
   const el = document.getElementById('moe-moteur-note');
   if(!el) return;
   const m = moeMoteurChoisi();
-  if(!m){ el.textContent = ''; return; }
+  if(!m){
+    const f = moeFamille();
+    const recents = (f && f.moteurs_compatibles) || [];
+    el.textContent = recents.length ? t('moe.moteur_absent').replace('{n}', recents[0]) : '';
+    return;
+  }
   el.textContent = m.complet ? t('moe.moteur_pret').replace('{n}', m.mill)
     : t('moe.moteur_incomplet_note').replace('{n}', m.mill);
 }
@@ -170,11 +190,42 @@ function moeRenderFams(){
   box.innerHTML = moeState.families.map(f=>{
     const off = f.blocked ? ' moe-off' : '';
     return '<label class="lc-mode'+off+'"'+(f.blocked?' title="'+escHtml(f.blocked)+'"':'')+'><input type="radio" name="moe-fam" value="'+f.id+'"'+(f.id===moeFam?' checked':'')
-    +' onchange="moeFam=this.value;moeFamAbout();moeRenderQuants(true)">'
+    +' onchange="moeChoisirFamille(this.value)">'
     +escHtml(f.label)+'</label>';
   }).join('');
   moeFamAbout();
   const checked=box.querySelector('input:checked');if(checked)checked.checked=true;
+}
+
+function moeMoteurPourLaFamille(){
+  const f = moeFamille();
+  const compatibles = (f && f.moteurs_compatibles) || [];
+  if(!compatibles.length) return moeMoteur;
+  const poses = (moeState||{}).moteurs || [];
+  if(compatibles.includes(moeMoteur)) return moeMoteur;
+  const recent = poses.find(m=>m.mill===f.moteur_recent && m.complet) || poses.find(m=>m.mill===f.moteur_recent);
+  if(recent) return recent.mill;
+  for(const mill of compatibles){
+    const p = poses.find(m=>m.mill===mill);
+    if(p && p.complet) return p.mill;
+  }
+  return poses.some(m=>m.mill===compatibles[0]) ? compatibles[0] : moeMoteur;
+}
+
+async function moeChoisirFamille(id){
+  moeFam = id;
+  const cible = moeMoteurPourLaFamille();
+  if(cible && cible !== moeMoteur){
+    moeMoteur = cible;
+    moeQuant = '';
+    const s = await moeDemander();
+    if(s) moeState = s;
+    moeRemplir(true);
+    return;
+  }
+  moeRenderMoteurs();
+  moeFamAbout();
+  moeRenderQuants(true);
 }
 
 function moeFamAbout(){
@@ -291,7 +342,7 @@ function moeRenderSettings(fit){
   const hs = document.getElementById('moe-s-helper');
   if(hs) hs.addEventListener('change', moeCtxLbl);
   moeCtxLbl();
-  if(d.modern&&!d.vision_available){const vision=document.getElementById('moe-s-vision');vision.disabled=true;vision.title='Encodeur absent : la vision se choisit pendant la préparation initiale du modèle (CUDA seulement).';}
+  if(d.modern&&!d.vision_available){const vision=document.getElementById('moe-s-vision');vision.disabled=true;vision.title=t('moe.vision_absente');}
 }
 let moeSetD = null;
 function moeCtxCap(){

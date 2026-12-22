@@ -96,8 +96,10 @@ func TestLeSelecteurOffreLesMoteursPoses(t *testing.T) {
 	js := sourceJs(t, "10b-moe.js")
 
 	options := corpsFonction(t, js, "function moeOptionsMoteurs(")
+	if !strings.Contains(options, "moeMoteursCompat()") {
+		t.Error("moeOptionsMoteurs ne fabrique plus sa liste depuis les moteurs compatibles du modele choisi")
+	}
 	for _, attendu := range []string{
-		"s.moteurs",
 		"m.mill",
 		"m.forme",
 		"m.complet",
@@ -106,6 +108,13 @@ func TestLeSelecteurOffreLesMoteursPoses(t *testing.T) {
 	} {
 		if !strings.Contains(options, attendu) {
 			t.Errorf("moeOptionsMoteurs ne contient plus %q : le selecteur cesserait de nommer les moteurs que le disque possede", attendu)
+		}
+	}
+
+	compat := corpsFonction(t, js, "function moeMoteursCompat(")
+	for _, attendu := range []string{"(moeState||{}).moteurs", "moteurs_compatibles", "moeFamille()"} {
+		if !strings.Contains(compat, attendu) {
+			t.Errorf("moeMoteursCompat ne contient plus %q : la liste des moteurs ne dependrait plus du modele choisi", attendu)
 		}
 	}
 
@@ -201,6 +210,95 @@ func TestLeChoixDuMoteurTientDansLaNote(t *testing.T) {
 	for _, cle := range []string{"moe.moteur_label", "moe.moteur_incomplet", "moe.moteur_pret", "moe.moteur_incomplet_note"} {
 		if n := strings.Count(i18n, `"`+cle+`"`); n != 7 {
 			t.Errorf("cle %s : %d exemplaire(s), 7 langues attendues", cle, n)
+		}
+	}
+}
+
+// TestLeModeleChoisitSonMoteur : selectionner un modele doit avancer le selecteur
+// vers le moteur le plus recent que le fabricant nomme pour ce modele, et redemander
+// le catalogue de ce moteur. Sans cela, le panneau reste sur un millésime que le
+// catalogue rejette, et l'erreur vue sur le poste se reproduit.
+func TestLeModeleChoisitSonMoteur(t *testing.T) {
+	js := sourceJs(t, "10b-moe.js")
+
+	pour := corpsFonction(t, js, "function moeMoteurPourLaFamille(")
+	for _, attendu := range []string{"moteurs_compatibles", "moteur_recent", "m.complet", "compatibles.includes(moeMoteur)"} {
+		if !strings.Contains(pour, attendu) {
+			t.Errorf("moeMoteurPourLaFamille ne contient plus %q : le moteur ne suivrait plus le modele choisi", attendu)
+		}
+	}
+
+	choisir := corpsFonction(t, js, "async function moeChoisirFamille(")
+	for _, attendu := range []string{"moeMoteurPourLaFamille()", "moeDemander()", "moeRemplir(", "moeMoteur = cible"} {
+		if !strings.Contains(choisir, attendu) {
+			t.Errorf("moeChoisirFamille ne contient plus %q : changer de modele laisserait le moteur et le catalogue d'avant", attendu)
+		}
+	}
+
+	fams := corpsFonction(t, js, "function moeRenderFams(")
+	if !strings.Contains(fams, "moeChoisirFamille(this.value)") {
+		t.Error("moeRenderFams ne passe plus par moeChoisirFamille : le clic sur un modele ne changerait aucun moteur")
+	}
+
+	changer := corpsFonction(t, js, "function moeChoisirMoteur(")
+	for _, attendu := range []string{"moeDemander()", "moeRemplir(true)"} {
+		if !strings.Contains(changer, attendu) {
+			t.Errorf("moeChoisirMoteur ne contient plus %q : changer de moteur laisserait le catalogue du moteur d'avant", attendu)
+		}
+	}
+
+	note := corpsFonction(t, js, "function moeNoteMoteur(")
+	if !strings.Contains(note, "'moe.moteur_absent'") {
+		t.Error("moeNoteMoteur ne nomme plus le cas « aucun moteur compatible posé » : le selecteur serait vide et muet")
+	}
+
+	i18n := sourceJs(t, "00a-i18n-data.js")
+	for _, cle := range []string{"moe.moteur_absent", "moe.vision_absente"} {
+		if n := strings.Count(i18n, `"`+cle+`"`); n != 7 {
+			t.Errorf("cle %s : %d exemplaire(s), 7 langues attendues", cle, n)
+		}
+	}
+
+	if !strings.Contains(js, "d.vision_available") || !strings.Contains(js, "t('moe.vision_absente')") {
+		t.Error("le JS ne garde plus l'encodage d'images ou ne nomme plus la raison de son refus : HIP publie bien un encodeur d'images")
+	}
+}
+
+// TestLesMoteursCompatiblesSortentDuFeed : la liste des millésimes compatibles se
+// calcule chez le Go, a partir du catalogue du fabricant. Le JS ne doit pas inventer
+// sa propre table de compatibilité.
+func TestLesMoteursCompatiblesSortentDuFeed(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("backend_moe_strata.go"))
+	if err != nil {
+		t.Fatalf("backend_moe_strata.go : %v", err)
+	}
+	go_ := string(source)
+	for _, attendu := range []string{
+		"Moteurs      []string `json:\"moteurs_compatibles,omitempty\"`",
+		"MoteurRecent string   `json:\"moteur_recent,omitempty\"`",
+		"millésimesCompatibles(feed, cat, mill, plateforme, e.Backend, arch, famille)",
+		"func millésimesCompatibles(",
+		"func familleDansLeCatalogue(",
+		"feed := lireFeedStrataEnCache()",
+	} {
+		if !strings.Contains(go_, attendu) {
+			t.Errorf("backend_moe_strata.go ne contient plus %q : la liste ne sortirait plus du catalogue du fabricant", attendu)
+		}
+	}
+
+	feed, err := os.ReadFile(filepath.Join("moteur_feed_strata.go"))
+	if err != nil {
+		t.Fatalf("moteur_feed_strata.go : %v", err)
+	}
+	feedSource := string(feed)
+	for _, attendu := range []string{
+		"func millésimesStrataDuFeed(",
+		"cmpVersion(out[i], out[j]) > 0",
+		"func lireFeedStrataEnCache(",
+		"dureeCacheFeedStrata",
+	} {
+		if !strings.Contains(feedSource, attendu) {
+			t.Errorf("moteur_feed_strata.go ne contient plus %q : la liste des moteurs ne serait plus triee du plus recent, ou paierait le reseau a chaque ouverture", attendu)
 		}
 	}
 }

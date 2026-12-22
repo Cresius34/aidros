@@ -4799,6 +4799,8 @@ fr: {
   "moe.moteur_incomplet": "incomplet",
   "moe.moteur_pret": "Moteur {n} complet sur ce disque",
   "moe.moteur_incomplet_note": "Moteur {n} : il lui manque une pièce, l'installation le complétera",
+  "moe.moteur_absent": "Aucun moteur compatible avec ce modèle n'est posé sur ce disque. Le plus récent que le fabricant nomme est {n} : l'installation le posera",
+  "moe.vision_absente": "Encodeur vision absent : la vision se choisit pendant la préparation initiale du modèle",
   "moe.close_aria": "Fermer",
   "moe.machine": "Machine : {gpus}, {ram} Go de RAM, {disk} Go libres. Réglages automatiques.",
   "moe.version_label": "Version",
@@ -6505,6 +6507,8 @@ en: {
   "moe.moteur_incomplet": "incomplete",
   "moe.moteur_pret": "Engine {n} complete on this disk",
   "moe.moteur_incomplet_note": "Engine {n}: a piece is missing, the install will complete it",
+  "moe.moteur_absent": "No engine compatible with this model is installed on this disk. The newest the maker names is {n}: the install will put it there",
+  "moe.vision_absente": "Vision encoder missing: vision is chosen while the model is first prepared",
   "moe.close_aria": "Close",
   "moe.machine": "Machine: {gpus}, {ram} GB of RAM, {disk} GB free. Automatic settings.",
   "moe.version_label": "Version",
@@ -8211,6 +8215,8 @@ es: {
   "moe.moteur_incomplet": "incompleto",
   "moe.moteur_pret": "Motor {n} completo en este disco",
   "moe.moteur_incomplet_note": "Motor {n}: falta una pieza, la instalación la completará",
+  "moe.moteur_absent": "Ningún motor compatible con este modelo está instalado en este disco. El más reciente que nombra el fabricante es {n}: la instalación lo colocará",
+  "moe.vision_absente": "Falta el codificador de visión: la visión se elige durante la preparación inicial del modelo",
   "moe.close_aria": "Cerrar",
   "moe.machine": "Máquina: {gpus}, {ram} GB de RAM, {disk} GB libres. Ajustes automáticos.",
   "moe.version_label": "Versión",
@@ -9917,6 +9923,8 @@ de: {
   "moe.moteur_incomplet": "unvollständig",
   "moe.moteur_pret": "Engine {n} vollständig auf dieser Disk",
   "moe.moteur_incomplet_note": "Engine {n}: ein Teil fehlt, die Installation ergänzt ihn",
+  "moe.moteur_absent": "Kein Motor, der zu diesem Modell passt, ist auf dieser Platte installiert. Der neueste, den der Hersteller nennt, ist {n}: die Installation richtet ihn ein",
+  "moe.vision_absente": "Vision-Encoder fehlt: Vision wird bei der ersten Vorbereitung des Modells gewählt",
   "moe.close_aria": "Schließen",
   "moe.machine": "Maschine: {gpus}, {ram} GB RAM, {disk} GB frei. Automatische Einstellungen.",
   "moe.version_label": "Version",
@@ -11623,6 +11631,8 @@ it: {
   "moe.moteur_incomplet": "incompleto",
   "moe.moteur_pret": "Motore {n} completo su questo disco",
   "moe.moteur_incomplet_note": "Motore {n}: manca un pezzo, l'installazione lo completerà",
+  "moe.moteur_absent": "Nessun motore compatibile con questo modello è installato su questo disco. Il più recente indicato dal produttore è {n}: l'installazione lo installerà",
+  "moe.vision_absente": "Encoder visione assente: la visione si sceglie durante la preparazione iniziale del modello",
   "moe.close_aria": "Chiudi",
   "moe.machine": "Macchina: {gpus}, {ram} GB di RAM, {disk} GB liberi. Impostazioni automatiche.",
   "moe.version_label": "Version",
@@ -13329,6 +13339,8 @@ nl: {
   "moe.moteur_incomplet": "onvolledig",
   "moe.moteur_pret": "Engine {n} volledig op deze schijf",
   "moe.moteur_incomplet_note": "Engine {n}: een onderdeel ontbreekt, de installatie vult het aan",
+  "moe.moteur_absent": "Geen motor die bij dit model past, staat op deze schijf. De nieuwste die de maker noemt is {n}: de installatie plaatst hem",
+  "moe.vision_absente": "Vision-encoder ontbreekt: vision wordt gekozen tijdens de eerste voorbereiding van het model",
   "moe.close_aria": "Sluiten",
   "moe.machine": "Machine: {gpus}, {ram} GB RAM, {disk} GB vrij. Automatische instellingen.",
   "moe.version_label": "Versie",
@@ -15035,6 +15047,8 @@ pt: {
   "moe.moteur_incomplet": "incompleto",
   "moe.moteur_pret": "Motor {n} completo neste disco",
   "moe.moteur_incomplet_note": "Motor {n}: falta uma peça, a instalação vai completá-la",
+  "moe.moteur_absent": "Nenhum motor compatível com este modelo está instalado neste disco. O mais recente que o fabricante nomeia é {n}: a instalação vai colocá-lo",
+  "moe.vision_absente": "Codificador de visão ausente: a visão é escolhida durante a preparação inicial do modelo",
   "moe.close_aria": "Fechar",
   "moe.machine": "Máquina: {gpus}, {ram} GB de RAM, {disk} GB livres. Ajustes automáticos.",
   "moe.version_label": "Versão",
@@ -20497,14 +20511,27 @@ function moeMoteurChoisi(){
   const s = moeState || {};
   return (s.moteurs||[]).find(m=>m.mill===moeMoteur) || null;
 }
-function moeOptionsMoteurs(){
+function moeFamille(){
   const s = moeState || {};
-  const poses = s.moteurs || [];
+  return (s.families||[]).find(f=>f.id===moeFam) || null;
+}
+function moeMoteursCompat(){
+  const poses = (moeState||{}).moteurs || [];
+  const f = moeFamille();
+  const compatibles = (f && f.moteurs_compatibles) || [];
+  if(!compatibles.length) return poses;
+  const trie = compatibles.map(m=>poses.find(p=>p.mill===m)).filter(p=>!!p);
+  const courant = poses.find(p=>p.mill===moeMoteur);
+  if(courant && !compatibles.includes(courant.mill)) trie.unshift(courant);
+  return trie;
+}
+function moeOptionsMoteurs(){
+  const poses = moeMoteursCompat();
+  if(!poses.length) return '<option value="">'+escHtml(moeEngineLabel((moeState||{}).version))+'</option>';
   if(!poses.some(m=>m.mill===moeMoteur)){
-    const secours = poses.find(m=>m.defaut) || poses[0] || {};
+    const secours = poses.find(m=>m.complet) || poses.find(m=>m.defaut) || poses[0] || {};
     moeMoteur = secours.mill || '';
   }
-  if(!poses.length) return '<option value="">'+escHtml(moeEngineLabel(s.version))+'</option>';
   return poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+'>'
     +escHtml(moeEngineLabel(m.mill))+(m.forme?' · '+escHtml(m.forme):'')
     +(m.complet?'':' · '+t('moe.moteur_incomplet'))+'</option>').join('');
@@ -20512,7 +20539,7 @@ function moeOptionsMoteurs(){
 function moeRenderMoteurs(){
   const sel = document.getElementById('moe-moteur');
   if(!sel) return;
-  const poses = (moeState||{}).moteurs || [];
+  const poses = moeMoteursCompat();
   const options = moeOptionsMoteurs();
   if(sel.innerHTML !== options) sel.innerHTML = options;
   sel.disabled = poses.length < 2;
@@ -20522,7 +20549,12 @@ function moeNoteMoteur(){
   const el = document.getElementById('moe-moteur-note');
   if(!el) return;
   const m = moeMoteurChoisi();
-  if(!m){ el.textContent = ''; return; }
+  if(!m){
+    const f = moeFamille();
+    const recents = (f && f.moteurs_compatibles) || [];
+    el.textContent = recents.length ? t('moe.moteur_absent').replace('{n}', recents[0]) : '';
+    return;
+  }
   el.textContent = m.complet ? t('moe.moteur_pret').replace('{n}', m.mill)
     : t('moe.moteur_incomplet_note').replace('{n}', m.mill);
 }
@@ -20648,11 +20680,40 @@ function moeRenderFams(){
   box.innerHTML = moeState.families.map(f=>{
     const off = f.blocked ? ' moe-off' : '';
     return '<label class="lc-mode'+off+'"'+(f.blocked?' title="'+escHtml(f.blocked)+'"':'')+'><input type="radio" name="moe-fam" value="'+f.id+'"'+(f.id===moeFam?' checked':'')
-    +' onchange="moeFam=this.value;moeFamAbout();moeRenderQuants(true)">'
+    +' onchange="moeChoisirFamille(this.value)">'
     +escHtml(f.label)+'</label>';
   }).join('');
   moeFamAbout();
   const checked=box.querySelector('input:checked');if(checked)checked.checked=true;
+}
+function moeMoteurPourLaFamille(){
+  const f = moeFamille();
+  const compatibles = (f && f.moteurs_compatibles) || [];
+  if(!compatibles.length) return moeMoteur;
+  const poses = (moeState||{}).moteurs || [];
+  if(compatibles.includes(moeMoteur)) return moeMoteur;
+  const recent = poses.find(m=>m.mill===f.moteur_recent && m.complet) || poses.find(m=>m.mill===f.moteur_recent);
+  if(recent) return recent.mill;
+  for(const mill of compatibles){
+    const p = poses.find(m=>m.mill===mill);
+    if(p && p.complet) return p.mill;
+  }
+  return poses.some(m=>m.mill===compatibles[0]) ? compatibles[0] : moeMoteur;
+}
+async function moeChoisirFamille(id){
+  moeFam = id;
+  const cible = moeMoteurPourLaFamille();
+  if(cible && cible !== moeMoteur){
+    moeMoteur = cible;
+    moeQuant = '';
+    const s = await moeDemander();
+    if(s) moeState = s;
+    moeRemplir(true);
+    return;
+  }
+  moeRenderMoteurs();
+  moeFamAbout();
+  moeRenderQuants(true);
 }
 function moeFamAbout(){
   const el = document.getElementById('moe-fam-about');
@@ -20763,7 +20824,7 @@ function moeRenderSettings(fit){
   const hs = document.getElementById('moe-s-helper');
   if(hs) hs.addEventListener('change', moeCtxLbl);
   moeCtxLbl();
-  if(d.modern&&!d.vision_available){const vision=document.getElementById('moe-s-vision');vision.disabled=true;vision.title='Encodeur absent : la vision se choisit pendant la préparation initiale du modèle (CUDA seulement).';}
+  if(d.modern&&!d.vision_available){const vision=document.getElementById('moe-s-vision');vision.disabled=true;vision.title=t('moe.vision_absente');}
 }
 let moeSetD = null;
 function moeCtxCap(){

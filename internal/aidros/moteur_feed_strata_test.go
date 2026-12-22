@@ -612,6 +612,78 @@ func TestLesFamillesGeneralesNeJoignentRien(t *testing.T) {
 	}
 }
 
+// TestLesMillésimesCompatiblesTrientDuPlusRecent : la liste proposee sous un modele est
+// celle que l'installateur peut poser, du plus recent au plus ancien. La matiere porte
+// le cas du poste : le moteur general windows hip ne se pose qu'en 0.1.84, tandis que
+// glimmer se pose en 0.1.90. Sans ce tri, le selecteur proposerait un millésime que le
+// catalogue rejette, et l'erreur vue sur le poste se reproduirait.
+func TestLesMillésimesCompatiblesTrientDuPlusRecent(t *testing.T) {
+	f := feedDeTest(t)
+	for _, c := range []struct {
+		famille string
+		attendu string
+	}{
+		{"qwen", "0.1.84"},
+		{"nemochonk", "0.1.88,0.1.87,0.1.84"},
+		{"glimmer", "0.1.90,0.1.89,0.1.84"},
+		{"hy4-flash", "0.1.84,0.1.83"},
+		{"inkling-2-mini", "0.1.84,0.1.83"},
+		{"qwen4-35b-a3b", "0.1.89,0.1.84"},
+	} {
+		got := strings.Join(millésimesStrataDuFeed(f, "windows-x86_64", "hip", "gfx1201", c.famille), ",")
+		if got != c.attendu {
+			t.Errorf("%s : %q, %q attendu", c.famille, got, c.attendu)
+		}
+	}
+
+	if got := strings.Join(millésimesStrataDuFeed(f, "windows-x86_64", "hip", "gfx1030", "hy4-flash"), ","); !strings.Contains(got, "0.1.83") {
+		t.Errorf("gfx1030 : %q, le hy4 rdna2 0.1.83 attendu", got)
+	}
+	if got := millésimesStrataDuFeed(nil, "windows-x86_64", "hip", "gfx1201", "qwen"); got != nil {
+		t.Errorf("feed nil : %v, l'absence attendue", got)
+	}
+	if got := millésimesStrataDuFeed(f, "", "hip", "gfx1201", "qwen"); got != nil {
+		t.Errorf("plateforme vide : %v, l'absence attendue", got)
+	}
+}
+
+// TestLePaquetSansEmpreinteNestJamaisPropose : le 0.1.89 windows de la section engine est
+// nomme par le feed mais sans sha256. L'installateur le refuse : la liste ne doit pas
+// promettre un moteur qu'elle ne saurait pas verifier.
+func TestLePaquetSansEmpreinteNestJamaisPropose(t *testing.T) {
+	f := feedDeTest(t)
+	for _, famille := range []string{"qwen", "swift", "gyro"} {
+		if got := strings.Join(millésimesStrataDuFeed(f, "windows-x86_64", "hip", "gfx1201", famille), ","); strings.Contains(got, "0.1.89") {
+			t.Errorf("%s : %q, le 0.1.89 windows sans empreinte ne doit pas etre propose", famille, got)
+		}
+	}
+}
+
+// TestLeMoteurPoseNeSajouteQueSiSaFamilleLaPublie : le catalogue du fabricant et le
+// catalogue deja lu du moteur choisi sont joints. Un moteur pose dont le catalogue ne
+// publie pas la famille du modele reste hors de la liste.
+func TestLeMoteurPoseNeSajouteQueSiSaFamilleLaPublie(t *testing.T) {
+	f := feedDeTest(t)
+	const fixture = `{"families":[{"family":"qwen","sizes":[{"model":"IQ3_S","id":"iq3_s"}]}]}`
+	var cat strataCatalogue
+	if err := json.Unmarshal([]byte(fixture), &cat); err != nil {
+		t.Fatalf("fixture du catalogue : %v", err)
+	}
+
+	if got := strings.Join(millésimesCompatibles(f, &cat, "0.1.88", "windows-x86_64", "hip", "gfx1201", "qwen"), ","); got != "0.1.88,0.1.84" {
+		t.Errorf("qwen pose en 0.1.88 : %q, [0.1.88 0.1.84] attendu", got)
+	}
+	if got := strings.Join(millésimesCompatibles(f, &cat, "0.1.88", "windows-x86_64", "hip", "gfx1201", "nemochonk"), ","); got != "0.1.88,0.1.87,0.1.84" {
+		t.Errorf("nemochonk : %q, le moteur pose ne publie pas cette famille, il ne doit pas y entrer", got)
+	}
+	if got := millésimesCompatibles(nil, nil, "", "windows-x86_64", "hip", "gfx1201", "qwen"); len(got) != 0 {
+		t.Errorf("aucune source : %v, l'absence attendue", got)
+	}
+	if got := strings.Join(millésimesCompatibles(nil, &cat, "0.1.88", "windows-x86_64", "hip", "gfx1201", "qwen"), ","); got != "0.1.88" {
+		t.Errorf("feed injoignable, moteur pose qui publie la famille : %q, [0.1.88] attendu", got)
+	}
+}
+
 // TestLaFormeSeFiltreSurLaCarteDuPoste : le feed nomme la même forme en plusieurs variantes
 // triées par carte. Sans le filtre, le premier paquet du feed était posé : sur ce poste
 // (gfx1201) le hy4 rdna2 passait avant le rx9070, et le moteur ne aurait rien su.
