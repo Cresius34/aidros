@@ -11,6 +11,10 @@ import (
 
 type moteurStrataPose struct {
 	Mill    string   `json:"mill"`
+	Dossier string   `json:"dossier,omitempty"`
+	Control string   `json:"control,omitempty"`
+	Backend string   `json:"backend,omitempty"`
+	Configs []string `json:"configs,omitempty"`
 	Forme   string   `json:"forme,omitempty"`
 	Piece   string   `json:"piece,omitempty"`
 	Arches  []string `json:"archs,omitempty"`
@@ -67,14 +71,51 @@ func pieceDuMoteur(dossier string) string {
 	return nom
 }
 
+func lireVersionControl(dossier string) string {
+	brut, err := os.ReadFile(filepath.Join(dossier, "VERSION"))
+	if err != nil {
+		return ""
+	}
+	v := strings.TrimSpace(string(brut))
+	if len(v) > 32 {
+		return ""
+	}
+	return v
+}
+
+func configsDuMoteur(dossier string) []string {
+	fichiers, err := filepath.Glob(filepath.Join(dossier, "*.json"))
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, f := range fichiers {
+		n := filepath.Base(f)
+		if strings.EqualFold(n, "BUNDLE.json") {
+			continue
+		}
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
 func lireMoteurStrata(dossier string) (moteurStrataPose, bool) {
 	meta, err := strataReadConfig(filepath.Join(dossier, "engine", "BUILD.json"))
 	if err != nil {
 		return moteurStrataPose{}, false
 	}
-	m := moteurStrataPose{Mill: strings.TrimSpace(fmt.Sprint(meta["version"]))}
+	m := moteurStrataPose{
+		Mill:    strings.TrimSpace(fmt.Sprint(meta["version"])),
+		Dossier: filepath.Base(dossier),
+		Control: lireVersionControl(dossier),
+		Configs: configsDuMoteur(dossier),
+	}
 	if m.Mill == "" || m.Mill == "<nil>" {
 		return moteurStrataPose{}, false
+	}
+	if b := strings.TrimSpace(fmt.Sprint(meta["backend"])); b != "" && b != "<nil>" {
+		m.Backend = b
 	}
 	if f := strings.TrimSpace(fmt.Sprint(meta["shape"])); f != "" && f != "<nil>" {
 		m.Forme = f

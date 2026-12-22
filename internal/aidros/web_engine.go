@@ -208,6 +208,11 @@ func handleEngine(w http.ResponseWriter, r *http.Request) {
 	}
 	out["variants"] = engineVariantChoices()
 	out["variants_detail"] = engineVariantsDetailed()
+	poses := moteursStrataPoses()
+	if poses == nil {
+		poses = []moteurStrataPose{}
+	}
+	out["moteurs"] = poses
 	sendJSON(w, 200, out)
 }
 

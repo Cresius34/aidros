@@ -58,10 +58,12 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 		loadErr = modelLoadError()
 	}
 	engineWarn := ""
+	moteurServi := ""
 	if id := activePresetID(); id != "" {
 		if content, err := ReadPreset(id); err == nil {
 			if cfg := parseEnv(content); isStrataMoe(cfg) {
 				mv, ok, avis := strataMillésimePreset(cfg)
+				moteurServi = mv
 				if !ok && avis != "" {
 					engineWarn = fmt.Sprintf("preset MoE « %s » : %s", activePresetName(), avis)
 					if mv != "" {
@@ -71,7 +73,7 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	warn := assembleAvis(appWarning(), engineWarn, rocmWindowsAProposer())
+	warn := assembleAvis(appWarning(), engineWarn, avisControlStrata(moteurServi), rocmWindowsAProposer())
 	sendJSON(w, 200, map[string]any{
 		"state":              state,
 		"active":             active,

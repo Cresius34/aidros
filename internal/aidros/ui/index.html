@@ -1219,6 +1219,9 @@ button:hover{border-color:var(--dim);color:var(--text)}
 #m-exl3-row,#m-exl3-set,#m-exl3-gpu{display:none}
 #modal.eng-exl3 #m-exl3-row,#modal.eng-exl3 #m-exl3-set{display:flex}
 #modal.eng-exl3 #m-exl3-gpu:not([hidden]){display:flex}
+#modal.eng-moe #m-moe-engine{display:block}
+#modal.eng-moe #m-model-row,#modal.eng-moe #m-settings-row,#modal.eng-moe #m-gpu-group,
+#modal.eng-moe #m-backend-custom,#modal.eng-moe #be-avail-note{display:none!important}
 #modal.eng-exl3 #m-model-row,#modal.eng-exl3 #m-settings-row,#modal.eng-exl3 #m-gpu-group,
 #modal.eng-exl3 #m-backend-custom,#modal.eng-exl3 #be-avail-note{display:none!important}
 #modal.run-cloud #m-exl3-row,#modal.run-cloud #m-exl3-set,#modal.run-cloud #m-exl3-gpu,
@@ -3370,6 +3373,17 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
             <div class="pe-note" id="be-drop-hint"></div>
           </div>
         </div>
+        <div id="m-moe-engine" class="pe-list" style="display:none;margin-top:8px">
+          <div class="pe-row">
+            <span class="pe-row-l" data-i18n="preset.engine_moe_heading">Moteur MoE posé</span>
+            <span class="pe-row-c"><span class="pe-selc"><select id="m-moe-moteur" onchange="onMoeMoteur()"></select></span></span>
+          </div>
+          <div class="pe-row">
+            <span class="pe-row-l" data-i18n="preset.engine_moe_config_heading">Configuration du moteur</span>
+            <span class="pe-row-c"><span class="pe-selc"><select id="m-moe-config" onchange="onMoeConfig()"></select></span></span>
+          </div>
+          <div class="pe-note" id="m-moe-note"></div>
+        </div>
       </div>
       <div id="m-exl3-row" class="pe-group">
         <div class="pe-gh" data-i18n="preset.exl3_model_heading">Modèle EXL3</div>
@@ -4875,6 +4889,13 @@ fr: {
   "preset.engine_exl3": "ExLlama",
   "preset.engine_exl3_selected": "Moteur : ExLlama",
   "preset.engine_warn_exl3": "Le moteur ExLlama n'est pas installé sur cette machine. Il s'installe en quelques minutes depuis la section Moteur, sans prérequis.",
+  "preset.engine_moe_heading": "Moteur MoE posé",
+  "preset.engine_moe_config_heading": "Configuration du moteur",
+  "preset.engine_moe_note": "Les trois chemins du preset suivent ce moteur : source, python, configuration.",
+  "preset.engine_moe_incomplete": "Ce moteur est posé mais incomplet : une pièce manque. Le compléter avant de l'utiliser.",
+  "preset.engine_moe_incomplete_short": "incomplet",
+  "preset.engine_moe_absent": "Ce dossier n'est pas un moteur posé reconnu : le preset nomme un moteur absent.",
+  "preset.engine_moe_choose_config": "Aucune configuration choisie : le preset ne peut pas démarrer.",
   "preset.exl3_model_heading": "Modèle EXL3",
   "preset.exl3_model_label": "Dossier du modèle",
   "preset.exl3_download_sub": "branche d'un dépôt Hugging Face EXL3",
@@ -6574,6 +6595,13 @@ en: {
   "preset.engine_exl3": "ExLlama",
   "preset.engine_exl3_selected": "Engine: ExLlama",
   "preset.engine_warn_exl3": "The ExLlama engine is not installed on this machine. It installs in a few minutes from the Engine section, with no prerequisites.",
+  "preset.engine_moe_heading": "Installed MoE engine",
+  "preset.engine_moe_config_heading": "Engine configuration",
+  "preset.engine_moe_note": "The three preset paths follow this engine: source, python, config.",
+  "preset.engine_moe_incomplete": "This engine is installed but incomplete: a piece is missing. Complete it before using it.",
+  "preset.engine_moe_incomplete_short": "incomplete",
+  "preset.engine_moe_absent": "This folder is not a recognized installed engine: the preset names an absent engine.",
+  "preset.engine_moe_choose_config": "No configuration chosen: the preset cannot start.",
   "preset.exl3_model_heading": "EXL3 model",
   "preset.exl3_model_label": "Model folder",
   "preset.exl3_download_sub": "branch of an EXL3 Hugging Face repository",
@@ -8273,6 +8301,13 @@ es: {
   "preset.engine_exl3": "ExLlama",
   "preset.engine_exl3_selected": "Motor: ExLlama",
   "preset.engine_warn_exl3": "El motor ExLlama no está instalado en esta máquina. Se instala en unos minutos desde la sección Motor, sin requisitos previos.",
+  "preset.engine_moe_heading": "Motor MoE instalado",
+  "preset.engine_moe_config_heading": "Configuración del motor",
+  "preset.engine_moe_note": "Las tres rutas del preset siguen a este motor: source, python, config.",
+  "preset.engine_moe_incomplete": "Este motor está instalado pero incompleto: falta una pieza. Complétalo antes de usarlo.",
+  "preset.engine_moe_incomplete_short": "incompleto",
+  "preset.engine_moe_absent": "Esta carpeta no es un motor instalado reconocido: el preset nombra un motor ausente.",
+  "preset.engine_moe_choose_config": "Ninguna configuración elegida: el preset no puede iniciarse.",
   "preset.exl3_model_heading": "Modelo EXL3",
   "preset.exl3_model_label": "Carpeta del modelo",
   "preset.exl3_download_sub": "rama de un repositorio Hugging Face EXL3",
@@ -9972,6 +10007,13 @@ de: {
   "preset.engine_exl3": "ExLlama",
   "preset.engine_exl3_selected": "Engine: ExLlama",
   "preset.engine_warn_exl3": "Die ExLlama-Engine ist auf diesem Rechner nicht installiert. Sie lässt sich in wenigen Minuten im Abschnitt Engine installieren, ohne Voraussetzungen.",
+  "preset.engine_moe_heading": "Installierter MoE-Engine",
+  "preset.engine_moe_config_heading": "Engine-Konfiguration",
+  "preset.engine_moe_note": "Die drei Preset-Pfade folgen dieser Engine: source, python, config.",
+  "preset.engine_moe_incomplete": "Diese Engine ist installiert, aber unvollständig: ein Teil fehlt. Vor der Nutzung vervollständigen.",
+  "preset.engine_moe_incomplete_short": "unvollständig",
+  "preset.engine_moe_absent": "Dieser Ordner ist keine erkannte installierte Engine: das Preset nennt eine fehlende Engine.",
+  "preset.engine_moe_choose_config": "Keine Konfiguration gewählt: das Preset kann nicht starten.",
   "preset.exl3_model_heading": "EXL3-Modell",
   "preset.exl3_model_label": "Modellordner",
   "preset.exl3_download_sub": "Zweig eines Hugging Face-EXL3-Repository",
@@ -11671,6 +11713,13 @@ it: {
   "preset.engine_exl3": "ExLlama",
   "preset.engine_exl3_selected": "Motore: ExLlama",
   "preset.engine_warn_exl3": "Il motore ExLlama non è installato su questa macchina. Si installa in pochi minuti dalla sezione Motore, senza prerequisiti.",
+  "preset.engine_moe_heading": "Motore MoE installato",
+  "preset.engine_moe_config_heading": "Configurazione del motore",
+  "preset.engine_moe_note": "I tre percorsi del preset seguono questo motore: source, python, config.",
+  "preset.engine_moe_incomplete": "Questo motore è installato ma incompleto: manca un pezzo. Completarlo prima dell'uso.",
+  "preset.engine_moe_incomplete_short": "incompleto",
+  "preset.engine_moe_absent": "Questa cartella non è un motore installato riconosciuto: il preset nomina un motore assente.",
+  "preset.engine_moe_choose_config": "Nessuna configurazione scelta: il preset non può avviarsi.",
   "preset.exl3_model_heading": "Modello EXL3",
   "preset.exl3_model_label": "Cartella del modello",
   "preset.exl3_download_sub": "ramo di un repository Hugging Face EXL3",
@@ -13370,6 +13419,13 @@ nl: {
   "preset.engine_exl3": "ExLlama",
   "preset.engine_exl3_selected": "Engine: ExLlama",
   "preset.engine_warn_exl3": "De ExLlama-engine is niet geïnstalleerd op deze machine. Deze wordt in enkele minuten geïnstalleerd vanuit de sectie Engine, zonder vereisten.",
+  "preset.engine_moe_heading": "Geïnstalleerde MoE-engine",
+  "preset.engine_moe_config_heading": "Engine-configuratie",
+  "preset.engine_moe_note": "De drie preset-paden volgen deze engine: source, python, config.",
+  "preset.engine_moe_incomplete": "Deze engine is geïnstalleerd maar onvolledig: een onderdeel ontbreekt. Maak hem af voor gebruik.",
+  "preset.engine_moe_incomplete_short": "onvolledig",
+  "preset.engine_moe_absent": "Deze map is geen herkende geïnstalleerde engine: de preset noemt een afwezige engine.",
+  "preset.engine_moe_choose_config": "Geen configuratie gekozen: de preset kan niet starten.",
   "preset.exl3_model_heading": "EXL3-model",
   "preset.exl3_model_label": "Modelmap",
   "preset.exl3_download_sub": "tak van een Hugging Face EXL3-repositorio",
@@ -15069,6 +15125,13 @@ pt: {
   "preset.engine_exl3": "ExLlama",
   "preset.engine_exl3_selected": "Motor: ExLlama",
   "preset.engine_warn_exl3": "O motor ExLlama não está instalado nesta máquina. Instala-se em poucos minutos na secção Motor, sem pré-requisitos.",
+  "preset.engine_moe_heading": "Motor MoE instalado",
+  "preset.engine_moe_config_heading": "Configuração do motor",
+  "preset.engine_moe_note": "Os três caminhos do preset seguem este motor: source, python, config.",
+  "preset.engine_moe_incomplete": "Este motor está instalado mas incompleto: falta uma peça. Complete-o antes de o usar.",
+  "preset.engine_moe_incomplete_short": "incompleto",
+  "preset.engine_moe_absent": "Esta pasta não é um motor instalado reconhecido: o preset nomeia um motor ausente.",
+  "preset.engine_moe_choose_config": "Nenhuma configuração escolhida: o preset não pode iniciar.",
   "preset.exl3_model_heading": "Modelo EXL3",
   "preset.exl3_model_label": "Pasta do modelo",
   "preset.exl3_download_sub": "ramo de um repositório Hugging Face EXL3",
@@ -17485,7 +17548,7 @@ async function openItem(kind, key){
   if(engineRow) engineRow.style.display = kind === 'preset' ? '' : 'none';
   const runRow = document.getElementById('m-run-row');
   if(runRow) runRow.style.display = kind === 'preset' ? '' : 'none';
-  document.getElementById('modal').classList.remove('run-cloud', 'eng-exl3');
+  document.getElementById('modal').classList.remove('run-cloud', 'eng-exl3', 'eng-moe');
   if(kind === 'preset'){
     modelRow.style.display = 'flex';
     settingsRow.style.display = 'flex';
@@ -17760,6 +17823,7 @@ async function populateBackend(){
   beFastPath = (lc.prebuilt && lc.prebuilt.bin) || '';
   beFastDir  = (lc.prebuilt && lc.prebuilt.dir) || '';
   beOptPath  = (lc.compiled && lc.compiled.bin) || '';
+  beMoePoses = lc.moteurs || [];
   let detected = []; try{ detected = (await jget('/api/backends')) || []; }catch(_){}
   const sel = document.getElementById('m-backend-detected');
   let html = '<option value="">'+t('models.backend.or_choose_detected')+'</option>';
@@ -17780,10 +17844,93 @@ async function populateBackend(){
   toggleBackendCustom(mode);
   if(mode === 'custom') document.getElementById('m-backend-path').value = cur;
   syncEngineView();
+  syncMoeEngineView();
   await loadGpuDevices();
 }
 function toggleBackendCustom(mode){
   document.getElementById('m-backend-custom').style.display = (mode==='custom') ? 'block' : 'none';
+}
+let beMoePoses = [];
+function moeEstPreset(){
+  return cfgReadKey('ENGINE') === 'moe' && cfgReadKey('MOE_RUNTIME') === 'strata-windows';
+}
+function moeSep(){
+  return String(cfgReadKey('MOE_SOURCE')||'').indexOf('\\') >= 0 ? '\\' : '/';
+}
+function moeDossierDuPreset(){
+  const seg = String(cfgReadKey('MOE_SOURCE')||'').replace(/\//g,'\\').split('\\').filter(Boolean).pop();
+  return seg || '';
+}
+function moeNomDuFichier(){
+  return baseName(cfgReadKey('MOE_CONFIG')||'');
+}
+function moeTrouverMoteur(dossier){
+  const d = String(dossier||'').toLowerCase();
+  return beMoePoses.find(m => String(m.dossier||'').toLowerCase() === d) || null;
+}
+function moeLibelleMoteur(m){
+  let l = 'Strata ' + m.mill;
+  if(m.forme) l += ' · ' + m.forme;
+  if(!m.complet) l += ' · ' + t('preset.engine_moe_incomplete_short');
+  return l;
+}
+function moeNoteMoteur(m, config){
+  const el = document.getElementById('m-moe-note');
+  if(!el) return;
+  if(!m){ el.textContent = t('preset.engine_moe_absent'); return; }
+  if(!m.complet){ el.textContent = t('preset.engine_moe_incomplete'); return; }
+  if(!config){ el.textContent = t('preset.engine_moe_choose_config'); return; }
+  el.textContent = t('preset.engine_moe_note');
+}
+function moeGardeConfig(m, nomFichier){
+  const configs = (m && m.configs) || [];
+  const nom = String(nomFichier||'').toLowerCase();
+  if(nom && configs.some(c => String(c).toLowerCase() === nom)) return nomFichier;
+  return configs.length === 1 ? configs[0] : '';
+}
+function moeRemplirConfigs(dossier, nomFichier){
+  const m = moeTrouverMoteur(dossier);
+  const sel = document.getElementById('m-moe-config');
+  let html = '<option value="">—</option>';
+  for(const c of ((m && m.configs) || [])) html += '<option value="'+escHtml(c)+'">'+escHtml(String(c).replace(/\.json$/i,''))+'</option>';
+  sel.innerHTML = html;
+  const garde = moeGardeConfig(m, nomFichier);
+  sel.value = garde;
+  moeNoteMoteur(m, garde);
+}
+function moeRemplirMoteurs(dossier, nomFichier){
+  const sel = document.getElementById('m-moe-moteur');
+  let html = '';
+  for(const m of beMoePoses) html += '<option value="'+escHtml(m.dossier||'')+'">'+escHtml(moeLibelleMoteur(m))+'</option>';
+  if(dossier && !moeTrouverMoteur(dossier)) html = '<option value="">'+escHtml(dossier)+'</option>' + html;
+  sel.innerHTML = html;
+  sel.value = moeTrouverMoteur(dossier) ? dossier : '';
+  moeRemplirConfigs(sel.value, nomFichier);
+}
+function syncMoeEngineView(){
+  const on = moeEstPreset();
+  document.getElementById('modal').classList.toggle('eng-moe', on);
+  if(on) moeRemplirMoteurs(moeDossierDuPreset(), moeNomDuFichier());
+}
+function onMoeMoteur(){
+  const sel = document.getElementById('m-moe-moteur');
+  const dossier = sel.value;
+  const m = moeTrouverMoteur(dossier);
+  const sep = moeSep();
+  const config = moeGardeConfig(m, moeNomDuFichier());
+  if(dossier){
+    cfgWriteKey('MOE_SOURCE', 'moe' + sep + dossier);
+    cfgWriteKey('MOE_PYTHON', 'moe' + sep + dossier + sep + 'python' + sep + 'python.exe');
+    if(m && m.backend) cfgWriteKey('MOE_BACKEND', m.backend);
+  }
+  cfgWriteKey('MOE_CONFIG', (dossier && config) ? ('moe' + sep + dossier + sep + config) : '');
+  moeRemplirConfigs(dossier, config);
+}
+function onMoeConfig(){
+  const dossier = document.getElementById('m-moe-moteur').value;
+  const config = document.getElementById('m-moe-config').value;
+  if(dossier && config) cfgWriteKey('MOE_CONFIG', 'moe' + moeSep() + dossier + moeSep() + config);
+  moeNoteMoteur(moeTrouverMoteur(dossier), config);
 }
 function onBackendMode(mode){
   if((mode === 'fast' && !beFastPath) || (mode === 'opt' && !beOptPath) || (mode === 'exl3' && !exl3Installed())){

@@ -97,7 +97,7 @@ async function openItem(kind, key){
   if(engineRow) engineRow.style.display = kind === 'preset' ? '' : 'none';
   const runRow = document.getElementById('m-run-row');
   if(runRow) runRow.style.display = kind === 'preset' ? '' : 'none';
-  document.getElementById('modal').classList.remove('run-cloud', 'eng-exl3');
+  document.getElementById('modal').classList.remove('run-cloud', 'eng-exl3', 'eng-moe');
   if(kind === 'preset'){
     modelRow.style.display = 'flex';
     settingsRow.style.display = 'flex';
@@ -375,6 +375,7 @@ async function populateBackend(){
   beFastPath = (lc.prebuilt && lc.prebuilt.bin) || '';
   beFastDir  = (lc.prebuilt && lc.prebuilt.dir) || '';
   beOptPath  = (lc.compiled && lc.compiled.bin) || '';
+  beMoePoses = lc.moteurs || [];
   let detected = []; try{ detected = (await jget('/api/backends')) || []; }catch(_){}
   const sel = document.getElementById('m-backend-detected');
   let html = '<option value="">'+t('models.backend.or_choose_detected')+'</option>';
@@ -395,10 +396,94 @@ async function populateBackend(){
   toggleBackendCustom(mode);
   if(mode === 'custom') document.getElementById('m-backend-path').value = cur;
   syncEngineView();
+  syncMoeEngineView();
   await loadGpuDevices();
 }
 function toggleBackendCustom(mode){
   document.getElementById('m-backend-custom').style.display = (mode==='custom') ? 'block' : 'none';
+}
+
+let beMoePoses = [];
+function moeEstPreset(){
+  return cfgReadKey('ENGINE') === 'moe' && cfgReadKey('MOE_RUNTIME') === 'strata-windows';
+}
+function moeSep(){
+  return String(cfgReadKey('MOE_SOURCE')||'').indexOf('\\') >= 0 ? '\\' : '/';
+}
+function moeDossierDuPreset(){
+  const seg = String(cfgReadKey('MOE_SOURCE')||'').replace(/\//g,'\\').split('\\').filter(Boolean).pop();
+  return seg || '';
+}
+function moeNomDuFichier(){
+  return baseName(cfgReadKey('MOE_CONFIG')||'');
+}
+function moeTrouverMoteur(dossier){
+  const d = String(dossier||'').toLowerCase();
+  return beMoePoses.find(m => String(m.dossier||'').toLowerCase() === d) || null;
+}
+function moeLibelleMoteur(m){
+  let l = 'Strata ' + m.mill;
+  if(m.forme) l += ' · ' + m.forme;
+  if(!m.complet) l += ' · ' + t('preset.engine_moe_incomplete_short');
+  return l;
+}
+function moeNoteMoteur(m, config){
+  const el = document.getElementById('m-moe-note');
+  if(!el) return;
+  if(!m){ el.textContent = t('preset.engine_moe_absent'); return; }
+  if(!m.complet){ el.textContent = t('preset.engine_moe_incomplete'); return; }
+  if(!config){ el.textContent = t('preset.engine_moe_choose_config'); return; }
+  el.textContent = t('preset.engine_moe_note');
+}
+function moeGardeConfig(m, nomFichier){
+  const configs = (m && m.configs) || [];
+  const nom = String(nomFichier||'').toLowerCase();
+  if(nom && configs.some(c => String(c).toLowerCase() === nom)) return nomFichier;
+  return configs.length === 1 ? configs[0] : '';
+}
+function moeRemplirConfigs(dossier, nomFichier){
+  const m = moeTrouverMoteur(dossier);
+  const sel = document.getElementById('m-moe-config');
+  let html = '<option value="">—</option>';
+  for(const c of ((m && m.configs) || [])) html += '<option value="'+escHtml(c)+'">'+escHtml(String(c).replace(/\.json$/i,''))+'</option>';
+  sel.innerHTML = html;
+  const garde = moeGardeConfig(m, nomFichier);
+  sel.value = garde;
+  moeNoteMoteur(m, garde);
+}
+function moeRemplirMoteurs(dossier, nomFichier){
+  const sel = document.getElementById('m-moe-moteur');
+  let html = '';
+  for(const m of beMoePoses) html += '<option value="'+escHtml(m.dossier||'')+'">'+escHtml(moeLibelleMoteur(m))+'</option>';
+  if(dossier && !moeTrouverMoteur(dossier)) html = '<option value="">'+escHtml(dossier)+'</option>' + html;
+  sel.innerHTML = html;
+  sel.value = moeTrouverMoteur(dossier) ? dossier : '';
+  moeRemplirConfigs(sel.value, nomFichier);
+}
+function syncMoeEngineView(){
+  const on = moeEstPreset();
+  document.getElementById('modal').classList.toggle('eng-moe', on);
+  if(on) moeRemplirMoteurs(moeDossierDuPreset(), moeNomDuFichier());
+}
+function onMoeMoteur(){
+  const sel = document.getElementById('m-moe-moteur');
+  const dossier = sel.value;
+  const m = moeTrouverMoteur(dossier);
+  const sep = moeSep();
+  const config = moeGardeConfig(m, moeNomDuFichier());
+  if(dossier){
+    cfgWriteKey('MOE_SOURCE', 'moe' + sep + dossier);
+    cfgWriteKey('MOE_PYTHON', 'moe' + sep + dossier + sep + 'python' + sep + 'python.exe');
+    if(m && m.backend) cfgWriteKey('MOE_BACKEND', m.backend);
+  }
+  cfgWriteKey('MOE_CONFIG', (dossier && config) ? ('moe' + sep + dossier + sep + config) : '');
+  moeRemplirConfigs(dossier, config);
+}
+function onMoeConfig(){
+  const dossier = document.getElementById('m-moe-moteur').value;
+  const config = document.getElementById('m-moe-config').value;
+  if(dossier && config) cfgWriteKey('MOE_CONFIG', 'moe' + moeSep() + dossier + moeSep() + config);
+  moeNoteMoteur(moeTrouverMoteur(dossier), config);
 }
 function onBackendMode(mode){
   if((mode === 'fast' && !beFastPath) || (mode === 'opt' && !beOptPath) || (mode === 'exl3' && !exl3Installed())){
