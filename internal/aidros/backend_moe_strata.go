@@ -60,6 +60,14 @@ func strataDossierDuMoteur(mill, backend, toolkit string) string {
 func strataSourceDir(backend, toolkit string) string {
 	return strataDossierDuMoteur(strataVersion, backend, toolkit)
 }
+
+func strataDossierInstalle(manifeste []byte, backend, toolkit string) string {
+	mill := strings.TrimSpace(moteurDuManifeste(manifeste))
+	if mill == "" {
+		mill = strataVersion
+	}
+	return strataDossierDuMoteur(mill, backend, toolkit)
+}
 func strataPath(p string) string {
 	if p != "" && !filepath.IsAbs(p) {
 		return filepath.Join(AidrosHome(), p)
@@ -685,7 +693,7 @@ func moeStrataInstall(req moeInstallReq) {
 		lcDone("moteur Strata " + moteurDuManifeste(manifeste) + " en place ; aucun poids touche, aucun preset ecrit")
 		return
 	}
-	src := strataSourceDir(r.Backend, r.Toolkit)
+	src := strataDossierInstalle(manifeste, r.Backend, r.Toolkit)
 	path := filepath.Join(src, "strata-"+strings.ToLower(moeTag(r.Family, r.Quant))+".json")
 	base, err := strataReadConfig(path)
 	if err != nil {
