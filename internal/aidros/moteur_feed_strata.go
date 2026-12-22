@@ -5,7 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"runtime"
 	"strings"
+	"time"
 )
 
 type paquetStrata struct {
@@ -28,6 +32,9 @@ type sectionStrata struct {
 }
 
 type feedStrata struct {
+	App struct {
+		Version string `json:"version"`
+	} `json:"app"`
 	Engine       sectionStrata `json:"engine"`
 	Control      sectionStrata `json:"control"`
 	ShapeEngines sectionStrata `json:"shape_engines"`
@@ -152,4 +159,222 @@ func controlDuFeedStrata(f *feedStrata, plateforme string) (*paquetStrata, strin
 		return nil, "", err
 	}
 	return p, f.Control.Version, nil
+}
+
+type clePaquetManifeste struct {
+	Name    string   `json:"name"`
+	URL     string   `json:"url"`
+	SHA256  string   `json:"sha256"`
+	Size    int64    `json:"size"`
+	Backend string   `json:"backend"`
+	Dir     string   `json:"dir,omitempty"`
+	Archs   []string `json:"archs"`
+}
+
+type pieceEpinglee struct {
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size,omitempty"`
+}
+
+type manifesteAdapte struct {
+	Version        string                         `json:"version"`
+	EngineVersion  string                         `json:"engine_version"`
+	ControlVersion string                         `json:"control_version,omitempty"`
+	Control        *pieceEpinglee                 `json:"control,omitempty"`
+	Python         *pieceEpinglee                 `json:"python"`
+	Pip            *pieceEpinglee                 `json:"pip"`
+	Engines        map[string]*clePaquetManifeste `json:"engines"`
+}
+
+type embedStrata struct {
+	Version string         `json:"version"`
+	Python  *pieceEpinglee `json:"python"`
+	Pip     *pieceEpinglee `json:"pip"`
+	Engines map[string]struct {
+		Dir string `json:"dir"`
+	} `json:"engines"`
+}
+
+type demandeMoteurStrata struct {
+	Plateforme string
+	Backend    string
+	Variante   string
+	ClePaquet  string
+	Moteur     string
+	Famille    string
+}
+
+func choisirFormeStrata(f *feedStrata, plateforme, backend, forme, version string) (*paquetStrata, error) {
+	if f == nil {
+		return nil, errors.New("feed Strata indisponible")
+	}
+	var vues []string
+	for i := range f.ShapeEngines.Packages {
+		p := f.ShapeEngines.Packages[i]
+		if p.Shape != forme || p.Platform != plateforme || p.Backend != backend {
+			continue
+		}
+		vues = append(vues, p.Version)
+		if version != "" && p.Version != version {
+			continue
+		}
+		if p.SHA256 == "" || p.URL == "" {
+			return nil, fmt.Errorf("le paquet %s %s du feed n'a ni url ni sha256 : rien a verifier avant de poser", forme, p.Version)
+		}
+		return &f.ShapeEngines.Packages[i], nil
+	}
+	if len(vues) > 0 {
+		return nil, fmt.Errorf("le feed ne nomme pas la forme %s en %s sur %s (millésimes vus : %s)", forme, backend, plateforme, strings.Join(vues, ", "))
+	}
+	return nil, fmt.Errorf("le feed ne nomme aucune forme %s en %s sur %s", forme, backend, plateforme)
+}
+
+func choisirPaquetMoteur(f *feedStrata, d demandeMoteurStrata) (*paquetStrata, error) {
+	if d.Famille != "" {
+		if p, err := choisirFormeStrata(f, d.Plateforme, d.Backend, d.Famille, d.Moteur); err == nil {
+			return p, nil
+		}
+	}
+	return choisirPaquetStrata(f, feedSectionMoteur, d.Plateforme, d.Backend, d.Variante)
+}
+
+func clePaquetInstalleur(backend, toolkit, arch string) (cle, variante string) {
+	if backend == "cuda" {
+		return "cuda" + toolkit, ""
+	}
+	v := variantePaquetStrata(arch)
+	if v == "" {
+		return "hip-rdna3", "auto"
+	}
+	return "hip-" + v, v
+}
+
+const urlFeedStrata = "https://github.com/Niko1221/Strata/releases/latest/download/strata-feed.json"
+
+func lireFeedStrataADistance() (*feedStrata, error) {
+	req, err := http.NewRequest(http.MethodGet, urlFeedStrata, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "aidros-moteur")
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("le catalogue du fabricant a répondu %s", resp.Status)
+	}
+	brut, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, err
+	}
+	return lireFeedStrata(brut)
+}
+
+func archDuMoteurHIP() string {
+	for _, c := range strataWindowsCards() {
+		if c.Backend == "hip" && c.HIPArch != "" {
+			return c.HIPArch
+		}
+	}
+	return ""
+}
+
+func manifesteSelonLeFeed(f *feedStrata, embed []byte, backend, toolkit, arch, moteur, famille string) ([]byte, demandeMoteurStrata, string) {
+	plateforme := plateformeStrata(runtime.GOOS, runtime.GOARCH)
+	cle, variante := clePaquetInstalleur(backend, toolkit, arch)
+	installeur := demandeMoteurStrata{
+		Plateforme: plateforme,
+		Backend:    backend,
+		Variante:   variante,
+		ClePaquet:  cle,
+		Moteur:     strings.TrimSpace(moteur),
+		Famille:    strings.TrimSpace(famille),
+	}
+	secours := " : l'installeur embarqué pose le moteur figé"
+	if plateforme == "" {
+		return embed, installeur, "ce plateau n'est pas dans le catalogue du fabricant" + secours
+	}
+	if f == nil {
+		return embed, installeur, "le catalogue du fabricant est injoignable" + secours
+	}
+	fait, _, err := manifesteDepuisLeFeed(f, embed, installeur)
+	if err != nil {
+		return embed, installeur, "le catalogue du fabricant ne nomme pas ce moteur (" + err.Error() + ")" + secours
+	}
+	return fait, installeur, ""
+}
+
+func manifesteDuMoteurDemande(r moeInstallReq) ([]byte, demandeMoteurStrata, string) {
+	arch := ""
+	if r.Backend == "hip" {
+		arch = archDuMoteurHIP()
+	}
+	f, _ := lireFeedStrataADistance()
+	return manifesteSelonLeFeed(f, strataWindowsManifest, r.Backend, r.Toolkit, arch, r.Moteur, r.Family)
+}
+
+func manifesteDepuisLeFeed(f *feedStrata, embed []byte, d demandeMoteurStrata) ([]byte, string, error) {
+	if f == nil {
+		return nil, "", errors.New("feed Strata indisponible")
+	}
+	paquet, err := choisirPaquetMoteur(f, d)
+	if err != nil {
+		return nil, "", err
+	}
+	if d.Moteur != "" && paquet.Version != d.Moteur {
+		return nil, "", fmt.Errorf("le feed nomme le moteur %s pour %s, pas le %s demande", paquet.Version, d.ClePaquet, d.Moteur)
+	}
+	control, controlVersion, err := controlDuFeedStrata(f, d.Plateforme)
+	if err != nil {
+		return nil, "", err
+	}
+	tag := strings.TrimPrefix(strings.TrimSpace(f.App.Version), "v")
+	if tag == "" {
+		return nil, "", errors.New("le feed ne nomme pas sa release : les paquets sans adresse ne peuvent pas etre descends")
+	}
+	var e embedStrata
+	if err = json.Unmarshal(embed, &e); err != nil {
+		return nil, "", fmt.Errorf("le manifeste embarqué est illisible : %w", err)
+	}
+	if e.Python == nil || e.Pip == nil {
+		return nil, "", errors.New("le manifeste embarqué ne nomme ni python ni pip : le feed ne les nomme pas davantage")
+	}
+	dir := e.Engines[d.ClePaquet].Dir
+	if dir == "" && d.Backend == "hip" {
+		dir = "engine"
+	}
+	m := manifesteAdapte{
+		Version:        tag,
+		EngineVersion:  paquet.Version,
+		ControlVersion: controlVersion,
+		Control: &pieceEpinglee{
+			Name:   nomPaquetStrata(control.URL),
+			URL:    resoudreURLStrata(control.URL, "v"+tag),
+			SHA256: control.SHA256,
+			Size:   control.Size,
+		},
+		Python: e.Python,
+		Pip:    e.Pip,
+		Engines: map[string]*clePaquetManifeste{
+			d.ClePaquet: {
+				Name:    nomPaquetStrata(paquet.URL),
+				URL:     resoudreURLStrata(paquet.URL, "v"+tag),
+				SHA256:  paquet.SHA256,
+				Size:    paquet.Size,
+				Backend: paquet.Backend,
+				Dir:     dir,
+				Archs:   paquet.Archs,
+			},
+		},
+	}
+	brut, err := json.MarshalIndent(&m, "", "  ")
+	if err != nil {
+		return nil, "", err
+	}
+	return append(brut, '\n'), paquet.Version, nil
 }

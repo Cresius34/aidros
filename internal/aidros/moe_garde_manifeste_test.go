@@ -104,7 +104,7 @@ func TestLeFluxAppelleLaGardeAvantLeScript(t *testing.T) {
 		t.Fatal("moeStrataInstall introuvable")
 	}
 	corps := src[debut:]
-	appel := strings.Index(corps, "gardeMoteurDemande(r.Moteur, moteurDuManifesteEmbarque())")
+	appel := strings.Index(corps, "gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste))")
 	if appel < 0 {
 		t.Fatal("moeStrataInstall n'appelle pas gardeMoteurDemande avec le manifeste embarqué")
 	}
@@ -115,7 +115,7 @@ func TestLeFluxAppelleLaGardeAvantLeScript(t *testing.T) {
 	if appel > script {
 		t.Errorf("la garde parle après le script (appel %d > script %d) : le message de r6 masquerait le refus", appel, script)
 	}
-	if n := strings.Count(corps, "gardeMoteurDemande(r.Moteur, moteurDuManifesteEmbarque())"); n != 1 {
+	if n := strings.Count(corps, "gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste))"); n != 1 {
 		t.Errorf("la garde est appelée %d fois dans le flux, attendu 1", n)
 	}
 }

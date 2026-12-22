@@ -514,12 +514,16 @@ type manifesteMoteurStrata struct {
 	EngineVersion string `json:"engine_version"`
 }
 
-func moteurDuManifesteEmbarque() string {
+func moteurDuManifeste(brut []byte) string {
 	var m manifesteMoteurStrata
-	if err := json.Unmarshal(strataWindowsManifest, &m); err != nil {
+	if err := json.Unmarshal(brut, &m); err != nil {
 		return ""
 	}
 	return strings.TrimSpace(m.EngineVersion)
+}
+
+func moteurDuManifesteEmbarque() string {
+	return moteurDuManifeste(strataWindowsManifest)
 }
 
 func gardeMoteurDemande(moteur, manifeste string) error {
@@ -586,10 +590,6 @@ func moeStrataInstall(req moeInstallReq) {
 		lcFail(err)
 		return
 	}
-	if err = gardeMoteurDemande(r.Moteur, moteurDuManifesteEmbarque()); err != nil {
-		lcFail(err)
-		return
-	}
 	env := moeStrataEnvironment(r.Backend)
 	if !env.Supported {
 		lcFail(errors.New(env.Reason))
@@ -617,6 +617,11 @@ func moeStrataInstall(req moeInstallReq) {
 		lcFail(err)
 		return
 	}
+	manifeste, installeur, avis := manifesteDuMoteurDemande(r)
+	if err = gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste)); err != nil {
+		lcFail(err)
+		return
+	}
 	script := filepath.Join(moeHome(), "installer-r6.ps1")
 	wrapper := filepath.Join(moeHome(), nomWrapperSetup)
 	if err = os.WriteFile(script, append([]byte{0xef, 0xbb, 0xbf}, strataInstallScript...), 0o600); err != nil {
@@ -627,18 +632,24 @@ func moeStrataInstall(req moeInstallReq) {
 		lcFail(err)
 		return
 	}
-	if err = os.WriteFile(filepath.Join(moeHome(), "windows-manifest.json"), strataWindowsManifest, 0o600); err != nil {
+	if err = os.WriteFile(filepath.Join(moeHome(), "windows-manifest.json"), manifeste, 0o600); err != nil {
 		lcFail(err)
 		return
 	}
 	args := []string{"-MoeHome", moeHome(), "-Backend", r.Backend, "-Toolkit", r.Toolkit, "-Family", r.Family, "-Quant", r.Quant, "-Context", strconv.Itoa(r.Context), "-ReserveMiB", strconv.Itoa(*r.VRAMReserve)}
+	if installeur.Variante != "" {
+		args = append(args, "-HipVariant", installeur.Variante)
+	}
+	if avis != "" {
+		lcAppend(avis)
+	}
 	if r.Vision {
 		args = append(args, "-Vision")
 	}
 	if r.GGUFDir != "" {
 		args = append(args, "-GGUFDir", r.GGUFDir)
 	}
-	lcPhase(fmt.Sprintf("Strata %s · %s %s : préparation portable puis ~%.0f Go de poids", strataVersion, r.Backend, r.Quant, qq.DownloadGB))
+	lcPhase(fmt.Sprintf("Strata %s · %s %s : préparation portable puis ~%.0f Go de poids", moteurDuManifeste(manifeste), r.Backend, r.Quant, qq.DownloadGB))
 	eteint, installe := false, false
 	if serviceIsActive() {
 		lcPhase("arrêt du moteur en place avant le lancement : sa mémoire doit être libre pour le nouveau")

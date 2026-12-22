@@ -1,6 +1,9 @@
 package aidros
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -12,6 +15,7 @@ import (
 
 const matiereFeedStrata = `{
   "channel": "stable",
+  "app": { "version": "0.2.37" },
   "engine": { "packages": [
     {"version":"0.1.84","backend":"hip","variant":"rx9070","platform":"windows-x86_64","format":"tar.gz","url":"https://github.com/Niko1221/Strata/releases/download/v0.2.37/strata-engine-0.1.84-windows-x86_64-hip-rx9070.tar.gz","sha256":"6c6cfa17c67e821261fb91fa4be3eb6167fe6f1c62060d6f3eb71f986c681873","size":558588232,"archs":["gfx1200","gfx1201"]},
     {"version":"0.1.84","backend":"hip","variant":"rdna2","platform":"windows-x86_64","format":"tar.gz","url":"https://github.com/Niko1221/Strata/releases/download/v0.2.37/strata-engine-0.1.84-windows-x86_64-hip-rdna2.tar.gz","sha256":"bc11fb60bd608b840652493de0d0b51e5bd355a19ec1ceafba6676a04b49f217","size":191979376,"archs":["gfx1030","gfx1031","gfx1032"]},
@@ -25,6 +29,7 @@ const matiereFeedStrata = `{
     {"platform":"windows-x86_64","format":"zip","entry":"strata.py","url":"strata-control-0.1.89-windows-x86_64.zip","sha256":"c3cccc","size":64031496}
   ]},
   "shape_engines": { "packages": [
+    {"shape":"nemochonk","version":"0.1.87","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"https://github.com/Niko1221/Strata/releases/download/v0.2.35/strata-nemochonk-0.1.87-windows-x86_64-hip.tar.gz","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":585679801,"archs":["gfx1200","gfx1201"]},
     {"shape":"nemochonk","version":"0.1.88","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"https://github.com/Niko1221/Strata/releases/download/v0.2.36/strata-nemochonk-0.1.88-windows-x86_64-hip.tar.gz","sha256":"341e12bfa0c3eab1f691df4c83454ed41dc9e285f6da81089a185a48e9831806","size":610634182,"archs":["gfx1200","gfx1201"]},
     {"shape":"q4_lite","version":"0.1.89","backend":"hip","variant":"","platform":"windows-x86_64","format":"tar.gz","url":"strata-q4-lite-0.1.89-windows-x86_64-hip.tar.gz","sha256":"ed787a50c714c7f2b7a191548d62dcd8ad63e4f8665c5a7df0aaeed24374efde","size":855035499,"archs":["gfx1200","gfx1201"]}
   ]}
@@ -166,10 +171,10 @@ func TestLaFormeDeMoteurSeChoisitSansVariante(t *testing.T) {
 	if err != nil {
 		t.Fatalf("shape_engines windows hip : %v", err)
 	}
-	if p.Shape != "nemochonk" || p.Version != "0.1.88" || p.Size != 610634182 {
-		t.Errorf("forme retenue : %s %s %d o, nemochonk 0.1.88 610634182 o attendus", p.Shape, p.Version, p.Size)
+	if p.Shape != "nemochonk" || p.Version != "0.1.87" || p.Variant != "" || p.Size != 585679801 {
+		t.Errorf("forme retenue : %s %s variante %q %d o, le premier nemochonk attendu (0.1.87, variant vide)", p.Shape, p.Version, p.Variant, p.Size)
 	}
-	if !strings.Contains(p.SHA256, "341e12bf") {
+	if !strings.Contains(p.SHA256, "aaaaaaaa") {
 		t.Errorf("sha256 du paquet nemochonk : %q", p.SHA256)
 	}
 }
@@ -214,5 +219,266 @@ func TestLeFeedIllisibleEstNomme(t *testing.T) {
 	}
 	if _, err = choisirPaquetStrata(nil, feedSectionMoteur, "windows-x86_64", "hip", "rx9070"); err == nil {
 		t.Error("feed nil accepté")
+	}
+}
+
+func embedDeTest() []byte {
+	return []byte(`{
+  "version": "0.2.34",
+  "commit": "eb6613fa",
+  "engine_version": "0.1.84",
+  "control_version": "0.1.84",
+  "python": {"name":"python-3.12.10-embed-amd64.zip","url":"https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip","sha256":"4acbed6d"},
+  "pip": {"name":"get-pip.py","url":"https://bootstrap.pypa.io/get-pip.py","sha256":"356e0d0d"},
+  "engines": {
+    "hip-rx9070": {"backend":"hip","dir":"engine","archs":["gfx1200","gfx1201"]},
+    "cuda12": {"backend":"cuda","dir":"engine-cuda12","archs":["sm_75"]}
+  }
+}`)
+}
+
+func demandeDeTest() demandeMoteurStrata {
+	return demandeMoteurStrata{Plateforme: "windows-x86_64", Backend: "hip", Variante: "rx9070", ClePaquet: "hip-rx9070"}
+}
+
+// TestLeManifesteSeRefaitAutourDuMoteurChoisi : le feed nomme le moteur et le control,
+// l'embed garde python et pip.
+func TestLeManifesteSeRefaitAutourDuMoteurChoisi(t *testing.T) {
+	f := feedDeTest(t)
+	d := demandeDeTest()
+	d.Moteur = "0.1.84"
+	brut, mill, err := manifesteDepuisLeFeed(f, embedDeTest(), d)
+	if err != nil {
+		t.Fatalf("manifeste pour le moteur épinglé : %v", err)
+	}
+	if mill != "0.1.84" {
+		t.Errorf("millésime rendu : %s, 0.1.84 attendu", mill)
+	}
+	var m manifesteAdapte
+	if err = json.Unmarshal(brut, &m); err != nil {
+		t.Fatalf("relire le manifeste rendu : %v", err)
+	}
+	if m.Version != "0.2.37" {
+		t.Errorf("version du manifeste : %q, 0.2.37 attendu", m.Version)
+	}
+	if m.EngineVersion != "0.1.84" || m.ControlVersion != "0.1.89" {
+		t.Errorf("engine_version=%s control_version=%s, 0.1.84 et 0.1.89 attendus", m.EngineVersion, m.ControlVersion)
+	}
+	moteur := m.Engines["hip-rx9070"]
+	if moteur == nil {
+		t.Fatalf("la cle hip-rx9070 a disparu du manifeste : r6 rejetterait avant de rien telecharger")
+	}
+	if moteur.Name != "strata-engine-0.1.84-windows-x86_64-hip-rx9070.tar.gz" || moteur.Size != 558588232 {
+		t.Errorf("paquet moteur : %s %d o", moteur.Name, moteur.Size)
+	}
+	if moteur.Dir != "engine" || moteur.Backend != "hip" {
+		t.Errorf("le paquet moteur perd dir=%q backend=%q : r6 deplierait au mauvais endroit", moteur.Dir, moteur.Backend)
+	}
+	if len(moteur.Archs) != 2 {
+		t.Errorf("archs du paquet moteur : %v", moteur.Archs)
+	}
+	if m.Python == nil || m.Python.SHA256 != "4acbed6d" || m.Pip == nil || m.Pip.SHA256 != "356e0d0d" {
+		t.Error("python ou pip ne viennent plus de l'embed : le feed ne les nomme pas, l'embed seul les connaît")
+	}
+	if m.Control == nil || m.Control.Name != "strata-control-0.1.89-windows-x86_64.zip" || m.Control.SHA256 != "c3cccc" {
+		t.Errorf("control : %+v", m.Control)
+	}
+	if m.Control.URL != "https://github.com/Niko1221/Strata/releases/download/v0.2.37/strata-control-0.1.89-windows-x86_64.zip" {
+		t.Errorf("url du control : %q", m.Control.URL)
+	}
+	for _, champ := range []string{"$manifest.control", "$manifest.engine_version", "$manifest.engines", "$manifest.pip", "$manifest.python", "$manifest.version"} {
+		if !strings.Contains(string(strataInstallScript), champ) {
+			t.Errorf("l'installateur ne lit plus %q : la fabrique doit suivre", champ)
+		}
+	}
+}
+
+// TestLaFormeDuMoteurANomPropre : la famille nommée du catalogue désigne le paquet de
+// forme, et son moteur doit rester celui qui a été demandé.
+func TestLaFormeDuMoteurANomPropre(t *testing.T) {
+	f := feedDeTest(t)
+	d := demandeDeTest()
+	d.Famille = "nemochonk"
+	d.Moteur = "0.1.88"
+	brut, mill, err := manifesteDepuisLeFeed(f, embedDeTest(), d)
+	if err != nil {
+		t.Fatalf("manifeste pour nemochonk 0.1.88 : %v", err)
+	}
+	if mill != "0.1.88" {
+		t.Errorf("millésime rendu : %s, 0.1.88 attendu", mill)
+	}
+	var m manifesteAdapte
+	if err = json.Unmarshal(brut, &m); err != nil {
+		t.Fatalf("relire le manifeste rendu : %v", err)
+	}
+	moteur := m.Engines["hip-rx9070"]
+	if moteur.Name != "strata-nemochonk-0.1.88-windows-x86_64-hip.tar.gz" {
+		t.Errorf("paquet moteur rendu pour nemochonk : %q", moteur.Name)
+	}
+	if moteur.SHA256 != "341e12bfa0c3eab1f691df4c83454ed41dc9e285f6da81089a185a48e9831806" {
+		t.Errorf("sha256 du paquet nemochonk : %q", moteur.SHA256)
+	}
+	if moteur.URL != "https://github.com/Niko1221/Strata/releases/download/v0.2.36/strata-nemochonk-0.1.88-windows-x86_64-hip.tar.gz" {
+		t.Errorf("url du paquet nemochonk : %q — le feed la nomme sous v0.2.36, la réécrire serait une adresse inventée", moteur.URL)
+	}
+	if m.EngineVersion != "0.1.88" {
+		t.Errorf("engine_version : %s, 0.1.88 attendu — c'est le nom du dossier que r6 va créer", m.EngineVersion)
+	}
+
+	d.Moteur = "0.1.90"
+	if _, _, err = manifesteDepuisLeFeed(f, embedDeTest(), d); err == nil {
+		t.Error("le feed nomme 0.1.88 et le poste demande 0.1.90 : accepté, un autre millésime serait posé sous l'étiquette demandée")
+	} else if !strings.Contains(err.Error(), "0.1.90") {
+		t.Errorf("refus de millésime : %q", err.Error())
+	}
+}
+
+// TestLeManifesteRefuseUneAdresseInventee : le feed ne dit rien de python ni de pip, et ne
+// nomme sa release que dans app.version. Sans elle, les paquets dont il ne donne que le
+// nom sont introuvables : mieux vaut le secours de l'embed qu'une adresse devinée.
+func TestLeManifesteRefuseUneAdresseInventee(t *testing.T) {
+	f := feedDeTest(t)
+	f.App.Version = ""
+	if _, _, err := manifesteDepuisLeFeed(f, embedDeTest(), demandeDeTest()); err == nil {
+		t.Error("release du feed inconnue : le manifeste s'est fait quand même, avec une adresse inventée")
+	} else if !strings.Contains(err.Error(), "release") {
+		t.Errorf("refus sans release : %q", err.Error())
+	}
+
+	sansControl := feedDeTest(t)
+	sansControl.Control.Packages = nil
+	if _, _, err := manifesteDepuisLeFeed(sansControl, embedDeTest(), demandeDeTest()); err == nil {
+		t.Error("le feed ne nomme aucun control : le manifeste s'est fait sans la pièce")
+	}
+
+	if _, _, err := manifesteDepuisLeFeed(nil, embedDeTest(), demandeDeTest()); err == nil {
+		t.Error("feed nil : le secours de l'embed doit être annoncé, pas un manifeste vide")
+	}
+
+	if _, _, err := manifesteDepuisLeFeed(feedDeTest(t), []byte(`{"python":null,"pip":null,"engines":{}}`), demandeDeTest()); err == nil {
+		t.Error("un embed sans python ni pip accepté : r6 jetterait sur une pièce sans adresse")
+	} else if !strings.Contains(err.Error(), "python") {
+		t.Errorf("le refus ne nomme pas la pièce manquante : %q", err.Error())
+	}
+}
+
+// TestLeSecoursNommeCeQuiEstPose : un feed injoignable laisse l'installation d'hier
+// possible, et le poste l'entend. Le feed est une proposition, l'embed en secours : un
+// refus aurait tué une installation qui marchait la veille.
+func TestLeSecoursNommeCeQuiEstPose(t *testing.T) {
+	brut, installeur, avis := manifesteSelonLeFeed(nil, embedDeTest(), "hip", "13", "gfx1201", "0.1.88", "nemochonk")
+	if string(brut) != string(embedDeTest()) {
+		t.Error("le secours n'est pas l'embed : l'installation d'hier ne serait plus possible")
+	}
+	if avis == "" || !strings.Contains(avis, "moteur figé") {
+		t.Errorf("le secours est silencieux (%q) : le poste ne saurait pas qu'il pose le millésime épinglé", avis)
+	}
+	if installeur.ClePaquet != "hip-rx9070" || installeur.Variante != "rx9070" {
+		t.Errorf("la clé de l'installateur : %q variante %q", installeur.ClePaquet, installeur.Variante)
+	}
+	if installeur.Moteur != "0.1.88" || installeur.Famille != "nemochonk" {
+		t.Errorf("la demande transmise : %+v", installeur)
+	}
+
+	f := feedDeTest(t)
+	brut, installeur, avis = manifesteSelonLeFeed(f, embedDeTest(), "hip", "13", "gfx1201", "0.1.84", "swift")
+	if avis != "" {
+		t.Errorf("le feed nomme ce moteur et un avis est tombé quand même : %q", avis)
+	}
+	if string(brut) == string(embedDeTest()) {
+		t.Error("le manifeste rendu est l'embed : le feed n'aurait rien changé")
+	}
+	if moteurDuManifeste(brut) != "0.1.84" {
+		t.Errorf("engine_version du manifeste rendu : %s", moteurDuManifeste(brut))
+	}
+
+	brut, _, avis = manifesteSelonLeFeed(f, embedDeTest(), "hip", "13", "gfx1201", "0.1.90", "swift")
+	if string(brut) != string(embedDeTest()) {
+		t.Error("le feed ne nomme pas 0.1.90 et le secours n'est pas l'embed")
+	}
+	if avis == "" || !strings.Contains(avis, "0.1.90") {
+		t.Errorf("le refus du feed ne nomme pas le millésime demandé : %q", avis)
+	}
+}
+
+// TestLaCleDeInstallateurVientDeLaCarte : CUDA se dérive du toolkit sans lire la carte,
+// HIP de l'architecture de la carte. Une architecture inconnue laisse l'installateur
+// choisir lui-même ('auto'), comme il l'a toujours fait : le Go n'invente pas de paquet.
+func TestLaCleDeInstallateurVientDeLaCarte(t *testing.T) {
+	cas := []struct {
+		backend, toolkit, arch, cle, variante string
+	}{
+		{"hip", "13", "gfx1201", "hip-rx9070", "rx9070"},
+		{"hip", "13", "gfx1030", "hip-rdna2", "rdna2"},
+		{"hip", "13", "gfx1100", "hip-rdna3", "rdna3"},
+		{"hip", "13", "gfx1150", "hip-rdna3", "auto"},
+		{"hip", "13", "", "hip-rdna3", "auto"},
+		{"cuda", "12", "gfx1201", "cuda12", ""},
+		{"cuda", "13", "", "cuda13", ""},
+	}
+	for _, c := range cas {
+		cle, variante := clePaquetInstalleur(c.backend, c.toolkit, c.arch)
+		if cle != c.cle || variante != c.variante {
+			t.Errorf("%s toolkit %s carte %q : cle %q variante %q, attendu %q %q",
+				c.backend, c.toolkit, c.arch, cle, variante, c.cle, c.variante)
+		}
+	}
+}
+
+// TestLeWrapperRetrouveLePaquetParSaCle : le wrapper Go du setup retrouve l'archive dans
+// manifest['engines'] par son nom et préfixe lui-même le v de la release. Le filet relit
+// le wrapper dans sa matière embarquée : changer l'un sans l'autre casse une installation
+// téléchargée pour rien.
+func TestLeWrapperRetrouveLePaquetParSaCle(t *testing.T) {
+	wrapper := string(strataSetupWrapper)
+	for _, contrat := range []string{
+		"manifest['engines']",
+		"expected['sha256']",
+		"releases/download/v'+manifest['version']+'/'",
+	} {
+		if !strings.Contains(wrapper, contrat) {
+			t.Errorf("le wrapper ne lit plus %q : la forme du manifeste rendu doit suivre", contrat)
+		}
+	}
+}
+
+// TestLeManifesteAdaptePasseAuFlux : la garde doit lire le manifeste adapté, pas
+// l'embed, et l'installateur doit recevoir la clé du paquet choisi. Sans l'une des deux,
+// le poste redescendrait le millésime épinglé sous l'étiquette du moteur demandé.
+func TestLeManifesteAdaptePasseAuFlux(t *testing.T) {
+	brut, err := os.ReadFile(filepath.Join("backend_moe_strata.go"))
+	if err != nil {
+		t.Fatalf("backend_moe_strata.go : %v", err)
+	}
+	src := string(brut)
+	debut := strings.Index(src, "func moeStrataInstall(")
+	if debut < 0 {
+		t.Fatal("moeStrataInstall introuvable")
+	}
+	corps := src[debut:]
+	for _, voie := range []string{
+		"manifesteDuMoteurDemande(r)",
+		"gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste))",
+		"os.WriteFile(filepath.Join(moeHome(), \"windows-manifest.json\"), manifeste, 0o600)",
+		"if installeur.Variante != \"\" {\n\t\targs = append(args, \"-HipVariant\", installeur.Variante)\n\t}",
+		"lcPhase(fmt.Sprintf(\"Strata %s",
+	} {
+		if !strings.Contains(corps, voie) {
+			t.Errorf("le flux ne contient plus %q : le manifeste du feed n'atteindrait pas l'installateur", voie)
+		}
+	}
+	if n := strings.Count(corps, "moteurDuManifeste(manifeste)"); n < 2 {
+		t.Errorf("moteurDuManifeste(manifeste) appelé %d fois dans le flux, 2 attendus : la ligne d'étape et la garde doivent nommer le millésime réellement posé, pas la constante épinglée", n)
+	}
+	garde := strings.Index(corps, "gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste))")
+	script := strings.Index(corps, "runStrataInstallStep(moeHome(), script, args...)")
+	if garde < 0 || script < 0 {
+		t.Fatal("la garde ou l'appel au script est introuvable : resserrer le filet")
+	}
+	if garde > script {
+		t.Errorf("la garde parle après le script (%d > %d) : le message de r6 masquerait le refus", garde, script)
+	}
+	if n := strings.Count(corps, "windows-manifest.json"); n != 1 {
+		t.Errorf("windows-manifest.json écrit %d fois dans le flux, attendu 1", n)
 	}
 }
