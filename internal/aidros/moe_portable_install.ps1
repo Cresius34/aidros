@@ -112,6 +112,25 @@ function ResoutNomFichier([string]$dossier,[string]$neuf,[string]$avant){
 function MarqueurLa([string]$dossier,[string]$neuf,[string]$avant){
     return (Test-Path -LiteralPath (Join-Path $dossier $neuf)) -or (Test-Path -LiteralPath (Join-Path $dossier $avant))
 }
+# Un arbre pose a la main, sans marqueur, se declare lui-meme. Il ne s'accepte que si
+# son VERSION porte le millesime exact du control epingle : un arbre d'un autre temps
+# garde son refus, et le sha d'une autre version ne s'ecrit jamais sur lui.
+function AccepteArbrePose([string]$dossier,[string]$marqueur,[string]$versionAttendue,[string]$contenu){
+    if(Test-Path -LiteralPath $marqueur){return}
+    if(-not $contenu){return}
+    if(-not(Test-Path -LiteralPath (Join-Path $dossier 'VERSION'))){return}
+    if((Get-Content -LiteralPath (Join-Path $dossier 'VERSION') -Raw).Trim() -ne $versionAttendue){return}
+    if(-not(Test-Path -LiteralPath (Join-Path $dossier 'setup.py'))){return}
+    [IO.File]::WriteAllText($marqueur,$contenu,[Text.Encoding]::ASCII)
+}
+function AcceptePythonPose([string]$dossier,[string]$marqueur){
+    if(Test-Path -LiteralPath $marqueur){return}
+    $exe=Join-Path $dossier 'python.exe'
+    if(-not(Test-Path -LiteralPath $exe)){return}
+    $lu=(& $exe --version 2>&1 | Out-String).Trim()
+    if($lu -notmatch 'Python 3'){return}
+    [IO.File]::WriteAllText($marqueur,$lu,[Text.Encoding]::ASCII)
+}
 $marker=ResoutMarqueur $source '.aidros-source-sha256' '.ajean-source-sha256'
 $staging=Join-Path $source '.aidros-installing'
 $sourceIncomplet=(Test-Path -LiteralPath $source) -and -not(Test-Path -LiteralPath (Join-Path $source 'setup.py'))
@@ -175,6 +194,13 @@ if($EngineOnly){
     $buildPath=Join-Path $enginePath 'BUILD.json'
     if(-not(Test-Path -LiteralPath $buildPath)){throw 'BUILD.json absent apres le moteur, reprise impossible'}
     $ver=(Get-Content -LiteralPath $buildPath -Raw | ConvertFrom-Json).version
+    # Le mode seul saute la source et le python : il ne les a donc pas verifier. Il ne
+    # pose pas un sha qu'il n'a pas mesure, il declare l'arbre pose a la main par son
+    # propre VERSION, et le python par son executable. Un arbre d'un autre millesime
+    # garde son refus, le mode complet le deplacera et le depliera.
+    AccepteArbrePose $source $marker ([string]$manifest.control_version) ([string]$manifest.control.sha256)
+    $pythonSeul=Join-Path $source 'python'
+    AcceptePythonPose $pythonSeul (ResoutMarqueur $pythonSeul '.aidros-python' '.ajean-python')
     Write-Host ('Moteur '+$ver+' en place ('+$engine.name+'), poids non touches. Preparation de modele non lancee.')
     exit 0
 }
