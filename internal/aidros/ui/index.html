@@ -1219,8 +1219,9 @@ button:hover{border-color:var(--dim);color:var(--text)}
 #m-exl3-row,#m-exl3-set,#m-exl3-gpu{display:none}
 #modal.eng-exl3 #m-exl3-row,#modal.eng-exl3 #m-exl3-set{display:flex}
 #modal.eng-exl3 #m-exl3-gpu:not([hidden]){display:flex}
+#m-moe-engine{display:none}
 #modal.eng-moe #m-moe-engine{display:block}
-#modal.eng-moe #m-model-row,#modal.eng-moe #m-settings-row,#modal.eng-moe #m-gpu-group,
+#modal.eng-moe #m-model-row,#modal.eng-moe #m-gpu-group,
 #modal.eng-moe #m-backend-custom,#modal.eng-moe #be-avail-note{display:none!important}
 #modal.eng-exl3 #m-model-row,#modal.eng-exl3 #m-settings-row,#modal.eng-exl3 #m-gpu-group,
 #modal.eng-exl3 #m-backend-custom,#modal.eng-exl3 #be-avail-note{display:none!important}
@@ -3373,7 +3374,7 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
             <div class="pe-note" id="be-drop-hint"></div>
           </div>
         </div>
-        <div id="m-moe-engine" class="pe-list" style="display:none;margin-top:8px">
+        <div id="m-moe-engine" class="pe-list" style="margin-top:8px">
           <div class="pe-row">
             <span class="pe-row-l" data-i18n="preset.engine_moe_heading">Moteur MoE posé</span>
             <span class="pe-row-c"><span class="pe-selc"><select id="m-moe-moteur" onchange="onMoeMoteur()"></select></span></span>

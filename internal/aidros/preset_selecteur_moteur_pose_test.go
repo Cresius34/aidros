@@ -171,6 +171,13 @@ func TestLEditeurDePresetChoisitLeMoteurPose(t *testing.T) {
 			t.Errorf("%s : %d exemplaire(s), 1 attendu", id, n)
 		}
 	}
+	// Un select, pas un champ de saisie : compter l'identifiant ne suffisait pas,
+	// un champ en lecture seule l'aurait porte aussi et n'aurait rien laisse choisir.
+	for _, choix := range []string{`<select id="m-moe-moteur" onchange="onMoeMoteur()">`, `<select id="m-moe-config" onchange="onMoeConfig()">`} {
+		if !strings.Contains(gabarit, choix) {
+			t.Errorf("le gabarit ne porte plus %s : le choix du moteur ne serait plus un choix", choix)
+		}
+	}
 	for _, cle := range []string{"preset.engine_moe_heading", "preset.engine_moe_config_heading"} {
 		if !strings.Contains(gabarit, `data-i18n="`+cle+`"`) {
 			t.Errorf("le gabarit ne porte plus data-i18n=%s : la ligne serait figee en francais", cle)
@@ -178,13 +185,27 @@ func TestLEditeurDePresetChoisitLeMoteurPose(t *testing.T) {
 	}
 
 	css := litLaSource(t, "styles.css")
-	if !strings.Contains(css, "#modal.eng-moe #m-moe-engine{display:block}") {
+	// La base qui cache le bloc, et la regle qui le montre : les deux, dans cet
+	// ordre. Sans la base, le bloc sortirait devant un preset llama.cpp ; sans la
+	// regle, il resterait cache partout. C'est le motif deja employe pour la rangee
+	// EXL3, et le seul qui gagne contre un style en ligne.
+	if i := strings.Index(css, "#m-moe-engine{display:none}"); i < 0 {
+		t.Error("la regle de base qui cache #m-moe-engine est absente : le selecteur sortirait devant un preset llama.cpp")
+	} else if j := strings.Index(css, "#modal.eng-moe #m-moe-engine{display:block}"); j < 0 {
 		t.Error("la regle CSS du bloc MoE est absente : le selecteur resterait masque")
+	} else if j < i {
+		t.Error("la regle qui montre precede celle qui cache : la premiere serait ecrasee, le selecteur resterait masque")
 	}
-	for _, id := range []string{"#m-model-row", "#m-settings-row", "#m-gpu-group", "#m-backend-custom"} {
+	// La rangee des reglages ne se cache plus : elle porte le contexte, que notre
+	// Go descend a Strata (--max-context). La cacher retirait de l'ecran la seule
+	// variable du preset que Strata lit.
+	for _, id := range []string{"#m-model-row", "#m-gpu-group", "#m-backend-custom"} {
 		if !strings.Contains(css, "#modal.eng-moe "+id) {
 			t.Errorf("la regle CSS #modal.eng-moe %s est absente : les lignes de l'autre moteur resteraient a l'ecran", id)
 		}
+	}
+	if strings.Contains(css, "#modal.eng-moe #m-settings-row") {
+		t.Error("#m-settings-row est cache devant un preset MoE : la seule variable que Strata lit disparait de l'editeur")
 	}
 }
 
