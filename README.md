@@ -305,6 +305,14 @@ in one click: sources and prebuilt engine, verified by SHA-256.
 - **AMD and NVIDIA.** The engine is installed for the card you have. On AMD the
   HIP runtime is used, with a VRAM reserve you set so the engine leaves room for
   the desktop; on NVIDIA it is CUDA.
+- **Several engines on one machine, and each preset picks its own.** Strata
+  publishes one shared **control** on one side and engines of several vintages on
+  the other, including variants tuned for a particular card. Aidros reads that
+  list at the manufacturer's and installs the variant for **your** card.
+  **NemoChonk** (recent NVIDIA and AMD cards under HIP) is one of them: it is
+  installed alongside the engine already in place rather than replacing it, and a
+  preset can now point at the vintage that carries its model. The Engine screen
+  lists them all, newest first.
 - **The catalogue comes from the engine.** The Engine screen lists the families
   and sizes the installed engine really knows, with their measured cost, whether
   they fit this machine, and **the reason** when one of them is ruled out. It is

@@ -318,6 +318,14 @@ en un clic : sources et moteur précompilé, vérifiés par SHA-256.
 - **AMD et NVIDIA.** Le moteur est installé pour la carte que vous avez. Sur AMD
   c'est le temps d'exécution HIP, avec une réserve de VRAM que vous fixez pour
   laisser de la place au bureau ; sur NVIDIA c'est CUDA.
+- **Plusieurs moteurs sur la même machine, et le preset choisit le sien.** Strata
+  publie d'un côté un **control** commun, de l'autre des **moteurs** de millésimes
+  différents, dont des variantes taillées pour une carte. Aidros lit cette liste
+  chez le fabricant et installe la variante de **votre** carte. **NemoChonk**
+  (NVIDIA et AMD récents sous HIP) est de celles-là : il s'ajoute à côté du moteur
+  déjà en place, il ne le remplace pas, et un preset peut désormais pointer le
+  millésime qui porte son modèle. L'écran Moteur les énumère tous, du plus récent
+  au plus ancien.
 - **Le catalogue vient du moteur.** L'écran Moteur énumère les familles et les
   tailles que le moteur installé connaît vraiment, avec leur coût mesuré, si
   elles tiennent sur cette machine, et **la raison** quand l'une d'elles est
