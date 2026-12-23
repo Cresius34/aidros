@@ -423,6 +423,34 @@ répond**, et le nom du moteur local se lit chez lui, jamais deviné depuis Aidr
 
 ---
 
+## L'orchestrateur Mobius — encore en ALPHA
+
+**Un onglet, un canevas, des procédures.** Mobius tisse des procédures à la
+manière d'un outil d'automatisation : des nœuds posés sur une scène, des liens
+entre leurs entrées et leurs sorties, et un moteur qui les exécute dans l'ordre
+que dessine le câble. Il se nomme **Orchestrateur Mobius** dans la barre
+d'onglets, et il est **en ALPHA** : ce qui est écrit fonctionne chez celui qui
+l'écrit, et rien ne garantit encore qu'il fonctionne chez vous.
+
+**Le registre le dit lui-même.** `GET /api/trame/types` rend chaque brique avec
+son propre degré d'assurance, et Mobius ne se présente pas mieux qu'il n'est.
+Mesuré le 22 décembre 2026 sur un poste qui tourne : **vingt et une briques**,
+dont **quinze `assure`**, **cinq `construit_non_teste`** (la voie est écrite,
+mesurée seulement si le voisin répond sur ce réseau — le nœud du voisin,
+l'encodeur d'images, la boîte mail) et **une `annonce_sans_executeur`**. Les
+cinq déclencheurs déclarés sont `manuel`, `planifie`, `sur_mail`,
+`sur_webhook`, `sur_evenement_aidros`.
+
+**Ce que l'écran a traversé, et ce qui reste.** La page se charge et se relit,
+le bouton `+` crée son nœud, les câbles se colorent par famille et une entrée
+n'en reçoit qu'un seul, les nœuds se rangent et se nomment, les passes tissées
+se relisent au magasin. Ce qui n'est pas encore joué : faire **tourner** une
+procédure bout en bout sur un poste qui ne l'a pas tissée, et la reprendre là
+où elle s'est arrêtée. Un poste qui n'a rien tissé rend `trames_total: 0` —
+l'absence est affichée comme telle, pas comme un succès.
+
+---
+
 ## Accès depuis n'importe où
 
 **Sur votre réseau.** `aidros network on` rend l'interface et l'endpoint OpenAI

@@ -406,6 +406,33 @@ guessed from Aidros.
 
 ---
 
+## Mobius, the orchestrator — still ALPHA
+
+**One tab, one canvas, procedures.** Mobius weaves procedures the way an
+automation tool does: nodes placed on a scene, links between their inputs and
+outputs, and an engine that runs them in the order the cable draws. It is called
+**Orchestrateur Mobius** in the tabs bar, and it is **in ALPHA**: what is written
+works on the machine that wrote it, and nothing yet promises it works on yours.
+
+**The register says so itself.** `GET /api/trame/types` returns each brick with
+its own level of assurance, and Mobius does not present itself as better than it
+is. Measured on 22 December 2026 on a running machine: **twenty-one bricks**,
+of which **fifteen `assure`**, **five `construit_non_teste`** (the path is
+written, measured only if the neighbour answers on that network — the neighbour
+node, the image encoder, the mailbox) and **one `annonce_sans_executeur`**. The
+five declared triggers are `manuel`, `planifie`, `sur_mail`, `sur_webhook`,
+`sur_evenement_aidros`.
+
+**What the screen has been through, and what has not.** The page loads and
+re-reads itself, the `+` button creates its node, cables colour themselves by
+family and one input takes only one of them, nodes line up and name themselves,
+woven passes are read back from the store. What has not been run: **running** a
+procedure end to end on a machine that did not weave it, and resuming it where
+it stopped. A machine that has woven nothing returns `trames_total: 0` — the
+absence is shown as an absence, not as a success.
+
+---
+
 ## Access from anywhere
 
 **On your own network.** `aidros network on` makes the interface and the OpenAI
