@@ -90,3 +90,29 @@ func TestLExplicationDuRepliParleAvantLeGarde(t *testing.T) {
 		t.Errorf("garde %d, script %d : le message de r6 masquerait l'issue du garde", garde, script)
 	}
 }
+
+func TestLeCartDeMillessimeDevientUnAvis(t *testing.T) {
+	brut, err := os.ReadFile(filepath.Join("backend_moe_strata.go"))
+	if err != nil {
+		t.Fatalf("backend_moe_strata.go : %v", err)
+	}
+	src := string(brut)
+	debut := strings.Index(src, "func moeStrataInstall(")
+	if debut < 0 {
+		t.Fatal("moeStrataInstall introuvable")
+	}
+	corps := src[debut:]
+
+	if !strings.Contains(corps, "ecart := gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste))") {
+		t.Error("le ecart de millesime n'est plus capte dans sa propre variable : il ne peut plus etre dit sans bloquer")
+	}
+	if n := strings.Count(corps, "lcAppend(\"avis : \" + ecart.Error())"); n != 1 {
+		t.Errorf("l'avis du ecart est emis %d fois, attendu 1 : le refus reprendrait la main ou l'avis serait double", n)
+	}
+	if n := strings.Count(corps, "if err = gardeMoteurDemande"); n != 0 {
+		t.Errorf("le ecart est encore rendu a err %d fois : l'installation s'arreterait sur un refus au lieu d'avertir", n)
+	}
+	if !strings.Contains(corps, "le moteur en place sera arrete") {
+		t.Error("l'avis ne dit pas ce que l'installateur embarque va faire du moteur en place : l'arret resterait silencieux")
+	}
+}

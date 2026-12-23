@@ -735,14 +735,14 @@ func moeStrataInstall(req moeInstallReq) {
 	if avis != "" {
 		lcAppend(avis)
 	}
-	if err = gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste)); err != nil {
+	if ecart := gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste)); ecart != nil {
+		lcAppend("avis : " + ecart.Error())
 		if pose, deja := moteurDemandeDejaPose(r.Moteur); deja {
 			lcAppend("le moteur " + pose.Mill + " est deja pose (" + pose.Dossier + ") : l'installeur embarque n'a rien a poser")
 			lcDone("moteur Strata " + pose.Mill + " en place ; aucun poids touche, aucun preset ecrit")
 			return
 		}
-		lcFail(err)
-		return
+		lcAppend("faute de moteur " + r.Moteur + " au catalogue, l'installeur embarque pose le " + moteurDuManifeste(manifeste) + " : le moteur en place sera arrete")
 	}
 	script := filepath.Join(moeHome(), "installer-r6.ps1")
 	wrapper := filepath.Join(moeHome(), nomWrapperSetup)
