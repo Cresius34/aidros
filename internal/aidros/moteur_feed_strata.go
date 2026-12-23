@@ -406,6 +406,28 @@ func archDuMoteurHIP() string {
 	return ""
 }
 
+func derniersDuCatalogue(f *feedStrata, plateforme, backend, arch string) map[string]string {
+	out := map[string]string{}
+	if f == nil || plateforme == "" {
+		return out
+	}
+	for i := range f.ShapeEngines.Packages {
+		p := f.ShapeEngines.Packages[i]
+		if p.Version == "" || p.Platform != plateforme || p.Backend != backend {
+			continue
+		}
+		if !paquetNommeLaCarte(p, arch) {
+			continue
+		}
+		forme := normaliseForme(p.Shape)
+		if vu, ok := out[forme]; ok && cmpVersion(vu, p.Version) >= 0 {
+			continue
+		}
+		out[forme] = p.Version
+	}
+	return out
+}
+
 func manifesteSelonLeFeed(f *feedStrata, embed []byte, plateforme, backend, toolkit, arch, moteur, famille string) ([]byte, demandeMoteurStrata, string) {
 	cle, variante := clePaquetInstalleur(backend, toolkit, arch)
 	installeur := demandeMoteurStrata{

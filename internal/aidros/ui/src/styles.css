@@ -2288,6 +2288,10 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 .etat-voyant.on::before{background:var(--c-tools)}
 .etat-voyant.off::before{background:var(--err)}
 
+.moe-moteur-recent{color:var(--c-tools)}
+option.moe-moteur-recent{color:var(--c-tools);font-weight:600}
+.moe-note-recent{color:var(--c-tools)}
+
 @media (prefers-reduced-motion:reduce){
   #side-main>details>summary,.sicon,#side-main .bar>div{transition:none}
 }

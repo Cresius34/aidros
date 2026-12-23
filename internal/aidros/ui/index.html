@@ -2235,6 +2235,9 @@ audio.jf-media{width:min(520px,100%);margin-top:18vh}
 .etat-voyant::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
 .etat-voyant.on::before{background:var(--c-tools)}
 .etat-voyant.off::before{background:var(--err)}
+.moe-moteur-recent{color:var(--c-tools)}
+option.moe-moteur-recent{color:var(--c-tools);font-weight:600}
+.moe-note-recent{color:var(--c-tools)}
 @media (prefers-reduced-motion:reduce){
   #side-main>details>summary,.sicon,#side-main .bar>div{transition:none}
 }
@@ -3975,6 +3978,11 @@ fr: {
   "presets.add_button": "ajouter",
   "presets.pick_engine_ask": "Pour quel moteur créer ce preset ? Les réglages proposés dépendront du moteur choisi.",
   "presets.engine_strata": "Strata · moteur MoE",
+  "moe.engine_classic": "Strata · Classique (Qwen)",
+  "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
+  "moe.moteur_plus_recent_pose": "Une version plus récente est installée",
+  "moe.catalogue_plus_recent": "le catalogue du fabricant nomme {0}",
+  "moe.catalogue_control_plus_recent": "le catalogue nomme le contrôleur {0}",
   "presets.engine_llama": "llama.cpp · moteur classique",
   "agent.title": "Agent",
   "agent.enable_toggle": "activer le mode agent",
@@ -5683,6 +5691,11 @@ en: {
   "presets.add_button": "add",
   "presets.pick_engine_ask": "Which engine should this preset be created for? The settings offered depend on that choice.",
   "presets.engine_strata": "Strata · MoE engine",
+  "moe.engine_classic": "Strata · Classic (Qwen)",
+  "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
+  "moe.moteur_plus_recent_pose": "A newer version is installed",
+  "moe.catalogue_plus_recent": "the manufacturer catalogue names {0}",
+  "moe.catalogue_control_plus_recent": "the catalogue names controller {0}",
   "presets.engine_llama": "llama.cpp · classic engine",
   "agent.title": "Agent",
   "agent.enable_toggle": "enable agent mode",
@@ -7391,6 +7404,11 @@ es: {
   "presets.add_button": "añadir",
   "presets.pick_engine_ask": "¿Para qué motor crear este preset? Los ajustes propuestos dependerán del motor elegido.",
   "presets.engine_strata": "Strata · motor MoE",
+  "moe.engine_classic": "Strata · Clásico (Qwen)",
+  "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
+  "moe.moteur_plus_recent_pose": "Hay una versión más reciente instalada",
+  "moe.catalogue_plus_recent": "el catalogo del fabricante nombra {0}",
+  "moe.catalogue_control_plus_recent": "el catalogo nombra el controlador {0}",
   "presets.engine_llama": "llama.cpp · motor clásico",
   "agent.title": "Agente",
   "agent.enable_toggle": "activar el modo agente",
@@ -9099,6 +9117,11 @@ de: {
   "presets.add_button": "hinzufügen",
   "presets.pick_engine_ask": "Für welche Engine soll dieses Preset erstellt werden? Die vorgeschlagenen Einstellungen hängen von der gewählten Engine ab.",
   "presets.engine_strata": "Strata · MoE-Engine",
+  "moe.engine_classic": "Strata · Klassisch (Qwen)",
+  "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
+  "moe.moteur_plus_recent_pose": "Eine neuere Version ist installiert",
+  "moe.catalogue_plus_recent": "der Herstellerkatalog nennt {0}",
+  "moe.catalogue_control_plus_recent": "der Katalog nennt Controller {0}",
   "presets.engine_llama": "llama.cpp · klassische Engine",
   "agent.title": "Agent",
   "agent.enable_toggle": "Agentus-Modus aktivieren",
@@ -10807,6 +10830,11 @@ it: {
   "presets.add_button": "aggiungi",
   "presets.pick_engine_ask": "Per quale motore creare questo preset? Le impostazioni proposte dipenderanno dal motore scelto.",
   "presets.engine_strata": "Strata · motore MoE",
+  "moe.engine_classic": "Strata · Classico (Qwen)",
+  "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
+  "moe.moteur_plus_recent_pose": "È installata una versione più recente",
+  "moe.catalogue_plus_recent": "il catalogo del produttore nomina {0}",
+  "moe.catalogue_control_plus_recent": "il catalogo nomina il controller {0}",
   "presets.engine_llama": "llama.cpp · motore classico",
   "agent.title": "Agente",
   "agent.enable_toggle": "attiva la modalità agente",
@@ -12515,6 +12543,11 @@ nl: {
   "presets.add_button": "toevoegen",
   "presets.pick_engine_ask": "Voor welke engine dit voorinstelling aanmaken? De voorgestelde instellingen zijn afhankelijk van de gekozen engine.",
   "presets.engine_strata": "Strata · MoE-engine",
+  "moe.engine_classic": "Strata · Klassiek (Qwen)",
+  "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
+  "moe.moteur_plus_recent_pose": "Er is een nieuwere versie geïnstalleerd",
+  "moe.catalogue_plus_recent": "de fabrikantencatalogus noemt {0}",
+  "moe.catalogue_control_plus_recent": "de catalogus noemt controller {0}",
   "presets.engine_llama": "llama.cpp · klassieke engine",
   "agent.title": "Agent",
   "agent.enable_toggle": "activeer agentmodus",
@@ -14223,6 +14256,11 @@ pt: {
   "presets.add_button": "adicionar",
   "presets.pick_engine_ask": "Para qual motor criar este preset? As configurações propostas dependerão do motor escolhido.",
   "presets.engine_strata": "Strata · motor MoE",
+  "moe.engine_classic": "Strata · Clássico (Qwen)",
+  "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
+  "moe.moteur_plus_recent_pose": "Uma versão mais recente está instalada",
+  "moe.catalogue_plus_recent": "o catalogo do fabricante nomeia {0}",
+  "moe.catalogue_control_plus_recent": "o catalogo nomeia o controlador {0}",
   "presets.engine_llama": "llama.cpp · motor clássico",
   "agent.title": "Agente",
   "agent.enable_toggle": "ativar o modo agente",
@@ -17030,7 +17068,7 @@ async function loadPresets(){
     const edit=document.createElement('button');
     edit.className='preset-edit'; edit.title=t('settings.presets.edit_title');
     edit.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>';
-    edit.onclick=(e)=>{ e.stopPropagation(); x.moe ? openMoe(x.id) : openPreset(x.id); };
+    edit.onclick=(e)=>{ e.stopPropagation(); openPreset(x.id); };
     row.appendChild(info); row.appendChild(edit);
     cont.appendChild(row);
   });
@@ -17839,6 +17877,7 @@ async function populateBackend(){
   beFastDir  = (lc.prebuilt && lc.prebuilt.dir) || '';
   beOptPath  = (lc.compiled && lc.compiled.bin) || '';
   beMoePoses = lc.moteurs || [];
+  beMoeCatalogue = lc.catalogue || null;
   let detected = []; try{ detected = (await jget('/api/backends')) || []; }catch(_){}
   const sel = document.getElementById('m-backend-detected');
   let html = '<option value="">'+t('models.backend.or_choose_detected')+'</option>';
@@ -17866,6 +17905,7 @@ function toggleBackendCustom(mode){
   document.getElementById('m-backend-custom').style.display = (mode==='custom') ? 'block' : 'none';
 }
 let beMoePoses = [];
+let beMoeCatalogue = null;
 function moeEstPreset(){
   return cfgReadKey('ENGINE') === 'moe' && cfgReadKey('MOE_RUNTIME') === 'strata-windows';
 }
@@ -17883,9 +17923,34 @@ function moeTrouverMoteur(dossier){
   const d = String(dossier||'').toLowerCase();
   return beMoePoses.find(m => String(m.dossier||'').toLowerCase() === d) || null;
 }
+function moeFormeDuMoteur(m){
+  return String((m||{}).forme||'').toLowerCase();
+}
+function moeCleLibelleMoteur(m){
+  const f = moeFormeDuMoteur(m);
+  if(f==='nemochonk') return 'moe.engine_nemochonk';
+  if(f==='') return 'moe.engine_classic';
+  return '';
+}
+function moePlusRecentParForme(){
+  const vu = {};
+  for(const m of beMoePoses){
+    if(String((m||{}).mill||'')==='') continue;
+    const f = moeFormeDuMoteur(m);
+    if(!(f in vu)) vu[f] = String(m.mill);
+  }
+  return vu;
+}
+function moeEstLePlusRecentPose(m){
+  if(String((m||{}).mill||'')==='') return false;
+  const vu = moePlusRecentParForme();
+  const f = moeFormeDuMoteur(m);
+  return (f in vu) && vu[f] === String(m.mill);
+}
 function moeLibelleMoteur(m){
-  let l = 'Strata ' + m.mill;
-  if(m.forme) l += ' · ' + m.forme;
+  const cle = moeCleLibelleMoteur(m);
+  let l = cle ? t(cle) : 'Strata ' + m.mill + (m.forme ? ' · ' + m.forme : '');
+  l = l + ' ' + m.mill;
   if(!m.complet) l += ' · ' + t('preset.engine_moe_incomplete_short');
   return l;
 }
@@ -17895,7 +17960,26 @@ function moeNoteMoteur(m, config){
   if(!m){ el.textContent = t('preset.engine_moe_absent'); return; }
   if(!m.complet){ el.textContent = t('preset.engine_moe_incomplete'); return; }
   if(!config){ el.textContent = t('preset.engine_moe_choose_config'); return; }
-  el.textContent = t('preset.engine_moe_note');
+  el.textContent = moeNoteCatalogue(m) || t('preset.engine_moe_note');
+  el.classList.toggle('moe-note-recent', !!moeNoteCatalogue(m));
+}
+function moeVersionCompare(a, b){
+  const na = String(a).split('.').map(n => parseInt(n, 10) || 0);
+  const nb = String(b).split('.').map(n => parseInt(n, 10) || 0);
+  for(let i = 0; i < Math.max(na.length, nb.length); i++){
+    const x = na[i] || 0, y = nb[i] || 0;
+    if(x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+function moeNoteCatalogue(m){
+  const cat = beMoeCatalogue;
+  if(!cat || !m) return '';
+  const neuf = (cat.moteurs || {})[moeFormeDuMoteur(m)];
+  if(neuf && moeVersionCompare(String((m.mill||'')), String(neuf)) < 0) return t('moe.catalogue_plus_recent').replace('{0}', neuf);
+  const control = String(cat.control || '');
+  if(control && String(m.control || '') && moeVersionCompare(String(m.control), control) < 0) return t('moe.catalogue_control_plus_recent').replace('{0}', control);
+  return '';
 }
 function moeGardeConfig(m, nomFichier){
   const configs = (m && m.configs) || [];
@@ -17916,7 +18000,7 @@ function moeRemplirConfigs(dossier, nomFichier){
 function moeRemplirMoteurs(dossier, nomFichier){
   const sel = document.getElementById('m-moe-moteur');
   let html = '';
-  for(const m of beMoePoses) html += '<option value="'+escHtml(m.dossier||'')+'">'+escHtml(moeLibelleMoteur(m))+'</option>';
+  for(const m of beMoePoses) html += '<option'+(moeEstLePlusRecentPose(m)?' class="moe-moteur-recent"':'')+' value="'+escHtml(m.dossier||'')+'">'+escHtml(moeLibelleMoteur(m))+(moeEstLePlusRecentPose(m)?' · '+escHtml(t('moe.moteur_plus_recent_pose')):'')+'</option>';
   if(dossier && !moeTrouverMoteur(dossier)) html = '<option value="">'+escHtml(dossier)+'</option>' + html;
   sel.innerHTML = html;
   sel.value = moeTrouverMoteur(dossier) ? dossier : '';
@@ -20533,8 +20617,8 @@ function moeOptionsMoteurs(){
     const secours = poses.find(m=>m.complet) || poses.find(m=>m.defaut) || poses[0] || {};
     moeMoteur = secours.mill || '';
   }
-  return poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+'>'
-    +escHtml(moeEngineLabel(m.mill))+(m.forme?' · '+escHtml(m.forme):'')
+  return poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+(moeEstLePlusRecentPose(m)?' class="moe-moteur-recent"':'')+'>'
+    +escHtml(moeLibelleMoteur(m))+(moeEstLePlusRecentPose(m)?' · '+escHtml(t('moe.moteur_plus_recent_pose')):'')
     +(m.complet?'':' · '+t('moe.moteur_incomplet'))+'</option>').join('');
 }
 function moeRenderMoteurs(){

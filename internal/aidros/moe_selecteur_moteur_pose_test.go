@@ -101,14 +101,32 @@ func TestLeSelecteurOffreLesMoteursPoses(t *testing.T) {
 	}
 	for _, attendu := range []string{
 		"m.mill",
-		"m.forme",
 		"m.complet",
-		"moeEngineLabel(m.mill)",
+		"moeLibelleMoteur(m)",
+		"moeEstLePlusRecentPose(m)",
 		"m.defaut",
 	} {
 		if !strings.Contains(options, attendu) {
 			t.Errorf("moeOptionsMoteurs ne contient plus %q : le selecteur cesserait de nommer les moteurs que le disque possede", attendu)
 		}
+	}
+
+	modeles := sourceJs(t, "07-models.js")
+	libelle := corpsFonction(t, modeles, "function moeLibelleMoteur(")
+	for _, attendu := range []string{"moeCleLibelleMoteur(m)", "m.mill", "m.complet"} {
+		if !strings.Contains(libelle, attendu) {
+			t.Errorf("moeLibelleMoteur ne contient plus %q : les deux selecteurs ne nommeraient plus la forme du moteur pose", attendu)
+		}
+	}
+	cle := corpsFonction(t, modeles, "function moeCleLibelleMoteur(")
+	for _, attendu := range []string{"moeFormeDuMoteur(m)", "'nemochonk'", "moe.engine_nemochonk", "moe.engine_classic"} {
+		if !strings.Contains(cle, attendu) {
+			t.Errorf("moeCleLibelleMoteur ne contient plus %q : un moteur pose perdrait le mot qui le distingue de son jumeau", attendu)
+		}
+	}
+	forme := corpsFonction(t, modeles, "function moeFormeDuMoteur(")
+	if !strings.Contains(forme, ".forme") {
+		t.Error("moeFormeDuMoteur ne lit plus le champ forme : la forme posee sur le disque ne se lirait plus nulle part")
 	}
 
 	compat := corpsFonction(t, js, "function moeMoteursCompat(")

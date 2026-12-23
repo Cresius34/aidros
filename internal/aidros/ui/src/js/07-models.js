@@ -376,6 +376,7 @@ async function populateBackend(){
   beFastDir  = (lc.prebuilt && lc.prebuilt.dir) || '';
   beOptPath  = (lc.compiled && lc.compiled.bin) || '';
   beMoePoses = lc.moteurs || [];
+  beMoeCatalogue = lc.catalogue || null;
   let detected = []; try{ detected = (await jget('/api/backends')) || []; }catch(_){}
   const sel = document.getElementById('m-backend-detected');
   let html = '<option value="">'+t('models.backend.or_choose_detected')+'</option>';
@@ -404,6 +405,7 @@ function toggleBackendCustom(mode){
 }
 
 let beMoePoses = [];
+let beMoeCatalogue = null;
 function moeEstPreset(){
   return cfgReadKey('ENGINE') === 'moe' && cfgReadKey('MOE_RUNTIME') === 'strata-windows';
 }
@@ -421,9 +423,34 @@ function moeTrouverMoteur(dossier){
   const d = String(dossier||'').toLowerCase();
   return beMoePoses.find(m => String(m.dossier||'').toLowerCase() === d) || null;
 }
+function moeFormeDuMoteur(m){
+  return String((m||{}).forme||'').toLowerCase();
+}
+function moeCleLibelleMoteur(m){
+  const f = moeFormeDuMoteur(m);
+  if(f==='nemochonk') return 'moe.engine_nemochonk';
+  if(f==='') return 'moe.engine_classic';
+  return '';
+}
+function moePlusRecentParForme(){
+  const vu = {};
+  for(const m of beMoePoses){
+    if(String((m||{}).mill||'')==='') continue;
+    const f = moeFormeDuMoteur(m);
+    if(!(f in vu)) vu[f] = String(m.mill);
+  }
+  return vu;
+}
+function moeEstLePlusRecentPose(m){
+  if(String((m||{}).mill||'')==='') return false;
+  const vu = moePlusRecentParForme();
+  const f = moeFormeDuMoteur(m);
+  return (f in vu) && vu[f] === String(m.mill);
+}
 function moeLibelleMoteur(m){
-  let l = 'Strata ' + m.mill;
-  if(m.forme) l += ' · ' + m.forme;
+  const cle = moeCleLibelleMoteur(m);
+  let l = cle ? t(cle) : 'Strata ' + m.mill + (m.forme ? ' · ' + m.forme : '');
+  l = l + ' ' + m.mill;
   if(!m.complet) l += ' · ' + t('preset.engine_moe_incomplete_short');
   return l;
 }
@@ -433,7 +460,26 @@ function moeNoteMoteur(m, config){
   if(!m){ el.textContent = t('preset.engine_moe_absent'); return; }
   if(!m.complet){ el.textContent = t('preset.engine_moe_incomplete'); return; }
   if(!config){ el.textContent = t('preset.engine_moe_choose_config'); return; }
-  el.textContent = t('preset.engine_moe_note');
+  el.textContent = moeNoteCatalogue(m) || t('preset.engine_moe_note');
+  el.classList.toggle('moe-note-recent', !!moeNoteCatalogue(m));
+}
+function moeVersionCompare(a, b){
+  const na = String(a).split('.').map(n => parseInt(n, 10) || 0);
+  const nb = String(b).split('.').map(n => parseInt(n, 10) || 0);
+  for(let i = 0; i < Math.max(na.length, nb.length); i++){
+    const x = na[i] || 0, y = nb[i] || 0;
+    if(x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+function moeNoteCatalogue(m){
+  const cat = beMoeCatalogue;
+  if(!cat || !m) return '';
+  const neuf = (cat.moteurs || {})[moeFormeDuMoteur(m)];
+  if(neuf && moeVersionCompare(String((m.mill||'')), String(neuf)) < 0) return t('moe.catalogue_plus_recent').replace('{0}', neuf);
+  const control = String(cat.control || '');
+  if(control && String(m.control || '') && moeVersionCompare(String(m.control), control) < 0) return t('moe.catalogue_control_plus_recent').replace('{0}', control);
+  return '';
 }
 function moeGardeConfig(m, nomFichier){
   const configs = (m && m.configs) || [];
@@ -454,7 +500,7 @@ function moeRemplirConfigs(dossier, nomFichier){
 function moeRemplirMoteurs(dossier, nomFichier){
   const sel = document.getElementById('m-moe-moteur');
   let html = '';
-  for(const m of beMoePoses) html += '<option value="'+escHtml(m.dossier||'')+'">'+escHtml(moeLibelleMoteur(m))+'</option>';
+  for(const m of beMoePoses) html += '<option'+(moeEstLePlusRecentPose(m)?' class="moe-moteur-recent"':'')+' value="'+escHtml(m.dossier||'')+'">'+escHtml(moeLibelleMoteur(m))+(moeEstLePlusRecentPose(m)?' · '+escHtml(t('moe.moteur_plus_recent_pose')):'')+'</option>';
   if(dossier && !moeTrouverMoteur(dossier)) html = '<option value="">'+escHtml(dossier)+'</option>' + html;
   sel.innerHTML = html;
   sel.value = moeTrouverMoteur(dossier) ? dossier : '';

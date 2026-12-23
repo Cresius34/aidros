@@ -29,8 +29,8 @@ function moeOptionsMoteurs(){
     const secours = poses.find(m=>m.complet) || poses.find(m=>m.defaut) || poses[0] || {};
     moeMoteur = secours.mill || '';
   }
-  return poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+'>'
-    +escHtml(moeEngineLabel(m.mill))+(m.forme?' · '+escHtml(m.forme):'')
+  return poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+(moeEstLePlusRecentPose(m)?' class="moe-moteur-recent"':'')+'>'
+    +escHtml(moeLibelleMoteur(m))+(moeEstLePlusRecentPose(m)?' · '+escHtml(t('moe.moteur_plus_recent_pose')):'')
     +(m.complet?'':' · '+t('moe.moteur_incomplet'))+'</option>').join('');
 }
 

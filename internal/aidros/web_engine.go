@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -213,6 +214,14 @@ func handleEngine(w http.ResponseWriter, r *http.Request) {
 		poses = []moteurStrataPose{}
 	}
 	out["moteurs"] = poses
+	if f := lireFeedStrataEnCache(); f != nil {
+		plateforme := plateformeStrata(runtime.GOOS, runtime.GOARCH)
+		_, control, _ := controlDuFeedStrata(f, plateforme)
+		out["catalogue"] = map[string]any{
+			"moteurs": derniersDuCatalogue(f, plateforme, "hip", archDuMoteurHIP()),
+			"control": control,
+		}
+	}
 	sendJSON(w, 200, out)
 }
 
