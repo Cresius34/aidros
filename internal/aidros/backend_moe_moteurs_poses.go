@@ -133,6 +133,19 @@ func lireMoteurStrata(dossier string) (moteurStrataPose, bool) {
 	return m, true
 }
 
+func moteurDemandeDejaPose(moteur string) (moteurStrataPose, bool) {
+	m := strings.TrimSpace(moteur)
+	if m == "" {
+		return moteurStrataPose{}, false
+	}
+	for _, p := range moteursStrataPoses() {
+		if p.Mill == m && p.Complet {
+			return p, true
+		}
+	}
+	return moteurStrataPose{}, false
+}
+
 func moteursStrataPoses() []moteurStrataPose {
 	entrees, err := os.ReadDir(moeHome())
 	if err != nil {

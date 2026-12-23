@@ -732,7 +732,15 @@ func moeStrataInstall(req moeInstallReq) {
 		return
 	}
 	manifeste, installeur, avis := manifesteDuMoteurDemande(r)
+	if avis != "" {
+		lcAppend(avis)
+	}
 	if err = gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste)); err != nil {
+		if pose, deja := moteurDemandeDejaPose(r.Moteur); deja {
+			lcAppend("le moteur " + pose.Mill + " est deja pose (" + pose.Dossier + ") : l'installeur embarque n'a rien a poser")
+			lcDone("moteur Strata " + pose.Mill + " en place ; aucun poids touche, aucun preset ecrit")
+			return
+		}
 		lcFail(err)
 		return
 	}
@@ -753,9 +761,6 @@ func moeStrataInstall(req moeInstallReq) {
 	args := []string{"-MoeHome", moeHome(), "-Backend", r.Backend, "-Toolkit", r.Toolkit, "-Family", r.Family, "-Quant", r.Quant, "-Context", strconv.Itoa(r.Context), "-ReserveMiB", strconv.Itoa(*r.VRAMReserve)}
 	if installeur.Variante != "" {
 		args = append(args, "-HipVariant", installeur.Variante)
-	}
-	if avis != "" {
-		lcAppend(avis)
 	}
 	if r.MoteurSeul {
 		args = append(args, "-EngineOnly")
