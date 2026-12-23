@@ -324,6 +324,33 @@ func moeStrataPreflight(c map[string]string) (string, map[string]any, error) {
 	return path, base, nil
 }
 
+func strataCleDeReglage(k string) bool {
+	reste, ok := strings.CutPrefix(k, "STRATA_")
+	if !ok || reste == "" {
+		return false
+	}
+	for _, r := range reste {
+		if !((r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+func strataAppliquerEnvDuPreset(out map[string]any, c map[string]string) {
+	env, _ := out["env"].(map[string]any)
+	for k, v := range c {
+		if !strataCleDeReglage(k) {
+			continue
+		}
+		if env == nil {
+			env = map[string]any{}
+			out["env"] = env
+		}
+		env[k] = v
+	}
+}
+
 func moeStrataBuildConfig(base map[string]any, c map[string]string, key string) (map[string]any, error) {
 	b, err := json.Marshal(base)
 	if err != nil {
@@ -346,6 +373,7 @@ func moeStrataBuildConfig(base map[string]any, c map[string]string, key string) 
 			args = setArg(args, flag, s)
 		}
 	}
+	strataAppliquerEnvDuPreset(out, c)
 	applied := map[string]string{}
 	if s := c["MOE_VRAM_RESERVE"]; s != "" {
 		applied["--vram-reserve-mib"] = s
