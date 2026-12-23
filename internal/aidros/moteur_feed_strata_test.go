@@ -374,7 +374,7 @@ func TestLeManifesteRefuseUneAdresseInventee(t *testing.T) {
 // possible, et le poste l'entend. Le feed est une proposition, l'embed en secours : un
 // refus aurait tué une installation qui marchait la veille.
 func TestLeSecoursNommeCeQuiEstPose(t *testing.T) {
-	brut, installeur, avis := manifesteSelonLeFeed(nil, embedDeTest(), "hip", "13", "gfx1201", "0.1.88", "nemochonk")
+	brut, installeur, avis := manifesteSelonLeFeed(nil, embedDeTest(), "windows-x86_64", "hip", "13", "gfx1201", "0.1.88", "nemochonk")
 	if string(brut) != string(embedDeTest()) {
 		t.Error("le secours n'est pas l'embed : l'installation d'hier ne serait plus possible")
 	}
@@ -389,7 +389,7 @@ func TestLeSecoursNommeCeQuiEstPose(t *testing.T) {
 	}
 
 	f := feedDeTest(t)
-	brut, installeur, avis = manifesteSelonLeFeed(f, embedDeTest(), "hip", "13", "gfx1201", "0.1.84", "swift")
+	brut, installeur, avis = manifesteSelonLeFeed(f, embedDeTest(), "windows-x86_64", "hip", "13", "gfx1201", "0.1.84", "swift")
 	if avis != "" {
 		t.Errorf("le feed nomme ce moteur et un avis est tombé quand même : %q", avis)
 	}
@@ -400,7 +400,7 @@ func TestLeSecoursNommeCeQuiEstPose(t *testing.T) {
 		t.Errorf("engine_version du manifeste rendu : %s", moteurDuManifeste(brut))
 	}
 
-	brut, _, avis = manifesteSelonLeFeed(f, embedDeTest(), "hip", "13", "gfx1201", "0.1.90", "swift")
+	brut, _, avis = manifesteSelonLeFeed(f, embedDeTest(), "windows-x86_64", "hip", "13", "gfx1201", "0.1.90", "swift")
 	if string(brut) != string(embedDeTest()) {
 		t.Error("le feed ne nomme pas 0.1.90 et le secours n'est pas l'embed")
 	}
@@ -761,7 +761,7 @@ func TestLaFormeQuiNeJoignePasRetombeNommee(t *testing.T) {
 // nom d'un poste en rx9070. Le filet joue la route, pas la fonction de jointure seule.
 func TestLaFamilleDeLaRouteTraverseJusquauManifeste(t *testing.T) {
 	f := feedDeTest(t)
-	brut, installeur, avis := manifesteSelonLeFeed(f, embedDeTest(), "hip", "13", "gfx1201", "0.1.83", "hy4-flash")
+	brut, installeur, avis := manifesteSelonLeFeed(f, embedDeTest(), "windows-x86_64", "hip", "13", "gfx1201", "0.1.83", "hy4-flash")
 	if avis != "" {
 		t.Fatalf("la famille de forme est tombee au secours : %q", avis)
 	}
@@ -783,7 +783,7 @@ func TestLaFamilleDeLaRouteTraverseJusquauManifeste(t *testing.T) {
 		t.Errorf("sha256 du paquet hy4 rx9070 : %q", moteur.SHA256)
 	}
 
-	brut, _, avis = manifesteSelonLeFeed(f, embedDeTest(), "hip", "13", "gfx1030", "0.1.83", "hy4-flash")
+	brut, _, avis = manifesteSelonLeFeed(f, embedDeTest(), "windows-x86_64", "hip", "13", "gfx1030", "0.1.83", "hy4-flash")
 	if avis != "" {
 		t.Fatalf("hy4-flash sur gfx1030 : %q", avis)
 	}

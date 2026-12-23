@@ -406,8 +406,7 @@ func archDuMoteurHIP() string {
 	return ""
 }
 
-func manifesteSelonLeFeed(f *feedStrata, embed []byte, backend, toolkit, arch, moteur, famille string) ([]byte, demandeMoteurStrata, string) {
-	plateforme := plateformeStrata(runtime.GOOS, runtime.GOARCH)
+func manifesteSelonLeFeed(f *feedStrata, embed []byte, plateforme, backend, toolkit, arch, moteur, famille string) ([]byte, demandeMoteurStrata, string) {
 	cle, variante := clePaquetInstalleur(backend, toolkit, arch)
 	installeur := demandeMoteurStrata{
 		Plateforme: plateforme,
@@ -438,7 +437,7 @@ func manifesteDuMoteurDemande(r moeInstallReq) ([]byte, demandeMoteurStrata, str
 		arch = archDuMoteurHIP()
 	}
 	f, _ := lireFeedStrataADistance()
-	return manifesteSelonLeFeed(f, strataWindowsManifest, r.Backend, r.Toolkit, arch, r.Moteur, r.Family)
+	return manifesteSelonLeFeed(f, strataWindowsManifest, plateformeStrata(runtime.GOOS, runtime.GOARCH), r.Backend, r.Toolkit, arch, r.Moteur, r.Family)
 }
 
 func millésimesStrataDuFeed(f *feedStrata, plateforme, backend, arch, famille string) []string {
