@@ -1263,6 +1263,9 @@ func moeInstalleCeChoix(req moeInstallReq) bool {
 	if moeKnowsChoice(req.Family, req.Quant) {
 		return true
 	}
+	if leFeedNommeLeMoteurDemande(req) {
+		return true
+	}
 	backend := req.Backend
 	if backend == "" {
 		backend = "hip"

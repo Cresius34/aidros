@@ -592,7 +592,7 @@ func normalizeStrataInstall(r moeInstallReq) (moeInstallReq, error) {
 	if *r.VRAMReserve < 0 || *r.VRAMReserve > 65536 {
 		return r, errors.New("réserve VRAM hors limites")
 	}
-	if !moeKnowsChoice(r.Family, r.Quant) {
+	if !moeKnowsChoice(r.Family, r.Quant) && !leFeedNommeLeMoteurDemande(r) {
 		if cat, err := strataCatalogueDuMoteur(r.Moteur, r.Backend); err == nil {
 			if s := strataSize(cat, r.Family, r.Quant); s == nil || s.Experimental {
 				return r, fmt.Errorf("famille %s en %s : le moteur %s ne la connait pas, choisir ce moteur dans la liste ou un autre modele", r.Family, r.Quant, moteurConsulte(r.Moteur))

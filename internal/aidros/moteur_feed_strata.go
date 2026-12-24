@@ -512,6 +512,38 @@ func millésimesStrataDuFeed(f *feedStrata, plateforme, backend, arch, famille s
 	return out
 }
 
+func moteurNommeParLeFeed(f *feedStrata, plateforme, backend, arch, famille, moteur string) bool {
+	norme := strings.TrimSpace(moteur)
+	if norme == "" {
+		return false
+	}
+	for _, v := range millésimesStrataDuFeed(f, plateforme, backend, arch, famille) {
+		if v == norme {
+			return true
+		}
+	}
+	return false
+}
+
+func leFeedNommeLeMoteurDemande(r moeInstallReq) bool {
+	if !r.MoteurSeul || strings.TrimSpace(r.Moteur) == "" {
+		return false
+	}
+	f := lireFeedStrataEnCache()
+	if f == nil {
+		return false
+	}
+	backend := r.Backend
+	if backend == "" {
+		backend = "hip"
+	}
+	arch := ""
+	if backend == "hip" {
+		arch = archDuMoteurHIP()
+	}
+	return moteurNommeParLeFeed(f, plateformeStrata(runtime.GOOS, runtime.GOARCH), backend, arch, r.Family, r.Moteur)
+}
+
 func manifesteDepuisLeFeed(f *feedStrata, embed []byte, d demandeMoteurStrata) ([]byte, string, error) {
 	if f == nil {
 		return nil, "", errors.New("feed Strata indisponible")
