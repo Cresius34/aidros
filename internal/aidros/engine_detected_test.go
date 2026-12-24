@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 func ecrisFichier(t *testing.T, chemin, contenu string) {
@@ -258,6 +259,19 @@ func TestEngineContratAvecLEditeurDePresets(t *testing.T) {
 	testHome(t)
 	bin := filepath.Base(engineBinaryRels()[0])
 	moteurInstalle(t, engineDir(enginePin()), enginePin(), "vulkan", "Vulkan (Windows x64)", bin)
+	// La cle catalogue ne se rend que quand le feed du fabricant est connu : le JS
+	// la lit sous lc.catalogue et tolere son absence. Le cache du poste n'est pas une
+	// matiere de test : il se pose ici, et se retire apres, pour que la route soit
+	// jouee avec un feed connu au lieu de dependre de l'etat du poste.
+	cacheFeedStrata.Lock()
+	feedAvant, atAvant, enCoursAvant := cacheFeedStrata.feed, cacheFeedStrata.at, cacheFeedStrata.enCours
+	cacheFeedStrata.feed, cacheFeedStrata.at, cacheFeedStrata.enCours = feedDeTest(t), time.Now(), false
+	cacheFeedStrata.Unlock()
+	defer func() {
+		cacheFeedStrata.Lock()
+		cacheFeedStrata.feed, cacheFeedStrata.at, cacheFeedStrata.enCours = feedAvant, atAvant, enCoursAvant
+		cacheFeedStrata.Unlock()
+	}()
 	rec := httptest.NewRecorder()
 	handleEngine(rec, httptest.NewRequest(http.MethodGet, "/api/engine", nil))
 	if rec.Code != http.StatusOK {
@@ -286,6 +300,35 @@ func TestEngineContratAvecLEditeurDePresets(t *testing.T) {
 		if _, ok := obj[seconde]; !ok {
 			t.Errorf("/api/engine ne rend pas %q, que l'editeur de presets lit", cle)
 		}
+	}
+
+	// Le catalogue rendu porte les deux rubriques que l'editeur annonce. Une cle
+	// presente mais vide laisserait l'editeur sans rien a nommer.
+	cat, ok := rendu["catalogue"].(map[string]any)
+	if !ok {
+		t.Errorf("catalogue rendu %v, un objet attendu avec moteurs et control", rendu["catalogue"])
+	} else {
+		for _, rubrique := range []string{"moteurs", "control"} {
+			if _, ok := cat[rubrique]; !ok {
+				t.Errorf("catalogue sans la cle %s : le feed du fabricant est connu et la route ne le nomme pas", rubrique)
+			}
+		}
+	}
+
+	// Le contrat du 23 decembre a deux branches : le feed connu rend la cle, le feed
+	// inconnu l'omet. Sans ce temoin, une route qui rendrait un catalogue vide en
+	// toute circonstance satisferait la premiere branche et tromperait l'editeur.
+	cacheFeedStrata.Lock()
+	cacheFeedStrata.feed = nil
+	cacheFeedStrata.Unlock()
+	nu := httptest.NewRecorder()
+	handleEngine(nu, httptest.NewRequest(http.MethodGet, "/api/engine", nil))
+	var renduNu map[string]any
+	if err := json.Unmarshal(nu.Body.Bytes(), &renduNu); err != nil {
+		t.Fatalf("reponse sans feed : %v", err)
+	}
+	if _, present := renduNu["catalogue"]; present {
+		t.Error("catalogue rendu alors que le feed du fabricant est inconnu : l'editeur annoncerait un paquet vide")
 	}
 }
 
