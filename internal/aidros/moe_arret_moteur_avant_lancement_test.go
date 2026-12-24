@@ -45,7 +45,40 @@ func TestLeMoteurEnPlaceSarreteAvantLeLancement(t *testing.T) {
 	if succes < 1 {
 		t.Fatal("aucun lcDone dans moeStrataInstall : le filet ne juge plus aucune sortie")
 	}
-	if marque != succes {
-		t.Errorf("« installe = true » %d fois pour %d sorties lcDone : une sortie de succès sans marque relancerait le moteur d'avant par-dessus le modèle déjà chargé", marque, succes)
+	if marque != succes-1 {
+		t.Errorf("« installe = true » %d fois pour %d sorties lcDone : une sortie de succès sans marque relancerait le moteur d'avant par-dessus le modèle déjà chargé, et une marque de trop relance sans rien installé", marque, succes)
+	}
+	sansMarque := 0
+	for _, avant := range sortiesAvantAppel(corps, "lcDone(") {
+		if strings.Contains(avant, "installe = true") {
+			continue
+		}
+		sansMarque++
+		if !strings.Contains(avant, "est deja pose") {
+			t.Errorf("une sortie lcDone sans « installe = true » ne nomme pas le moteur déjà posé : %q — cette sortie relancerait le moteur en place sans rien avoir posé", avant)
+		}
+	}
+	if sansMarque != 1 {
+		t.Errorf("%d sorties lcDone sans marque, 1 attendue : le moteur déjà posé est la seule sortie qui ne doive pas relancer le moteur en place", sansMarque)
+	}
+}
+
+// sortiesAvantAppel rend, pour chaque appel de nom dans corps, le texte qui le précède
+// immédiatement. Une marque posée trois sorties plus haut ne marque pas la sortie du bas.
+func sortiesAvantAppel(corps, nom string) []string {
+	const fenetre = 200
+	var avant []string
+	for i := 0; ; {
+		k := strings.Index(corps[i:], nom)
+		if k < 0 {
+			return avant
+		}
+		k += i
+		debut := k - fenetre
+		if debut < 0 {
+			debut = 0
+		}
+		avant = append(avant, corps[debut:k])
+		i = k + len(nom)
 	}
 }
