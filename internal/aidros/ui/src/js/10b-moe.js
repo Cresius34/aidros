@@ -172,6 +172,7 @@ async function openMoe(presetId){
     document.getElementById('moe-windows-note').textContent=(env.reason?env.reason+' · ':'')+(moeBackend==='hip'
       ?'HIP : pilote AMD requis, ROCm fourni dans le dossier portable. Ce paquet est texte ; la mémoire multimodale reste indépendante.'
       :'CUDA : runtime Python et bibliothèques dans le dossier portable. CUDA 12 est proposé pour les cartes non couvertes par CUDA 13.');
+    moeRemplirReglages(s);
   }
   const cards = (env.gpus||[]).filter(g=>g.index===env.main || g.index===env.helper)
     .sort((a,b)=>(a.index===env.main?-1:1))
@@ -419,6 +420,48 @@ function moeRenderDetails(fit){
     '<div class="moe-kv"><span>'+escHtml(a)+'</span><span>'+escHtml(b)+'</span></div>').join('');
 }
 
+function moeRemplirReglages(s){
+  const champ=(id,cle,srcCle,absence)=>{
+    const e=document.getElementById(id),o=document.getElementById(id+'-src');
+    const n=s&&s[cle];
+    if(e)e.value=n?n:'';
+    if(o)o.textContent=n?(s[srcCle]||'valeur lue')+' · ':absence;
+    return !!n;
+  };
+  champ('moe-install-context','default_context','context_source',"le catalogue du moteur ne la publie pas : laisse vide, l'installation la lira d'un preset");
+  champ('moe-install-reserve','default_vram_reserve_mib','reserve_source','aucun preset Strata du poste ne la nomme');
+  moeRenderPropositions((s&&s.installations_proposees)||[]);
+}
+
+function moeGo(o){return Math.round((+o||0)/1073741824);}
+
+function moeRenderPropositions(props){
+  const box=document.getElementById('moe-installations');
+  if(!box)return;
+  if(!props.length){box.innerHTML='';return;}
+  box.innerHTML=props.map((p,i)=>{
+    const nom=p.forme?p.forme:'classique';
+    const geste=!p.forme
+      ?'<button class="btn sm" onclick="moeInstallerPropose('+i+')">'+escHtml(t('moe.install'))+'</button>'
+      :'<span>voie d’installation de cette forme non branchée</span>';
+    return '<div class="moe-kv"><span>'+escHtml(nom)+' · dernier publié par le fabricant</span>'
+      +'<span>'+escHtml(p.version)+' · '+moeGo(p.taille_octets)+' Go<br>'+escHtml(p.nom)+' '+geste+'</span></div>';
+  }).join('');
+}
+
+async function moeInstallerPropose(i){
+  const p=((moeState||{}).installations_proposees||[])[i];
+  if(!p)return;
+  const msg='Le fabricant publie Strata '+p.version+' pour ce poste ('+moeGo(p.taille_octets)+' Go à télécharger). Le moteur en place sera arrêté, aucun poids touché.';
+  if(!await askConfirm(msg,{title:t('moe.modal_title'),okText:t('moe.install')}))return;
+  const body={moteur_seul:true,moteur:p.version,backend:moeBackend,toolkit:document.getElementById('moe-toolkit').value};
+  const r=await jpost('/api/moe/install',body);
+  if(!r.ok){toast(t('llamacpp.error_prefix')+(r.error||''));return;}
+  closeMoe();
+  document.getElementById('lc-details').open=true;
+  lcStartPolling();
+}
+
 async function moeInstall(){
   const f = moeState && moeState.families.find(x=>x.id===moeFam);
   const fit = f && f.fits.find(x=>x.quant.id===moeQuant);
@@ -433,7 +476,13 @@ async function moeInstall(){
   if(!await askConfirm(msg, {title:t('moe.modal_title'), okText:t('moe.install')})) return;
   const body={family:moeFam, quant:moeQuant};
   if(moeMoteur) body.moteur=moeMoteur;
-  if(moeState.modern)Object.assign(body,{backend:moeBackend,toolkit:document.getElementById('moe-toolkit').value,context:+document.getElementById('moe-install-context').value,vram_reserve_mib:+document.getElementById('moe-install-reserve').value,vision:document.getElementById('moe-install-vision').checked});
+  if(moeState.modern){
+    Object.assign(body,{backend:moeBackend,toolkit:document.getElementById('moe-toolkit').value,vision:document.getElementById('moe-install-vision').checked});
+    const ctx=+document.getElementById('moe-install-context').value;
+    if(ctx)body.context=ctx;
+    const res=+document.getElementById('moe-install-reserve').value;
+    if(res)body.vram_reserve_mib=res;
+  }
   const gd=document.getElementById('moe-install-ggufdir');
   if(gd&&gd.value.trim())body.gguf_dir=gd.value.trim();
   const r = await jpost('/api/moe/install', body);

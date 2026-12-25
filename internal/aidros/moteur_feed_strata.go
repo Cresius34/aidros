@@ -321,7 +321,33 @@ func choisirPaquetMoteur(f *feedStrata, d demandeMoteurStrata) (*paquetStrata, e
 			}
 		}
 	}
+	if d.Moteur != "" {
+		if p := paquetDeLaVersionDemandee(f, feedSectionMoteur, d.Plateforme, d.Backend, d.Arch, d.Moteur); p != nil {
+			return p, nil
+		}
+	}
 	return choisirPaquetStrata(f, feedSectionMoteur, d.Plateforme, d.Backend, d.Variante)
+}
+
+func paquetDeLaVersionDemandee(f *feedStrata, section, plateforme, backend, arch, version string) *paquetStrata {
+	if f == nil || version == "" {
+		return nil
+	}
+	tous := paquetsDeSection(f, section)
+	for i := range tous {
+		p := tous[i]
+		if p.Version != version || p.Platform != plateforme || p.Backend != backend {
+			continue
+		}
+		if !paquetNommeLaCarte(p, arch) {
+			continue
+		}
+		if p.URL == "" || p.SHA256 == "" {
+			continue
+		}
+		return &tous[i]
+	}
+	return nil
 }
 
 func clePaquetInstalleur(backend, toolkit, arch string) (cle, variante string) {
@@ -426,6 +452,52 @@ func derniersDuCatalogue(f *feedStrata, plateforme, backend, arch string) map[st
 		out[forme] = p.Version
 	}
 	return out
+}
+
+func dernierPaquetDuFeed(f *feedStrata, plateforme, backend, arch, forme string) *paquetStrata {
+	if f == nil || plateforme == "" {
+		return nil
+	}
+	section := feedSectionMoteur
+	if strings.TrimSpace(forme) != "" {
+		section = feedSectionForme
+	}
+	voulu := normaliseForme(forme)
+	variante := variantePaquetStrata(arch)
+	tous := paquetsDeSection(f, section)
+	var meilleur *paquetStrata
+	for passe := 0; passe < 2; passe++ {
+		for i := range tous {
+			p := tous[i]
+			if p.Version == "" || p.Platform != plateforme || p.Backend != backend {
+				continue
+			}
+			if strings.TrimSpace(forme) != "" && !formeCorrespond(p.Shape, voulu) {
+				continue
+			}
+			if !paquetNommeLaCarte(p, arch) {
+				continue
+			}
+			if passe == 0 && variante != "" && p.Variant != variante {
+				continue
+			}
+			if meilleur == nil || cmpVersion(meilleur.Version, p.Version) < 0 {
+				meilleur = &tous[i]
+			}
+		}
+		if meilleur != nil {
+			return meilleur
+		}
+	}
+	return meilleur
+}
+
+func formeCorrespond(shapePaquet, formeVoulue string) bool {
+	a, b := normaliseForme(shapePaquet), normaliseForme(formeVoulue)
+	if a == "" || b == "" {
+		return false
+	}
+	return a == b || strings.HasPrefix(a, b) || strings.HasPrefix(b, a)
 }
 
 func manifesteSelonLeFeed(f *feedStrata, embed []byte, plateforme, backend, toolkit, arch, moteur, famille string) ([]byte, demandeMoteurStrata, string) {

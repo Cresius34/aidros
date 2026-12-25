@@ -172,3 +172,65 @@ func moteursStrataPoses() []moteurStrataPose {
 	})
 	return out
 }
+
+func moteurStrataTrouve(mill, backend, dossier string) (moteurStrataPose, bool) {
+	mill = strings.TrimSpace(mill)
+	dossier = strings.TrimSpace(dossier)
+	if dossier != "" {
+		for _, m := range moteursStrataPoses() {
+			if strings.EqualFold(m.Dossier, dossier) {
+				return m, m.Complet
+			}
+		}
+		return moteurStrataPose{}, false
+	}
+	if mill == "" {
+		return moteurStrataPose{}, false
+	}
+	var candidates []moteurStrataPose
+	for _, m := range moteursStrataPoses() {
+		if strings.EqualFold(m.Dossier, mill) || m.Mill == mill {
+			candidates = append(candidates, m)
+		}
+	}
+	if len(candidates) == 0 {
+		return moteurStrataPose{}, false
+	}
+	if backend != "" {
+		var tries []moteurStrataPose
+		for _, m := range candidates {
+			if strings.EqualFold(m.Backend, backend) {
+				tries = append(tries, m)
+			}
+		}
+		if len(tries) > 0 {
+			candidates = tries
+		}
+	}
+	if len(candidates) > 1 {
+		var tries []moteurStrataPose
+		for _, m := range candidates {
+			if m.Complet {
+				tries = append(tries, m)
+			}
+		}
+		if len(tries) > 0 {
+			candidates = tries
+		}
+	}
+	if len(candidates) > 1 {
+		var tries []moteurStrataPose
+		for _, m := range candidates {
+			if m.Forme == "" {
+				tries = append(tries, m)
+			}
+		}
+		if len(tries) == 1 {
+			candidates = tries
+		}
+	}
+	if len(candidates) > 1 {
+		return moteurStrataPose{}, false
+	}
+	return candidates[0], candidates[0].Complet
+}

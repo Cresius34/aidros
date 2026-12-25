@@ -78,8 +78,8 @@ func TestLEpelDuCatalogueNestPasLAutre(t *testing.T) {
 			t.Errorf("%s appelle strataCatalogueGet() %d fois : le catalogue du moteur epingle est consulte, un modele d'un autre moteur pose sera refuse sous une etiquette de l'epinglee",
 				nom, n)
 		}
-		if n := strings.Count(corps, "strataCatalogueDuMoteur(r.Moteur, r.Backend)"); n != 1 {
-			t.Errorf("%s appelle strataCatalogueDuMoteur(r.Moteur, r.Backend) %d fois, 1 attendue : l'une des deux portes de l'installation ne consulte pas le moteur demande",
+		if n := strings.Count(corps, "strataCatalogueDuMoteurDans(r.Moteur, r.Backend, r.Dossier)"); n != 1 {
+			t.Errorf("%s appelle strataCatalogueDuMoteurDans(r.Moteur, r.Backend, r.Dossier) %d fois, 1 attendue : l'une des deux portes de l'installation ne consulte pas le moteur demande",
 				nom, n)
 		}
 	}

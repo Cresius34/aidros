@@ -336,8 +336,11 @@ func TestLaRouteLitLeMillessimeDemande(t *testing.T) {
 	if !strings.Contains(route, `q.Get("moteur")`) {
 		t.Error("handleStrataMoe ne lit plus le parametre moteur : le panneau ignorerait le selecteur")
 	}
-	if !strings.Contains(route, "strataCatalogueDuMoteur(moteur, e.Backend)") {
+	if !strings.Contains(route, "strataCatalogueDuMoteurDans(moteur, e.Backend, dossier)") {
 		t.Error("handleStrataMoe ne transmet plus le millesime lu au catalogue du moteur : le selecteur n'aurait aucun effet")
+	}
+	if !strings.Contains(route, `q.Get("dossier")`) {
+		t.Error("handleStrataMoe ne lit plus le dossier du moteur : deux moteurs du meme millesime se resoudraient au hasard")
 	}
 	if strings.Contains(route, "strataCatalogueGet()") {
 		t.Error("handleStrataMoe appelle encore strataCatalogueGet : le moteur choisi serait ignore")
@@ -347,12 +350,23 @@ func TestLaRouteLitLeMillessimeDemande(t *testing.T) {
 	if err != nil {
 		t.Fatalf("backend_moe_catalogue_vivant.go : %v", err)
 	}
-	lit := corpsFonction(t, string(vivant), "func strataCatalogueDuMoteur(")
-	if !strings.Contains(lit, "moteursStrataPoses()") {
-		t.Error("strataCatalogueDuMoteur ne confronte plus le millesime aux moteurs poses sur le disque")
+	lit := corpsFonction(t, string(vivant), "func strataCatalogueDuMoteurDans(")
+	if !strings.Contains(lit, "moteurStrataTrouve(") {
+		t.Error("strataCatalogueDuMoteurDans ne resout plus le moteur demande par son dossier : le selecteur n'aurait aucun effet")
 	}
 	if !strings.Contains(lit, "strataCatalogueGet()") {
-		t.Error("strataCatalogueDuMoteur n'a plus de repli sur le moteur epingle")
+		t.Error("strataCatalogueDuMoteurDans n'a plus de repli sur le moteur epingle")
+	}
+	poses, err := os.ReadFile(filepath.Join("backend_moe_moteurs_poses.go"))
+	if err != nil {
+		t.Fatalf("backend_moe_moteurs_poses.go : %v", err)
+	}
+	resolution := corpsFonction(t, string(poses), "func moteurStrataTrouve(")
+	if !strings.Contains(resolution, "moteursStrataPoses()") {
+		t.Error("moteurStrataTrouve ne confronte plus le millesime aux moteurs poses sur le disque")
+	}
+	if !strings.Contains(resolution, "Complet") {
+		t.Error("moteurStrataTrouve n'exige plus l'executable : un dossier vide passerait pour un moteur")
 	}
 }
 

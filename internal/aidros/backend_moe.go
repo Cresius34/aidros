@@ -502,6 +502,7 @@ type moeInstallReq struct {
 	Family      string `json:"family"`
 	Quant       string `json:"quant"`
 	Moteur      string `json:"moteur,omitempty"`
+	Dossier     string `json:"dossier,omitempty"`
 	Backend     string `json:"backend,omitempty"`
 	Toolkit     string `json:"toolkit,omitempty"`
 	Context     int    `json:"context,omitempty"`
@@ -1270,7 +1271,7 @@ func moeInstalleCeChoix(req moeInstallReq) bool {
 	if backend == "" {
 		backend = "hip"
 	}
-	cat, err := strataCatalogueDuMoteur(req.Moteur, backend)
+	cat, err := strataCatalogueDuMoteurDans(req.Moteur, backend, req.Dossier)
 	if err != nil {
 		return false
 	}

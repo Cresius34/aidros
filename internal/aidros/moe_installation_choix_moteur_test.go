@@ -160,7 +160,7 @@ func TestLInstallateurNommeLeMoteurChoisi(t *testing.T) {
 	if !strings.Contains(juge, "moeKnowsChoice(req.Family, req.Quant)") {
 		t.Error("moeInstalleCeChoix a perdu le repli sur la table interne")
 	}
-	if !strings.Contains(juge, "strataCatalogueDuMoteur(req.Moteur, backend)") {
+	if !strings.Contains(juge, "strataCatalogueDuMoteurDans(req.Moteur, backend, req.Dossier)") {
 		t.Error("moeInstalleCeChoix ne consulte pas le catalogue du moteur demandé : la famille neuve resterait inconnue")
 	}
 

@@ -113,7 +113,7 @@ func TestLEpelDesDeuxPortesNePerdAucunRepli(t *testing.T) {
 			t.Fatalf("lire %s : %v", c.fichier, err)
 		}
 		corps := corpsFonction(t, goSrc, "func "+c.fonction+"(")
-		for _, voie := range []string{"moeKnowsChoice(", "leFeedNommeLeMoteurDemande(", "strataCatalogueDuMoteur("} {
+		for _, voie := range []string{"moeKnowsChoice(", "leFeedNommeLeMoteurDemande(", "strataCatalogueDuMoteurDans("} {
 			if !strings.Contains(corps, voie) {
 				t.Errorf("%s ne contient plus %s : une des trois voies de verification est perdue, la porte jugera moins qu'elle ne le dit", c.fonction, voie)
 			}

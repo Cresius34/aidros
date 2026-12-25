@@ -83,11 +83,14 @@ func strataCatalogueDepuis(src string) (*strataCatalogue, error) {
 }
 
 func strataCatalogueDuMoteur(mill, backend string) (*strataCatalogue, error) {
-	if mill != "" && mill != strataVersion {
-		for _, m := range moteursStrataPoses() {
-			if m.Mill == mill {
-				return strataCatalogueDepuis(strataDossierDuMoteur(mill, backend, "13"))
-			}
+	return strataCatalogueDuMoteurDans(mill, backend, "")
+}
+
+func strataCatalogueDuMoteurDans(moteur, backend, dossier string) (*strataCatalogue, error) {
+	moteur = strings.TrimSpace(moteur)
+	if dossier != "" || (moteur != "" && moteur != strataVersion) {
+		if pose, ok := moteurStrataTrouve(moteur, backend, dossier); ok {
+			return strataCatalogueDepuis(filepath.Join(moeHome(), pose.Dossier))
 		}
 	}
 	return strataCatalogueGet()

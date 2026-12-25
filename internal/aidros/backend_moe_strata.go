@@ -566,6 +566,108 @@ func serveStrataMoe(c map[string]string) error {
 	return execServer(py, args)
 }
 
+const (
+	strataRepliContexte   = 86016
+	strataRepliReserveMiB = 4096
+)
+
+func reglageDuPreset(preset map[string]string, cle string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(preset[cle]))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
+}
+
+func presetsDeMoteur(presets map[string]map[string]string, ids []string, dossier string) []map[string]string {
+	var out []map[string]string
+	dossier = strings.ToLower(strings.TrimSpace(dossier))
+	if dossier == "" {
+		return out
+	}
+	for _, id := range ids {
+		c := presets[id]
+		if c == nil {
+			continue
+		}
+		for _, cle := range []string{"MOE_SOURCE", "MOE_CONFIG", "MOE_PYTHON"} {
+			if strings.Contains(strings.ToLower(strataPath(c[cle])), dossier) {
+				out = append(out, c)
+				break
+			}
+		}
+	}
+	return out
+}
+
+func contexteDuMoteurStrata(cat *strataCatalogue, siens []map[string]string) (int, string) {
+	if cat != nil && cat.Recommendation != nil && cat.Recommendation.Context > 0 {
+		return cat.Recommendation.Context, "catalogue du moteur"
+	}
+	for _, c := range siens {
+		if n := reglageDuPreset(c, "CTX"); n > 0 {
+			return n, "preset de ce moteur"
+		}
+	}
+	return 0, ""
+}
+
+func reserveDesPresets(presets map[string]map[string]string, ids []string, siens []map[string]string) (int, string) {
+	for _, c := range siens {
+		if n := reglageDuPreset(c, "MOE_VRAM_RESERVE"); n > 0 {
+			return n, "preset de ce moteur"
+		}
+	}
+	for _, id := range ids {
+		if c := presets[id]; c != nil {
+			if n := reglageDuPreset(c, "MOE_VRAM_RESERVE"); n > 0 {
+				return n, "reserve des presets Strata du poste"
+			}
+		}
+	}
+	return 0, ""
+}
+
+func presetsDuMoteurInstalle(moteur, backend string) []map[string]string {
+	liste, err := ListPresets()
+	if err != nil {
+		return nil
+	}
+	par := map[string]map[string]string{}
+	var ids []string
+	for _, p := range liste {
+		brut, err := ReadPreset(p.ID)
+		if err != nil {
+			continue
+		}
+		if c := parseEnv(brut); isStrataMoe(c) {
+			par[p.ID] = c
+			ids = append(ids, p.ID)
+		}
+	}
+	cible := ""
+	if pose, ok := moteurStrataTrouve(moteur, backend, ""); ok {
+		cible = pose.Dossier
+	}
+	return presetsDeMoteur(par, ids, cible)
+}
+
+func contexteProposePourInstall(cat *strataCatalogue, siens []map[string]string) (int, string) {
+	if n, src := contexteDuMoteurStrata(cat, siens); n > 0 && n >= 32768 && n <= moeMaxCtx && n%4096 == 0 {
+		return n, src
+	}
+	return strataRepliContexte, "valeur de repli de l'application"
+}
+
+func reserveProposeePourInstall(siens []map[string]string) (int, string) {
+	for _, c := range siens {
+		if n := reglageDuPreset(c, "MOE_VRAM_RESERVE"); n > 0 {
+			return n, "preset de ce moteur"
+		}
+	}
+	return strataRepliReserveMiB, "valeur de repli de l'application"
+}
+
 func normalizeStrataInstall(r moeInstallReq) (moeInstallReq, error) {
 	if r.Backend == "" {
 		r.Backend = "hip"
@@ -579,21 +681,23 @@ func normalizeStrataInstall(r moeInstallReq) (moeInstallReq, error) {
 	if r.Toolkit != "12" && r.Toolkit != "13" {
 		return r, errors.New("version CUDA inconnue")
 	}
+	siens := presetsDuMoteurInstalle(r.Moteur, r.Backend)
 	if r.Context == 0 {
-		r.Context = 86016
+		n, _ := contexteProposePourInstall(nil, siens)
+		r.Context = n
 	}
 	if r.Context < 32768 || r.Context > moeMaxCtx || r.Context%4096 != 0 {
 		return r, errors.New("contexte entre 32 768 et 262 144, multiple de 4 096")
 	}
 	if r.VRAMReserve == nil {
-		n := 4096
+		n, _ := reserveProposeePourInstall(siens)
 		r.VRAMReserve = &n
 	}
 	if *r.VRAMReserve < 0 || *r.VRAMReserve > 65536 {
 		return r, errors.New("réserve VRAM hors limites")
 	}
 	if !moeKnowsChoice(r.Family, r.Quant) && !leFeedNommeLeMoteurDemande(r) {
-		if cat, err := strataCatalogueDuMoteur(r.Moteur, r.Backend); err == nil {
+		if cat, err := strataCatalogueDuMoteurDans(r.Moteur, r.Backend, r.Dossier); err == nil {
 			if s := strataSize(cat, r.Family, r.Quant); s == nil || s.Experimental {
 				return r, fmt.Errorf("famille %s en %s : le moteur %s ne la connait pas, choisir ce moteur dans la liste ou un autre modele", r.Family, r.Quant, moteurConsulte(r.Moteur))
 			} else if why := strataFamilyBlocked(r.Family, r.Backend); why != "" {
@@ -708,7 +812,7 @@ func moeStrataInstall(req moeInstallReq) {
 		return
 	}
 	qq := moeQuants[r.Quant]
-	if cat, err := strataCatalogueDuMoteur(r.Moteur, r.Backend); err == nil {
+	if cat, err := strataCatalogueDuMoteurDans(r.Moteur, r.Backend, r.Dossier); err == nil {
 		if s := strataSize(cat, r.Family, r.Quant); s != nil {
 			qq = strataQuant(s)
 		}
@@ -992,7 +1096,8 @@ func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	e := moeStrataEnvironment(q.Get("backend"))
 	moteur := q.Get("moteur")
-	cat, catErr := strataCatalogueDuMoteur(moteur, e.Backend)
+	dossier := strings.TrimSpace(q.Get("dossier"))
+	cat, catErr := strataCatalogueDuMoteurDans(moteur, e.Backend, dossier)
 	var installed []string
 	list, _ := ListPresets()
 	presets := map[string]map[string]string{}
@@ -1026,7 +1131,59 @@ func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
 	familles := strataPanelFamilies(e, cat, catErr, src, presets, active, func(famille string) []string {
 		return millésimesCompatibles(feed, cat, mill, plateforme, e.Backend, arch, famille)
 	})
-	sendJSON(w, 200, strataPanelResponse(e, familles, installed, backends, cat, catErr, mill, poses...))
+	resp := strataPanelResponse(e, familles, installed, backends, cat, catErr, mill, poses...)
+	ajouteReglagesDuMoteur(resp, cat, presets, installed, poses, moteur, dossier, e.Backend)
+	resp["installations_proposees"] = installationsProposeesDuFeed(feed, plateforme, e.Backend, arch, poses)
+	sendJSON(w, 200, resp)
+}
+
+func ajouteReglagesDuMoteur(resp map[string]any, cat *strataCatalogue,
+	presets map[string]map[string]string, ids []string, poses []moteurStrataPose,
+	moteur, dossier, backend string) {
+	cible := dossier
+	if pose, ok := moteurStrataTrouve(moteur, backend, dossier); ok {
+		cible = pose.Dossier
+	}
+	siens := presetsDeMoteur(presets, ids, cible)
+	if n, src := contexteDuMoteurStrata(cat, siens); n > 0 {
+		resp["default_context"] = n
+		resp["context_source"] = src
+	}
+	if n, src := reserveDesPresets(presets, ids, siens); n > 0 {
+		resp["default_vram_reserve_mib"] = n
+		resp["reserve_source"] = src
+	}
+}
+
+func installationsProposeesDuFeed(feed *feedStrata, plateforme, backend, arch string,
+	poses []moteurStrataPose) []map[string]any {
+	out := []map[string]any{}
+	if feed == nil || plateforme == "" {
+		return out
+	}
+	posees := map[string]bool{}
+	for _, m := range poses {
+		posees[normaliseForme(m.Forme)] = true
+	}
+	for _, forme := range []string{"", "nemochonk"} {
+		if posees[normaliseForme(forme)] {
+			continue
+		}
+		p := dernierPaquetDuFeed(feed, plateforme, backend, arch, forme)
+		if p == nil {
+			continue
+		}
+		out = append(out, map[string]any{
+			"forme":         normaliseForme(forme),
+			"version":       p.Version,
+			"taille_octets": p.Size,
+			"sha256":        p.SHA256,
+			"url":           resoudreURLStrata(p.URL, ""),
+			"nom":           nomPaquetStrata(p.URL),
+			"arches":        p.Archs,
+		})
+	}
+	return out
 }
 
 func millésimesCompatibles(f *feedStrata, cat *strataCatalogue, choisi, plateforme, backend, arch, famille string) []string {
@@ -1124,8 +1281,7 @@ func strataPanelResponse(e moeEnv, families any, installed []string, backends ma
 	}
 	resp := map[string]any{"version": "Strata " + mill, "env": e, "families": families,
 		"installed": installed, "preset_backends": backends, "modern": true,
-		"moteurs":         moteurs,
-		"default_context": 86016, "default_vram_reserve_mib": 4096,
+		"moteurs":   moteurs,
 		"catalogue": "local"}
 	if catErr == nil && cat != nil {
 		resp["catalogue"] = "moteur"
