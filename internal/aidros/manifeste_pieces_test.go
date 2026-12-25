@@ -7,21 +7,27 @@ import (
 	"testing"
 )
 
-// shaPipMesure est l'empreinte de get-pip.py MESURÉE par téléchargement, à deux
-// jours de distance et à deux millésimes d'installateur : le 16/11 (page Bekka) et
-// le 4/12 (installation neuve de Julien, « Aidros proto »). 2 397 294 octets.
+// shaPipMesure est l'empreinte de get-pip.py MESURÉE par téléchargement. Trois
+// valeurs en vingt et un jours, sous la même url : fb24e693… (épingle du 16/11),
+// 356e0d0d… (mesurée le 4/12, 2 397 294 octets), 5e94c07a… (mesurée le 25/12,
+// 2 397 416 octets — la pièce a grossi de 122 octets en même temps qu'elle changeait).
 //
-// bootstrap.pypa.io sert ce fichier sous la MEME url et l'a réédité sans changer
-// d'adresse. Le sha épinglé du 16/11 (fb24e693…) ne vaut plus. Ce n'est pas une
-// précaution de trop : l'installeur ne télécharge get-pip.py que si le Python posé
-// n'a pas déjà pip (moe_portable_install.ps1), donc sur un poste qui l'a le sha ne
-// sert à rien et l'incident ne paraît jamais ; sur une installation NEUVE il tombe
-// sur la DERNIÈRE pièce, après des centaines de mégaoctets descendus.
+// bootstrap.pypa.io sert ce fichier sous la MEME url et le réédite sans changer
+// d'adresse. Ce n'est pas une précaution de trop : l'installeur ne télécharge
+// get-pip.py que si le Python posé n'a pas déjà pip (moe_portable_install.ps1), donc
+// sur un poste qui l'a le sha ne sert à rien et l'incident ne paraît jamais ; sur une
+// installation NEUVE il tombe sur la DERNIÈRE pièce descendue. Le 25/12, l'installateur
+// nemochonk de Julien a refusé là, après le control, le moteur et python.
+//
+// ⚠ CE FILET ÉTAIT VERT LE 25/12 ALORS QUE L'INSTALLATION CASCAIT. Il apparie le
+// manifeste posé et une constante Go : deux valeurs que NOUS avons écrites le 4/12.
+// Une réédition chez le fournisseur ne se lit que en descendant la pièce ; un appariement
+// ne la sent pas. La valeur se RE-LIT, elle ne se poursuit pas.
 //
 // Ce filet existe parce que la correction du 16/11 (6c686f35, branche bekka-rdna2)
 // n'a jamais été fusionnée dans main : le 4/12, 18 jours plus tard, la même panne a
 // frappé une installation neuve, au même endroit, avec le même message muet.
-const shaPipMesure = "356e0d0de21cdc348c3394084d90939b85e4246c4d14c76aee6ca4f46646ea98"
+const shaPipMesure = "5e94c07a6edd97b0253953e677990add4f01a9ae5a56ee3ff00fbfa17156985f"
 
 // TestManifesteStrataTientSesPropresValeurs : le manifeste que l'installeur LIT est
 // un fichier posé ; les constantes que le Go lit sont compilées. Les deux mondes ne

@@ -769,6 +769,74 @@ func strataAbsPath(p string) string {
 	return filepath.Clean(filepath.Join(AidrosHome(), p))
 }
 
+type queueDeRefus struct {
+	mu      sync.Mutex
+	lignes  []string
+	relique string
+}
+
+const queueDeRefusBorn = 80
+
+const marqueurRefusPoseur = "FullyQualifiedErrorId :"
+
+const longueurCauseDuRefus = 400
+
+func (q *queueDeRefus) Write(p []byte) (int, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	morceaux := strings.Split(strings.ReplaceAll(string(p), "\r", "\n"), "\n")
+	morceaux[0] = q.relique + morceaux[0]
+	q.relique = morceaux[len(morceaux)-1]
+	for _, l := range morceaux[:len(morceaux)-1] {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		q.lignes = append(q.lignes, l)
+		if len(q.lignes) > queueDeRefusBorn {
+			q.lignes = q.lignes[len(q.lignes)-queueDeRefusBorn:]
+		}
+	}
+	return len(p), nil
+}
+
+func (q *queueDeRefus) cause() string {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	lignes := q.lignes
+	if strings.TrimSpace(q.relique) != "" {
+		lignes = append(append(make([]string, 0, len(lignes)+1), lignes...), q.relique)
+	}
+	return causeDuRefusDuPoseur(lignes)
+}
+
+func causeDuRefusDuPoseur(lignes []string) string {
+	for i := len(lignes) - 1; i >= 0; i-- {
+		place := strings.Index(lignes[i], marqueurRefusPoseur)
+		if place < 0 {
+			continue
+		}
+		var texte strings.Builder
+		texte.WriteString(strings.TrimSpace(lignes[i][place+len(marqueurRefusPoseur):]))
+		for j := i + 1; j < len(lignes); j++ {
+			l := strings.TrimSpace(lignes[j])
+			if l == "" || strings.HasPrefix(l, "+") || strings.Contains(l, "~~~") {
+				break
+			}
+			texte.WriteString(l)
+		}
+		morceaux := strings.Fields(texte.String())
+		if len(morceaux) == 0 {
+			return ""
+		}
+		cause := strings.Join(morceaux, " ")
+		if r := []rune(cause); len(r) > longueurCauseDuRefus {
+			return string(r[:longueurCauseDuRefus]) + "…"
+		}
+		return cause
+	}
+	return ""
+}
+
 func runStrataInstallStep(dir, script string, args ...string) error {
 	if err := os.MkdirAll(filepath.Join(moeHome(), "logs"), 0o700); err != nil {
 		return err
@@ -781,7 +849,8 @@ func runStrataInstallStep(dir, script string, args ...string) error {
 	cmd := hideCmd(exec.Command("powershell.exe", append([]string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script}, args...)...))
 	cmd.Dir = dir
 	cmd.Env = upsertEnv(os.Environ(), "PYTHONUNBUFFERED=1")
-	cmd.Stdout = io.MultiWriter(log, &sinkWriter{})
+	queue := &queueDeRefus{}
+	cmd.Stdout = io.MultiWriter(log, &sinkWriter{}, queue)
 	cmd.Stderr = cmd.Stdout
 	prepareBoundChild(cmd)
 	if err = cmd.Start(); err != nil {
@@ -793,6 +862,11 @@ func runStrataInstallStep(dir, script string, args ...string) error {
 	setCurCmd(nil)
 	if buildWasCanceled() {
 		return errors.New("installation MoE annulée ; relancer reprend les téléchargements déjà terminés")
+	}
+	if err != nil {
+		if cause := queue.cause(); cause != "" {
+			return fmt.Errorf("%w — %s", err, cause)
+		}
 	}
 	return err
 }
