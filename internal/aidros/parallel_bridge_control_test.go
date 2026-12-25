@@ -123,6 +123,10 @@ func TestPilotageListeEtMillésime(t *testing.T) {
 		}
 	}
 
+	// Un moteur posé sous le home de test : la liste des moteurs du poste se lit sur
+	// le disque, pas dans une constante du binaire.
+	moteurPoseFixture(t, "strata-9.9.9-hip", "9.9.9", "", "", "strata.exe")
+
 	h := parallelBridgeHandler()
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, pilotageTestRequete("GET", "/v1/presets", "", nil))
@@ -134,8 +138,8 @@ func TestPilotageListeEtMillésime(t *testing.T) {
 	var enveloppe struct {
 		OK        bool `json:"ok"`
 		Presets   []map[string]any
-		Moteur    string `json:"moteur_epingle"`
-		Attention string `json:"attention"`
+		Moteurs   []string `json:"moteurs_poses"`
+		Attention string   `json:"attention"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &enveloppe); err != nil {
 		t.Fatalf("enveloppe : %v\n%s", err, w.Body.String())
@@ -180,10 +184,39 @@ func TestPilotageListeEtMillésime(t *testing.T) {
 		}
 	}
 
-	// Le millésime épinglé par CET exe, pour qu'un voisin ne choisisse pas un
-	// preset que mon binaire refusera.
-	if enveloppe.Moteur != strataVersion {
-		t.Fatalf("moteur_epingle %q, attendu %q", enveloppe.Moteur, strataVersion)
+	// Les moteurs posés sur CE disque, pour qu'un voisin ne choisisse pas un preset
+	// dont le moteur n'est pas là. Le millésime que l'application embarque ne se lit
+	// plus ici : depuis l'ordre du 25/12, il ne refuse plus un preset.
+	if len(enveloppe.Moteurs) == 0 {
+		t.Fatalf("moteurs_poses vide alors qu'un moteur est posé : le voisin ne saurait pas ce que ce poste peut poser\n%s", w.Body.String())
+	}
+	trouve := false
+	for _, m := range enveloppe.Moteurs {
+		if m == "9.9.9" {
+			trouve = true
+		}
+		if m == "" {
+			t.Errorf("un moteur posé rendu vide dans %v", enveloppe.Moteurs)
+		}
+	}
+	if !trouve {
+		t.Errorf("le moteur posé 9.9.9 absent de %v : la liste ne se lit pas sur le disque", enveloppe.Moteurs)
+	}
+}
+
+// TestLePilotAfficheLesMoteursPoses : la carte du voisin se raccorde à la clé rendue.
+// Une clé JSON que personne ne lit est un tableau de bord muet — la donnée est là,
+// l'humain ne la voit pas.
+func TestLePilotAfficheLesMoteursPoses(t *testing.T) {
+	js := sourceJs(t, "13b-bridge.js")
+	if strings.Contains(js, "moteur_epingle") {
+		t.Error("13b-bridge.js lit encore moteur_epingle : la carte du voisin nommerait le millésime de l'application, que plus rien ne refuse")
+	}
+	if !strings.Contains(js, "r.moteurs_poses") {
+		t.Error("13b-bridge.js ne lit pas moteurs_poses : la liste rendue par /v1/presets n'atteindrait personne")
+	}
+	if !strings.Contains(js, "poses.includes(pre.moteur)") {
+		t.Error("13b-bridge.js ne confronte plus le moteur d'un preset aux moteurs posés : le doute annoncé au voisin ne s'afficherait jamais")
 	}
 }
 

@@ -28,7 +28,7 @@ type moeProbeResult struct {
 }
 
 func probeMoe(ctx context.Context, client *http.Client, baseURL, key string) moeProbeResult {
-	result := moeProbeResult{Date: time.Now().UTC().Format(time.RFC3339), Version: strataVersion}
+	result := moeProbeResult{Date: time.Now().UTC().Format(time.RFC3339), Version: moteurDuPoste()}
 	request := func(method, path string, payload any, out any) error {
 		var b []byte
 		if payload != nil {

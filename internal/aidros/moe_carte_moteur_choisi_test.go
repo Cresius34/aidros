@@ -28,9 +28,9 @@ func TestLaCarteDuMoteurNommeLeMillNomme(t *testing.T) {
 	}
 }
 
-func TestLaCarteGardeLEpingleQuandAucunMillNestNomme(t *testing.T) {
-	if got := versionDuPanneau(t, ""); got != "Strata "+strataVersion {
-		t.Errorf("version %q, l'epinglee attendue quand personne ne parle", got)
+func TestLaCarteGardeLeRepliQuandAucunMillNestNomme(t *testing.T) {
+	if got := versionDuPanneau(t, ""); got != "Strata "+moteurRepliMuet() {
+		t.Errorf("version %q, le repli muet du manifeste attendu quand personne ne parle", got)
 	}
 }
 
@@ -43,13 +43,13 @@ func TestLeMoteurChoisiGagnePuisCeluiQuiTourne(t *testing.T) {
 		t.Errorf("mill absent du disque : rendu %q, le moteur en service attendu", got)
 	}
 	if got := versionMoteurChoisi("", poses, "", strataVersion); got != strataVersion {
-		t.Errorf("rien de choisi ni de servi : rendu %q, l'epinglee attendue", got)
+		t.Errorf("rien de choisi ni de servi : rendu %q, le secours attendu", got)
 	}
 }
 
 func TestLeMillChoisiSeLitAussiVideDansLaListeVide(t *testing.T) {
 	if got := versionMoteurChoisi("0.1.88", nil, "", strataVersion); got != strataVersion {
-		t.Errorf("aucun moteur pose : rendu %q, l'epinglee attendue, un mill invente ne suffit pas", got)
+		t.Errorf("aucun moteur pose : rendu %q, le secours attendu, un mill invente ne suffit pas", got)
 	}
 }
 
@@ -89,7 +89,7 @@ func TestLesDetailsDuPresetNommentSonMoteur(t *testing.T) {
 		"MOE_VRAM_RESERVE": "1024", "MOE_BACKEND": "hip",
 	})
 	if d.Version != "Strata 0.1.72" {
-		t.Errorf("details du preset %q, le moteur de son propre dossier attendu, pas l'epinglee %s", d.Version, strataVersion)
+		t.Errorf("details du preset %q, le moteur de son propre dossier attendu, pas celui du poste %s", d.Version, moteurDuPoste())
 	}
 }
 

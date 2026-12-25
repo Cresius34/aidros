@@ -354,8 +354,11 @@ func TestLaRouteLitLeMillessimeDemande(t *testing.T) {
 	if !strings.Contains(lit, "moteurStrataTrouve(") {
 		t.Error("strataCatalogueDuMoteurDans ne resout plus le moteur demande par son dossier : le selecteur n'aurait aucun effet")
 	}
+	if !strings.Contains(lit, "moteur != moteurDuPoste()") {
+		t.Error("strataCatalogueDuMoteurDans ne confronte plus le millesime demande au moteur du poste : le repli retomberait sur le millésime embarqué dans l'application")
+	}
 	if !strings.Contains(lit, "strataCatalogueGet()") {
-		t.Error("strataCatalogueDuMoteurDans n'a plus de repli sur le moteur epingle")
+		t.Error("strataCatalogueDuMoteurDans n'a plus de repli sur le catalogue du moteur du poste")
 	}
 	poses, err := os.ReadFile(filepath.Join("backend_moe_moteurs_poses.go"))
 	if err != nil {

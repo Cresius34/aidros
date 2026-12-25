@@ -275,6 +275,7 @@ function moeCatalogueLine(){
     el.textContent = 'Catalogue du moteur indisponible — liste interne d’Aidros ('
       +((s.families||[]).length)+' familles). '+(s.catalogue_error||'');
   }
+  if(s.avis_composant) el.textContent += ' ' + escHtml(s.avis_composant);
 }
 
 function moeRenderQuants(pickReco){

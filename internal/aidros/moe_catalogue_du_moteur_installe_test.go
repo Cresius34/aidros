@@ -19,13 +19,13 @@ func TestLeCatalogueConsulteEstCeluiDuMoteurChoisi(t *testing.T) {
 	poses := moteursStrataPoses()
 	var choisi *moteurStrataPose
 	for i := range poses {
-		if poses[i].Mill != strataVersion && poses[i].Complet && autreFormeDe(&poses[i]) != "" {
+		if poses[i].Mill != moteurDuPoste() && poses[i].Complet && autreFormeDe(&poses[i]) != "" {
 			choisi = &poses[i]
 			break
 		}
 	}
 	if choisi == nil {
-		t.Skipf("aucun moteur pose complet autre que l'epinglee %s n'apporte une famille : rien a jouer sur ce poste", strataVersion)
+		t.Skipf("aucun moteur pose complet autre que celui du poste %s n'apporte une famille : rien a jouer sur ce poste", moteurDuPoste())
 	}
 
 	famille := autreFormeDe(choisi)
@@ -62,20 +62,20 @@ func TestLeCatalogueConsulteEstCeluiDuMoteurChoisi(t *testing.T) {
 	}
 
 	sans := moeInstallReq{Family: famille, Quant: taille, Backend: "hip"}
-	epingle, errEpingle := strataCatalogueGet()
-	if errEpingle != nil {
-		t.Skipf("catalogue du moteur epingle %s indisponible : %v", strataVersion, errEpingle)
+	poste, errPoste := strataCatalogueGet()
+	if errPoste != nil {
+		t.Skipf("catalogue du moteur du poste %s indisponible : %v", moteurDuPoste(), errPoste)
 	}
-	if strataSize(epingle, famille, taille) != nil {
-		t.Skipf("l'epinglee %s connait deja %s en %s : l'etat du poste ne permet pas de juger la retombee", strataVersion, famille, taille)
+	if strataSize(poste, famille, taille) != nil {
+		t.Skipf("le moteur du poste %s connait deja %s en %s : l'etat du poste ne permet pas de juger la retombee", moteurDuPoste(), famille, taille)
 	}
 	_, err = normalizeStrataInstall(sans)
 	if err == nil {
-		t.Errorf("famille %s en %s sans millésime : passe alors que l'epinglee %s ne la connait pas — la garde ne juge plus rien",
-			famille, taille, strataVersion)
-	} else if !strings.Contains(err.Error(), strataVersion) {
+		t.Errorf("famille %s en %s sans millésime : passe alors que le moteur du poste %s ne la connait pas — la garde ne juge plus rien",
+			famille, taille, moteurDuPoste())
+	} else if !strings.Contains(err.Error(), moteurDuPoste()) {
 		t.Errorf("refus sans millésime : %q — le message ne nomme pas le moteur %s qu'il a consulte, la cause reste a deviner",
-			err.Error(), strataVersion)
+			err.Error(), moteurDuPoste())
 	}
 	t.Logf("moteur %s : famille %s en %s acceptee chez lui, refusee et nommee sans lui", choisi.Mill, famille, taille)
 }
@@ -103,13 +103,13 @@ func TestLEpelDuCatalogueNestPasLAutre(t *testing.T) {
 }
 
 // TestMoteurConsulteNommeLaRetombee : le message du refus nomme le moteur qui a rendu le
-// verdict. Un millésime absent du disque retombe sur l'epinglee — c'est la regle de
+// verdict. Un millésime absent du disque retombe sur le moteur du poste — c'est la regle de
 // strataCatalogueDuMoteur, et le message doit dire la meme chose que l'aide, sinon il
 // accuse un moteur que personne n'a interroge.
 func TestMoteurConsulteNommeLaRetombee(t *testing.T) {
 	for _, mill := range []string{"", "9.9.9", "../../Windows", "strata-0.1.84-hip"} {
-		if got := moteurConsulte(mill); got != strataVersion {
-			t.Errorf("millésime %q : le message accuserait %s, %s attendu", mill, got, strataVersion)
+		if got := moteurConsulte(mill); got != moteurDuPoste() {
+			t.Errorf("millésime %q : le message accuserait %s, %s attendu", mill, got, moteurDuPoste())
 		}
 	}
 	for _, m := range moteursStrataPoses() {

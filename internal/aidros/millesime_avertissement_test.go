@@ -14,8 +14,8 @@ import (
 //
 // POURQUOI UN TEST SUR LE PRÉFLIGHT ET PAS SEULEMENT SUR LA COULEUR : baisser une
 // garde sans la rendre lisible est pire qu'un refus. Un refus nommait le problème
-// (« moteur MoE différent de la version figée ») ; un silence l'enterre. Donc la
-// couleur est testée POUR CHAQUE cas où le préflight laisse passer.
+// (« le moteur MoE ne déclare pas sa version dans engine/BUILD.json ») ; un silence
+// l'enterre. Donc la couleur est testée POUR CHAQUE cas où le préflight laisse passer.
 
 // strataMoteurFixture pose un moteur MoE au sol, avec le millésime de SON DOSSIER
 // et celui de SON BUILD.json choisis séparément. C'est la distinction qui a coûté
@@ -71,27 +71,65 @@ func strataMoteurDansLeHome(t *testing.T, dossier, versionMoteur string) map[str
 	}
 }
 
-// TestPreflightAccepteMillésimeDivergent : LE CORRECTIF. Un moteur dont le
-// BUILD.json ne porte pas le millésime épinglé doit DEMARRER QUAND MÊME. Sans le
-// correctif, ce test est rouge sur le refus — c'est sa morsure.
+// TestPreflightAccepteMillésimeDivergent : un moteur dont le BUILD.json ne porte
+// pas le millésime que l'application connaît doit DEMARRER QUAND MÊME, et sa
+// couleur doit être VERTE. L'ordre du 25/12 retire la dernière confrontation :
+// ce que GitHub publie avertit, ce que l'application embarque n'a rien à imposer.
+// Sans ceci, un poste qui pose un moteur plus récent que son manifeste resterait
+// rouge alors que tout fonctionne.
 func TestPreflightAccepteMillésimeDivergent(t *testing.T) {
 	// Le cas Bekka, mesuré le 17/11 : son preset pointait strata-0.1.48-hip alors
-	// que l'exe épinglait 0.1.57. Ici dans sa forme future : preset ET moteur
-	// d'accord sur un millésime que CETTE application n'épingle pas.
+	// que l'exe épinglait 0.1.57. Ici dans sa forme de 2026-12 : preset ET moteur
+	// d'accord sur un millésime que CETTE application ne connaît pas.
 	c := strataMoteurFixture(t, "0.1.57-hip", "0.1.57")
 	if _, _, err := moeStrataPreflight(c); err != nil {
 		t.Fatalf("le millésime refuse encore le lancement : %v", err)
 	}
-	// Et la couleur doit le dire, sinon la porte ouverte devient un trou muet.
 	mv, ok, avis := strataMillésimePreset(c)
-	if ok {
-		t.Fatalf("moteur 0.1.57 sur une application épinglée %s : doit être rouge", strataVersion)
+	if !ok {
+		t.Fatalf("vert attendu pour un moteur posé d'accord avec son preset : %q", avis)
 	}
 	if mv != "0.1.57" {
 		t.Errorf("millésime rendu %q, attendu 0.1.57 (le nom du moteur posé, pas celui demande)", mv)
 	}
-	if !strings.Contains(avis, "0.1.57") || !strings.Contains(avis, strataVersion) {
-		t.Errorf("l'avis doit nommer les DEUX millésimes, rendu : %q", avis)
+	if avis != "" {
+		t.Errorf("aucun avis attendu, rendu : %q — la comparaison avec le millésime de l'application est retirée, celle avec le fabricant a sa propre voie", avis)
+	}
+}
+
+// TestLAvisDuPosteNeNommePlusLEpinglage : la phrase du tableau de bord et la
+// confrontation de la constante sont retirées, et se prouvent au texte source.
+// La notification, elle, a ses propres filets (moteur_veille_control_test.go).
+func TestLAvisDuPosteNeNommePlusLEpinglage(t *testing.T) {
+	for _, nom := range []string{"web_api.go", "backend_moe_strata.go"} {
+		src, err := sourceGo(nom)
+		if err != nil {
+			t.Fatalf("lire %s : %v", nom, err)
+		}
+		if strings.Contains(src, "épinglée") {
+			t.Errorf("%s écrit encore « épinglée » : le tableau de bord nommerait le millésime de l'application au lieu de celui que le fabricant publie", nom)
+		}
+	}
+	src, err := sourceGo("backend_moe_strata.go")
+	if err != nil {
+		t.Fatalf("lire backend_moe_strata.go : %v", err)
+	}
+	if corps := corpsFonction(t, src, "func strataMillésimePreset("); strings.Contains(corps, "strataVersion") {
+		t.Error("strataMillésimePreset se confronte encore à la constante : un moteur posé plus récent que le manifeste redeviendrait rouge")
+	}
+	if !strings.Contains(src, "demande != pose") {
+		t.Error("la confrontation du preset avec le moteur posé a disparu : un preset qui pointe un moteur absent redeviendrait vert")
+	}
+	// Le câble du contrôle, pas seulement sa phrase : l'avis doit RELIRE le
+	// composant du poste. Sans ces deux appels, le contrôle reste dans le
+	// préflight et l'interface n'en dit rien, là où le journal du poste disait long.
+	for _, câble := range []string{
+		"moteurDossierDuComposant(moteurDuPoste(), backend, dossier)",
+		"moteurComposantInstallé(dossierDuComposant)",
+	} {
+		if !strings.Contains(src, câble) {
+			t.Errorf("l'avis ne branche plus %s : le défaut mesuré du 24/12 ne remonterait plus à l'écran", câble)
+		}
 	}
 }
 

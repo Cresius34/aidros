@@ -91,11 +91,21 @@ func handleControlPresets(w http.ResponseWriter) {
 		out = append(out, item)
 	}
 	sendJSON(w, http.StatusOK, map[string]any{
-		"ok":             true,
-		"presets":        out,
-		"moteur_epingle": strataVersion,
-		"attention":      "basculer un preset arrête le moteur en place et redémarre l'application : le pont de ce poste s'éteint le temps du redémarrage",
+		"ok":            true,
+		"presets":       out,
+		"moteurs_poses": moteursPosésDuPoste(),
+		"attention":     "basculer un preset arrête le moteur en place et redémarre l'application : le pont de ce poste s'éteint le temps du redémarrage",
 	})
+}
+
+func moteursPosésDuPoste() []string {
+	var out []string
+	for _, m := range moteursStrataPoses() {
+		if m.Complet {
+			out = append(out, m.Mill)
+		}
+	}
+	return out
 }
 
 func moeMillésimeDe(cfg map[string]string) string {

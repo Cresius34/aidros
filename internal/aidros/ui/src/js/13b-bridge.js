@@ -129,15 +129,15 @@ async function peerPilotLoad(i){
     const r = await jpost('/api/peers/pilot', { name: p.name, action: 'presets' });
     if(!r.ok){ throw new Error(r.error || t('bridge.refused')); }
     const ps = r.presets || [];
-    const epingle = r.moteur_epingle || '';
+    const poses = r.moteurs_poses || [];
     let html = '';
     if(!ps.length){
       html = '<div class="rowbody"><p class="muted" style="margin:0">' + escHtml(t('bridge.pilot_none')) + '</p></div>';
     } else {
       html = ps.map(function(pre, j){
         const moteur = pre.moteur ? tp('bridge.pilot_engine', escHtml(pre.moteur)) : '';
-        const doute = pre.moteur && epingle && pre.moteur !== epingle
-          ? ' <b class="warn">' + escHtml(tp('bridge.pilot_mismatch', epingle)) + '</b>'
+        const doute = pre.moteur && poses.length && !poses.includes(pre.moteur)
+          ? ' <b class="warn">' + escHtml(tp('bridge.pilot_mismatch', pre.moteur)) + '</b>'
           : '';
         const actif = pre.active ? t('bridge.pilot_active') : '';
         const kind = pre.external ? t('bridge.kind_api') : (pre.moe ? t('bridge.kind_moe') : t('bridge.kind_preset'));

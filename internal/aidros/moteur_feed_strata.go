@@ -511,7 +511,7 @@ func manifesteSelonLeFeed(f *feedStrata, embed []byte, plateforme, backend, tool
 		Moteur:     strings.TrimSpace(moteur),
 		Famille:    strings.TrimSpace(famille),
 	}
-	secours := " : l'installeur embarqué pose le moteur figé"
+	secours := " : l'installeur embarqué pose le paquet de son manifeste"
 	if plateforme == "" {
 		return embed, installeur, "ce plateau n'est pas dans le catalogue du fabricant" + secours
 	}

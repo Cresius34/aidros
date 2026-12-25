@@ -378,8 +378,8 @@ func TestLeSecoursNommeCeQuiEstPose(t *testing.T) {
 	if string(brut) != string(embedDeTest()) {
 		t.Error("le secours n'est pas l'embed : l'installation d'hier ne serait plus possible")
 	}
-	if avis == "" || !strings.Contains(avis, "moteur figé") {
-		t.Errorf("le secours est silencieux (%q) : le poste ne saurait pas qu'il pose le millésime épinglé", avis)
+	if avis == "" || !strings.Contains(avis, "son manifeste") {
+		t.Errorf("le secours est silencieux (%q) : le poste ne saurait pas quel paquet il pose", avis)
 	}
 	if installeur.ClePaquet != "hip-rx9070" || installeur.Variante != "rx9070" {
 		t.Errorf("la clé de l'installateur : %q variante %q", installeur.ClePaquet, installeur.Variante)

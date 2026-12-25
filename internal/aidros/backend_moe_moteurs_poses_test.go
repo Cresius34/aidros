@@ -76,15 +76,15 @@ func TestLesMoteursPosesDuDisqueSontNomes(t *testing.T) {
 		t.Errorf("archs %v, la forme chaine a points-virgules devait etre decoupee", neuf.Arches)
 	}
 	if neuf.Defaut {
-		t.Error("un moteur plus recent que l'epingle ne peut pas etre le defaut")
+		t.Error("un moteur plus recent que le repli muet du manifeste ne peut pas etre le defaut")
 	}
 
-	epingle := moteurPoseParNom(t, strataVersion)
-	if !epingle.Defaut {
-		t.Error("le moteur du millésime epingle doit etre marque defaut")
+	repli := moteurPoseParNom(t, moteurRepliMuet())
+	if !repli.Defaut {
+		t.Error("le moteur du millésime que le manifeste embarque doit etre marque defaut")
 	}
-	if epingle.Forme != "" {
-		t.Errorf("forme %q, ce paquet-la ne publie pas de forme", epingle.Forme)
+	if repli.Forme != "" {
+		t.Errorf("forme %q, ce paquet-la ne publie pas de forme", repli.Forme)
 	}
 }
 

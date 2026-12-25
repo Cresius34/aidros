@@ -21,10 +21,10 @@ var veilleControlStrata struct {
 	EnCours       bool
 }
 
-func controlDuMoteurServi(poses []moteurStrataPose, servie, epinglee string) string {
+func controlDuMoteurServi(poses []moteurStrataPose, servie, secours string) string {
 	mill := servie
 	if mill == "" {
-		mill = epinglee
+		mill = secours
 	}
 	if mill == "" {
 		return ""
@@ -86,7 +86,8 @@ func releverControlStrata(servie string) {
 	veilleControlStrata.EnCours = true
 	veilleControlStrata.Unlock()
 
-	pose := controlDuMoteurServi(moteursStrataPoses(), servie, strataVersion)
+	poses := moteursStrataPoses()
+	pose := controlDuMoteurServi(poses, servie, moteurPoséLePlusRécentDe(poses))
 	plateforme := plateformeStrata(runtime.GOOS, runtime.GOARCH)
 	f, err := lireFeedStrataADistance()
 	if err != nil {
@@ -100,9 +101,12 @@ func releverControlStrata(servie string) {
 		}
 	}
 
-	moteurPose, moteurDernier := "", ""
-	if servie != "" {
-		moteurPose = servie
+	moteurPose := servie
+	if moteurPose == "" {
+		moteurPose = moteurPoséLePlusRécentDe(poses)
+	}
+	moteurDernier := ""
+	if moteurPose != "" {
 		moteurDernier = moteurDernierDuFeed(f, plateforme, "hip", archDuMoteurHIP())
 	}
 

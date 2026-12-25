@@ -40,14 +40,14 @@ func cresiusMoeConfig() map[string]string {
 }
 
 // TestPreflightSurLeVraiHome : ce que l'app trouverait si AJEAN_HOME est bien
-// heritee. Le moteur est installe, donc la seule chose qui puisse manquer est
-// l'appairage engine/BUILD.json avec la constante epinglee par ce binaire.
+// heritee. Le moteur est installe, donc la seule chose qui puisse manquer est la
+// declaration de son millésime par engine/BUILD.json.
 //
 // La racine est RESOLUE PAR LA FONCTION, plus ecrite en dur : le dossier
 // « Ajean v20.1 maj Cresius\data » mesure le 14/11 n'existe plus depuis le
 // renommage de la racine, et un test qui le nommait sautait a chaque coup sans
-// le dire. L'appairage BUILD.json / constante epinglee n'etait plus juge par
-// rien, meme pas par son propre filet. Meme raison que TestPreflightSurLeRepli,
+// le dire. La declaration du millésime par engine/BUILD.json n'etait plus jugee
+// par rien, meme pas par son propre filet. Meme raison que TestPreflightSurLeRepli,
 // qui deja resout la racine par la fonction : un chemin ecrit en dur cesse de
 // tester le geste le jour ou le nom bouge, et il le fait sans le dire.
 func TestPreflightSurLeVraiHome(t *testing.T) {
@@ -60,7 +60,7 @@ func TestPreflightSurLeVraiHome(t *testing.T) {
 	if err != nil {
 		// Le refus attendu, nomme pour qu'on ne le confonde plus jamais avec l'autre.
 		t.Logf("home reel : refuse — %v", err)
-		if !strings.Contains(err.Error(), "version fig") {
+		if !strings.Contains(err.Error(), "pas sa version") {
 			t.Fatalf("home reel : une piece manque, ce n'est pas l'appairage : %v", err)
 		}
 		return
@@ -93,15 +93,16 @@ func TestPreflightSurLeVraiHome(t *testing.T) {
 		t.Fatalf("engine/BUILD.json du moteur lu par le preflight ne se relit pas : %v", err)
 	}
 	if meta["version"] == nil || meta["version"] == "" {
-		t.Error("engine/BUILD.json ne nomme aucune version : l'appairage avec la constante epinglee ne peut pas etre juge")
+		t.Error("engine/BUILD.json ne nomme aucune version : le préflight ne peut pas dire lequel de ses moteurs il a lancé")
 	}
 	if meta["backend"] != "hip" {
 		t.Errorf("engine/BUILD.json declare le backend %v, attendu hip", meta["backend"])
 	}
 	// Le millésime ne se confronte pas ici : depuis l'ordre de l'humain du 21/11,
-	// une divergence avertit et le preset demarre quand meme. Le dire en rouge ici
-	// contredirait ce geste ; on le log, et le nom de la constante le rend lisible.
-	t.Logf("home reel %s : preflight OK, moteur %v backend %v, application epinglee %s", reel, meta["version"], meta["backend"], strataVersion)
+	// une divergence avertit et le preset demarre quand meme ; depuis celui du
+	// 25/12, seul ce que le fabricant publie se confronte. Le dire en rouge ici
+	// contredirait ce geste ; on le log, et le nom du moteur pose le rend lisible.
+	t.Logf("home reel %s : preflight OK, moteur %v backend %v", reel, meta["version"], meta["backend"])
 }
 
 // TestPreflightSurLeRepli : ce que l'app trouve quand AJEAN_HOME n'est pas
@@ -154,7 +155,7 @@ func TestPreflightSurLeRepli(t *testing.T) {
 	if !trou {
 		t.Fatalf("message inattendu : %v", err)
 	}
-	for _, autre := range []string{"incomplet", "version fig", "backend MoE invalide"} {
+	for _, autre := range []string{"incomplet", "pas sa version", "backend MoE invalide"} {
 		if strings.Contains(msg, autre) {
 			t.Fatalf("ce n'est plus la demonstration du repli vide, c'est « %s » : %v", autre, err)
 		}

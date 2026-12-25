@@ -59,13 +59,13 @@ func strataDossierDuMoteur(mill, backend, toolkit string) string {
 	return filepath.Join(moeHome(), "strata-"+mill+"-"+backend)
 }
 func strataSourceDir(backend, toolkit string) string {
-	return strataDossierDuMoteur(strataVersion, backend, toolkit)
+	return strataDossierDuMoteur(moteurDuPoste(), backend, toolkit)
 }
 
 func strataDossierInstalle(manifeste []byte, backend, toolkit string) string {
 	mill := strings.TrimSpace(moteurDuManifeste(manifeste))
 	if mill == "" {
-		mill = strataVersion
+		mill = moteurRepliMuet()
 	}
 	return strataDossierDuMoteur(mill, backend, toolkit)
 }
@@ -148,11 +148,11 @@ func versionDuDossierMoteur(src string) string {
 	return v
 }
 
-func versionMoteurStrata(c map[string]string, epinglee string) string {
+func versionMoteurStrata(c map[string]string, secours string) string {
 	if v := versionDuDossierMoteur(c["MOE_SOURCE"]); v != "" {
 		return v
 	}
-	return epinglee
+	return secours
 }
 
 func versionMoteurServi(presets map[string]map[string]string, active map[string]bool) string {
@@ -167,7 +167,7 @@ func versionMoteurServi(presets map[string]map[string]string, active map[string]
 	return ""
 }
 
-func versionMoteurChoisi(moteur string, poses []moteurStrataPose, servie, epinglee string) string {
+func versionMoteurChoisi(moteur string, poses []moteurStrataPose, servie, secours string) string {
 	for _, m := range poses {
 		if m.Mill == moteur {
 			return moteur
@@ -176,7 +176,89 @@ func versionMoteurChoisi(moteur string, poses []moteurStrataPose, servie, epingl
 	if servie != "" {
 		return servie
 	}
-	return epinglee
+	return secours
+}
+
+func moteurRepliMuet() string {
+	if v := moteurDuManifesteEmbarque(); v != "" {
+		return v
+	}
+	return strataVersion
+}
+
+func moteurServiDesPresets() string {
+	list, _ := ListPresets()
+	presets := map[string]map[string]string{}
+	active := map[string]bool{}
+	for _, p := range list {
+		raw, err := ReadPreset(p.ID)
+		if err != nil {
+			continue
+		}
+		c := parseEnv(raw)
+		if !isStrataMoe(c) {
+			continue
+		}
+		presets[p.ID] = c
+		active[p.ID] = p.Active
+	}
+	return versionMoteurServi(presets, active)
+}
+
+func moteurPoséLePlusRécentDe(poses []moteurStrataPose) string {
+	for _, m := range poses {
+		if m.Complet {
+			return m.Mill
+		}
+	}
+	return ""
+}
+
+func moteurPoséLePlusRécent() string {
+	return moteurPoséLePlusRécentDe(moteursStrataPoses())
+}
+
+func moteurDuPoste() string {
+	if v := moteurServiDesPresets(); v != "" {
+		return v
+	}
+	if v := moteurPoséLePlusRécent(); v != "" {
+		return v
+	}
+	return moteurRepliMuet()
+}
+
+func moteurDossierDuComposant(mill, backend, dossier string) string {
+	var candidats []string
+	if mill != "" {
+		candidats = append(candidats, strataDossierDuMoteur(mill, backend, "13"))
+	}
+	if dossier != "" {
+		candidats = append(candidats, filepath.Join(moeHome(), dossier))
+	}
+	for _, chemin := range candidats {
+		if info, err := os.Stat(chemin); err == nil && info.IsDir() {
+			return chemin
+		}
+	}
+	return ""
+}
+
+func moteurComposantInstallé(dossier string) bool {
+	if dossier == "" {
+		return false
+	}
+	info, err := os.Stat(filepath.Join(dossier, "strata_control", "engine_component.py"))
+	return err == nil && info.Mode().IsRegular()
+}
+
+func avisComposantDuMoteur(backend, dossier string) string {
+	dossierDuComposant := moteurDossierDuComposant(moteurDuPoste(), backend, dossier)
+	if dossierDuComposant == "" || moteurComposantInstallé(dossierDuComposant) {
+		return ""
+	}
+	return fmt.Sprintf("le moteur %s est posé sans son composant strata_control : Strata installe son moteur dans ses propres composants, le contrôle du fabricant ne le reconnaît pas",
+		moteurDuPoste())
 }
 
 func strataPresetName(family, quant, backend string) string {
@@ -300,10 +382,7 @@ func moeStrataPreflight(c map[string]string) (string, map[string]any, error) {
 	}
 	meta, err := strataReadConfig(filepath.Join(filepath.Dir(exe), "BUILD.json"))
 	if err != nil {
-		return "", nil, errors.New("moteur MoE différent de la version figée : reprendre son installation")
-	}
-	if meta["version"] != strataVersion {
-		fmt.Fprintf(os.Stderr, "[aidros] attention : moteur MoE %v, application épinglée %s — le preset demarre quand meme\n", meta["version"], strataVersion)
+		return "", nil, errors.New("le moteur MoE ne déclare pas sa version dans engine/BUILD.json : reprendre son installation")
 	}
 	if c["MOE_BACKEND"] == "hip" && meta["backend"] != "hip" {
 		return "", nil, errors.New("le preset HIP ne référence pas un moteur HIP")
@@ -532,9 +611,6 @@ func strataMillésimePreset(c map[string]string) (millésime string, ok bool, av
 	if demande != pose {
 		return pose, false, fmt.Sprintf("le preset demande %s, le moteur posé est %s", demande, pose)
 	}
-	if pose != strataVersion {
-		return pose, false, fmt.Sprintf("moteur %s, cette application épinglée %s", pose, strataVersion)
-	}
 	return pose, true, ""
 }
 
@@ -562,7 +638,7 @@ func serveStrataMoe(c map[string]string) error {
 	py := strataPath(c["MOE_PYTHON"])
 	args := []string{py, "-u", "-m", "serve.server", "--engine", "strata", "--config", run, "--host", fmt.Sprint(final["host"]), "--port", fmt.Sprint(final["port"])}
 	_ = putBytes(bkState, engineCmdlineKey, []byte(engineCmdline(args)))
-	fmt.Fprintf(os.Stderr, "[aidros serve] Strata %s · %s · port %v\n", strataVersion, c["MOE_BACKEND"], final["port"])
+	fmt.Fprintf(os.Stderr, "[aidros serve] Strata %s · %s · port %v\n", versionMoteurStrata(c, moteurRepliMuet()), c["MOE_BACKEND"], final["port"])
 	return execServer(py, args)
 }
 
@@ -749,7 +825,7 @@ func gardeMoteurDemande(moteur, manifeste string) error {
 	if manifeste == "" {
 		return fmt.Errorf("manifeste du moteur embarqué sans engine_version : installation impossible, reprendre la publication")
 	}
-	return fmt.Errorf("le moteur %s est demandé, l'installeur embarqué ne pose que le %s", moteur, manifeste)
+	return fmt.Errorf("le fabricant ne nomme pas le moteur %s pour cette carte : l'installeur embarqué connaît le %s", moteur, manifeste)
 }
 
 func moteurConsulte(moteur string) string {
@@ -758,7 +834,7 @@ func moteurConsulte(moteur string) string {
 			return moteur
 		}
 	}
-	return strataVersion
+	return moteurDuPoste()
 }
 
 func strataAbsPath(p string) string {
@@ -1024,7 +1100,7 @@ func moeStrataDetails(c map[string]string) *moeDetails {
 	n, _ := strconv.Atoi(c["MOE_VRAM_RESERVE"])
 	base, _ := strataReadConfig(strataPath(c["MOE_CONFIG"]))
 	_, visionAvailable := base["vision"].(map[string]any)
-	return &moeDetails{Version: "Strata " + versionMoteurStrata(c, strataVersion), Ctx: c["CTX"], KV: c["MOE_KV"], Spec: c["MOE_SPEC"], Backend: c["MOE_BACKEND"], VRAMReserve: n, Modern: true,
+	return &moeDetails{Version: "Strata " + versionMoteurStrata(c, moteurRepliMuet()), Ctx: c["CTX"], KV: c["MOE_KV"], Spec: c["MOE_SPEC"], Backend: c["MOE_BACKEND"], VRAMReserve: n, Modern: true,
 		Vision: c["MOE_VISION"] == "1", VisionAvailable: visionAvailable, MainGPU: strings.ToUpper(c["MOE_BACKEND"]), Prefill: "auto", ShortRead: "auto", CacheRoot: "défaut du moteur"}
 }
 func moeStrataSettings(content string, r moeSettingsReq) (string, error) {
@@ -1201,7 +1277,7 @@ func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
 	plateforme := plateformeStrata(runtime.GOOS, runtime.GOARCH)
 	feed := lireFeedStrataEnCache()
 	poses := moteursStrataPoses()
-	mill := versionMoteurChoisi(moteur, poses, versionMoteurServi(presets, active), strataVersion)
+	mill := versionMoteurChoisi(moteur, poses, versionMoteurServi(presets, active), moteurRepliMuet())
 	familles := strataPanelFamilies(e, cat, catErr, src, presets, active, func(famille string) []string {
 		return millésimesCompatibles(feed, cat, mill, plateforme, e.Backend, arch, famille)
 	})
@@ -1210,6 +1286,9 @@ func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
 		resp["catalogue_dossier"] = pose.Dossier
 	}
 	ajouteReglagesDuMoteur(resp, cat, presets, installed, poses, moteur, dossier, e.Backend)
+	if avis := avisComposantDuMoteur(e.Backend, dossier); avis != "" {
+		resp["avis_composant"] = avis
+	}
 	resp["installations_proposees"] = installationsProposeesDuFeed(feed, plateforme, e.Backend, arch, poses)
 	sendJSON(w, 200, resp)
 }
@@ -1354,7 +1433,7 @@ func strataPanelResponse(e moeEnv, families any, installed []string, backends ma
 		moteurs = []moteurStrataPose{}
 	}
 	if mill == "" {
-		mill = strataVersion
+		mill = moteurRepliMuet()
 	}
 	resp := map[string]any{"version": "Strata " + mill, "env": e, "families": families,
 		"installed": installed, "preset_backends": backends, "modern": true,

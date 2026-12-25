@@ -163,7 +163,7 @@ func TestRelaisPilotageVoisin(t *testing.T) {
 		switch {
 		case r.URL.Path == "/v1/presets" && r.Method == http.MethodGet:
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"ok":true,"presets":[{"id":"gyro-57","name":"GYRO-S","active":true,"moteur":"0.1.57"}],"moteur_epingle":"0.1.57"}`))
+			_, _ = w.Write([]byte(`{"ok":true,"presets":[{"id":"gyro-57","name":"GYRO-S","active":true,"moteur":"0.1.57"}],"moteurs_poses":["0.1.57"]}`))
 		case r.URL.Path == "/v1/presets/switch" && r.Method == http.MethodPost:
 			var corps map[string]string
 			_ = json.NewDecoder(r.Body).Decode(&corps)
@@ -202,7 +202,7 @@ func TestRelaisPilotageVoisin(t *testing.T) {
 			ID     string `json:"id"`
 			Moteur string `json:"moteur"`
 		} `json:"presets"`
-		MoteurEpingle string `json:"moteur_epingle"`
+		MoteursPoses []string `json:"moteurs_poses"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &liste); err != nil {
 		t.Fatalf("la réponse du relais n'est pas le JSON du voisin : %v\n%s", err, w.Body.String())
@@ -210,8 +210,8 @@ func TestRelaisPilotageVoisin(t *testing.T) {
 	if !liste.OK || len(liste.Presets) != 1 || liste.Presets[0].Moteur != "0.1.57" {
 		t.Fatalf("millésime du voisin perdu en route : %s", w.Body.String())
 	}
-	if liste.MoteurEpingle != "0.1.57" {
-		t.Fatalf("le moteur épinglé du voisin n'est pas rendu : %s", w.Body.String())
+	if len(liste.MoteursPoses) != 1 || liste.MoteursPoses[0] != "0.1.57" {
+		t.Fatalf("les moteurs posés du voisin ne sont pas rendus : %s", w.Body.String())
 	}
 
 	// 2) LES EN-TETES DU CANAL doivent arriver chez le voisin. Sans eux, son pont

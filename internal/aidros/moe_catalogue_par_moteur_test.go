@@ -21,23 +21,23 @@ func TestLeCatalogueVientDuMoteurChoisi(t *testing.T) {
 
 	var autre *moteurStrataPose
 	for i := range poses {
-		if poses[i].Mill != strataVersion && poses[i].Complet {
+		if poses[i].Mill != moteurDuPoste() && poses[i].Complet {
 			autre = &poses[i]
 			break
 		}
 	}
 	if autre == nil {
-		t.Skipf("aucun moteur posé complet autre que l'épinglée %s", strataVersion)
+		t.Skipf("aucun moteur posé complet autre que celui du poste %s", moteurDuPoste())
 	}
 
 	épingle, errÉpingle := strataCatalogueGet()
 	if errÉpingle != nil {
-		t.Skipf("catalogue du moteur épinglé indisponible : %v", errÉpingle)
+		t.Skipf("catalogue du moteur du poste indisponible : %v", errÉpingle)
 	}
 
 	choisi, errChoisi := strataCatalogueDuMoteurDans(autre.Mill, "hip", autre.Dossier)
 	if errChoisi != nil {
-		t.Fatalf("catalogue du moteur %s indisponible : %v — le panneau retomberait sur l'épinglée sans le dire",
+		t.Fatalf("catalogue du moteur %s indisponible : %v — le panneau retomberait sur le moteur du poste sans le dire",
 			autre.Dossier, errChoisi)
 	}
 
@@ -53,11 +53,6 @@ func TestLeCatalogueVientDuMoteurChoisi(t *testing.T) {
 			nouvelles++
 		}
 	}
-	if nouvelles == 0 {
-		t.Errorf("le catalogue du moteur %s ne rend aucune famille absente de celui de l'épinglée %s : basculer le sélecteur ne changerait rien à la liste des modèles",
-			autre.Mill, strataVersion)
-	}
-
 	// Une famille sans quantité ne peut pas être choisie : elle sortirait à l'écran
 	// comme une ligne morte. Ce qui compte n'est pas le nom de la famille, ce sont
 	// les tailles que le panneau pourra proposer.
@@ -79,8 +74,8 @@ func TestLeCatalogueVientDuMoteurChoisi(t *testing.T) {
 			t.Errorf("la famille %s du moteur %s ne rend aucune taille : %s", forme, autre.Mill, pourquoi)
 		}
 	}
-	t.Logf("moteur %s : %d familles, %d que l'épinglée %s ne connaît pas, %d avec au moins une taille",
-		autre.Mill, len(famChoisies), nouvelles, strataVersion, avecTailles)
+	t.Logf("moteur %s : %d familles, %d que le moteur du poste %s ne connaît pas, %d avec au moins une taille",
+		autre.Mill, len(famChoisies), nouvelles, moteurDuPoste(), avecTailles)
 
 	var homonymes []string
 	for _, p := range poses {
@@ -96,6 +91,17 @@ func TestLeCatalogueVientDuMoteurChoisi(t *testing.T) {
 		} else if !strings.Contains(err.Error(), homonymes[0]) || !strings.Contains(err.Error(), homonymes[1]) {
 			t.Errorf("le refus d'un millésime ambigu ne nomme pas les deux dossiers (%v) : %q", homonymes, err.Error())
 		}
+	}
+
+	// Ce que ce filet juge est la PROVENANCE de la liste : elle se lit dans le
+	// moteur choisi. La preuve passe par une famille que l'autre catalogue ne
+	// connaît pas. Quand le moteur du poste les connaît déjà toutes — mesuré le
+	// 25/12 : 0.1.93 et 0.1.94 publient les mêmes familles — l'état du disque ne
+	// permet plus de montrer la différence. C'est un état, pas un verdict : un saut
+	// nommé, jamais un vert offert.
+	if nouvelles == 0 {
+		t.Skipf("le catalogue du moteur %s ne rend aucune famille que celui du moteur du poste %s ne connaisse déjà : %d familles des deux côtés, %d avec une taille — rien à montrer sur ce disque",
+			autre.Mill, moteurDuPoste(), len(famChoisies), avecTailles)
 	}
 }
 
@@ -119,37 +125,37 @@ func autreFormeDe(m *moteurStrataPose) string {
 	return ""
 }
 
-// TestUnMillessimeInconnuRetombeSurLEpingle : le paramètre moteur vient de l'URL.
-// Un millésime qui n'est pas sur le disque doit relire le moteur épinglé, jamais
-// fabriquer un chemin : sinon une requête inventée traverserait data/moe.
+// TestUnMillessimeInconnuRetombeSurLeMoteurDuPoste : le paramètre moteur vient de
+// l'URL. Un millésime qui n'est pas sur le disque doit relire le moteur du poste,
+// jamais fabriquer un chemin : sinon une requête inventée traverserait data/moe.
 //
-// L'épinglée se relit en premier : saute s'il n'y a rien à lire. Ensuite une erreur
-// sur un millésime inconnu est un échec, pas un saut — c'est précisément ce que la
-// garde doit empêcher.
-func TestUnMillessimeInconnuRetombeSurLEpingle(t *testing.T) {
+// Le moteur du poste se relit en premier : saute s'il n'y a rien à lire. Ensuite
+// une erreur sur un millésime inconnu est un échec, pas un saut — c'est
+// précisément ce que la garde doit empêcher.
+func TestUnMillessimeInconnuRetombeSurLeMoteurDuPoste(t *testing.T) {
 	epingle, errEpingle := strataCatalogueGet()
 	if errEpingle != nil {
-		t.Skipf("catalogue de l'épinglée indisponible : %v", errEpingle)
+		t.Skipf("catalogue du moteur du poste indisponible : %v", errEpingle)
 	}
 	famEpinglees := idsDeFamilles(strataFamilies(epingle, "hip"))
 	if len(famEpinglees) == 0 {
-		t.Skip("le moteur épinglé ne rend aucune famille : rien à comparer")
+		t.Skip("le moteur du poste ne rend aucune famille : rien à comparer")
 	}
 
-	for _, mill := range []string{"9.9.9", "../../Windows", "strata-0.1.84-hip"} {
+	for _, mill := range []string{"9.9.9", "../../Windows", "strata-" + moteurDuPoste() + "-hip"} {
 		inconnu, err := strataCatalogueDuMoteur(mill, "hip")
 		if err != nil {
-			t.Errorf("millésime %q : %v — la retombée sur le moteur epingle a echoue, la garde de la liste posee ne tient pas", mill, err)
+			t.Errorf("millésime %q : %v — la retombée sur le moteur du poste a echoue, la garde de la liste posee ne tient pas", mill, err)
 			continue
 		}
 		if n := len(idsDeFamilles(strataFamilies(inconnu, "hip"))); n != len(famEpinglees) {
-			t.Errorf("millésime %q : %d famille(s), %d attendues comme l'epinglee : il a lu autre chose",
+			t.Errorf("millésime %q : %d famille(s), %d attendues comme celles du moteur du poste : il a lu autre chose",
 				mill, n, len(famEpinglees))
 		}
 	}
 
 	if cat, _ := strataCatalogueDuMoteur("", "hip"); len(idsDeFamilles(strataFamilies(cat, "hip"))) != len(famEpinglees) {
-		t.Error("millésime vide : le catalogue rendu n'est pas celui du moteur epingle")
+		t.Error("millésime vide : le catalogue rendu n'est pas celui du moteur du poste")
 	}
 }
 

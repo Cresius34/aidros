@@ -88,7 +88,7 @@ func strataCatalogueDuMoteur(mill, backend string) (*strataCatalogue, error) {
 
 func strataCatalogueDuMoteurDans(moteur, backend, dossier string) (*strataCatalogue, error) {
 	moteur = strings.TrimSpace(moteur)
-	if dossier != "" || (moteur != "" && moteur != strataVersion) {
+	if dossier != "" || (moteur != "" && moteur != moteurDuPoste()) {
 		if pose, ok := moteurStrataTrouve(moteur, backend, dossier); ok {
 			return strataCatalogueDepuis(filepath.Join(moeHome(), pose.Dossier))
 		}

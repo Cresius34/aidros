@@ -75,10 +75,10 @@ func TestLeMillessimeHomonymeNeSeRepliePasEnSilence(t *testing.T) {
 	}
 
 	if avis := avisMoteurNonResolu("", "hip", "", poses); avis != "" {
-		t.Errorf("aucune demande : avis %q — le repli sur l'epinglee doit rester muet", avis)
+		t.Errorf("aucune demande : avis %q — le repli doit rester muet", avis)
 	}
 	if avis := avisMoteurNonResolu("9.9.9", "hip", "", poses); avis != "" {
-		t.Errorf("millésime absent : avis %q — un millésime inconnu retombe sur l'epinglee, la garde du 21/12 l'ecrit", avis)
+		t.Errorf("millésime absent : avis %q — un millésime inconnu retombe sur le moteur du poste, la garde du 21/12 l'ecrit", avis)
 	}
 	if avis := avisMoteurNonResolu("0.1.84", "hip", "", poses); avis != "" {
 		t.Errorf("millésime unique et complet : avis %q — un moteur seul ne doit pas etre refuse", avis)

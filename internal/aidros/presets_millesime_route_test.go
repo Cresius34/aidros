@@ -25,7 +25,12 @@ func TestPresetsMoERendentLeMillesime(t *testing.T) {
 	// ne se décode plus sous le nouveau et il passerait pour absent.
 	parallelTestHome(t)
 	vert := strataMoteurDansLeHome(t, strataVersion+"-hip", strataVersion)
-	rouge := strataMoteurDansLeHome(t, "0.1.57-hip", "0.1.57")
+	// Le ROUGE est le piège du 17/11 dans sa forme vraie : le DOSSIER dit 0.1.57,
+	// le BUILD.json du moteur posé dit 0.1.58. Deux portes, deux millésimes. Ce
+	// n'est plus un millésime étranger à l'application — cette confrontation est
+	// retirée depuis l'ordre du 25/12, elle rendrait vert un moteur que l'exe ne
+	// connaît pas, et c'est exactement ce que l'humain veut voir démarrer.
+	rouge := strataMoteurDansLeHome(t, "0.1.57-hip", "0.1.58")
 
 	idVert, err := SavePreset("", "MoE Vert", strataPresetEnv(vert))
 	if err != nil {
@@ -91,8 +96,8 @@ func TestPresetsMoERendentLeMillesime(t *testing.T) {
 	if !ok {
 		t.Fatalf("preset MoE rouge absent de /api/presets (id %q)", idRouge)
 	}
-	if rd["moteur"] != "0.1.57" {
-		t.Errorf("rouge : cle moteur = %v, attendu 0.1.57 (le moteur POSÉ, pas celui demandé)", rd["moteur"])
+	if rd["moteur"] != "0.1.58" {
+		t.Errorf("rouge : cle moteur = %v, attendu 0.1.58 (le moteur POSÉ, pas celui que le dossier promet)", rd["moteur"])
 	}
 	if rd["moteur_ok"] == true {
 		t.Error("rouge : moteur_ok = true, la pastille serait verte")
@@ -101,10 +106,10 @@ func TestPresetsMoERendentLeMillesime(t *testing.T) {
 	if avis == "" {
 		t.Fatal("rouge sans moteur_avis : la couleur ne dirait rien, et un refus qui ne nomme pas sa cause est le piège du 14/11")
 	}
-	// L'avis doit nommer les DEUX millésimes : celui que le preset veut dire et
-	// celui qui est posé. C'est la confusion exacte qui a coûté quatre tours
-	// chez la voisine le 17/11.
-	for _, veut := range []string{strataVersion, "0.1.57"} {
+	// L'avis doit nommer les DEUX millésimes : celui que le dossier promet et
+	// celui que le moteur posé déclare. C'est la confusion exacte qui a coûté
+	// quatre tours chez la voisine le 17/11.
+	for _, veut := range []string{"0.1.57", "0.1.58"} {
 		if !strings.Contains(avis, veut) {
 			t.Errorf("rouge : l'avis doit nommer %q, rendu : %q", veut, avis)
 		}

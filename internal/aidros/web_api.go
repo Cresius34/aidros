@@ -66,9 +66,6 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 				moteurServi = mv
 				if !ok && avis != "" {
 					engineWarn = fmt.Sprintf("preset MoE « %s » : %s", activePresetName(), avis)
-					if mv != "" {
-						engineWarn += fmt.Sprintf(" — l'application épinglée %s", strataVersion)
-					}
 				}
 			}
 		}

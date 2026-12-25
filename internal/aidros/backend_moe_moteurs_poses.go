@@ -125,7 +125,7 @@ func lireMoteurStrata(dossier string) (moteurStrataPose, bool) {
 	}
 	m.Arches = archesDuMoteur(meta)
 	m.Piece = pieceDuMoteur(dossier)
-	m.Defaut = m.Mill == strataVersion
+	m.Defaut = m.Mill == moteurRepliMuet()
 	py := filepath.Join(dossier, "python", "python.exe")
 	srv := filepath.Join(dossier, "serve", "server.py")
 	m.Complet = m.Piece != "" && isFile(py) && isFile(srv) &&

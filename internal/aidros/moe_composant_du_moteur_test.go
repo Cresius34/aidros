@@ -16,7 +16,17 @@ func TestLaReferenceDuComposantTientSaPaireAvecLeFabricant(t *testing.T) {
 	if strataReferenceComposant != "component:" {
 		t.Errorf("le prefix Go a bouge : %q", strataReferenceComposant)
 	}
-	py := filepath.Join(strataDossierDuMoteur(strataVersion, "hip", "13"), "strata_control", "engine_component.py")
+	py := ""
+	for _, m := range moteursStrataPoses() {
+		candidat := filepath.Join(moeHome(), m.Dossier, "strata_control", "engine_component.py")
+		if _, err := os.Stat(candidat); err == nil {
+			py = candidat
+			break
+		}
+	}
+	if py == "" {
+		t.Skip("le module du fabricant n'est pose sous aucun des moteurs du poste : rien a confronter")
+	}
 	brut, err := os.ReadFile(py)
 	if err != nil {
 		t.Skipf("le module du fabricant n'est pas pose : %v", err)

@@ -304,8 +304,8 @@ func TestLeMillésimeDuMoteurVientDeSonBuildJson(t *testing.T) {
 	if err := SetConfigKey("PORT", port); err != nil {
 		t.Fatal(err)
 	}
-	if strataVersion == "0.1.31" {
-		t.Fatal("le millésime du test égale l'épinglé : la contre-épreuve ne mordrait plus")
+	if moteurRepliMuet() == "0.1.31" {
+		t.Fatal("le millésime du test égale le repli muet du manifeste : la contre-épreuve ne mordrait plus")
 	}
 
 	moteurs := moteursActifsDuNoeud()
