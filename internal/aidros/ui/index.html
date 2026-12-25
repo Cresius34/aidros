@@ -20603,11 +20603,15 @@ function lcToggleLog(){
   if(pre.hasAttribute('hidden')){ pre.removeAttribute('hidden'); bar.classList.add('open'); pre.scrollTop = pre.scrollHeight; }
   else { pre.setAttribute('hidden',''); bar.classList.remove('open'); }
 }
-let moeState = null, moeFam = '', moeQuant = '', moeTarget = '', moeBackend = '', moeMoteur = '';
+let moeState = null, moeFam = '', moeQuant = '', moeTarget = '', moeBackend = '', moeMoteur = '', moeDossier = '';
 let moeVeille = 0;
+function moeIdentiteMoteur(m){
+  return String((m && (m.dossier || m.mill)) || '');
+}
 function moeMoteurChoisi(){
   const s = moeState || {};
-  return (s.moteurs||[]).find(m=>m.mill===moeMoteur) || null;
+  const poses = s.moteurs||[];
+  return poses.find(m=>moeIdentiteMoteur(m)===moeDossier) || poses.find(m=>m.mill===moeMoteur) || null;
 }
 function moeViserLaForme(forme){
   const voulu = String(forme||'').toLowerCase();
@@ -20615,7 +20619,7 @@ function moeViserLaForme(forme){
   if(!candidats.length) return '';
   const tries = candidats.slice().sort((a,b)=>moeVersionCompare(String(b.mill),String(a.mill)));
   const choisi = tries.find(m=>m.complet) || tries[0] || {};
-  if(choisi.mill) moeMoteur = String(choisi.mill);
+  if(choisi.mill){ moeMoteur = String(choisi.mill); moeDossier = moeIdentiteMoteur(choisi); }
   return moeMoteur;
 }
 function moeFamille(){
@@ -20628,18 +20632,19 @@ function moeMoteursCompat(){
   const compatibles = (f && f.moteurs_compatibles) || [];
   if(!compatibles.length) return poses;
   const trie = compatibles.map(m=>poses.find(p=>p.mill===m)).filter(p=>!!p);
-  const courant = poses.find(p=>p.mill===moeMoteur);
+  const courant = poses.find(p=>moeIdentiteMoteur(p)===moeDossier) || poses.find(p=>p.mill===moeMoteur);
   if(courant && !compatibles.includes(courant.mill)) trie.unshift(courant);
   return trie;
 }
 function moeOptionsMoteurs(){
   const poses = moeMoteursCompat();
   if(!poses.length) return '<option value="">'+escHtml(moeEngineLabel((moeState||{}).version))+'</option>';
-  if(!poses.some(m=>m.mill===moeMoteur)){
+  if(!poses.some(m=>moeIdentiteMoteur(m)===moeDossier || m.mill===moeMoteur)){
     const secours = poses.find(m=>m.complet) || poses.find(m=>m.defaut) || poses[0] || {};
     moeMoteur = secours.mill || '';
+    moeDossier = moeIdentiteMoteur(secours);
   }
-  return poses.map(m=>'<option value="'+escHtml(m.mill)+'"'+(m.mill===moeMoteur?' selected':'')+(moeEstLePlusRecentPose(m)?' class="moe-moteur-recent"':'')+'>'
+  return poses.map(m=>'<option value="'+escHtml(moeIdentiteMoteur(m))+'"'+(moeIdentiteMoteur(m)===moeDossier?' selected':'')+(moeEstLePlusRecentPose(m)?' class="moe-moteur-recent"':'')+'>'
     +escHtml(moeLibelleMoteur(m))+(moeEstLePlusRecentPose(m)?' · '+escHtml(t('moe.moteur_plus_recent_pose')):'')
     +(m.complet?'':' · '+t('moe.moteur_incomplet'))+'</option>').join('');
 }
@@ -20667,7 +20672,11 @@ function moeNoteMoteur(){
 }
 async function moeChoisirMoteur(){
   const sel = document.getElementById('moe-moteur');
-  if(sel && sel.value) moeMoteur = sel.value;
+  if(sel && sel.value){
+    moeDossier = sel.value;
+    const choisi = moeMoteurChoisi();
+    if(choisi) moeMoteur = String(choisi.mill||'');
+  }
   moeFam = ''; moeQuant = '';
   const s = await moeDemander();
   if(s) moeState = s;
@@ -20677,15 +20686,16 @@ async function moeDemander(){
   const q = [];
   if(moeBackend) q.push('backend='+encodeURIComponent(moeBackend));
   if(moeMoteur) q.push('moteur='+encodeURIComponent(moeMoteur));
+  if(moeDossier) q.push('dossier='+encodeURIComponent(moeDossier));
   try{ return await jget('/api/moe'+(q.length?'?'+q.join('&'):'')); }catch(_){ return null; }
 }
 async function moeRelireMoteurs(){
   const s = await moeDemander();
   if(!s) return;
-  const ranges = o => (o.moteurs||[]).map(m=>m.mill).join(',');
+  const ranges = o => (o.moteurs||[]).map(m=>moeIdentiteMoteur(m)).join(',');
   if(ranges(s) === ranges(moeState||{})) return;
   moeState = s;
-  if(!moeMoteurChoisi()) moeMoteur = '';
+  if(!moeMoteurChoisi()){ moeMoteur = ''; moeDossier = ''; }
   moeRemplir();
 }
 function moeRemplir(pickReco){
@@ -20797,22 +20807,24 @@ function moeRenderFams(){
 function moeMoteurPourLaFamille(){
   const f = moeFamille();
   const compatibles = (f && f.moteurs_compatibles) || [];
-  if(!compatibles.length) return moeMoteur;
+  if(!compatibles.length) return moeMoteurChoisi();
   const poses = (moeState||{}).moteurs || [];
-  if(compatibles.includes(moeMoteur)) return moeMoteur;
+  const courant = moeMoteurChoisi();
+  if(compatibles.includes(moeMoteur) && courant && compatibles.includes(courant.mill)) return courant;
   const recent = poses.find(m=>m.mill===f.moteur_recent && m.complet) || poses.find(m=>m.mill===f.moteur_recent);
-  if(recent) return recent.mill;
+  if(recent) return recent;
   for(const mill of compatibles){
     const p = poses.find(m=>m.mill===mill);
-    if(p && p.complet) return p.mill;
+    if(p && p.complet) return p;
   }
-  return poses.some(m=>m.mill===compatibles[0]) ? compatibles[0] : moeMoteur;
+  return poses.find(m=>m.mill===compatibles[0]) || courant;
 }
 async function moeChoisirFamille(id){
   moeFam = id;
   const cible = moeMoteurPourLaFamille();
-  if(cible && cible !== moeMoteur){
-    moeMoteur = cible;
+  if(cible && cible.mill && (cible.mill !== moeMoteur || moeIdentiteMoteur(cible) !== moeDossier)){
+    moeMoteur = cible.mill;
+    moeDossier = moeIdentiteMoteur(cible);
     moeQuant = '';
     const s = await moeDemander();
     if(s) moeState = s;
@@ -20838,7 +20850,8 @@ function moeCatalogueLine(){
   const s = moeState || {};
   if(s.catalogue === 'moteur'){
     const n = (s.families||[]).reduce((a,f)=>a+((f.fits||[]).length), 0);
-    el.textContent = 'Modèles lus dans le catalogue du moteur ('+escHtml(s.catalogue_source||'setup.py')+') : '
+    const lu = s.catalogue_dossier ? 'moteur '+escHtml(s.catalogue_dossier) : 'moteur';
+    el.textContent = 'Modèles lus dans le catalogue du '+lu+' ('+escHtml(s.catalogue_source||'setup.py')+') : '
       +(s.families||[]).length+' familles, '+n+' tailles.';
   }else{
     el.textContent = 'Catalogue du moteur indisponible — liste interne d’Aidros ('
@@ -21048,6 +21061,7 @@ async function moeInstall(){
   if(!await askConfirm(msg, {title:t('moe.modal_title'), okText:t('moe.install')})) return;
   const body={family:moeFam, quant:moeQuant};
   if(moeMoteur) body.moteur=moeMoteur;
+  if(moeDossier) body.dossier=moeDossier;
   if(moeState.modern){
     Object.assign(body,{backend:moeBackend,toolkit:document.getElementById('moe-toolkit').value,vision:document.getElementById('moe-install-vision').checked});
     const ctx=+document.getElementById('moe-install-context').value;

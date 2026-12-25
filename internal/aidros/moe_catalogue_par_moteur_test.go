@@ -1,6 +1,8 @@
 package aidros
 
 import (
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -33,10 +35,10 @@ func TestLeCatalogueVientDuMoteurChoisi(t *testing.T) {
 		t.Skipf("catalogue du moteur épinglé indisponible : %v", errÉpingle)
 	}
 
-	choisi, errChoisi := strataCatalogueDuMoteur(autre.Mill, "hip")
+	choisi, errChoisi := strataCatalogueDuMoteurDans(autre.Mill, "hip", autre.Dossier)
 	if errChoisi != nil {
 		t.Fatalf("catalogue du moteur %s indisponible : %v — le panneau retomberait sur l'épinglée sans le dire",
-			autre.Mill, errChoisi)
+			autre.Dossier, errChoisi)
 	}
 
 	famEpinglees := idsDeFamilles(strataFamilies(épingle, "hip"))
@@ -79,12 +81,28 @@ func TestLeCatalogueVientDuMoteurChoisi(t *testing.T) {
 	}
 	t.Logf("moteur %s : %d familles, %d que l'épinglée %s ne connaît pas, %d avec au moins une taille",
 		autre.Mill, len(famChoisies), nouvelles, strataVersion, avecTailles)
+
+	var homonymes []string
+	for _, p := range poses {
+		if p.Mill == autre.Mill {
+			homonymes = append(homonymes, p.Dossier)
+		}
+	}
+	if len(homonymes) > 1 {
+		_, err := strataCatalogueDuMoteur(autre.Mill, "hip")
+		if err == nil {
+			t.Errorf("deux moteurs posés portent %s (%v) : le millésime seul rend un catalogue sans le dire, la modale afficherait la table d'un autre moteur",
+				autre.Mill, homonymes)
+		} else if !strings.Contains(err.Error(), homonymes[0]) || !strings.Contains(err.Error(), homonymes[1]) {
+			t.Errorf("le refus d'un millésime ambigu ne nomme pas les deux dossiers (%v) : %q", homonymes, err.Error())
+		}
+	}
 }
 
 // autreFormeDe rend l'identifiant de la première famille que le disque neuf apporte
 // en plus. Vide si le moteur ne rend aucune famille.
 func autreFormeDe(m *moteurStrataPose) string {
-	cat, err := strataCatalogueDepuis(strataDossierDuMoteur(m.Mill, "hip", "13"))
+	cat, err := strataCatalogueDepuis(filepath.Join(moeHome(), m.Dossier))
 	if err != nil || cat == nil {
 		return ""
 	}

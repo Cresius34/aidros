@@ -19,7 +19,7 @@ func TestLeMoteurDejaPoseNeRefusePlus(t *testing.T) {
 		t.Error("le garde ne refuse plus un millésime étranger au manifeste : l'état d'avant n'est plus jugeable")
 	}
 
-	pose, deja := moteurDemandeDejaPose("9.9.9")
+	pose, deja := moteurDemandeDejaPose("9.9.9", "")
 	if !deja {
 		t.Fatal("l'arbre posé n'est pas reconnu : le refus resterait seul à parler")
 	}
@@ -27,13 +27,21 @@ func TestLeMoteurDejaPoseNeRefusePlus(t *testing.T) {
 		t.Errorf("l'arbre posé rendu : %+v, le nom du dossier doit se lire dans l'avis", pose)
 	}
 
-	if _, deja = moteurDemandeDejaPose("8.8.8"); deja {
+	moteurPoseFixture(t, "strata-7.7.7-hip", "9.9.9", "", "nemochonk", "strata.exe")
+	if pose, parDossier := moteurDemandeDejaPose("9.9.9", "strata-9.9.9-hip"); !parDossier || pose.Dossier != "strata-9.9.9-hip" {
+		t.Errorf("deux arbres du meme millésime : le dossier doit designer le sien, jamais le jumeau pose avant lui, got %+v ok=%v", pose, parDossier)
+	}
+	if _, absent := moteurDemandeDejaPose("9.9.9", "strata-6.6.6-hip"); absent {
+		t.Error("un dossier absent est dit pose : l'avis promettrait un moteur que le disque ne possede pas")
+	}
+
+	if _, deja = moteurDemandeDejaPose("8.8.8", ""); deja {
 		t.Error("un dossier sans BUILD.json est dit posé : l'avertissement promettrait un moteur prêt")
 	}
-	if _, deja = moteurDemandeDejaPose("0.0.1"); deja {
+	if _, deja = moteurDemandeDejaPose("0.0.1", ""); deja {
 		t.Error("un millésime absent est dit posé : le secours de l'installateur deviendrait muet")
 	}
-	if _, deja = moteurDemandeDejaPose(""); deja {
+	if _, deja = moteurDemandeDejaPose("", ""); deja {
 		t.Error("un millésime vide est dit posé")
 	}
 
@@ -46,11 +54,11 @@ func TestLeMoteurDejaPoseNeRefusePlus(t *testing.T) {
 		if err := os.Remove(chemin); err != nil {
 			t.Fatalf("%s : %v", piece, err)
 		}
-		if pose, incomplet := moteurDemandeDejaPose("9.9.9"); incomplet {
+		if pose, incomplet := moteurDemandeDejaPose("9.9.9", "strata-9.9.9-hip"); incomplet {
 			t.Errorf("arbre sans %s : dit posé (%+v) — l'avis promettrait un moteur prêt", piece, pose)
 		}
 		moteurPoseFixture(t, "strata-9.9.9-hip", "9.9.9", "", "", "strata.exe")
-		if _, deRetour := moteurDemandeDejaPose("9.9.9"); !deRetour {
+		if _, deRetour := moteurDemandeDejaPose("9.9.9", "strata-9.9.9-hip"); !deRetour {
 			t.Errorf("arbre restauré après %s : n'est plus dit posé, le point de retour du test ment", piece)
 		}
 	}
@@ -79,7 +87,7 @@ func TestLExplicationDuRepliParleAvantLeGarde(t *testing.T) {
 	if n := strings.Count(corps, "lcAppend(avis)"); n != 1 {
 		t.Errorf("lcAppend(avis) appelé %d fois, attendu 1 : le même avis tomberait deux fois à l'écran", n)
 	}
-	if !strings.Contains(corps, "moteurDemandeDejaPose(r.Moteur)") {
+	if !strings.Contains(corps, "moteurDemandeDejaPose(r.Moteur, r.Dossier)") {
 		t.Error("le garde ne consulte pas les arbres posés : le poste devrait pouvoir garder le moteur qu'il a déjà")
 	}
 	if n := strings.Count(corps, "gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste))"); n != 1 {

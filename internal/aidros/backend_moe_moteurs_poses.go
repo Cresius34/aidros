@@ -133,8 +133,17 @@ func lireMoteurStrata(dossier string) (moteurStrataPose, bool) {
 	return m, true
 }
 
-func moteurDemandeDejaPose(moteur string) (moteurStrataPose, bool) {
+func moteurDemandeDejaPose(moteur, dossier string) (moteurStrataPose, bool) {
 	m := strings.TrimSpace(moteur)
+	d := strings.TrimSpace(dossier)
+	if d != "" {
+		for _, p := range moteursStrataPoses() {
+			if strings.EqualFold(p.Dossier, d) {
+				return p, p.Complet
+			}
+		}
+		return moteurStrataPose{}, false
+	}
 	if m == "" {
 		return moteurStrataPose{}, false
 	}
@@ -233,4 +242,55 @@ func moteurStrataTrouve(mill, backend, dossier string) (moteurStrataPose, bool) 
 		return moteurStrataPose{}, false
 	}
 	return candidates[0], candidates[0].Complet
+}
+
+func avisMoteurNonResolu(moteur, backend, dossier string, poses []moteurStrataPose) string {
+	moteur = strings.TrimSpace(moteur)
+	dossier = strings.TrimSpace(dossier)
+	if dossier != "" {
+		for _, m := range poses {
+			if !strings.EqualFold(m.Dossier, dossier) {
+				continue
+			}
+			if !m.Complet {
+				return "le moteur pose " + m.Dossier + " n'est pas complet : son executable est absent"
+			}
+			return ""
+		}
+		return "le dossier " + dossier + " ne designe aucun moteur pose"
+	}
+	if moteur == "" {
+		return ""
+	}
+	var candidats []moteurStrataPose
+	for _, m := range poses {
+		if strings.EqualFold(m.Dossier, moteur) || m.Mill == moteur {
+			candidats = append(candidats, m)
+		}
+	}
+	if backend != "" {
+		var tries []moteurStrataPose
+		for _, m := range candidats {
+			if strings.EqualFold(m.Backend, backend) {
+				tries = append(tries, m)
+			}
+		}
+		if len(tries) > 0 {
+			candidats = tries
+		}
+	}
+	if len(candidats) == 0 {
+		return ""
+	}
+	if len(candidats) > 1 {
+		var noms []string
+		for _, m := range candidats {
+			noms = append(noms, m.Dossier)
+		}
+		return "deux moteurs poses portent " + moteur + " (" + strings.Join(noms, ", ") + ") : le choisir dans la liste"
+	}
+	if !candidats[0].Complet {
+		return "le moteur pose " + candidats[0].Dossier + " n'est pas complet : son executable est absent"
+	}
+	return ""
 }

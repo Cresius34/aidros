@@ -1,6 +1,7 @@
 package aidros
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -28,7 +29,7 @@ func TestLeCatalogueConsulteEstCeluiDuMoteurChoisi(t *testing.T) {
 	}
 
 	famille := autreFormeDe(choisi)
-	cat, err := strataCatalogueDepuis(strataDossierDuMoteur(choisi.Mill, "hip", "13"))
+	cat, err := strataCatalogueDepuis(filepath.Join(moeHome(), choisi.Dossier))
 	if err != nil {
 		t.Skipf("catalogue du moteur %s indisponible : %v", choisi.Mill, err)
 	}
@@ -38,10 +39,26 @@ func TestLeCatalogueConsulteEstCeluiDuMoteurChoisi(t *testing.T) {
 	}
 	taille := qs[0].ID
 
-	avec := moeInstallReq{Family: famille, Quant: taille, Moteur: choisi.Mill, Backend: "hip"}
+	avec := moeInstallReq{Family: famille, Quant: taille, Moteur: choisi.Mill, Dossier: choisi.Dossier, Backend: "hip"}
 	if _, err := normalizeStrataInstall(avec); err != nil {
 		t.Errorf("famille %s en %s demandee au moteur %s : %v — l'installateur n'a pas consulte ce moteur, la modale propose donc un modele qu'il refuse",
-			famille, taille, choisi.Mill, err)
+			famille, taille, choisi.Dossier, err)
+	}
+
+	var homonymes []string
+	for _, p := range moteursStrataPoses() {
+		if p.Mill == choisi.Mill {
+			homonymes = append(homonymes, p.Dossier)
+		}
+	}
+	if len(homonymes) > 1 {
+		_, err := normalizeStrataInstall(moeInstallReq{Family: famille, Quant: taille, Moteur: choisi.Mill, Backend: "hip"})
+		if err == nil {
+			t.Errorf("millésime %s porte par %v : la demande sans dossier passe, l'installateur a donc lu le catalogue d'un moteur au hasard",
+				choisi.Mill, homonymes)
+		} else if !strings.Contains(err.Error(), homonymes[0]) || !strings.Contains(err.Error(), homonymes[1]) {
+			t.Errorf("le refus du millésime ambigu ne nomme pas les deux dossiers (%v) : %q", homonymes, err.Error())
+		}
 	}
 
 	sans := moeInstallReq{Family: famille, Quant: taille, Backend: "hip"}

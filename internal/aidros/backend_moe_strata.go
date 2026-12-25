@@ -628,7 +628,7 @@ func reserveDesPresets(presets map[string]map[string]string, ids []string, siens
 	return 0, ""
 }
 
-func presetsDuMoteurInstalle(moteur, backend string) []map[string]string {
+func presetsDuMoteurInstalle(moteur, backend, dossier string) []map[string]string {
 	liste, err := ListPresets()
 	if err != nil {
 		return nil
@@ -646,7 +646,7 @@ func presetsDuMoteurInstalle(moteur, backend string) []map[string]string {
 		}
 	}
 	cible := ""
-	if pose, ok := moteurStrataTrouve(moteur, backend, ""); ok {
+	if pose, ok := moteurStrataTrouve(moteur, backend, dossier); ok {
 		cible = pose.Dossier
 	}
 	return presetsDeMoteur(par, ids, cible)
@@ -681,7 +681,7 @@ func normalizeStrataInstall(r moeInstallReq) (moeInstallReq, error) {
 	if r.Toolkit != "12" && r.Toolkit != "13" {
 		return r, errors.New("version CUDA inconnue")
 	}
-	siens := presetsDuMoteurInstalle(r.Moteur, r.Backend)
+	siens := presetsDuMoteurInstalle(r.Moteur, r.Backend, r.Dossier)
 	if r.Context == 0 {
 		n, _ := contexteProposePourInstall(nil, siens)
 		r.Context = n
@@ -704,7 +704,7 @@ func normalizeStrataInstall(r moeInstallReq) (moeInstallReq, error) {
 				return r, errors.New(why)
 			}
 		} else {
-			return r, fmt.Errorf("le catalogue du moteur %s est indisponible : famille %s en %s non verifiee", moteurConsulte(r.Moteur), r.Family, r.Quant)
+			return r, fmt.Errorf("le catalogue du moteur %s est indisponible (%v) : famille %s en %s non verifiee", moteurConsulte(r.Moteur), err, r.Family, r.Quant)
 		}
 	}
 	if r.GGUFDir != "" {
@@ -915,7 +915,7 @@ func moeStrataInstall(req moeInstallReq) {
 	}
 	if ecart := gardeMoteurDemande(r.Moteur, moteurDuManifeste(manifeste)); ecart != nil {
 		lcAppend("avis : " + ecart.Error())
-		if pose, deja := moteurDemandeDejaPose(r.Moteur); deja {
+		if pose, deja := moteurDemandeDejaPose(r.Moteur, r.Dossier); deja {
 			lcAppend("le moteur " + pose.Mill + " est deja pose (" + pose.Dossier + ") : l'installeur embarque n'a rien a poser")
 			lcDone("moteur Strata " + pose.Mill + " en place ; aucun poids touche, aucun preset ecrit")
 			return
@@ -1206,6 +1206,9 @@ func handleStrataMoe(w http.ResponseWriter, r *http.Request) {
 		return millésimesCompatibles(feed, cat, mill, plateforme, e.Backend, arch, famille)
 	})
 	resp := strataPanelResponse(e, familles, installed, backends, cat, catErr, mill, poses...)
+	if pose, ok := moteurStrataTrouve(moteur, e.Backend, dossier); ok && catErr == nil {
+		resp["catalogue_dossier"] = pose.Dossier
+	}
 	ajouteReglagesDuMoteur(resp, cat, presets, installed, poses, moteur, dossier, e.Backend)
 	resp["installations_proposees"] = installationsProposeesDuFeed(feed, plateforme, e.Backend, arch, poses)
 	sendJSON(w, 200, resp)

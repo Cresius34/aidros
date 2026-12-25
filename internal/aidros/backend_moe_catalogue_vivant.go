@@ -92,6 +92,9 @@ func strataCatalogueDuMoteurDans(moteur, backend, dossier string) (*strataCatalo
 		if pose, ok := moteurStrataTrouve(moteur, backend, dossier); ok {
 			return strataCatalogueDepuis(filepath.Join(moeHome(), pose.Dossier))
 		}
+		if avis := avisMoteurNonResolu(moteur, backend, dossier, moteursStrataPoses()); avis != "" {
+			return nil, errors.New(avis)
+		}
 	}
 	return strataCatalogueGet()
 }
