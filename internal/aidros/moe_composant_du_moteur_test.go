@@ -3,9 +3,14 @@ package aidros
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
+
+// formeMillesime : la seule chose que ce filet fige sur un millésime lu sur le poste, sa
+// FORME. Le chiffre, lui, bouge sous les pieds du test (voir TestLeMillesimeDuMoteurSeLitSurLaReference).
+var formeMillesime = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
 func TestLaReferenceDuComposantTientSaPaireAvecLeFabricant(t *testing.T) {
 	if strataReferenceComposant != "component:" {
@@ -88,6 +93,14 @@ func TestLePreflightDuMoteurAPremiereFormePasse(t *testing.T) {
 	}
 }
 
+// TestLeMillesimeDuMoteurSeLitSurLaReference : ce qui est jugé ici, c'est que le millésime
+// SE LIT au bout de la référence du composant, et sans refus. PAS sa valeur : le NOM d'un
+// dossier de moteur n'est pas le millésime du moteur, le control du fabricant se pose DANS
+// l'arbre. Le 25/12, « strata-0.1.88-hip » rendait 0.1.93 sans qu'aucun geste ait été raté,
+// et le filet qui figeait 0.1.88 rougissait sur l'état du poste, pas sur le code.
+//
+// Ce qui doit avertir l'humain d'un millésime dépassé n'a rien d'un chiffre figé : c'est la
+// comparaison du posé avec le dernier publié du fabricant, dans avisVeilleControlStrata.
 func TestLeMillesimeDuMoteurSeLitSurLaReference(t *testing.T) {
 	dossier := filepath.Join(moeHome(), "strata-0.1.88-hip")
 	config := filepath.Join(dossier, "strata-nemochonk-ultra.json")
@@ -101,8 +114,8 @@ func TestLeMillesimeDuMoteurSeLitSurLaReference(t *testing.T) {
 	if avis != "" {
 		t.Fatalf("le millésime refuse le moteur a composant : %s", avis)
 	}
-	if mille != "0.1.88" {
-		t.Errorf("le millésime lu est %q, attendu 0.1.88", mille)
+	if !formeMillesime.MatchString(mille) {
+		t.Errorf("le millésime lu n'a pas la forme d'un millésime : %q — la forme est figée, aucun chiffre ne l'est", mille)
 	}
 }
 
