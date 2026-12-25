@@ -135,8 +135,8 @@ $marker=ResoutMarqueur $source '.aidros-source-sha256' '.ajean-source-sha256'
 $staging=Join-Path $source '.aidros-installing'
 $sourceIncomplet=(Test-Path -LiteralPath $source) -and -not(Test-Path -LiteralPath (Join-Path $source 'setup.py'))
 if(-not $EngineOnly){
-if(-not(Test-Path -LiteralPath $marker) -or $sourceIncomplet){
-    if((Test-Path -LiteralPath $source) -and (Get-ChildItem -LiteralPath $source -Force | Select-Object -First 1) -and -not(MarqueurLa $source '.aidros-installing' '.ajean-installing') -and -not $sourceIncomplet){throw 'Dossier source non gere conserve. Choisir un dossier TEST propre.'}
+if(-not(Test-Path -LiteralPath $marker) -or $sourceIncomplet -or ([IO.File]::ReadAllText($marker).Trim()) -ne $sourceItem.sha256){
+    if((Test-Path -LiteralPath $source) -and (Get-ChildItem -LiteralPath $source -Force | Select-Object -First 1) -and -not(MarqueurLa $source '.aidros-installing' '.ajean-installing') -and -not $sourceIncomplet -and -not(Test-Path -LiteralPath $marker)){throw 'Dossier source non gere conserve. Choisir un dossier TEST propre.'}
     New-Item -ItemType Directory -Path $source -Force | Out-Null
     [IO.File]::WriteAllText($staging,'Aidros MoE R6',[Text.Encoding]::ASCII)
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -158,7 +158,7 @@ if(-not(Test-Path -LiteralPath $marker) -or $sourceIncomplet){
     Remove-Item -LiteralPath $staging -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $source '.ajean-installing') -Force -ErrorAction SilentlyContinue
 }
-if([IO.File]::ReadAllText($marker).Trim() -ne $sourceItem.sha256){throw 'Sources d une autre version conservees.'}
+if(-not(Test-Path -LiteralPath $marker) -or [IO.File]::ReadAllText($marker).Trim() -ne $sourceItem.sha256){throw 'Depliage des sources termine sans marqueur a jour.'}
 }
 # The engine itself: unpacked here, from the pinned .tar.gz, before setup runs.
 # setup.py then finds an installed ready-made engine (BUILD.json source=prebuilt)

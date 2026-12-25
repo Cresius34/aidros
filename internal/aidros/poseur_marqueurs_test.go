@@ -93,10 +93,12 @@ func TestPoseurAdmetLesDeuxNomsDeMarqueurs(t *testing.T) {
 	}
 
 	// Les trois REFUS du poseur, nommés : ce sont eux qui tombent sur l'humain. Le filet
-	// les garde pour qu'on ne les retire pas à la légère en croyant simplifier.
+	// les garde pour qu'on ne les retire pas à la légère en croyant simplifier. Le refus
+	// du sha d'un control d'avant en est sorti le 25/12/2026 : il condamnait le poste à
+	// chaque publication, alors que l'arbre marqué est le nôtre et se re-déplie.
 	for _, refus := range []string{
 		"Dossier source non gere conserve.",
-		"Sources d une autre version conservees.",
+		"Depliage des sources termine sans marqueur a jour.",
 		"Python existant non gere conserve.",
 	} {
 		if !strings.Contains(script, refus) {
