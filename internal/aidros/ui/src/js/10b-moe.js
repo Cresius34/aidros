@@ -6,6 +6,16 @@ function moeMoteurChoisi(){
   return (s.moteurs||[]).find(m=>m.mill===moeMoteur) || null;
 }
 
+function moeViserLaForme(forme){
+  const voulu = String(forme||'').toLowerCase();
+  const candidats = ((moeState||{}).moteurs||[]).filter(m=>String(m.forme||'').toLowerCase()===voulu);
+  if(!candidats.length) return '';
+  const tries = candidats.slice().sort((a,b)=>moeVersionCompare(String(b.mill),String(a.mill)));
+  const choisi = tries.find(m=>m.complet) || tries[0] || {};
+  if(choisi.mill) moeMoteur = String(choisi.mill);
+  return moeMoteur;
+}
+
 function moeFamille(){
   const s = moeState || {};
   return (s.families||[]).find(f=>f.id===moeFam) || null;

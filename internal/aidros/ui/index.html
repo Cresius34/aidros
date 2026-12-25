@@ -3977,13 +3977,14 @@ fr: {
   "presets.title": "Presets",
   "presets.add_button": "ajouter",
   "presets.pick_engine_ask": "Pour quel moteur créer ce preset ? Les réglages proposés dépendront du moteur choisi.",
-  "presets.engine_strata": "Strata · moteur MoE",
+  "presets.engine_strata": "Moteur standard Strata",
+  "presets.engine_nemochonk": "Moteur Strata NemoChonk (Mistral)",
   "moe.engine_classic": "Strata · Classique (Qwen)",
   "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
   "moe.moteur_plus_recent_pose": "Une version plus récente est installée",
   "moe.catalogue_plus_recent": "le catalogue du fabricant nomme {0}",
   "moe.catalogue_control_plus_recent": "le catalogue nomme le contrôleur {0}",
-  "presets.engine_llama": "llama.cpp · moteur classique",
+  "presets.engine_llama": "llama.cpp",
   "agent.title": "Agent",
   "agent.enable_toggle": "activer le mode agent",
   "agent.enable_help": "⚠ active l'<b>accès machine</b> (shell complet via <b>bash</b> sur le serveur) — l'IA peut inspecter, lancer des scripts, écrire/lire/éditer des fichiers (timeout 30s, max 300s). Mémoire et accès internet ci-dessous ne fonctionnent que si le mode agent est activé.",
@@ -5690,7 +5691,8 @@ en: {
   "presets.title": "Presets",
   "presets.add_button": "add",
   "presets.pick_engine_ask": "Which engine should this preset be created for? The settings offered depend on that choice.",
-  "presets.engine_strata": "Strata · MoE engine",
+  "presets.engine_strata": "Standard Strata engine",
+  "presets.engine_nemochonk": "Strata NemoChonk engine (Mistral)",
   "moe.engine_classic": "Strata · Classic (Qwen)",
   "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
   "moe.moteur_plus_recent_pose": "A newer version is installed",
@@ -7403,7 +7405,8 @@ es: {
   "presets.title": "Presets",
   "presets.add_button": "añadir",
   "presets.pick_engine_ask": "¿Para qué motor crear este preset? Los ajustes propuestos dependerán del motor elegido.",
-  "presets.engine_strata": "Strata · motor MoE",
+  "presets.engine_strata": "Motor Strata estándar",
+  "presets.engine_nemochonk": "Motor Strata NemoChonk (Mistral)",
   "moe.engine_classic": "Strata · Clásico (Qwen)",
   "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
   "moe.moteur_plus_recent_pose": "Hay una versión más reciente instalada",
@@ -9116,7 +9119,8 @@ de: {
   "presets.title": "Presets",
   "presets.add_button": "hinzufügen",
   "presets.pick_engine_ask": "Für welche Engine soll dieses Preset erstellt werden? Die vorgeschlagenen Einstellungen hängen von der gewählten Engine ab.",
-  "presets.engine_strata": "Strata · MoE-Engine",
+  "presets.engine_strata": "Standard-Strata-Engine",
+  "presets.engine_nemochonk": "Strata-NemoChonk-Engine (Mistral)",
   "moe.engine_classic": "Strata · Klassisch (Qwen)",
   "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
   "moe.moteur_plus_recent_pose": "Eine neuere Version ist installiert",
@@ -10829,7 +10833,8 @@ it: {
   "presets.title": "Preset",
   "presets.add_button": "aggiungi",
   "presets.pick_engine_ask": "Per quale motore creare questo preset? Le impostazioni proposte dipenderanno dal motore scelto.",
-  "presets.engine_strata": "Strata · motore MoE",
+  "presets.engine_strata": "Motore Strata standard",
+  "presets.engine_nemochonk": "Motore Strata NemoChonk (Mistral)",
   "moe.engine_classic": "Strata · Classico (Qwen)",
   "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
   "moe.moteur_plus_recent_pose": "È installata una versione più recente",
@@ -12542,7 +12547,8 @@ nl: {
   "presets.title": "Voorinstellingen",
   "presets.add_button": "toevoegen",
   "presets.pick_engine_ask": "Voor welke engine dit voorinstelling aanmaken? De voorgestelde instellingen zijn afhankelijk van de gekozen engine.",
-  "presets.engine_strata": "Strata · MoE-engine",
+  "presets.engine_strata": "Standaard Strata-engine",
+  "presets.engine_nemochonk": "Strata NemoChonk-engine (Mistral)",
   "moe.engine_classic": "Strata · Klassiek (Qwen)",
   "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
   "moe.moteur_plus_recent_pose": "Er is een nieuwere versie geïnstalleerd",
@@ -14255,7 +14261,8 @@ pt: {
   "presets.title": "Presets",
   "presets.add_button": "adicionar",
   "presets.pick_engine_ask": "Para qual motor criar este preset? As configurações propostas dependerão do motor escolhido.",
-  "presets.engine_strata": "Strata · motor MoE",
+  "presets.engine_strata": "Motor Strata padrão",
+  "presets.engine_nemochonk": "Motor Strata NemoChonk (Mistral)",
   "moe.engine_classic": "Strata · Clássico (Qwen)",
   "moe.engine_nemochonk": "Strata · NemoChonk (Mistral)",
   "moe.moteur_plus_recent_pose": "Uma versão mais recente está instalada",
@@ -18659,11 +18666,15 @@ const addPreset = async ()=>{
   if(!moe){ try{ if (await openMoe() !== false) return; }catch(_){} openItem('preset', ''); return; }
   const oui = await askConfirm(t('presets.pick_engine_ask'), {
     title: t('models.preset.new_label'),
-    choices: [{value:'moe', label:t('presets.engine_strata')}, {value:'llama', label:t('presets.engine_llama')}],
+    choices: [{value:'moe', label:t('presets.engine_strata')}, {value:'nemochonk', label:t('presets.engine_nemochonk')}, {value:'llama', label:t('presets.engine_llama')}],
     choice: 'moe',
   });
   if(!oui) return;
-  if(askChoice()==='moe'){ try{ if (await openMoe() !== false) return; }catch(_){} }
+  const moteurDemande = askChoice();
+  if(moteurDemande==='moe' || moteurDemande==='nemochonk'){
+    if(moteurDemande==='nemochonk') moeViserLaForme('nemochonk');
+    try{ if (await openMoe() !== false) return; }catch(_){}
+  }
   openItem('preset', '');
 };
 const openPreset = (id)=>openItem('preset', id);
@@ -20595,6 +20606,15 @@ let moeVeille = 0;
 function moeMoteurChoisi(){
   const s = moeState || {};
   return (s.moteurs||[]).find(m=>m.mill===moeMoteur) || null;
+}
+function moeViserLaForme(forme){
+  const voulu = String(forme||'').toLowerCase();
+  const candidats = ((moeState||{}).moteurs||[]).filter(m=>String(m.forme||'').toLowerCase()===voulu);
+  if(!candidats.length) return '';
+  const tries = candidats.slice().sort((a,b)=>moeVersionCompare(String(b.mill),String(a.mill)));
+  const choisi = tries.find(m=>m.complet) || tries[0] || {};
+  if(choisi.mill) moeMoteur = String(choisi.mill);
+  return moeMoteur;
 }
 function moeFamille(){
   const s = moeState || {};

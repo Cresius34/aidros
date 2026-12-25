@@ -15,6 +15,7 @@ import (
 const (
 	cleQuestionMoteur = "presets.pick_engine_ask"
 	cleMoteurStrata   = "presets.engine_strata"
+	cleMoteurNemo     = "presets.engine_nemochonk"
 	cleMoteurLlama    = "presets.engine_llama"
 )
 
@@ -73,6 +74,7 @@ func TestCrochetAddPresetDemandeLeMoteur(t *testing.T) {
 		"choices:",
 		"'" + cleQuestionMoteur + "'",
 		"'" + cleMoteurStrata + "'",
+		"'" + cleMoteurNemo + "'",
 		"'" + cleMoteurLlama + "'",
 		"openItem('preset', '')",
 	} {
@@ -85,9 +87,25 @@ func TestCrochetAddPresetDemandeLeMoteur(t *testing.T) {
 		t.Error("addPreset ne mène plus à l'éditeur llama.cpp que d'un côté : le choix « llama.cpp » serait sans effet")
 	}
 
-	deuxMoteurs := regexp.MustCompile(`choices:\s*\[[^\]]*value:'moe'[^\]]*value:'llama'`)
-	if !deuxMoteurs.MatchString(corps) {
-		t.Error("la liste de choix ne porte plus les deux moteurs dans l'ordre moe puis llama")
+	troisMoteurs := regexp.MustCompile(`choices:\s*\[[^\]]*value:'moe'[^\]]*value:'nemochonk'[^\]]*value:'llama'`)
+	if !troisMoteurs.MatchString(corps) {
+		t.Error("la liste de choix ne porte plus les trois moteurs dans l'ordre moe, nemochonk puis llama")
+	}
+
+	if !strings.Contains(corps, "moeViserLaForme('nemochonk')") {
+		t.Error("le choix NemoChonk n'oriente plus la fenêtre vers un moteur de cette forme : il ouvrirait le moteur standard")
+	}
+}
+
+// Le choix ne suffit pas : il faut que quelqu'un aille chercher le moteur de la
+// forme demandée dans la liste de ce que le poste a posé.
+func TestLaFormeDuMoteurEstViséeParLaFenêtre(t *testing.T) {
+	corps := corpsFonction(t, sourceJs(t, "10b-moe.js"), "function moeViserLaForme(")
+
+	for _, attendu := range []string{"moteurs", "forme", "moeMoteur ="} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("moeViserLaForme ne contient plus %q : le choix NemoChonk ne sélectionnerait aucun moteur posé", attendu)
+		}
 	}
 }
 
@@ -154,7 +172,7 @@ func TestClesQuestionMoteurDansLesDeuxLangues(t *testing.T) {
 	i18n := sourceJs(t, "00a-i18n-data.js")
 	blocs := blocsDeLangue(t, i18n)
 
-	for _, cle := range []string{cleQuestionMoteur, cleMoteurStrata, cleMoteurLlama} {
+	for _, cle := range []string{cleQuestionMoteur, cleMoteurStrata, cleMoteurNemo, cleMoteurLlama} {
 		parLangue := map[string]string{}
 		for _, langue := range []string{"fr", "en"} {
 			valeur, trouvée := valeurDeCle(blocs[langue], cle)
@@ -178,7 +196,7 @@ func TestClesQuestionMoteurDansLesDeuxLangues(t *testing.T) {
 	// traduites (relues : « ¿Para qué motor… », « Für welche Engine… », « Voor
 	// welke engine… »). Un compte écrit à la main doit être réécrit à chaque
 	// langue ; blocsDeLangue les découpe déjà, il n'y a qu'à le compter.
-	for _, cle := range []string{cleQuestionMoteur, cleMoteurStrata, cleMoteurLlama} {
+	for _, cle := range []string{cleQuestionMoteur, cleMoteurStrata, cleMoteurNemo, cleMoteurLlama} {
 		if n := strings.Count(i18n, `"`+cle+`"`); n != len(blocs) {
 			t.Errorf("clé %q apparaît %d fois, attendu %d (une par bloc de langue) — un doublon fausse la parité", cle, n, len(blocs))
 		}
@@ -198,6 +216,9 @@ func TestQuestionMoteurRedigeedansLeFichier(t *testing.T) {
 	}
 	if s := extraire("fr", cleMoteurStrata); !strings.Contains(s, "Strata") {
 		t.Errorf("le choix Strata ne nomme pas Strata : %q", s)
+	}
+	if n := extraire("fr", cleMoteurNemo); !strings.Contains(n, "NemoChonk") {
+		t.Errorf("le choix NemoChonk ne nomme pas NemoChonk : %q", n)
 	}
 	if l := extraire("fr", cleMoteurLlama); !strings.Contains(l, "llama.cpp") {
 		t.Errorf("le choix llama.cpp ne nomme pas llama.cpp : %q", l)

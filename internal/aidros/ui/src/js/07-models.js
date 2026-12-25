@@ -1174,11 +1174,15 @@ const addPreset = async ()=>{
   if(!moe){ try{ if (await openMoe() !== false) return; }catch(_){} openItem('preset', ''); return; }
   const oui = await askConfirm(t('presets.pick_engine_ask'), {
     title: t('models.preset.new_label'),
-    choices: [{value:'moe', label:t('presets.engine_strata')}, {value:'llama', label:t('presets.engine_llama')}],
+    choices: [{value:'moe', label:t('presets.engine_strata')}, {value:'nemochonk', label:t('presets.engine_nemochonk')}, {value:'llama', label:t('presets.engine_llama')}],
     choice: 'moe',
   });
   if(!oui) return;
-  if(askChoice()==='moe'){ try{ if (await openMoe() !== false) return; }catch(_){} }
+  const moteurDemande = askChoice();
+  if(moteurDemande==='moe' || moteurDemande==='nemochonk'){
+    if(moteurDemande==='nemochonk') moeViserLaForme('nemochonk');
+    try{ if (await openMoe() !== false) return; }catch(_){}
+  }
   openItem('preset', '');
 };
 const openPreset = (id)=>openItem('preset', id);
