@@ -1144,7 +1144,7 @@
 
       <div id="m-engine-row" class="pe-group" style="display:none">
         <div class="pe-gh" data-i18n="preset.engine_heading">Moteur</div>
-        <div class="pe-seg">
+        <div class="pe-seg eng-llama-only">
           <label><input type="radio" name="m-be" value="fast" onchange="onBackendMode('fast')"><span data-i18n="preset.engine_fast">Précompilé</span><span class="be-note" id="be-fast-note"></span></label>
           <label><input type="radio" name="m-be" value="opt" onchange="onBackendMode('opt')"><span data-i18n="preset.engine_opt">Compilé</span><span class="be-note" id="be-opt-note"></span></label>
           <label><input type="radio" name="m-be" value="custom" onchange="onBackendMode('custom')"><span data-i18n="preset.engine_custom">Personnalisé</span></label>
@@ -1363,35 +1363,35 @@
             <span class="pe-row-l" data-i18n="preset.ctx_label">Contexte</span>
             <span class="pe-row-c"><input id="s-ctx" class="pe-val" type="number" min="0" step="1024" placeholder="32768" oninput="cfgWriteKey('CTX', this.value)"><span class="pe-unit">tok</span></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.ngl_label">Couches sur GPU</span><span class="pe-sub" data-i18n="preset.ngl_sub">999 = tout sur le GPU</span></span>
             <span class="pe-row-c"><input id="s-ngl" class="pe-val" type="number" min="0" step="1" placeholder="999" oninput="cfgWriteKey('NGL', this.value)"><span class="pe-unit" id="s-ngl-max"></span></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.moe_label">Experts MoE sur CPU</span><span class="pe-sub" data-i18n="preset.moe_sub">vide = non</span></span>
             <span class="pe-row-c"><input id="s-moe" class="pe-val" type="number" min="0" step="1" placeholder="—" oninput="eaSetValued('--n-cpu-moe', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.threads_label">Threads CPU</span><span class="pe-sub" data-i18n="preset.threads_sub">0 = auto</span></span>
             <span class="pe-row-c"><input id="s-threads" class="pe-val" type="number" min="0" step="1" placeholder="0" oninput="cfgWriteKey('THREADS', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.threads_batch_label">Threads (batch)</span><span class="pe-sub" data-i18n="preset.threads_batch_sub">0 = auto</span></span>
             <span class="pe-row-c"><input id="s-tbatch" class="pe-val" type="number" min="0" step="1" placeholder="0" oninput="cfgWriteKey('THREADS_BATCH', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l" data-i18n="preset.batch_label">BATCH</span>
             <span class="pe-row-c"><input id="s-batch" class="pe-val" type="number" min="0" step="256" placeholder="2048" oninput="cfgWriteKey('BATCH', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l" data-i18n="preset.ubatch_label">UBATCH</span>
             <span class="pe-row-c"><input id="s-ubatch" class="pe-val" type="number" min="0" step="128" placeholder="512" oninput="cfgWriteKey('UBATCH', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.np_label">Séquences parallèles</span><span class="pe-sub" data-i18n="preset.np_sub">1 recommandé</span></span>
             <span class="pe-row-c"><input id="s-np" class="pe-val" type="number" min="1" step="1" placeholder="1" oninput="eaSetValued('-np', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.kv_label">Cache KV</span><span class="pe-sub" data-i18n="preset.kv_sub">compresse le contexte</span></span>
             <span class="pe-row-c"><span class="pe-selc"><select id="s-kv" onchange="kvSetCombo(this.value)">
               <option value="" data-i18n="preset.kv_opt_f16">f16 · 100 %</option>
@@ -1406,7 +1406,7 @@
               </optgroup>
             </select></span></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.loadmode_label">Chargement</span><span class="pe-sub" id="s-loadmode-sub"></span></span>
             <span class="pe-row-c"><span class="pe-selc"><select id="s-loadmode" onchange="eaSetLoadMode(this.value)">
               <option value="">auto</option>
@@ -1417,7 +1417,7 @@
               <option value="dio">dio</option>
             </select></span></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.spec_label">Décodage spéculatif</span><span class="pe-sub" data-i18n="preset.spec_sub">accélère la génération</span></span>
             <span class="pe-row-c"><span class="pe-selc"><select id="s-spec" onchange="onSpecType()">
               <option value="" data-i18n="preset.spec_opt_none">non</option>
@@ -1437,23 +1437,23 @@
               </optgroup>
             </select></span></span>
           </div>
-          <div class="pe-row" id="s-spec-draft-row" style="display:none">
+          <div class="pe-row eng-llama-only" id="s-spec-draft-row" style="display:none">
             <span class="pe-row-l"><span data-i18n="preset.spec_draft_label">Modèle de draft</span><span class="pe-sub" data-i18n="preset.spec_draft_sub">modèle brouillon</span></span>
             <span class="pe-row-c"><span class="pe-selc"><select id="m-spec-draft" onchange="onPickSpecDraft()"></select></span></span>
           </div>
-          <div class="pe-row" id="s-spec-n-row" style="display:none">
+          <div class="pe-row eng-llama-only" id="s-spec-n-row" style="display:none">
             <span class="pe-row-l"><span data-i18n="preset.spec_n_label">Jetons anticipés</span><span class="pe-sub" data-i18n="preset.spec_n_sub">défaut 3</span></span>
             <span class="pe-row-c"><input id="s-spec-n" class="pe-val" type="number" min="1" step="1" placeholder="3" oninput="eaSetValued('--spec-draft-n-max', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.reasoning_label">Raisonnement</span><span class="pe-sub" id="s-reasoning-sub" data-i18n="preset.reasoning_sub">réflexion étape par étape</span></span>
             <span class="pe-row-c"><label class="pe-switch"><input type="checkbox" id="s-reasoning" onchange="cfgWriteKey('REASONING', this.checked?'on':'off')"><span class="pe-sl"></span></label></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.flash_label">Flash attention</span><span class="pe-sub" data-i18n="preset.flash_sub">plus rapide, moins de VRAM</span></span>
             <span class="pe-row-c"><label class="pe-switch"><input type="checkbox" id="s-flash" onchange="eaSetValued('--flash-attn', this.checked?'on':'')"><span class="pe-sl"></span></label></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.kvunified_label">Cache KV unifié</span><span class="pe-sub" data-i18n="preset.kvunified_sub">un seul cache partagé</span></span>
             <span class="pe-row-c"><label class="pe-switch"><input type="checkbox" id="s-kvunified" onchange="eaToggleFlag('--kv-unified', this.checked)"><span class="pe-sl"></span></label></span>
           </div>

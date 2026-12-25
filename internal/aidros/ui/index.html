@@ -1223,6 +1223,7 @@ button:hover{border-color:var(--dim);color:var(--text)}
 #modal.eng-moe #m-moe-engine{display:block}
 #modal.eng-moe #m-model-row,#modal.eng-moe #m-gpu-group,
 #modal.eng-moe #m-backend-custom,#modal.eng-moe #be-avail-note{display:none!important}
+#modal.eng-moe .eng-llama-only{display:none!important}
 #modal.eng-exl3 #m-model-row,#modal.eng-exl3 #m-settings-row,#modal.eng-exl3 #m-gpu-group,
 #modal.eng-exl3 #m-backend-custom,#modal.eng-exl3 #be-avail-note{display:none!important}
 #modal.run-cloud #m-exl3-row,#modal.run-cloud #m-exl3-set,#modal.run-cloud #m-exl3-gpu,
@@ -3356,7 +3357,7 @@ option.moe-moteur-recent{color:var(--c-tools);font-weight:600}
       </div>
       <div id="m-engine-row" class="pe-group" style="display:none">
         <div class="pe-gh" data-i18n="preset.engine_heading">Moteur</div>
-        <div class="pe-seg">
+        <div class="pe-seg eng-llama-only">
           <label><input type="radio" name="m-be" value="fast" onchange="onBackendMode('fast')"><span data-i18n="preset.engine_fast">Précompilé</span><span class="be-note" id="be-fast-note"></span></label>
           <label><input type="radio" name="m-be" value="opt" onchange="onBackendMode('opt')"><span data-i18n="preset.engine_opt">Compilé</span><span class="be-note" id="be-opt-note"></span></label>
           <label><input type="radio" name="m-be" value="custom" onchange="onBackendMode('custom')"><span data-i18n="preset.engine_custom">Personnalisé</span></label>
@@ -3571,35 +3572,35 @@ option.moe-moteur-recent{color:var(--c-tools);font-weight:600}
             <span class="pe-row-l" data-i18n="preset.ctx_label">Contexte</span>
             <span class="pe-row-c"><input id="s-ctx" class="pe-val" type="number" min="0" step="1024" placeholder="32768" oninput="cfgWriteKey('CTX', this.value)"><span class="pe-unit">tok</span></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.ngl_label">Couches sur GPU</span><span class="pe-sub" data-i18n="preset.ngl_sub">999 = tout sur le GPU</span></span>
             <span class="pe-row-c"><input id="s-ngl" class="pe-val" type="number" min="0" step="1" placeholder="999" oninput="cfgWriteKey('NGL', this.value)"><span class="pe-unit" id="s-ngl-max"></span></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.moe_label">Experts MoE sur CPU</span><span class="pe-sub" data-i18n="preset.moe_sub">vide = non</span></span>
             <span class="pe-row-c"><input id="s-moe" class="pe-val" type="number" min="0" step="1" placeholder="—" oninput="eaSetValued('--n-cpu-moe', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.threads_label">Threads CPU</span><span class="pe-sub" data-i18n="preset.threads_sub">0 = auto</span></span>
             <span class="pe-row-c"><input id="s-threads" class="pe-val" type="number" min="0" step="1" placeholder="0" oninput="cfgWriteKey('THREADS', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.threads_batch_label">Threads (batch)</span><span class="pe-sub" data-i18n="preset.threads_batch_sub">0 = auto</span></span>
             <span class="pe-row-c"><input id="s-tbatch" class="pe-val" type="number" min="0" step="1" placeholder="0" oninput="cfgWriteKey('THREADS_BATCH', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l" data-i18n="preset.batch_label">BATCH</span>
             <span class="pe-row-c"><input id="s-batch" class="pe-val" type="number" min="0" step="256" placeholder="2048" oninput="cfgWriteKey('BATCH', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l" data-i18n="preset.ubatch_label">UBATCH</span>
             <span class="pe-row-c"><input id="s-ubatch" class="pe-val" type="number" min="0" step="128" placeholder="512" oninput="cfgWriteKey('UBATCH', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.np_label">Séquences parallèles</span><span class="pe-sub" data-i18n="preset.np_sub">1 recommandé</span></span>
             <span class="pe-row-c"><input id="s-np" class="pe-val" type="number" min="1" step="1" placeholder="1" oninput="eaSetValued('-np', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.kv_label">Cache KV</span><span class="pe-sub" data-i18n="preset.kv_sub">compresse le contexte</span></span>
             <span class="pe-row-c"><span class="pe-selc"><select id="s-kv" onchange="kvSetCombo(this.value)">
               <option value="" data-i18n="preset.kv_opt_f16">f16 · 100 %</option>
@@ -3614,7 +3615,7 @@ option.moe-moteur-recent{color:var(--c-tools);font-weight:600}
               </optgroup>
             </select></span></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.loadmode_label">Chargement</span><span class="pe-sub" id="s-loadmode-sub"></span></span>
             <span class="pe-row-c"><span class="pe-selc"><select id="s-loadmode" onchange="eaSetLoadMode(this.value)">
               <option value="">auto</option>
@@ -3625,7 +3626,7 @@ option.moe-moteur-recent{color:var(--c-tools);font-weight:600}
               <option value="dio">dio</option>
             </select></span></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.spec_label">Décodage spéculatif</span><span class="pe-sub" data-i18n="preset.spec_sub">accélère la génération</span></span>
             <span class="pe-row-c"><span class="pe-selc"><select id="s-spec" onchange="onSpecType()">
               <option value="" data-i18n="preset.spec_opt_none">non</option>
@@ -3645,23 +3646,23 @@ option.moe-moteur-recent{color:var(--c-tools);font-weight:600}
               </optgroup>
             </select></span></span>
           </div>
-          <div class="pe-row" id="s-spec-draft-row" style="display:none">
+          <div class="pe-row eng-llama-only" id="s-spec-draft-row" style="display:none">
             <span class="pe-row-l"><span data-i18n="preset.spec_draft_label">Modèle de draft</span><span class="pe-sub" data-i18n="preset.spec_draft_sub">modèle brouillon</span></span>
             <span class="pe-row-c"><span class="pe-selc"><select id="m-spec-draft" onchange="onPickSpecDraft()"></select></span></span>
           </div>
-          <div class="pe-row" id="s-spec-n-row" style="display:none">
+          <div class="pe-row eng-llama-only" id="s-spec-n-row" style="display:none">
             <span class="pe-row-l"><span data-i18n="preset.spec_n_label">Jetons anticipés</span><span class="pe-sub" data-i18n="preset.spec_n_sub">défaut 3</span></span>
             <span class="pe-row-c"><input id="s-spec-n" class="pe-val" type="number" min="1" step="1" placeholder="3" oninput="eaSetValued('--spec-draft-n-max', this.value)"></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.reasoning_label">Raisonnement</span><span class="pe-sub" id="s-reasoning-sub" data-i18n="preset.reasoning_sub">réflexion étape par étape</span></span>
             <span class="pe-row-c"><label class="pe-switch"><input type="checkbox" id="s-reasoning" onchange="cfgWriteKey('REASONING', this.checked?'on':'off')"><span class="pe-sl"></span></label></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.flash_label">Flash attention</span><span class="pe-sub" data-i18n="preset.flash_sub">plus rapide, moins de VRAM</span></span>
             <span class="pe-row-c"><label class="pe-switch"><input type="checkbox" id="s-flash" onchange="eaSetValued('--flash-attn', this.checked?'on':'')"><span class="pe-sl"></span></label></span>
           </div>
-          <div class="pe-row">
+          <div class="pe-row eng-llama-only">
             <span class="pe-row-l"><span data-i18n="preset.kvunified_label">Cache KV unifié</span><span class="pe-sub" data-i18n="preset.kvunified_sub">un seul cache partagé</span></span>
             <span class="pe-row-c"><label class="pe-switch"><input type="checkbox" id="s-kvunified" onchange="eaToggleFlag('--kv-unified', this.checked)"><span class="pe-sl"></span></label></span>
           </div>
@@ -3984,7 +3985,7 @@ fr: {
   "moe.moteur_plus_recent_pose": "Une version plus récente est installée",
   "moe.catalogue_plus_recent": "le catalogue du fabricant nomme {0}",
   "moe.catalogue_control_plus_recent": "le catalogue nomme le contrôleur {0}",
-  "presets.engine_llama": "llama.cpp",
+  "presets.engine_llama": "llama.cpp basique",
   "agent.title": "Agent",
   "agent.enable_toggle": "activer le mode agent",
   "agent.enable_help": "⚠ active l'<b>accès machine</b> (shell complet via <b>bash</b> sur le serveur) — l'IA peut inspecter, lancer des scripts, écrire/lire/éditer des fichiers (timeout 30s, max 300s). Mémoire et accès internet ci-dessous ne fonctionnent que si le mode agent est activé.",
@@ -5698,7 +5699,7 @@ en: {
   "moe.moteur_plus_recent_pose": "A newer version is installed",
   "moe.catalogue_plus_recent": "the manufacturer catalogue names {0}",
   "moe.catalogue_control_plus_recent": "the catalogue names controller {0}",
-  "presets.engine_llama": "llama.cpp · classic engine",
+  "presets.engine_llama": "llama.cpp · basic engine",
   "agent.title": "Agent",
   "agent.enable_toggle": "enable agent mode",
   "agent.enable_help": "⚠ enables <b>machine access</b> (full shell via <b>bash</b> on the server) — the AI can inspect, run scripts, write/read/edit files (30s timeout, 300s max). Memory and internet access below only work if agent mode is enabled.",
@@ -7412,7 +7413,7 @@ es: {
   "moe.moteur_plus_recent_pose": "Hay una versión más reciente instalada",
   "moe.catalogue_plus_recent": "el catalogo del fabricante nombra {0}",
   "moe.catalogue_control_plus_recent": "el catalogo nombra el controlador {0}",
-  "presets.engine_llama": "llama.cpp · motor clásico",
+  "presets.engine_llama": "llama.cpp · motor básico",
   "agent.title": "Agente",
   "agent.enable_toggle": "activar el modo agente",
   "agent.enable_help": "⚠ activa el <b>acceso a la máquina</b> (shell completo mediante <b>bash</b> en el servidor) — la IA puede inspeccionar, ejecutar scripts, escribir/leer/editar archivos (tiempo de espera 30s, máx. 300s). La memoria y el acceso a internet a continuación solo funcionan si el modo agente está activado.",
@@ -9126,7 +9127,7 @@ de: {
   "moe.moteur_plus_recent_pose": "Eine neuere Version ist installiert",
   "moe.catalogue_plus_recent": "der Herstellerkatalog nennt {0}",
   "moe.catalogue_control_plus_recent": "der Katalog nennt Controller {0}",
-  "presets.engine_llama": "llama.cpp · klassische Engine",
+  "presets.engine_llama": "llama.cpp · Basis-Engine",
   "agent.title": "Agent",
   "agent.enable_toggle": "Agentus-Modus aktivieren",
   "agent.enable_help": "⚠ aktiviert den <b>Maschinenzugriff</b> (vollständiger Shell-Zugang über <b>bash</b> auf dem Server) — die KI kann inspizieren, Skripte ausführen, Dateien schreiben/lesen/bearbeiten (Timeout 30s, max. 300s). Speicher und Internetzugriff unten funktionieren nur, wenn der Agentus-Modus aktiviert ist.",
@@ -10840,7 +10841,7 @@ it: {
   "moe.moteur_plus_recent_pose": "È installata una versione più recente",
   "moe.catalogue_plus_recent": "il catalogo del produttore nomina {0}",
   "moe.catalogue_control_plus_recent": "il catalogo nomina il controller {0}",
-  "presets.engine_llama": "llama.cpp · motore classico",
+  "presets.engine_llama": "llama.cpp · motore base",
   "agent.title": "Agente",
   "agent.enable_toggle": "attiva la modalità agente",
   "agent.enable_help": "⚠ attiva l'<b>accesso alla macchina</b> (shell completo tramite <b>bash</b> sul server) — l'IA può ispezionare, eseguire script, scrivere/leggere/modificare file (timeout 30s, max 300s). Memoria e accesso a internet qui sotto funzionano solo se la modalità agente è attivata.",
@@ -12554,7 +12555,7 @@ nl: {
   "moe.moteur_plus_recent_pose": "Er is een nieuwere versie geïnstalleerd",
   "moe.catalogue_plus_recent": "de fabrikantencatalogus noemt {0}",
   "moe.catalogue_control_plus_recent": "de catalogus noemt controller {0}",
-  "presets.engine_llama": "llama.cpp · klassieke engine",
+  "presets.engine_llama": "llama.cpp · basis-engine",
   "agent.title": "Agent",
   "agent.enable_toggle": "activeer agentmodus",
   "agent.enable_help": "⚠ activeert <b>machine-toegang</b> (volledige shell via <b>bash</b> op de server) — AI kan inspecteren, scripts uitvoeren, bestanden schrijven/lezen/bewerken (timeout 30s, max 300s). Geheugen en internettoegang hieronder werken alleen als de agentmodus is ingeschakeld.",
@@ -14268,7 +14269,7 @@ pt: {
   "moe.moteur_plus_recent_pose": "Uma versão mais recente está instalada",
   "moe.catalogue_plus_recent": "o catalogo do fabricante nomeia {0}",
   "moe.catalogue_control_plus_recent": "o catalogo nomeia o controlador {0}",
-  "presets.engine_llama": "llama.cpp · motor clássico",
+  "presets.engine_llama": "llama.cpp · motor base",
   "agent.title": "Agente",
   "agent.enable_toggle": "ativar o modo agente",
   "agent.enable_help": "⚠ ativa o <b>acesso à máquina</b> (shell completo via <b>bash</b> no servidor) — a IA pode inspecionar, executar scripts, escrever/ler/editar arquivos (tempo limite 30s, máx. 300s). Memória e acesso à internet abaixo só funcionam se o modo agente estiver ativado.",
