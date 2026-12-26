@@ -101,6 +101,9 @@ func versionDuProcessusMoteur(root int, rows []processusMoteurLu) (string, strin
 	if root <= 0 {
 		return "", "", ""
 	}
+	if len(rows) == 0 {
+		return "", "", "processus du poste illisibles : version du moteur en fonctionnement indéterminée"
+	}
 	descendants := map[int]bool{root: true}
 	for changed := true; changed; {
 		changed = false
@@ -121,7 +124,7 @@ func versionDuProcessusMoteur(root int, rows []processusMoteurLu) (string, strin
 		chemins = append(chemins, p.Chemin)
 	}
 	if len(chemins) == 0 {
-		return "", "", ""
+		return "", "", "aucun exécutable Strata identifiable dans l'arborescence du port : version du moteur en fonctionnement indéterminée"
 	}
 	if len(chemins) > 1 {
 		return "", chemins[0], "plusieurs exécutables Strata sont rattachés au port ; la version en fonctionnement est ambiguë"

@@ -54,9 +54,22 @@ func TestVersionDuProcessusMoteurIgnoreUnMoteurAutreArbre(t *testing.T) {
 		{PID: 100, ParentPID: 1, Chemin: "python.exe"},
 		{PID: 200, ParentPID: 999, Chemin: exe},
 	}
-	version, _, avis := versionDuProcessusMoteur(100, rows)
-	if version != "" || avis != "" {
-		t.Errorf("un moteur étranger au port a été lu : version=%q avis=%q", version, avis)
+	version, chemin, avis := versionDuProcessusMoteur(100, rows)
+	if version != "" || chemin != "" {
+		t.Errorf("un moteur étranger au port a été lu : version=%q chemin=%q", version, chemin)
+	}
+	if !strings.Contains(avis, "indétermin") {
+		t.Errorf("l'absence de moteur identifiable doit être explicite : avis=%q", avis)
+	}
+}
+
+func TestVersionDuProcessusMoteurSignaleUneLectureImpossible(t *testing.T) {
+	version, chemin, avis := versionDuProcessusMoteur(100, nil)
+	if version != "" || chemin != "" {
+		t.Errorf("une lecture impossible invente une version ou un chemin : version=%q chemin=%q", version, chemin)
+	}
+	if !strings.Contains(avis, "processus") || !strings.Contains(avis, "indétermin") {
+		t.Errorf("la lecture impossible doit être explicitée : avis=%q", avis)
 	}
 }
 
