@@ -32,6 +32,7 @@ func handlePing(w http.ResponseWriter, r *http.Request) {
 
 func handleStatus(w http.ResponseWriter, r *http.Request) {
 	active := serviceIsActive()
+	localActive := active
 	state := "inactive"
 	if active {
 		state = "active"
@@ -59,6 +60,8 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	engineWarn := ""
 	moteurServi := ""
+	moteurEnFonction := ""
+	cheminMoteurEnFonction := ""
 	if id := activePresetID(); id != "" {
 		if content, err := ReadPreset(id); err == nil {
 			if cfg := parseEnv(content); isStrataMoe(cfg) {
@@ -67,25 +70,41 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 				if !ok && avis != "" {
 					engineWarn = fmt.Sprintf("preset MoE « %s » : %s", activePresetName(), avis)
 				}
+				if localActive {
+					version, chemin, avisActuel := versionMoteurEnFonction(portDuPresetMoteur(cfg))
+					if avisActuel != "" {
+						engineWarn = assembleAvis(engineWarn, fmt.Sprintf("preset MoE « %s » : %s", activePresetName(), avisActuel))
+					} else if version != "" {
+						moteurEnFonction = version
+						cheminMoteurEnFonction = chemin
+						if mv != "" && mv != version {
+							engineWarn = assembleAvis(engineWarn, fmt.Sprintf("preset MoE « %s » : le moteur en fonctionnement est %s (%s), le moteur posé est %s", activePresetName(), version, chemin, mv))
+						} else if mv == "" {
+							engineWarn = assembleAvis(engineWarn, fmt.Sprintf("preset MoE « %s » : le moteur en fonctionnement est %s (%s), mais le millésime posé est illisible", activePresetName(), version, chemin))
+						}
+					}
+				}
 			}
 		}
 	}
 	warn := assembleAvis(appWarning(), engineWarn, avisControlStrata(moteurServi), rocmWindowsAProposer())
 	sendJSON(w, 200, map[string]any{
-		"state":              state,
-		"active":             active,
-		"health":             health,
-		"port":               LLMPort(),
-		"ctx":                ctx,
-		"version":            displayVersion(),
-		"warn":               warn,
-		"load_error":         loadErr,
-		"boot":               procBoot,
-		"preset":             activePresetID(),
-		"external":           external,
-		"service":            serviceCmdOf(ReadConfig()) != "",
-		"ui":                 uiBuildID(),
-		"migrate_load_flags": loadFlagsNeedMigration(),
+		"state":                     state,
+		"active":                    active,
+		"health":                    health,
+		"port":                      LLMPort(),
+		"ctx":                       ctx,
+		"version":                   displayVersion(),
+		"warn":                      warn,
+		"load_error":                loadErr,
+		"boot":                      procBoot,
+		"preset":                    activePresetID(),
+		"external":                  external,
+		"service":                   serviceCmdOf(ReadConfig()) != "",
+		"ui":                        uiBuildID(),
+		"migrate_load_flags":        loadFlagsNeedMigration(),
+		"moteur_en_fonction":        moteurEnFonction,
+		"moteur_en_fonction_chemin": cheminMoteurEnFonction,
 	})
 }
 
