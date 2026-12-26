@@ -2,7 +2,7 @@
 
 **English** · [Français](README.fr.md)
 
-![Aidros' whole window in the dark theme: the tabs bar (Conversation, Semantic memory), the "Filter settings…" field and the sidebar with its twelve sections in order (device, configuration, presets, engine, AI tools, semantic memory, Aidros' voice, tasks, API, the Aidros network, appearance, settings), the GPU and RAM gauges and the composer](docs/ui-en.png)
+![Aidros 2.4.2's whole window in the dark theme: the Conversation and Orchestrator Mobius tabs, the "Filter settings…" field and the sidebar with its twelve sections in order (device, configuration, presets, engine, AI tools, semantic memory, Aidros' voice, tasks, API, the Aidros network, appearance, settings), the RAM gauge and the composer](docs/ui-en.png)
 
 > **Aidros runs its own line.** Following a change of direction in the original
 > project, Aidros carries on as its own product, with its own releases. It

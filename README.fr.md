@@ -2,7 +2,7 @@
 
 [**English**](README.md) · Français
 
-![La fenêtre entière d'Aidros en thème sombre : la barre d'onglets (Conversation, Mémoire sémantique), le champ « Filtrer les réglages… » et la barre latérale avec ses douze sections dans l'ordre (appareil, configuration, presets, moteur, outils de l'IA, mémoire sémantique, voix d'Aidros, tâches, API, Réseau des Aidros, apparence, paramètres), les jauges GPU et mémoire vive et le composeur](docs/ui-fr.png)
+![La fenêtre Aidros 2.4.2 en thème sombre : les onglets Conversation et Orchestrateur Mobius, le champ « Filtrer les réglages… » et la barre latérale avec ses douze sections dans l'ordre (appareil, configuration, presets, moteur, outils de l'IA, mémoire sémantique, voix d'Aidros, tâches, API, réseau des Aidros, apparence, paramètres), la jauge de mémoire vive et le composeur](docs/ui-fr.png)
 
 > **Aidros suit sa propre ligne.** À la suite d'un changement de direction du
 > projet originel, Aidros continue en produit à part entière, avec ses propres
