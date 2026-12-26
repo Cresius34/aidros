@@ -15,10 +15,11 @@ import (
 )
 
 const (
-	toolDefaultTimeout = 30
-	toolMaxTimeout     = 300
-	toolMaxOutput      = 8000
-	nomDeLAssistant    = "Aidros"
+	toolDefaultTimeout     = 30
+	toolMaxTimeout         = 300
+	toolMaxOutput          = 8000
+	toolOutputPartContexte = 0.10
+	nomDeLAssistant        = "Aidros"
 )
 
 func baseSystemPrompt(caps Caps) string {

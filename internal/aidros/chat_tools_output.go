@@ -16,9 +16,21 @@ const (
 	cmdOutputGlobAvant = "ajean-sortie-*.txt"
 )
 
+func toolOutputLimit() int {
+	return max(toolMaxOutput, int(float64(ctxWindow())*caracteresParJetonContexte*toolOutputPartContexte))
+}
+
+func capToolResultForTool(name, result string) string {
+	if name == "bash" {
+		return result
+	}
+	return capToolResult(result)
+}
+
 func cmdOutput(s string) string {
 	s = cleanTermOutput(s)
-	if utf8.RuneCountInString(s) <= toolMaxOutput {
+	limit := toolOutputLimit()
+	if utf8.RuneCountInString(s) <= limit {
 		return s
 	}
 	how := "filtre la sortie (grep, head, tail) pour voir le milieu"
@@ -26,8 +38,8 @@ func cmdOutput(s string) string {
 		how = "la sortie entière est dans " + filepath.ToSlash(p) + " : cherche dedans (grep) au lieu de relancer la commande"
 	}
 	r := []rune(s)
-	head, tail := string(r[:cmdOutputHead]), string(r[len(r)-(toolMaxOutput-cmdOutputHead):])
-	return head + fmt.Sprintf("\n… [%d caractères coupés : %s] …\n", len(r)-toolMaxOutput, how) + tail
+	head, tail := string(r[:cmdOutputHead]), string(r[len(r)-(limit-cmdOutputHead):])
+	return head + fmt.Sprintf("\n… [%d caractères coupés : %s] …\n", len(r)-limit, how) + tail
 }
 
 func cleanTermOutput(s string) string {

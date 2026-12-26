@@ -1453,7 +1453,7 @@ func runChat(ctx context.Context, messages []Message, temperature float64, caps 
 						result = outilInconnu(tc.Function.Name)
 					}
 				}
-				result = capToolResult(result)
+				result = capToolResultForTool(tc.Function.Name, result)
 				if caps.Aidros && tc.Function.Name == "bash" && !isAidrosReflecting(ctx) {
 					cmd, _ := args["command"].(string)
 					result = aidrosNoteBashResult(aidrosFailed, cmd, result)
