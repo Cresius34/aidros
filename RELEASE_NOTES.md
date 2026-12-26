@@ -1,26 +1,18 @@
 # Aidros `2.4.2` — lecture du moteur actif, sorties d'outils adaptées au contexte et installation MoE plus lisible
 
-## 2.4.2 — correctifs et ajouts depuis la 2.4.1
+## 2.4.2 — correctifs et ajouts depuis la 2.4.0
 
-- **Moteur réellement en fonctionnement** : `/api/status` lit le port du preset, suit le processus jusqu'à l'exécutable Strata et relit son `BUILD.json`. Le statut expose `moteur_en_fonction` et son chemin, puis signale un écart avec le moteur posé.
-- **Sélecteur du moteur MoE** : le choix suit le dossier et l'exécutable du moteur posé, plutôt que le millésime seul.
-- **Veille des versions** : la comparaison du millésime du moteur publié n'est plus figée sur une valeur du poste.
-- **Installation du control** : le poseur replie le control sur l'arbre existant au lieu de refuser son empreinte. Le dernier refus de sortie de l'installeur remonte au tableau de bord, et l'empreinte de `get-pip.py` est actualisée.
-- **Contrôle du moteur** : le millésime embarqué ne refuse plus sur la seule divergence ; le poste commande le moteur choisi.
+La release `v2.4.1` n'est pas publiée : les changements intermédiaires sont regroupés dans cette 2.4.2.
+
+- **Moteur réellement en fonctionnement** : `/api/status` lit le port du preset, suit le processus jusqu'à l'exécutable Strata et relit son `BUILD.json`. Le statut expose `moteur_en_fonction` et son chemin, puis signale un écart avec le moteur posé. Le lecteur `strata-vision-hip.exe` est exclu de cette lecture pour éviter une ambiguïté.
+- **Sélecteur et panneau MoE** : le moteur posé est résolu par son dossier et son exécutable, plutôt que par le millésime seul. Les réglages affichés viennent de la donnée lue et en indiquent la source.
+- **Installation et leviers** : le poseur replie le control sur l'arbre existant, le millésime nommé par le feed est accepté, et les variables `STRATA_*` du preset sont appliquées à son moteur. Le poste commande le moteur choisi au lieu de refuser sur la seule divergence de version.
+- **Veille et catalogue** : la comparaison du millésime du moteur publié n'est plus figée sur une valeur du poste ; les paquets proposés suivent le fabricant et la carte du poste.
 - **Sorties d'outils** : la limite suit le contexte réel, avec un minimum de 8 000 caractères ; les sorties `bash` conservent leur tête et leur queue.
-- **Ressources Windows** : les quatre `.syso` annoncent la version 2.4.2.
-
-## 2.4.1 — correctifs et ajouts depuis la 2.4.0
-
-- **Panneau MoE** : le moteur posé est résolu par son dossier et son exécutable. Les réglages affichés viennent de la donnée lue et en indiquent la source, au lieu de valeurs figées.
-- **Sélecteur et éditeur de presets** : les moteurs posés sont distingués, les réglages suivent le moteur choisi et le « + » propose Strata standard, NemoChonk et llama.cpp.
-- **Installation** : le millésime nommé par le feed du fabricant est accepté, et un moteur déjà posé n'est plus refusé sur la seule divergence de version.
-- **Leviers du preset** : les variables `STRATA_*` du preset sont appliquées à son moteur.
-- **Catalogue et propositions** : les données du catalogue et les paquets proposés suivent le fabricant et la carte du poste.
 - **CI et dépendances** : les filets de la course CI jugent la plateforme, pas la machine du coureur ; `transformers` passe à 5.25.0 pour l'alerte Dependabot #57.
-- **Documentation** : NemoChonk entre dans les notes de version et les deux README.
+- **Ressources Windows et documentation** : les quatre `.syso` annoncent la version 2.4.2 ; NemoChonk entre dans les notes de version et les deux README.
 
-Périmètre relu dans l'historique : 2.4.1 = commits `7f7041c` à `d10bf82` ; 2.4.2 = commits `f7c4e7e` à `ff4cbd0`.
+Périmètre de code relu : `6c763d9..d2dbfb7`, soit 25 commits. La fiche et les notes sont dans le commit de documentation suivant ; aucune étiquette `v2.4.1` n'est créée.
 
 ---
 
