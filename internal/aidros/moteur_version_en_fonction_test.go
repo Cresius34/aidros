@@ -34,6 +34,7 @@ func TestVersionDuProcessusMoteurLitLeFilsDuWrapper(t *testing.T) {
 	rows := []processusMoteurLu{
 		{PID: 100, ParentPID: 1, Chemin: "python.exe"},
 		{PID: 101, ParentPID: 100, Chemin: exe},
+		{PID: 102, ParentPID: 100, Chemin: filepath.Join(filepath.Dir(exe), "strata-vision-hip.exe")},
 	}
 	version, chemin, avis := versionDuProcessusMoteur(100, rows)
 	if avis != "" {
@@ -100,7 +101,7 @@ func TestExecutablesStrataExcluentLesOutils(t *testing.T) {
 			t.Errorf("%q doit être reconnu comme moteur", chemin)
 		}
 	}
-	for _, chemin := range []string{"strata-device.exe", "strata-vision.exe", "strata-control.exe", "python.exe"} {
+	for _, chemin := range []string{"strata-device.exe", "strata-vision.exe", "strata-vision-hip.exe", "strata-control.exe", "python.exe"} {
 		if estExecutableMoteurStrata(chemin) {
 			t.Errorf("%q ne doit pas être pris pour le moteur", chemin)
 		}

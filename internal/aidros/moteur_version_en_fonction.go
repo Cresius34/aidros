@@ -147,7 +147,7 @@ func estExecutableMoteurStrata(chemin string) bool {
 	if !strings.HasPrefix(nom, "strata-") {
 		return false
 	}
-	for _, exclu := range []string{"strata-device", "strata-vision", "strata-control"} {
+	for _, exclu := range []string{"strata-device", "strata-vision", "strata-vision-hip", "strata-control"} {
 		if nom == exclu {
 			return false
 		}
