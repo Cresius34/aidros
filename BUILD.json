@@ -3,15 +3,15 @@
   "base": "2.4.0",
   "branche": "main",
   "commit": "Le code de la revision est d2dbfb70f75e85a9af50549739bfb9eb1396d0ea. La fiche et les notes de version sont dans le commit de documentation qui suit. La release v2.4.1 n'est pas creee : les changements intermediaires sont regroupes dans la 2.4.2.",
-  "construit_le": "2026-12-26. L'executable local de controle est aidros-lecture-moteur-actif.exe, 20 244 480 octets, SHA-256 85A40EA60A4B7D05DAE28B487BC9FCB0B61104030156AC1DC4FF12476A8AB979, vcs.revision=d2dbfb7 et vcs.modified=false. Il est pose a cote et n'est pas servi.",
+  "construit_le": "2026-12-26. L'executable local de controle initial est aidros-lecture-moteur-actif.exe, 20 244 480 octets, SHA-256 85A40EA60A4B7D05DAE28B487BC9FCB0B61104030156AC1DC4FF12476A8AB979, vcs.revision=d2dbfb7 et vcs.modified=false. Le service relu apres la correction aa3baa1 est aidros-moteur-indetermine.exe, 20 244 992 octets, SHA-256 9823db6b9b57f631e5939fe02914181c7f8c6d864ad7c531d3348e56a307909d, vcs.revision=aa3baa1 et vcs.modified=false.",
   "cible": "Le workflow release compile ./cmd/aidros pour les six cibles Linux, Windows et macOS. L'executable local de controle vient de ./cmd/ajean-memory-test.",
   "go": "1.27.5, relu dans go.mod.",
   "taille_octets": 20244480,
   "sha256": "85A40EA60A4B7D05DAE28B487BC9FCB0B61104030156AC1DC4FF12476A8AB979",
-  "sha256_de_l_entree_officielle": "A relire dans SHA256SUMS et dans l'actif telecharge apres la course release. Il n'est pas connu a la pose de l'etiquette.",
-  "sha256_de_l_actif_publie": "A relire apres publication, en deux temps : la somme dans SHA256SUMS puis le hachage de l'actif telecharge.",
+  "sha256_de_l_entree_officielle": "f4737f14963b13923b61059280799f0e00c9d2680cb4c151a3f1babb68f44ec7, relu dans SHA256SUMS et dans l'actif aidros-windows.exe telecharge.",
+  "sha256_de_l_actif_publie": "f4737f14963b13923b61059280799f0e00c9d2680cb4c151a3f1babb68f44ec7, identique a la somme de SHA256SUMS et au hachage de l'actif telecharge.",
   "commits_de_la_revision": "La plage 6c763d9..d2dbfb7 contient 25 commits et 72 fichiers modifies, +3 688 / -417. La fiche ne change pas les octets de l'executable, car BUILD.json et RELEASE_NOTES.md ne sont pas embarques.",
-  "ci": "La course CI 51932518520 sur d2dbfb7 est completed/success, avec les jobs test et macos success. La course du commit de fiche sera relue avant l'etiquette.",
+  "ci": "La course CI 51937128811 sur e097c6b et la course 51944389129 sur aa3baa1 sont completed/success. La course release 51937458587 est completed/success. Cette correction documentaire est posterieure a la release taguee.",
   "epingles_du_depot": "backend_moe_strata.go : source 0.2.34, moteur 0.1.84, control 0.1.84, commit eb6613fa60b2cf8ce565bd240950988ff67baf22. Ces valeurs sont lues dans le code, pas supposees.",
-  "restent_ouverts": "La bascule de l'executable en service appartient a Julien et n'a pas ete jouee. La publication et les empreintes des actifs seront relues apres la course release."
+  "restent_ouverts": "Le tag v2.4.2 et la release publiee restent inchanges. Le dossier moteur est renomme en strata-0.1.96-hip et /api/status ne signale plus d'ecart de millesime. Aucune correction de code n'est incluse dans cette fiche."
 }
