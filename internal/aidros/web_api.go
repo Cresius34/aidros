@@ -551,12 +551,15 @@ func handlePresetDelete(w http.ResponseWriter, r *http.Request) {
 func handleAgent(w http.ResponseWriter, r *http.Request) {
 	var out []map[string]any
 	var mode string
-	memScope(r.URL.Query().Get("project"), func() {
+	if err := memScope(r.URL.Query().Get("project"), func() {
 		for _, p := range MemList() {
 			out = append(out, map[string]any{"name": p.Name, "desc": p.Title})
 		}
 		mode = string(memMode())
-	})
+	}); err != nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
 	if out == nil {
 		out = []map[string]any{}
 	}
@@ -565,13 +568,17 @@ func handleAgent(w http.ResponseWriter, r *http.Request) {
 		"prewarm": prewarmEnabled(), "mem_mode": mode, "computer": computerUseEnabled(), "pages": out, "skills": out})
 }
 
-func memScope(slug string, fn func()) {
+func memScope(slug string, fn func()) error {
 	slug = strings.TrimSpace(slug)
-	if slug == "" || !projectExists(slug) {
+	if slug == "" {
 		fn()
-		return
+		return nil
+	}
+	if !projectExists(slug) {
+		return fmt.Errorf("projet introuvable : %s", slug)
 	}
 	withProject(slug, fn)
+	return nil
 }
 
 func handleMemoryMode(w http.ResponseWriter, r *http.Request) {
@@ -590,14 +597,20 @@ func handleMemoryMode(w http.ResponseWriter, r *http.Request) {
 		}
 		m := normalizeMemMode(req.Mode)
 		var err error
-		memScope(proj, func() { err = setMemMode(m) })
+		if scopeErr := memScope(proj, func() { err = setMemMode(m) }); scopeErr != nil {
+			sendJSON(w, 400, map[string]any{"ok": false, "error": scopeErr.Error()})
+			return
+		}
 		if err != nil {
 			sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
 	}
 	mode := ""
-	memScope(proj, func() { mode = string(memMode()) })
+	if err := memScope(proj, func() { mode = string(memMode()) }); err != nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
 	sendJSON(w, 200, map[string]any{"ok": true, "mode": mode})
 }
 
@@ -948,7 +961,10 @@ func handleMem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var c string
-	memScope(r.URL.Query().Get("project"), func() { c = MemContent(name) })
+	if err := memScope(r.URL.Query().Get("project"), func() { c = MemContent(name) }); err != nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
 	if c == "" {
 		sendJSON(w, 404, map[string]any{"error": "not found"})
 		return
@@ -966,7 +982,10 @@ func handleMemSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var err error
-	memScope(req.Project, func() { err = MemSave(req.Name, req.Old, req.Content) })
+	if scopeErr := memScope(req.Project, func() { err = MemSave(req.Name, req.Old, req.Content) }); scopeErr != nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": scopeErr.Error()})
+		return
+	}
 	if err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 		return
@@ -984,7 +1003,10 @@ func handleMemDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var err error
-	memScope(req.Project, func() { err = MemDelete(req.Name) })
+	if scopeErr := memScope(req.Project, func() { err = MemDelete(req.Name) }); scopeErr != nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": scopeErr.Error()})
+		return
+	}
 	if err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 		return
