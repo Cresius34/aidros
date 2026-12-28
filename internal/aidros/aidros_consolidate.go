@@ -479,6 +479,9 @@ func jeanSleepPreset() string {
 }
 
 func handleAidrosSleep(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	if r.Method == http.MethodPost {
 		var b struct {
 			Preset *string `json:"preset"`

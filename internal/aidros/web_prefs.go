@@ -48,6 +48,9 @@ func saveWebPrefs(in map[string]string) (map[string]string, error) {
 }
 
 func handleWebPrefs(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	if r.Method == http.MethodPost {
 		var req map[string]string
 		_ = json.NewDecoder(r.Body).Decode(&req)

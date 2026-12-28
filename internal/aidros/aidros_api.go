@@ -80,6 +80,9 @@ func handleAidrosMemory(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAidrosProfile(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var b map[string]string
 	if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -100,6 +103,9 @@ func handleAidrosProfile(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAidrosJournalDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var b struct {
 		ID string `json:"id"`
 	}
@@ -155,6 +161,9 @@ func aidrosDeleteEntry(id string) error {
 }
 
 func handleAidrosFiche(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	if r.Method == http.MethodGet {
 		name := normFicheName(r.URL.Query().Get("name"))
 		aidrosMu.Lock()
@@ -184,6 +193,9 @@ func handleAidrosFiche(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAidrosFicheDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var b map[string]string
 	_ = json.NewDecoder(r.Body).Decode(&b)
 	if err := aidrosDeleteFiche(b["name"]); err != nil {
@@ -194,6 +206,9 @@ func handleAidrosFicheDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAidrosLessonDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var b struct {
 		N int `json:"n"`
 	}

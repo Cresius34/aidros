@@ -83,6 +83,9 @@ func startDetached(c *exec.Cmd) error {
 }
 
 func handleOpenURL(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	switch r.Method {
 	case http.MethodGet:
 		avail := map[string]bool{}

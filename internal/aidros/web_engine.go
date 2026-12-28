@@ -294,6 +294,9 @@ func engineVariantsCached() []engineVariant {
 }
 
 func handleEngineRepair(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Variant *string `json:"variant"`
 	}
@@ -317,6 +320,9 @@ func handleEngineJob(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleEngineJobDismiss(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	if lcDismiss() {
 		sendJSON(w, 200, map[string]any{"ok": true})
 		return
@@ -325,6 +331,9 @@ func handleEngineJobDismiss(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleEngineJobCancel(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	lcMu.Lock()
 	running := lcCur != nil && lcCur.Running
 	lcMu.Unlock()

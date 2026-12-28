@@ -95,6 +95,9 @@ func (c *Conversation) OpenAidros() error {
 }
 
 func handleChatAidros(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	if err := conv.OpenAidros(); err != nil {
 		sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 		return
@@ -125,6 +128,9 @@ func (c *Conversation) ClearAidrosContext() error {
 }
 
 func handleChatAidrosClear(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	if err := conv.ClearAidrosContext(); err != nil {
 		sendJSON(w, 409, map[string]any{"ok": false, "error": err.Error()})
 		return

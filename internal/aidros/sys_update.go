@@ -424,6 +424,9 @@ func handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleUpdateApply(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	newVer, err := applyUpdate()
 	if err != nil {
 		sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})

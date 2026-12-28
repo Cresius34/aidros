@@ -1217,8 +1217,7 @@ func moePersistEffort(eff string) {
 }
 
 func handleMoeSettings(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		sendJSON(w, 405, map[string]any{"ok": false, "error": "POST attendu"})
+	if !requirePost(w, r) {
 		return
 	}
 	var req moeSettingsReq
@@ -1280,8 +1279,7 @@ func moeInstalleCeChoix(req moeInstallReq) bool {
 }
 
 func handleMoeInstall(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		sendJSON(w, 405, map[string]any{"ok": false, "error": "POST attendu"})
+	if !requirePost(w, r) {
 		return
 	}
 	var req moeInstallReq

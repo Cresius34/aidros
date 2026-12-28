@@ -171,6 +171,9 @@ func deleteModelFile(name string) error {
 }
 
 func handleModelDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Name string `json:"name"`
 	}
@@ -392,6 +395,9 @@ func altModelName(name, dlURL, dir string) string {
 }
 
 func handleModelDownload(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		URL string `json:"url"`
 		Dir string `json:"dir"`
@@ -489,6 +495,9 @@ func humanBytes(n int64) string {
 }
 
 func handleModelDownloadProbe(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		URL string `json:"url"`
 		Dir string `json:"dir"`
@@ -832,6 +841,9 @@ func dlCopy(f *os.File, src io.Reader, off int64, done *int64) (int64, error) {
 }
 
 func handleModelDownloadCancel(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Filename string `json:"filename"`
 	}
@@ -858,6 +870,9 @@ func handleModelDownloadCancel(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleModelDownloadPause(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Filename string `json:"filename"`
 		Pause    bool   `json:"pause"`

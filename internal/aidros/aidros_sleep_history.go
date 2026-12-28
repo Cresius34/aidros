@@ -221,6 +221,9 @@ func (m aidrosSleepMeta) whenText() string {
 }
 
 func handleAidrosSleeps(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	if r.Method == http.MethodPost {
 		var b struct {
 			Restore   string `json:"restore"`

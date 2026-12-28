@@ -36,6 +36,9 @@ func handleTrackerEvents(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTrackerAdd(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct{ Name, When, Text, Project string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	id, err := trackerAddIn(trackerProj(body.Project), body.Name, body.When, body.Text)
@@ -47,6 +50,9 @@ func handleTrackerAdd(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTrackerEdit(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct{ Slug, ID, When, Text, Project string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	if err := trackerEditEventIn(trackerProj(body.Project), strings.TrimSpace(body.Slug), strings.TrimSpace(body.ID), body.When, body.Text); err != nil {
@@ -57,6 +63,9 @@ func handleTrackerEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTrackerRename(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct{ Slug, Name, Project string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	if err := trackerRenameIn(trackerProj(body.Project), strings.TrimSpace(body.Slug), body.Name); err != nil {
@@ -67,6 +76,9 @@ func handleTrackerRename(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTrackerMove(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct{ Slug, ToSlug, Project string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	if err := trackerMoveIn(trackerProj(body.Project), strings.TrimSpace(body.Slug), strings.TrimSpace(body.ToSlug)); err != nil {
@@ -77,6 +89,9 @@ func handleTrackerMove(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTrackerDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct{ Slug, ID, Project string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	slug := strings.TrimSpace(body.Slug)

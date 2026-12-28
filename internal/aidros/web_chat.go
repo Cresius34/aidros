@@ -93,6 +93,9 @@ func runChatStream(ctx context.Context, body chatReq, emit func(map[string]any) 
 }
 
 func handleChatSend(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body chatReq
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -134,11 +137,17 @@ func handleChatSend(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleChatStop(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	conv.Stop()
 	sendJSON(w, 200, map[string]any{"ok": true})
 }
 
 func handleChatReset(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	id := conv.NewSession()
 	sendJSON(w, 200, map[string]any{"ok": true, "active": id})
 }
@@ -217,6 +226,9 @@ func handleChatPeek(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleChatHistoryRestore(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		ID string `json:"id"`
 	}
@@ -242,6 +254,9 @@ func handleChatHistoryRestore(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleChatHistoryDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		ID string `json:"id"`
 	}
@@ -259,6 +274,9 @@ func handleChatHistoryDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleChatHistoryRename(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		ID    string `json:"id"`
 		Title string `json:"title"`
@@ -279,6 +297,9 @@ func handleChatHistoryRename(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleChatHistoryFav(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		ID  string `json:"id"`
 		Fav bool   `json:"fav"`
@@ -299,6 +320,9 @@ func handleChatHistoryFav(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleChatHistoryClear(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct{ Scope string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	n := deleteNonFavIn(historyList(body.Scope), conv.currentID())
@@ -306,6 +330,9 @@ func handleChatHistoryClear(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleChatCompact(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	if err := conv.CompactNow(); err != nil {
 		code := 503
 		if err == ErrBusy {

@@ -18,6 +18,9 @@ func handleProjects(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleProjectCreate(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		Name string `json:"name"`
 	}
@@ -31,6 +34,9 @@ func handleProjectCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleProjectRename(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		Slug string `json:"slug"`
 		Name string `json:"name"`
@@ -44,6 +50,9 @@ func handleProjectRename(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleProjectDescribe(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		Slug string `json:"slug"`
 		Desc string `json:"desc"`
@@ -57,6 +66,9 @@ func handleProjectDescribe(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleProjectMoveSession(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		ID   string `json:"id"`
 		Slug string `json:"slug"`
@@ -70,6 +82,9 @@ func handleProjectMoveSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleProjectMoveMem(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		Name string `json:"name"`
 		Slug string `json:"slug"`
@@ -88,6 +103,9 @@ func handleProjectMoveMem(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleProjectDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		Slug string `json:"slug"`
 	}
@@ -105,6 +123,9 @@ func handleProjectDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleProjectSwitch(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		Slug string `json:"slug"`
 	}

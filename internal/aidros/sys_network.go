@@ -124,6 +124,9 @@ func printNetHint(st netStatus) {
 }
 
 func handleNetwork(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	if r.Method == http.MethodPost {
 		var req struct {
 			Exposed *bool `json:"exposed"`

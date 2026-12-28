@@ -57,6 +57,9 @@ func handleTasks(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTaskSave(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		ID        string `json:"id"`
 		Name      string `json:"name"`
@@ -133,6 +136,9 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTaskDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		ID string `json:"id"`
 	}
@@ -149,6 +155,9 @@ func handleTaskDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTaskToggle(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		ID string `json:"id"`
 		On bool   `json:"on"`
@@ -171,6 +180,9 @@ func handleTaskToggle(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTasksPause(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		On bool `json:"on"`
 	}
@@ -187,6 +199,9 @@ func handleTasksPause(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTaskRun(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		ID string `json:"id"`
 	}
@@ -214,6 +229,9 @@ func handleTaskRun(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleTaskStop(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		ID string `json:"id"`
 	}

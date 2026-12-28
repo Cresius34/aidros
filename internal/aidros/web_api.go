@@ -425,6 +425,9 @@ func handlePresets(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePresetsOrder(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		IDs []string `json:"ids"`
 	}
@@ -471,6 +474,9 @@ type saveReq struct {
 }
 
 func handlePresetSave(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req presetSaveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -505,6 +511,9 @@ func handlePresetSave(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePresetDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req presetSaveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -566,6 +575,9 @@ func memScope(slug string, fn func()) {
 }
 
 func handleMemoryMode(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	proj := strings.TrimSpace(r.URL.Query().Get("project"))
 	if r.Method == http.MethodPost {
 		var req struct {
@@ -590,6 +602,9 @@ func handleMemoryMode(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleCompactToggle(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		On   bool `json:"on"`
 		Max  *int `json:"max"`
@@ -637,6 +652,9 @@ func handleCompactToggle(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePrewarmToggle(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		On bool `json:"on"`
 	}
@@ -649,6 +667,9 @@ func handlePrewarmToggle(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAgentToggle(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		On bool `json:"on"`
 	}
@@ -661,6 +682,9 @@ func handleAgentToggle(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleComputer(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	if r.Method == http.MethodPost {
 		var req struct {
 			On bool `json:"on"`
@@ -685,6 +709,9 @@ func handleComputer(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAPIKey(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	if r.Method == http.MethodPost {
 		var req struct {
 			Action string `json:"action"`
@@ -761,6 +788,9 @@ func handleMCP(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMCPSave(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req mcpSaveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -787,6 +817,9 @@ func handleMCPSave(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMCPDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Name string `json:"name"`
 	}
@@ -802,6 +835,9 @@ func handleMCPDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMCPToggle(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Name string `json:"name"`
 		On   bool   `json:"on"`
@@ -819,6 +855,9 @@ func handleMCPToggle(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMCPTool(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Name string `json:"name"`
 		Tool string `json:"tool"`
@@ -837,6 +876,9 @@ func handleMCPTool(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMCPTest(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Name string `json:"name"`
 	}
@@ -863,6 +905,9 @@ func handleMCPTimeouts(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMCPTimeoutsSave(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req MCPTimeouts
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -907,6 +952,9 @@ func handleMem(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMemSave(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req saveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -922,6 +970,9 @@ func handleMemSave(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMemDelete(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req saveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -941,6 +992,9 @@ func handleMemHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMemEncrypt(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Password string `json:"password"`
 	}
@@ -954,6 +1008,9 @@ func handleMemEncrypt(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMemDecrypt(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	if err := DisableMemEncryption(); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 		return
@@ -962,6 +1019,9 @@ func handleMemDecrypt(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMemUnlock(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Secret string `json:"secret"`
 	}
@@ -996,6 +1056,9 @@ func handleMemUnlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMemAddKey(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		Secret string `json:"secret"`
 	}
@@ -1035,11 +1098,17 @@ func handleMemAddKey(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMemLock(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	clearMemDEK()
 	sendJSON(w, 200, map[string]any{"ok": true, "health": memHealth()})
 }
 
 func handleMemSnapshots(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	if r.Method == http.MethodPost {
 		var req struct {
 			ID string `json:"id"`
@@ -1056,6 +1125,9 @@ func handleMemSnapshots(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleLoadFlagsMigrate(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	extra, err := migrateLoadFlags()
 	if err != nil {
 		sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
@@ -1071,6 +1143,9 @@ func handleLoadFlagsMigrate(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleSwitch(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req struct {
 		N  int    `json:"n"`
 		ID string `json:"id"`
@@ -1165,6 +1240,9 @@ func presetDisplayNameOf(path string) string {
 
 func svcHandler(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if !requirePost(w, r) {
+			return
+		}
 		err := serviceAction(action)
 		msg := "ok"
 		if err != nil {

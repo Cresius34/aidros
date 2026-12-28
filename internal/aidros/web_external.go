@@ -62,6 +62,9 @@ type externalSaveReq struct {
 var reCmdNewline = regexp.MustCompile(`[ \t]*\r?\n[ \t]*`)
 
 func handlePresetExternalSave(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req externalSaveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -137,6 +140,9 @@ func handlePresetExternalSave(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePresetExternalTest(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req externalSaveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
@@ -239,6 +245,9 @@ func extractAPIError(b []byte) string {
 }
 
 func handlePresetExternalModels(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var req externalSaveReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})

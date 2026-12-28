@@ -24,6 +24,9 @@ func handlePushKey(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePushSubscribe(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var s pushSub
 	if err := json.NewDecoder(r.Body).Decode(&s); err != nil || s.Endpoint == "" {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "abonnement invalide"})
@@ -39,6 +42,9 @@ func handlePushSubscribe(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePushUnsubscribe(w http.ResponseWriter, r *http.Request) {
+	if !requirePost(w, r) {
+		return
+	}
 	var body struct {
 		Endpoint string `json:"endpoint"`
 	}

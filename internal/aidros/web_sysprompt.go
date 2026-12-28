@@ -61,6 +61,9 @@ func saveSysPrompt(text string) error {
 }
 
 func handleSysPrompt(w http.ResponseWriter, r *http.Request) {
+	if !allowReadOrPost(w, r) {
+		return
+	}
 	switch r.Method {
 	case http.MethodGet:
 		sendJSON(w, 200, map[string]any{"ok": true, "text": readSysPrompt()})
