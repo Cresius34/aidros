@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	bolt "go.etcd.io/bbolt"
 )
 
 // noeudVivantEtBattu : un nœud au registre, daté vivant par son inscription, et
@@ -316,5 +318,74 @@ func TestLaRouteRendLeRefusEn422(t *testing.T) {
 	}
 	if err.Code != "vram_insuffisante" {
 		t.Errorf("la route rend le code %q, attendu vram_insuffisante", err.Code)
+	}
+}
+
+func conflitDeBucketPourPlacement(t *testing.T, bucket, key string) {
+	t.Helper()
+	if err := update(bucket, func(b *bolt.Bucket) error {
+		if err := b.Delete([]byte(key)); err != nil {
+			return err
+		}
+		_, err := b.CreateBucket([]byte(key))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLePlacementNeLaissePasDePartiesEcrites(t *testing.T) {
+	cas := []struct {
+		nom    string
+		bucket string
+		key    string
+	}{
+		{"reservation", bkReservations, cleDeLaReservation("resa-atomic")},
+		{"job", bkJobs, cleDuJob("job-atomic")},
+		{"evenement", bkEvenements, cleDeLEvenement("ev-atomic")},
+	}
+	for _, c := range cas {
+		t.Run(c.nom, func(t *testing.T) {
+			testHome(t)
+			j := jobNeuf("tester", "demande-atomic", "idem-atomic")
+			j.JobID = "job-atomic"
+			j.Etat = jobEnFile
+			if e := ecrireLeJob(j); e != nil {
+				t.Fatal(e.Code)
+			}
+			maintenant := heureDuJob()
+			r := ResourceReservation{
+				SchemaVersion:   schemaVersion,
+				ReservationID:   "resa-atomic",
+				NodeID:          "riche",
+				JobID:           j.JobID,
+				Politique:       politiqueReservation,
+				VramReserveeMiB: 4096,
+				AccordeeLe:      maintenant,
+				ExpireLe:        time.Now().UTC().Add(time.Minute).Format(time.RFC3339),
+			}
+			ev := JobEvent{SchemaVersion: schemaVersion, EventID: "ev-atomic", JobID: j.JobID, Type: evenementReserve}
+			conflitDeBucketPourPlacement(t, c.bucket, c.key)
+			j.Etat = jobReserve
+			if e := ecrireLePlacement(j, r, ev); e == nil {
+				t.Fatal("placement accepté malgré un conflit de bucket")
+			}
+			if _, vu := reservationConservee(r.ReservationID); vu {
+				t.Error("réservation survivante")
+			}
+			relu, vu := jobDuMagasin(j.JobID)
+			if c.bucket == bkJobs {
+				if vu {
+					t.Error("job remplacé par un bucket sans rollback")
+				}
+			} else if !vu || relu.Etat != jobEnFile {
+				t.Errorf("job non restauré : vu=%v état=%q", vu, relu.Etat)
+			}
+			for _, event := range evenementsDuJob(j.JobID) {
+				if event.EventID == ev.EventID {
+					t.Error("événement survivant")
+				}
+			}
+		})
 	}
 }

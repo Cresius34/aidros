@@ -1,8 +1,13 @@
 package aidros
 
 import (
+	"encoding/json"
+	"errors"
 	"strings"
+	"sync"
 	"time"
+
+	bolt "go.etcd.io/bbolt"
 )
 
 const (
@@ -38,6 +43,103 @@ func consigneLaReservation(r ResourceReservation) *ClusterErreur {
 	}
 	if err := putJSON(bkReservations, cleDeLaReservation(r.ReservationID), r); err != nil {
 		return &ClusterErreur{Code: "reservation_non_enregistree", Message: "le magasin des réservations n'a pas accepté l'écriture", Recu: r.ReservationID, Attendu: "aucune erreur du magasin", Champ: "reservation_id", Remediable: true}
+	}
+	return nil
+}
+
+var placementMu sync.Mutex
+var errPlacementJobChange = errors.New("job pas en file")
+
+func erreurEcriturePlacement(j ClusterJob) *ClusterErreur {
+	return &ClusterErreur{Code: codeJobIllisible, Message: "le placement n'a pas été écrit atomiquement", Recu: j.JobID, Attendu: "aucune erreur du magasin", Champ: "job_id", Remediable: true}
+}
+
+func ecrireLePlacement(j ClusterJob, r ResourceReservation, ev JobEvent) *ClusterErreur {
+	if strings.TrimSpace(r.ReservationID) == "" {
+		return &ClusterErreur{Code: "reservation_sans_identifiant", Message: "le placement refuse une réservation sans identifiant", Champ: "reservation_id", Remediable: false}
+	}
+	if e := clusterReservationValide(r); e != nil {
+		return e
+	}
+	if strings.TrimSpace(j.JobID) == "" || strings.TrimSpace(ev.JobID) == "" {
+		return &ClusterErreur{Code: codeJobSansIdentifiant, Message: "le placement refuse un job ou un événement sans identifiant", Champ: "job_id", Remediable: false}
+	}
+	if !evenementJobConnu(ev.Type) {
+		return &ClusterErreur{Code: codeJobEvenementInco, Message: "le placement refuse un événement inconnu", Recu: ev.Type, Attendu: listeDesEvenementsJob(), Champ: "type", Remediable: true}
+	}
+	if r.SchemaVersion == 0 {
+		r.SchemaVersion = schemaVersion
+	}
+	if j.SchemaVersion == 0 {
+		j.SchemaVersion = schemaVersion
+	}
+	j.MisAJourLe = heureDuJob()
+	if ev.SchemaVersion == 0 {
+		ev.SchemaVersion = schemaVersion
+	}
+	if ev.Date == "" {
+		ev.Date = heureDuJob()
+	}
+	if ev.EventID == "" {
+		ev.EventID = identifiantDuJob("ev")
+	}
+	jobBytes, err := json.Marshal(j)
+	if err != nil {
+		return erreurEcriturePlacement(j)
+	}
+	reservationBytes, err := json.Marshal(r)
+	if err != nil {
+		return erreurEcriturePlacement(j)
+	}
+	eventBytes, err := json.Marshal(ev)
+	if err != nil {
+		return erreurEcriturePlacement(j)
+	}
+	cacheBust(bkReservations)
+	cacheBust(bkJobs)
+	cacheBust(bkEvenements)
+	err = withDB(func(d *bolt.DB) error {
+		return d.Update(func(tx *bolt.Tx) error {
+			reservations, err := tx.CreateBucketIfNotExists([]byte(bkReservations))
+			if err != nil {
+				return err
+			}
+			jobs, err := tx.CreateBucketIfNotExists([]byte(bkJobs))
+			if err != nil {
+				return err
+			}
+			evenements, err := tx.CreateBucketIfNotExists([]byte(bkEvenements))
+			if err != nil {
+				return err
+			}
+			v := jobs.Get([]byte(cleDuJob(j.JobID)))
+			if v == nil {
+				return errors.New("job absent")
+			}
+			var courant ClusterJob
+			if err := json.Unmarshal(v, &courant); err != nil {
+				return err
+			}
+			if courant.Etat != jobEnFile {
+				return errPlacementJobChange
+			}
+			if err := reservations.Put([]byte(cleDeLaReservation(r.ReservationID)), reservationBytes); err != nil {
+				return err
+			}
+			if err := jobs.Put([]byte(cleDuJob(j.JobID)), jobBytes); err != nil {
+				return err
+			}
+			if err := evenements.Put([]byte(cleDeLEvenement(ev.EventID)), eventBytes); err != nil {
+				return err
+			}
+			return nil
+		})
+	})
+	if errors.Is(err, errPlacementJobChange) {
+		return &ClusterErreur{Code: "job_pas_en_file", Message: "l'état du job a changé avant l'écriture atomique", Recu: j.JobID, Attendu: jobEnFile, Champ: "etat", Remediable: true}
+	}
+	if err != nil {
+		return erreurEcriturePlacement(j)
 	}
 	return nil
 }
@@ -82,6 +184,8 @@ func dureeReservationDuJob(j ClusterJob) (int, string) {
 }
 
 func placeLeJob(jobID string) (resultatPlacement, *ClusterErreur) {
+	placementMu.Lock()
+	defer placementMu.Unlock()
 	if registreEteint() {
 		return resultatPlacement{}, &ClusterErreur{Code: "registre_eteint", Message: "le registre du Hub est éteint : il n'a aucune mesure à comparer, donc il ne place rien", Champ: "registre", Remediable: true}
 	}
@@ -117,18 +221,11 @@ func placeLeJob(jobID string) (resultatPlacement, *ClusterErreur) {
 		AccordeeLe:      maintenant,
 		ExpireLe:        expiration,
 	}
-	if e := consigneLaReservation(reservation); e != nil {
-		return resultatPlacement{}, e
-	}
-
 	if e := transitionDuJob(j.Etat, jobReserve, evenementReserve); e != nil {
 		return resultatPlacement{}, e
 	}
 	j.Etat = jobReserve
-	if e := ecrireLeJob(j); e != nil {
-		return resultatPlacement{}, e
-	}
-	if e := enregistrerLEvenement(JobEvent{
+	if e := ecrireLePlacement(j, reservation, JobEvent{
 		SchemaVersion: schemaVersion,
 		JobID:         j.JobID,
 		Type:          evenementReserve,
