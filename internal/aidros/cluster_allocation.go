@@ -167,21 +167,28 @@ func decideAllocation(job ClusterJob, candidats []NodeHeartbeat, retenues memoir
 
 	uneLectureVram := false
 	uneAbsenceRam := false
+	uneRamInsuffisante := false
+	uneVramInsuffisante := false
 
 	for _, hb := range candidats {
+		carte := ""
+		place := 0
+		marge := 0
+		dejaRetenue := retenues.vramRetenueSurLeNoeud(hb.NodeID)
 		if vramBesoin > 0 {
-			marge := margeVRAMDeSecurite()
-			carte, place, mesure := meilleureCarteDuBattement(hb, vramBesoin, marge, retenues)
+			marge = margeVRAMDeSecurite()
+			carteTrouvee, placeTrouvee, mesure := meilleureCarteDuBattement(hb, vramBesoin, marge, retenues)
 			if !mesure {
 				continue
 			}
 			uneLectureVram = true
-			if carte == "" {
+			if carteTrouvee == "" {
+				uneVramInsuffisante = true
 				continue
 			}
-			lat, vu := latenceDuBattement(hb)
-			eligibles = append(eligibles, retenu{hb: hb, carte: carte, place: place, marge: marge, dejaRetenue: retenues.vramRetenueSurLaCarte(hb.NodeID, carte), latence: lat, latenceVu: vu})
-			continue
+			carte = carteTrouvee
+			place = placeTrouvee
+			dejaRetenue = retenues.vramRetenueSurLaCarte(hb.NodeID, carte)
 		}
 		if ramBesoin > 0 {
 			if hb.RamLibreMiB == nil {
@@ -189,25 +196,34 @@ func decideAllocation(job ClusterJob, candidats []NodeHeartbeat, retenues memoir
 				continue
 			}
 			if *hb.RamLibreMiB-ramBesoin-retenues.ramRetenueSurLeNoeud(hb.NodeID) < margeVRAMDeSecurite() {
+				uneRamInsuffisante = true
 				continue
 			}
 		}
-		lat, vu := latenceDuBattement(hb)
-		place := 0
-		if libre, _, mesure := vramLibreMinDuBattement(hb); mesure {
-			place = libre - retenues.vramRetenueSurLeNoeud(hb.NodeID)
+		if vramBesoin == 0 {
+			if libre, _, mesure := vramLibreMinDuBattement(hb); mesure {
+				place = libre - retenues.vramRetenueSurLeNoeud(hb.NodeID)
+			}
+			dejaRetenue = retenues.vramRetenueSurLeNoeud(hb.NodeID)
 		}
-		eligibles = append(eligibles, retenu{hb: hb, carte: "", place: place, marge: 0, dejaRetenue: retenues.vramRetenueSurLeNoeud(hb.NodeID), latence: lat, latenceVu: vu})
+		lat, vu := latenceDuBattement(hb)
+		eligibles = append(eligibles, retenu{hb: hb, carte: carte, place: place, marge: marge, dejaRetenue: dejaRetenue, latence: lat, latenceVu: vu})
 	}
 
 	if len(eligibles) == 0 {
 		switch {
 		case vramBesoin > 0 && !uneLectureVram:
 			return decisionAllocation{Refus: "lecture_vram_absente", AvisRefus: "le job demande de la VRAM, mais aucun nœud candidat ne rend de VRAM libre mesurée : l'absence n'est pas un zéro, on ne place pas à l'aveugle"}
-		case vramBesoin > 0:
+		case ramBesoin > 0 && uneAbsenceRam && !uneRamInsuffisante && !uneVramInsuffisante:
+			return decisionAllocation{Refus: "lecture_ram_absente", AvisRefus: "le job demande de la RAM, mais au moins un nœud candidat ne rend pas sa RAM libre mesurée : l'absence n'est pas un zéro"}
+		case ramBesoin > 0 && uneRamInsuffisante:
+			return decisionAllocation{Refus: "ram_insuffisante", AvisRefus: "la RAM libre, moins la réservation et la marge, ne suffit sur aucun nœud candidat"}
+		case vramBesoin > 0 && uneVramInsuffisante:
 			return decisionAllocation{Refus: "vram_insuffisante", AvisRefus: "la VRAM libre d'aucune carte, moins la réservation et la marge de sécurité, ne suffit sur aucun nœud candidat"}
 		case ramBesoin > 0 && uneAbsenceRam:
 			return decisionAllocation{Refus: "lecture_ram_absente", AvisRefus: "le job demande de la RAM, mais au moins un nœud candidat ne rend pas sa RAM libre mesurée : l'absence n'est pas un zéro"}
+		case vramBesoin > 0:
+			return decisionAllocation{Refus: "vram_insuffisante", AvisRefus: "la VRAM libre d'aucune carte, moins la réservation et la marge de sécurité, ne suffit sur aucun nœud candidat"}
 		case ramBesoin > 0:
 			return decisionAllocation{Refus: "ram_insuffisante", AvisRefus: "la RAM libre, moins la réservation et la marge, ne suffit sur aucun nœud candidat"}
 		default:
