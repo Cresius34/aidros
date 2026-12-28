@@ -2,6 +2,7 @@ package trame
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -429,18 +430,39 @@ func toString(v any) string {
 	}
 }
 
-func versEntier(v any) (int, bool) {
+func VersEntier(v any) (int, bool) {
 	switch t := v.(type) {
 	case int:
 		return t, true
 	case float64:
-		return int(t), true
+		if math.IsNaN(t) || math.IsInf(t, 0) || math.Trunc(t) != t {
+			return 0, false
+		}
+		n := int(t)
+		if float64(n) != t {
+			return 0, false
+		}
+		return n, true
+	case float32:
+		return VersEntier(float64(t))
 	case string:
 		n, err := strconv.Atoi(strings.TrimSpace(t))
 		return n, err == nil
 	default:
 		return 0, false
 	}
+}
+
+func versEntier(v any) (int, bool) {
+	return VersEntier(v)
+}
+
+func DureeEnSecondes(secondes int) (time.Duration, bool) {
+	const maximum = int64(^uint64(0)>>1) / int64(time.Second)
+	if secondes < 0 || int64(secondes) > maximum {
+		return 0, false
+	}
+	return time.Duration(secondes) * time.Second, true
 }
 
 func versBooleen(v any) (bool, bool) {

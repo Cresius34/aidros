@@ -519,8 +519,12 @@ func jouerLEcritureDuMail(ctx *trame.Contexte, reglages map[string]any, recus []
 }
 
 func delaiDuNoeud(reglages map[string]any) time.Duration {
-	if n, ok := versEntierDeLaTrame(reglages[cleNoeudDelai]); ok && n > 0 {
-		return time.Duration(n) * time.Second
+	if v, existe := reglages[cleNoeudDelai]; existe && v != nil {
+		if n, ok := versEntierDeLaTrame(v); ok && n > 0 {
+			if duree, ok := trame.DureeEnSecondes(n); ok {
+				return duree
+			}
+		}
 	}
 	return 120 * time.Second
 }
@@ -616,17 +620,7 @@ func texteDuMessage(m trame.Message) string {
 }
 
 func versEntierDeLaTrame(v any) (int, bool) {
-	switch t := v.(type) {
-	case int:
-		return t, true
-	case float64:
-		return int(t), true
-	case string:
-		n, err := strconv.Atoi(strings.TrimSpace(t))
-		return n, err == nil
-	default:
-		return 0, false
-	}
+	return trame.VersEntier(v)
 }
 
 func jsonQuote(s string) string {

@@ -312,6 +312,17 @@ func validerLesReglages(tp *TypeNoeud, n *Noeud) *TrameErreur {
 		}
 	}
 	for _, r := range tp.Reglages {
+		if r.Type == reglageEntier {
+			v, existe := n.Reglages[r.Nom]
+			if !existe && r.Defaut != nil {
+				v, existe = r.Defaut, true
+			}
+			if existe {
+				if _, ok := versEntier(v); !ok {
+					return &TrameErreur{Code: codeReglageIlleisible, Message: "ce réglage entier doit être un nombre entier sans fraction ni dépassement", Recu: toString(v), Attendu: "un entier dans la plage de l'entier de la machine", Champ: "noeuds.reglages." + r.Nom, NoeudID: n.ID, Remediable: true}
+				}
+			}
+		}
 		if r.Obligatoire && !n.Desactive {
 			if v, ok := n.Reglages[r.Nom]; !ok || trim(toString(v)) == "" {
 				return &TrameErreur{Code: codeReglageManquant, Message: "ce réglage est obligatoire pour ce type de nœud", Recu: fmt.Sprintf("%v", n.Reglages[r.Nom]), Attendu: r.Description, Champ: "noeuds.reglages." + r.Nom, NoeudID: n.ID, Remediable: true}

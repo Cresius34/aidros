@@ -168,11 +168,18 @@ func attendreNoeud(ctx *Contexte, duree time.Duration) bool {
 }
 
 func jouerAttendre(ctx *Contexte, reglages map[string]any, recus []Message) ([]Message, *TrameErreur) {
-	n, ok := versEntier(reglages["secondes"])
-	if !ok || n < 0 {
-		n = 1
+	n := 1
+	if v, existe := reglages["secondes"]; existe && v != nil {
+		var ok bool
+		n, ok = versEntier(v)
+		if !ok || n < 0 {
+			return nil, &TrameErreur{Code: codeReglageIlleisible, Message: "le délai d'attente doit être un nombre entier de secondes positif ou nul", Recu: toString(v), Attendu: "un entier dans la plage de time.Duration", Champ: "reglages.secondes", Remediable: true}
+		}
 	}
-	duree := time.Duration(n) * time.Second
+	duree, ok := DureeEnSecondes(n)
+	if !ok {
+		return nil, &TrameErreur{Code: codeReglageIlleisible, Message: "le délai d'attente dépasse la durée représentable", Recu: itoa(n), Attendu: "une durée dans la plage de time.Duration", Champ: "reglages.secondes", Remediable: true}
+	}
 	if ctx != nil && attendreNoeud(ctx, duree) {
 		return nil, &TrameErreur{
 			Code:       Annulee,
