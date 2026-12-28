@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"sort"
@@ -20,10 +21,12 @@ func authHeader(req *http.Request) {
 	}
 }
 
-func genAPIKey() string {
+func genAPIKey() (string, error) {
 	buf := make([]byte, 24)
-	_, _ = rand.Read(buf)
-	return "sk-ajean-" + hex.EncodeToString(buf)
+	if _, err := io.ReadFull(rand.Reader, buf); err != nil {
+		return "", err
+	}
+	return "sk-ajean-" + hex.EncodeToString(buf), nil
 }
 
 func writeAPIKey(key string) error {
@@ -45,7 +48,11 @@ func cmdSetAPIKey(args []string) error {
 	var key string
 	switch {
 	case len(args) == 0:
-		key = genAPIKey()
+		generated, err := genAPIKey()
+		if err != nil {
+			return err
+		}
+		key = generated
 		fmt.Printf("%s clé générée : %s\n", green("[ok]"), bold(key))
 	case args[0] == "" || args[0] == "off" || args[0] == "none":
 		key = ""

@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -139,7 +140,7 @@ func cmdSetWebKey(args []string) error {
 	switch {
 	case len(args) == 0:
 		buf := make([]byte, 24)
-		if _, err := rand.Read(buf); err != nil {
+		if _, err := io.ReadFull(rand.Reader, buf); err != nil {
 			return err
 		}
 		key = "ajean-web-" + hex.EncodeToString(buf)

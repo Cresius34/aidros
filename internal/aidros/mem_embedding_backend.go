@@ -318,7 +318,7 @@ func startEmbeddingServer(ctx context.Context, c embeddingConfig) (*embeddingHTT
 		}
 		ln.Close()
 		secret := make([]byte, 32)
-		if _, e = rand.Read(secret); e != nil {
+		if _, e = io.ReadFull(rand.Reader, secret); e != nil {
 			embeddingServer.Unlock()
 			return nil, e
 		}

@@ -253,10 +253,12 @@ func antStopReason(finish string) string {
 	return "end_turn"
 }
 
-func antID(prefix string) string {
+func antID(prefix string) (string, error) {
 	b := make([]byte, 12)
-	_, _ = rand.Read(b)
-	return prefix + hex.EncodeToString(b)
+	if _, err := io.ReadFull(rand.Reader, b); err != nil {
+		return "", err
+	}
+	return prefix + hex.EncodeToString(b), nil
 }
 
 func antError(w http.ResponseWriter, code int, kind, msg string) {
@@ -390,7 +392,12 @@ func antWhole(w http.ResponseWriter, body io.Reader, model string) {
 	for _, tc := range c.Message.ToolCalls {
 		id := tc.ID
 		if id == "" {
-			id = antID("toolu_")
+			generated, err := antID("toolu_")
+			if err != nil {
+				antError(w, http.StatusInternalServerError, "api_error", "identifiant illisible")
+				return
+			}
+			id = generated
 		}
 		input := json.RawMessage(tc.Function.Arguments)
 		if !json.Valid(input) {
@@ -402,15 +409,25 @@ func antWhole(w http.ResponseWriter, body io.Reader, model string) {
 	if len(c.Message.ToolCalls) > 0 {
 		stop = "tool_use"
 	}
+	messageID, err := antID("msg_")
+	if err != nil {
+		antError(w, http.StatusInternalServerError, "api_error", "identifiant illisible")
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"id": antID("msg_"), "type": "message", "role": "assistant", "model": model,
+		"id": messageID, "type": "message", "role": "assistant", "model": model,
 		"content": content, "stop_reason": stop, "stop_sequence": nil,
 		"usage": map[string]int{"input_tokens": out.Usage.PromptTokens, "output_tokens": out.Usage.CompletionTokens},
 	})
 }
 
 func antStream(w http.ResponseWriter, body io.Reader, model string) {
+	messageID, err := antID("msg_")
+	if err != nil {
+		antError(w, http.StatusInternalServerError, "api_error", "identifiant illisible")
+		return
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
@@ -423,7 +440,7 @@ func antStream(w http.ResponseWriter, body io.Reader, model string) {
 		}
 	}
 	emit("message_start", map[string]any{"type": "message_start", "message": map[string]any{
-		"id": antID("msg_"), "type": "message", "role": "assistant", "model": model, "content": []any{},
+		"id": messageID, "type": "message", "role": "assistant", "model": model, "content": []any{},
 		"stop_reason": nil, "stop_sequence": nil, "usage": map[string]int{"input_tokens": 0, "output_tokens": 0},
 	}})
 
@@ -493,7 +510,12 @@ func antStream(w http.ResponseWriter, body io.Reader, model string) {
 				if cur != "tool" || ti != curTool {
 					id := tc.ID
 					if id == "" {
-						id = antID("toolu_")
+						generated, err := antID("toolu_")
+						if err != nil {
+							emit("error", map[string]any{"error": "identifiant illisible"})
+							return
+						}
+						id = generated
 					}
 					open("tool", map[string]any{"type": "tool_use", "id": id, "name": tc.Function.Name, "input": map[string]any{}})
 					curTool, sawTool = ti, true

@@ -724,7 +724,12 @@ func handleAPIKey(w http.ResponseWriter, r *http.Request) {
 		var key string
 		switch req.Action {
 		case "generate":
-			key = genAPIKey()
+			generated, err := genAPIKey()
+			if err != nil {
+				sendJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+				return
+			}
+			key = generated
 		case "set":
 			key = strings.TrimSpace(req.Key)
 		case "clear":

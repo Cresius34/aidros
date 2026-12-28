@@ -74,7 +74,7 @@ func probeMoe(ctx context.Context, client *http.Client, baseURL, key string) moe
 		return result
 	}
 	nonce := make([]byte, 8)
-	if _, err := rand.Read(nonce); err != nil {
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
 		result.Error = err.Error()
 		return result
 	}
