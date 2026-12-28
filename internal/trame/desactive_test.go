@@ -132,22 +132,22 @@ func TestDesactiverChangeLEmpreinteEteindreRienNon(t *testing.T) {
 
 	sansChamp := trameSimple([]Noeud{noeudTexte("a", "x"), {ID: "s", Type: "sortie"}}, []Lien{{De: "a", Vers: "s"}})
 	eteintFalse := trameSimple([]Noeud{{ID: "a", Type: "texte", Desactive: false, Reglages: map[string]any{"valeur": "x"}}, {ID: "s", Type: "sortie"}}, []Lien{{De: "a", Vers: "s"}})
-	if sansChamp.Empreinte() != eteintFalse.Empreinte() {
-		t.Errorf("une trame sans le champ et une trame au champ faux ont des empreintes différentes (%s contre %s) : tout passé re-naîtrait sous une signature neuve au premier relèvement du magasin", sansChamp.Empreinte(), eteintFalse.Empreinte())
+	if empreinteDeTest(t, sansChamp) != empreinteDeTest(t, eteintFalse) {
+		t.Errorf("une trame sans le champ et une trame au champ faux ont des empreintes différentes (%s contre %s) : tout passé re-naîtrait sous une signature neuve au premier relèvement du magasin", empreinteDeTest(t, sansChamp), empreinteDeTest(t, eteintFalse))
 	}
 
 	eteintTrue := trameSimple([]Noeud{{ID: "a", Type: "texte", Desactive: true, Reglages: map[string]any{"valeur": "x"}}, {ID: "s", Type: "sortie"}}, []Lien{{De: "a", Vers: "s"}})
-	if eteintTrue.Empreinte() == sansChamp.Empreinte() {
+	if empreinteDeTest(t, eteintTrue) == empreinteDeTest(t, sansChamp) {
 		t.Error("éteindre un nœud ne change pas l'empreinte : la passe d'une procédure qu'on vient de modifier se dirait « déjà connue » et ne se rejouerait pas")
 	}
 
 	avecNote := trameSimple([]Noeud{{ID: "a", Type: "texte", Note: "en attente", Reglages: map[string]any{"valeur": "x"}}, {ID: "s", Type: "sortie"}}, []Lien{{De: "a", Vers: "s"}})
-	if avecNote.Empreinte() == sansChamp.Empreinte() {
+	if empreinteDeTest(t, avecNote) == empreinteDeTest(t, sansChamp) {
 		t.Error("la note ne change pas l'empreinte : deux procédures ne se distingueraient plus à la note près")
 	}
 
 	noteVide := trameSimple([]Noeud{{ID: "a", Type: "texte", Note: "", Reglages: map[string]any{"valeur": "x"}}, {ID: "s", Type: "sortie"}}, []Lien{{De: "a", Vers: "s"}})
-	if noteVide.Empreinte() != sansChamp.Empreinte() {
+	if empreinteDeTest(t, noteVide) != empreinteDeTest(t, sansChamp) {
 		t.Error("une note vide change l'empreinte : écrire puis effacer une note laisserait la procédure sous une signature qu'elle n'a jamais eue")
 	}
 }
@@ -173,7 +173,7 @@ func TestLesChampsDuNoeudEteintNeSontPasEcritsQuandIlsSontVides(t *testing.T) {
 
 	const signatureDeReference = "0431528d3ebe8a8077fc83bb1f87e49977510b8fc146f2f444c8ed5d04b5ae0b"
 	trame := trameSimple([]Noeud{noeudTexte("a", "x"), {ID: "s", Type: "sortie"}}, []Lien{{De: "a", Vers: "s"}})
-	if e := trame.Empreinte(); !strings.HasPrefix(e, signatureDeReference) {
+	if e := empreinteDeTest(t, trame); !strings.HasPrefix(e, signatureDeReference) {
 		t.Errorf("l'empreinte de la trame de référence commence par %s, attendu %s : cette signature est celle d'une procédure rangée AVANT les deux champs. Si le changement est voulu (la forme de l'empreinte change), la référence se relit sur la passe du magasin, elle ne se re-fige pas a l'aveugle", e[:12], signatureDeReference[:12])
 	}
 }

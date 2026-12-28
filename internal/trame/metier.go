@@ -30,7 +30,14 @@ func Tisser(t *Trame, entree any, opts *Options) *Execution {
 		return x
 	}
 	x.TrameID = t.ID
-	x.Empreinte = EmpreinteDeLaDemande(t, entree)
+	empreinte, err := EmpreinteDeLaDemande(t, entree)
+	if err != nil {
+		x.Etat = Echouee
+		x.Erreur = &TrameErreur{Code: codeEmpreinteIlleisible, Message: "la demande ne peut pas être hachée sans représentation ambiguë", Recu: err.Error(), Champ: "entree", Remediable: true}
+		x.FinLe = opts.Horloge().UTC().Format(time.RFC3339)
+		return x
+	}
+	x.Empreinte = empreinte
 
 	if e := t.ValiderTrame(); e != nil {
 		x.Etat = Echouee

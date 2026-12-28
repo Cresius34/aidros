@@ -43,6 +43,11 @@ func handleTrames(w http.ResponseWriter, r *http.Request) {
 		lu := listeDesTrames()
 		rendu := make([]map[string]any, 0, len(lu))
 		for _, t := range lu {
+			empreinte, err := t.Empreinte()
+			if err != nil {
+				sendJSON(w, http.StatusInternalServerError, ClusterErreur{Code: codeTrameIllisible, Message: "l'empreinte de la trame est illisible", Recu: err.Error(), Champ: "empreinte", Remediable: true})
+				return
+			}
 			rendu = append(rendu, map[string]any{
 				cleRenduTrameID: t.ID,
 				"nom":           t.Nom,
@@ -51,7 +56,7 @@ func handleTrames(w http.ResponseWriter, r *http.Request) {
 				"noeuds":        len(t.Noeuds),
 				"liens":         len(t.Liens),
 				"declencheur":   t.Declencheur.Type,
-				"empreinte":     t.Empreinte(),
+				"empreinte":     empreinte,
 				"passes":        len(passesDeLaTrame(t.ID)),
 				"mis_a_jour_le": t.MisAJourLe,
 			})
@@ -67,10 +72,15 @@ func handleTrames(w http.ResponseWriter, r *http.Request) {
 			sendJSON(w, codeHTTPDuRefusDeLaTrame(e), *e)
 			return
 		}
+		empreinte, err := t.Empreinte()
+		if err != nil {
+			sendJSON(w, http.StatusInternalServerError, ClusterErreur{Code: codeTrameIllisible, Message: "l'empreinte de la trame est illisible", Recu: err.Error(), Champ: "empreinte", Remediable: true})
+			return
+		}
 		sendJSON(w, http.StatusCreated, map[string]any{
 			cleRenduTrameID: t.ID,
 			"version":       t.Version,
-			"empreinte":     t.Empreinte(),
+			"empreinte":     empreinte,
 			"deja_connu":    false,
 		})
 	default:
@@ -88,6 +98,11 @@ func trameDuCanevas(w http.ResponseWriter, trameID string) {
 	if e := t.ValiderTrame(); e != nil {
 		refus = e.Error()
 	}
+	empreinte, err := t.Empreinte()
+	if err != nil {
+		sendJSON(w, http.StatusInternalServerError, ClusterErreur{Code: codeTrameIllisible, Message: "l'empreinte de la trame est illisible", Recu: err.Error(), Champ: "empreinte", Remediable: true})
+		return
+	}
 	sendJSON(w, http.StatusOK, map[string]any{
 		cleRenduTrameID:    t.ID,
 		"nom":              t.Nom,
@@ -98,7 +113,7 @@ func trameDuCanevas(w http.ResponseWriter, trameID string) {
 		"budget_etapes":    t.BudgetEtapes,
 		"noeuds":           t.Noeuds,
 		"liens":            t.Liens,
-		"empreinte":        t.Empreinte(),
+		"empreinte":        empreinte,
 		"mis_a_jour_le":    t.MisAJourLe,
 		"passe_valider":    refus == "",
 		"refus_de_valider": refus,

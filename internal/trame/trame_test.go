@@ -18,6 +18,24 @@ func optsTest() *Options {
 	return &Options{Horloge: horlogeFigee(), Endort: func(time.Duration) {}}
 }
 
+func empreinteDeTest(t *testing.T, trame *Trame) string {
+	t.Helper()
+	empreinte, err := trame.Empreinte()
+	if err != nil {
+		t.Fatalf("l'empreinte de la trame doit être lisible : %v", err)
+	}
+	return empreinte
+}
+
+func empreinteDemandeDeTest(t *testing.T, trame *Trame, entree any) string {
+	t.Helper()
+	empreinte, err := EmpreinteDeLaDemande(trame, entree)
+	if err != nil {
+		t.Fatalf("l'empreinte de la demande doit être lisible : %v", err)
+	}
+	return empreinte
+}
+
 func trameSimple(noeuds []Noeud, liens []Lien) *Trame {
 	return &Trame{
 		SchemaVersion: SchemaVersion,
@@ -281,13 +299,13 @@ func TestLEmpreinteUnitLaTrameEtLentree(t *testing.T) {
 	// « trame.Empreinte() != trame.Empreinte() », le filet se comparait a lui-meme
 	// et passait sans rien juger (dit par staticcheck, SA4000).
 	deux := trameSimple([]Noeud{{ID: "a", Type: "texte", Reglages: map[string]any{"valeur": "x"}}}, nil)
-	if trame.Empreinte() != deux.Empreinte() {
+	if empreinteDeTest(t, trame) != empreinteDeTest(t, deux) {
 		t.Errorf("la même trame doit rendre la même empreinte")
 	}
 
-	a := EmpreinteDeLaDemande(trame, "un")
-	b := EmpreinteDeLaDemande(trame, "un")
-	c := EmpreinteDeLaDemande(trame, "deux")
+	a := empreinteDemandeDeTest(t, trame, "un")
+	b := empreinteDemandeDeTest(t, trame, "un")
+	c := empreinteDemandeDeTest(t, trame, "deux")
 	if a != b {
 		t.Errorf("deux demandes pareilles doivent porter la même empreinte, elles rendent %s puis %s", a, b)
 	}
@@ -296,14 +314,43 @@ func TestLEmpreinteUnitLaTrameEtLentree(t *testing.T) {
 	}
 
 	autre := trameSimple([]Noeud{{ID: "a", Type: "texte", Reglages: map[string]any{"valeur": "Y"}}}, nil)
-	if autre.Empreinte() == trame.Empreinte() {
+	if empreinteDeTest(t, autre) == empreinteDeTest(t, trame) {
 		t.Errorf("un réglage changé doit changer l'empreinte : l'idempotence avalerait une trame modifiée")
 	}
 
 	decalée := trameSimple([]Noeud{{ID: "a", Type: "texte", Reglages: map[string]any{"valeur": "x"}}}, nil)
 	decalée.CreeLe = "2020-01-01T00:00:00Z"
-	if decalée.Empreinte() != trame.Empreinte() {
+	if empreinteDeTest(t, decalée) != empreinteDeTest(t, trame) {
 		t.Errorf("l'empreinte doit dire ce que la trame fait, pas quand elle a été enregistrée")
+	}
+}
+
+func TestLEmpreinteRefuseUneValeurNonJSON(t *testing.T) {
+	typesDeBasePosés(t)
+
+	trame := trameSimple([]Noeud{{ID: "a", Type: "texte", Reglages: map[string]any{"valeur": func() {}}}}, nil)
+	if _, err := trame.Empreinte(); err == nil {
+		t.Fatal("une valeur de fonction ne doit pas produire d'empreinte")
+	}
+	if _, err := EmpreinteDeLaDemande(trame, "un"); err == nil {
+		t.Fatal("une trame non sérialisable ne doit pas produire d'empreinte de demande")
+	}
+
+	x := Tisser(trame, "un", optsTest())
+	if x.Etat != Echouee || x.Erreur == nil || x.Erreur.Code != codeEmpreinteIlleisible {
+		t.Fatalf("la passe doit échouer sans empreinte ambiguë, elle rend %s : %+v", x.Etat, x.Erreur)
+	}
+	if x.Empreinte != "" {
+		t.Errorf("une passe refusée ne doit pas porter d'empreinte, elle rend %q", x.Empreinte)
+	}
+
+	bonne := trameSimple([]Noeud{{ID: "a", Type: "texte", Reglages: map[string]any{"valeur": "x"}}}, nil)
+	if _, err := EmpreinteDeLaDemande(bonne, func() {}); err == nil {
+		t.Fatal("une entrée non sérialisable ne doit pas produire d'empreinte")
+	}
+	x = Tisser(bonne, func() {}, optsTest())
+	if x.Etat != Echouee || x.Erreur == nil || x.Erreur.Code != codeEmpreinteIlleisible {
+		t.Fatalf("une entrée non sérialisable doit échouer, elle rend %s : %+v", x.Etat, x.Erreur)
 	}
 }
 

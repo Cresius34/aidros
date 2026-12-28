@@ -204,7 +204,11 @@ func poserLeReglage(nom, valeur string) *ClusterErreur {
 }
 
 func tisserLaTrameDuMagasin(t *trame.Trame, entree any) *trame.Execution {
-	empreinte := trame.EmpreinteDeLaDemande(t, entree)
+	opts := &trame.Options{Secrets: reglagesDeLaTrame()}
+	empreinte, err := trame.EmpreinteDeLaDemande(t, entree)
+	if err != nil {
+		return trame.Tisser(t, entree, opts)
+	}
 	if deja, ok := trameParEmpreinte(empreinte); ok {
 		if passees := passesDeLaTrame(deja); len(passees) > 0 {
 			if passees[0].Empreinte == empreinte {
@@ -213,7 +217,6 @@ func tisserLaTrameDuMagasin(t *trame.Trame, entree any) *trame.Execution {
 		}
 	}
 
-	opts := &trame.Options{Secrets: reglagesDeLaTrame()}
 	x := trame.Tisser(t, entree, opts)
 	if x.Etat != trame.Echouee {
 		_ = attacherLEmpreinteDeLaTrame(empreinte, t.ID)

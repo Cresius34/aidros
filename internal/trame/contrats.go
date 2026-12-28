@@ -50,6 +50,7 @@ const (
 	codeAucunExecuteur       = "aucun_executeur"
 	codeEtapeRefusee         = "etape_refusee"
 	codeTrameIlleisible      = "trame_illeisible"
+	codeEmpreinteIlleisible  = "empreinte_illeisible"
 )
 
 const CodeReglageManquant = codeReglageManquant
@@ -342,7 +343,10 @@ func validerLesExtrimites(d *TypeNoeud, sortie string, v *TypeNoeud, entree stri
 	return nil
 }
 
-func (t *Trame) Empreinte() string {
+func (t *Trame) Empreinte() (string, error) {
+	if t == nil {
+		return "", fmt.Errorf("aucune trame à hacher")
+	}
 	corps := struct {
 		SchemaVersion int         `json:"schema_version"`
 		Nom           string      `json:"nom"`
@@ -363,20 +367,27 @@ func (t *Trame) Empreinte() string {
 	return empreinteDeLObjet(corps)
 }
 
-func EmpreinteDeLaDemande(t *Trame, entree any) string {
+func EmpreinteDeLaDemande(t *Trame, entree any) (string, error) {
+	if t == nil {
+		return "", fmt.Errorf("aucune trame à hacher")
+	}
+	empreinte, err := t.Empreinte()
+	if err != nil {
+		return "", err
+	}
 	return empreinteDeLObjet(struct {
 		Trame  string `json:"trame"`
 		Entree any    `json:"entree"`
-	}{t.Empreinte(), entree})
+	}{empreinte, entree})
 }
 
-func empreinteDeLObjet(objet any) string {
+func empreinteDeLObjet(objet any) (string, error) {
 	octets, err := json.Marshal(objet)
 	if err != nil {
-		octets = []byte(fmt.Sprintf("%v", objet))
+		return "", fmt.Errorf("empreinte illisible : %w", err)
 	}
 	somme := sha256.Sum256(octets)
-	return hex.EncodeToString(somme[:])
+	return hex.EncodeToString(somme[:]), nil
 }
 
 func identifiantDeLaTrame(prefixe string, maintenant time.Time) string {
