@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -25,11 +26,15 @@ func noeudDuJour() (ClusterNode, error) {
 		n.DerniereVue = time.Now().UTC().Format(time.RFC3339)
 		return n, nil
 	}
+	nodeID := empreinteHasardee(16)
+	if nodeID == "" {
+		return n, fmt.Errorf("l'identité du nœud ne peut pas être créée sans source aléatoire")
+	}
 	n = ClusterNode{
 		SchemaVersion:      schemaVersion,
 		ProtocoleMajeur:    protocoleMajeur,
 		ProtocoleMineur:    protocoleMineur,
-		NodeID:             empreinteHasardee(16),
+		NodeID:             nodeID,
 		NomAffiche:         nomMachine(),
 		Role:               roleAgent,
 		EtatEnregistrement: enregistrementInconnu,
@@ -58,7 +63,7 @@ func nomMachine() string {
 
 func empreinteHasardee(nOctets int) string {
 	b := make([]byte, nOctets)
-	if _, err := rand.Read(b); err != nil {
+	if _, err := io.ReadFull(rand.Reader, b); err != nil {
 		return ""
 	}
 	return hex.EncodeToString(b)
@@ -94,8 +99,12 @@ type jetonAppairage struct {
 }
 
 func creeJetonAppairage() (jetonAppairage, error) {
+	jeton := empreinteHasardee(16)
+	if jeton == "" {
+		return jetonAppairage{}, fmt.Errorf("le jeton d'appairage ne peut pas être créé sans source aléatoire")
+	}
 	j := jetonAppairage{
-		Jeton:    empreinteHasardee(16),
+		Jeton:    jeton,
 		CreeLe:   time.Now().UTC().Format(time.RFC3339),
 		ExpireLe: time.Now().UTC().Add(dureeAppairage).Format(time.RFC3339),
 	}

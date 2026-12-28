@@ -225,6 +225,9 @@ func toolTaskCreate(args map[string]any) string {
 		Project: taskScope(args),
 		Aidros:  taskScope(args) == aidrosTaskSlug,
 	}
+	if t.ID == "" {
+		return "[erreur] impossible de créer une tâche sans identifiant aléatoire"
+	}
 	t.NextRun = computeNextRun(schedule, tz, time.Now())
 	if err := saveTask(t); err != nil {
 		return "[erreur] " + err.Error()

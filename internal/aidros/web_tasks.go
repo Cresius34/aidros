@@ -117,6 +117,10 @@ func handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	if t.ID == "" {
 		t.ID = newTaskID()
 	}
+	if t.ID == "" {
+		sendJSON(w, 500, map[string]any{"ok": false, "error": "impossible de créer une tâche sans identifiant aléatoire"})
+		return
+	}
 	t.Name, t.Prompt, t.Enabled = req.Name, req.Prompt, req.Enabled
 	t.TZ, t.Preset = req.TZ, req.Preset
 	t.Project = req.Project

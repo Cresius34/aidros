@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"sort"
 	"strings"
 	"time"
@@ -57,7 +58,9 @@ func pushTaskRun(h []TaskRun, r TaskRun) []TaskRun {
 
 func newTaskID() string {
 	var b [6]byte
-	_, _ = rand.Read(b[:])
+	if _, err := io.ReadFull(rand.Reader, b[:]); err != nil {
+		return ""
+	}
 	return hex.EncodeToString(b[:])
 }
 

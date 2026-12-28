@@ -233,8 +233,11 @@ func heureDuJob() string {
 }
 
 func identifiantDuJob(prefixe string) string {
-	return prefixe + "-" + time.Now().UTC().Format(formeDeLHeureCompacte) + "-" +
-		empreinteHasardee(nOctetsHasardPourUnIdent)
+	hasard := empreinteHasardee(nOctetsHasardPourUnIdent)
+	if hasard == "" {
+		return ""
+	}
+	return prefixe + "-" + time.Now().UTC().Format(formeDeLHeureCompacte) + "-" + hasard
 }
 
 func jobNeuf(operation, demande, idempotence string) ClusterJob {
@@ -308,6 +311,9 @@ func enregistrerLEvenement(ev JobEvent) *ClusterErreur {
 	}
 	if ev.EventID == "" {
 		ev.EventID = identifiantDuJob("ev")
+	}
+	if ev.EventID == "" {
+		return &ClusterErreur{Code: codeJobSansIdentifiant, Message: "le magasin refuse un événement sans identifiant : il n'aurait pas de clé", Champ: "event_id", Remediable: false}
 	}
 	if err := putJSON(bkEvenements, cleDeLEvenement(ev.EventID), ev); err != nil {
 		return &ClusterErreur{Code: codeJobIllisible, Message: "l'historique n'a pas accepté l'événement", Recu: ev.Type, Attendu: "aucune erreur du magasin", Champ: "event_id", Remediable: true}

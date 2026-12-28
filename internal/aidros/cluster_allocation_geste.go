@@ -83,6 +83,9 @@ func ecrireLePlacement(j ClusterJob, r ResourceReservation, ev JobEvent) *Cluste
 	if ev.EventID == "" {
 		ev.EventID = identifiantDuJob("ev")
 	}
+	if ev.EventID == "" {
+		return &ClusterErreur{Code: codeJobSansIdentifiant, Message: "le placement refuse un événement sans identifiant", Champ: "event_id", Remediable: false}
+	}
 	jobBytes, err := json.Marshal(j)
 	if err != nil {
 		return erreurEcriturePlacement(j)

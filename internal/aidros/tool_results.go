@@ -3,6 +3,7 @@ package aidros
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"io"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -21,7 +22,7 @@ var toolResWrites atomic.Int64
 
 func toolResID(sid string) string {
 	var b [12]byte
-	if _, err := rand.Read(b[:]); err != nil {
+	if _, err := io.ReadFull(rand.Reader, b[:]); err != nil {
 		return ""
 	}
 	if sid = strings.TrimSpace(sid); sid == "" {
