@@ -17,12 +17,19 @@ func Tisser(t *Trame, entree any, opts *Options) *Execution {
 	x := &Execution{
 		SchemaVersion: SchemaVersion,
 		ID:            identifiantDeLaTrame("x", maintenant),
-		TrameID:       t.ID,
 		Etat:          EnPreparation,
-		Empreinte:     EmpreinteDeLaDemande(t, entree),
 		BudgetEtapes:  opts.BudgetEtapes,
 		DebutLe:       maintenant.UTC().Format(time.RFC3339),
 	}
+
+	if t == nil {
+		x.Etat = Echouee
+		x.Erreur = t.ValiderTrame()
+		x.FinLe = opts.Horloge().UTC().Format(time.RFC3339)
+		return x
+	}
+	x.TrameID = t.ID
+	x.Empreinte = EmpreinteDeLaDemande(t, entree)
 
 	if e := t.ValiderTrame(); e != nil {
 		x.Etat = Echouee
