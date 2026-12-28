@@ -186,6 +186,16 @@ func validationDuJob(j ClusterJob) *ClusterErreur {
 	if cle, quantite, inconnue := cleExigenceInconnueDuJob(j); inconnue {
 		return &ClusterErreur{Code: codeJobExigenceInconnue, Message: "cette exigence ne dit rien au placeur : il ne sait pas quoi en retenir", Recu: cle + "=" + strconv.Itoa(quantite), Attendu: listeDesClesExigence(), Champ: "requirements." + cle, Remediable: true}
 	}
+	cles := make([]string, 0, len(j.Requirements))
+	for cle := range j.Requirements {
+		cles = append(cles, cle)
+	}
+	sort.Strings(cles)
+	for _, cle := range cles {
+		if quantite := j.Requirements[cle]; quantite < 0 {
+			return &ClusterErreur{Code: codeJobReglageRefuse, Message: "une exigence négative ne retient aucune ressource", Recu: strconv.Itoa(quantite), Attendu: "zéro ou un nombre de Mio", Champ: "requirements." + cle, Remediable: true}
+		}
+	}
 	if j.Retry != nil {
 		if nature := strings.TrimSpace(j.Retry[cleNature]); nature != "" && !natureDeRelanceConnue(nature) {
 			return &ClusterErreur{Code: codeJobNatureInconnue, Message: "cette nature de travail ne dit pas si la relancer est sûre", Recu: nature, Attendu: natureIdempotente + " | " + natureEffets + " | " + natureCouteuse, Champ: "retry." + cleNature, Remediable: true}

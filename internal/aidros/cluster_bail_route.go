@@ -11,7 +11,7 @@ func codeHTTPDuRefusDuBail(e *ClusterErreur) int {
 	case "bail_inconnu":
 		return http.StatusNotFound
 	case "bail_expire", "bail_sur_job_termine", "duree_renouvellement_trop_longue",
-		"bail_sans_echeance_lisible", "moteur_en_service", "job_inconnu", "transition_interdite":
+		"bail_sans_echeance_lisible", "moteur_en_service", "job_inconnu", "transition_interdite", "reservation_negative":
 		return http.StatusUnprocessableEntity
 	default:
 		return http.StatusInternalServerError

@@ -25,7 +25,8 @@ func codeHTTPDuRefus(e *ClusterErreur) int {
 	case "job_inconnu":
 		return http.StatusNotFound
 	case "job_pas_en_file", "aucun_candidat", "aucun_noeud_eligible", "vram_insuffisante", "ram_insuffisante",
-		"lecture_vram_absente", "lecture_ram_absente", "reserve_au_dessus_du_plafond", "transition_interdite":
+		"lecture_vram_absente", "lecture_ram_absente", "reserve_au_dessus_du_plafond", "transition_interdite",
+		"exigence_negative", "reservation_negative", codeJobReglageRefuse, codeJobExigenceInconnue:
 		return http.StatusUnprocessableEntity
 	default:
 		return http.StatusInternalServerError

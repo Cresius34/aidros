@@ -144,12 +144,15 @@ func decideAllocationDepuisLeMagasin(job ClusterJob, candidats []NodeHeartbeat) 
 }
 
 func decideAllocation(job ClusterJob, candidats []NodeHeartbeat, retenues memoireRetenue) decisionAllocation {
+	vramBesoin := vramExigeeDuJob(job)
+	ramBesoin := ramExigeeDuJob(job)
+	if vramBesoin < 0 || ramBesoin < 0 {
+		return decisionAllocation{Refus: "exigence_negative", AvisRefus: "une exigence négative ne retient aucune ressource : le job doit être corrigé"}
+	}
 	if len(candidats) == 0 {
 		return decisionAllocation{Refus: "aucun_candidat", AvisRefus: "aucun nœud ne s'est présenté avec une mesure : on ne place rien sur une machine qu'on n'a pas vue"}
 	}
 
-	vramBesoin := vramExigeeDuJob(job)
-	ramBesoin := ramExigeeDuJob(job)
 	if vramBesoin > moeMaxReserveMiB {
 		return decisionAllocation{Refus: "reserve_au_dessus_du_plafond", AvisRefus: "la réservation demandée dépasse le plafond de réservation du moteur : un job ne peut pas retenir toute la carte"}
 	}

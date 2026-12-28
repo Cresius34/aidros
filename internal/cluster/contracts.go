@@ -285,6 +285,12 @@ func ReservationValide(r ResourceReservation) *ClusterErreur {
 	if r.ExpireLe <= r.AccordeeLe {
 		return &ClusterErreur{Code: "reservation_echeance_avant_accord", Message: "l'échéance précède l'accord", Recu: r.ExpireLe, Attendu: "> " + r.AccordeeLe, Champ: "expire_le", Remediable: false}
 	}
+	if r.VramReserveeMiB < 0 {
+		return &ClusterErreur{Code: "reservation_negative", Message: "une réservation VRAM négative ne libère pas de mémoire", Recu: strconv.Itoa(r.VramReserveeMiB), Attendu: "zéro ou un nombre de Mio", Champ: "vram_reservee_mib", Remediable: true}
+	}
+	if r.RamReserveeMiB < 0 {
+		return &ClusterErreur{Code: "reservation_negative", Message: "une réservation RAM négative ne libère pas de mémoire", Recu: strconv.Itoa(r.RamReserveeMiB), Attendu: "zéro ou un nombre de Mio", Champ: "ram_reservee_mib", Remediable: true}
+	}
 	if r.VramReserveeMiB > PlafondReservationMiB {
 		return &ClusterErreur{Code: "reserve_au_dessus_du_plafond", Message: "la réservation dépasse le plafond de réservation du moteur", Recu: strconv.Itoa(r.VramReserveeMiB), Attendu: "<= " + strconv.Itoa(PlafondReservationMiB), Champ: "vram_reservee_mib", Remediable: true}
 	}
