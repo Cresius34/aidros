@@ -72,6 +72,30 @@ func TestLeRepasseurPlaceLePremierDeLaFile(t *testing.T) {
 	}
 }
 
+func TestLeRepasseurPasseAuJobSuivantSansVRAM(t *testing.T) {
+	testHome(t)
+	if err := activeRegistre(true); err != nil {
+		t.Fatalf("allumer le registre : %v", err)
+	}
+	noeudVivantEtBattu(t, "repasseur-riche", []*int{intPtr(2224)}, nil)
+	tete := jobEnFileAvecPriorite(t, "aaa-tete", 9, 2048)
+	suivant := jobEnFileAvecPriorite(t, "bbb-suivant", 0, 1024)
+
+	geste := passeDuRepasseur()
+	if !geste.Place || geste.JobID != suivant {
+		t.Fatalf("geste = %+v, attendu le job suivant %q", geste, suivant)
+	}
+	if j, _ := jobDuMagasin(tete); j.Etat != jobEnFile {
+		t.Errorf("etat de la tete = %q, attendu %q", j.Etat, jobEnFile)
+	}
+	if j, _ := jobDuMagasin(suivant); j.Etat != jobReserve {
+		t.Errorf("etat du suivant = %q, attendu %q", j.Etat, jobReserve)
+	}
+	if n := len(listeDesBaux()); n != 1 {
+		t.Errorf("baux = %d, attendu 1", n)
+	}
+}
+
 // TestUnJobDejaReserveNeRecoitPasDeSecondeReservation : la passe ne doit pas
 // empiler une réservation sur un job qui en a déjà une vivante.
 //

@@ -89,7 +89,7 @@ func resultatDuJobEncoreIncertain(jobID string) bool {
 }
 
 func jobsPlaçablesDuRepasseur() []ClusterJob {
-	return borneAuPlafondDeLaPasse(jobsEnFileSansReservation())
+	return jobsEnFileSansReservation()
 }
 
 type gesteRepasseur struct {
@@ -123,30 +123,33 @@ func jobsEnFileSansReservation() []ClusterJob {
 	return plaçables
 }
 
-func borneAuPlafondDeLaPasse(plaçables []ClusterJob) []ClusterJob {
-	if len(plaçables) > repasseurPlafondParPasse {
-		return plaçables[:repasseurPlafondParPasse]
-	}
-	return plaçables
-}
-
 func placeLeProchainDuRepasseur() gesteRepasseur {
 	plaçables := jobsPlaçablesDuRepasseur()
 	if len(plaçables) == 0 {
 		return gesteRepasseur{Motif: "aucun job en file sans déjà une réservation"}
 	}
 
-	j := plaçables[0]
-	courues := tentativesDejaCourues(j.JobID)
-	if ok, motif := relanceAutorisee(j, courues+1, resultatDuJobEncoreIncertain(j.JobID)); !ok {
-		return gesteRepasseur{JobID: j.JobID, Essais: courues, Motif: motif}
-	}
+	premierRefus := gesteRepasseur{}
+	for _, j := range plaçables {
+		courues := tentativesDejaCourues(j.JobID)
+		if ok, motif := relanceAutorisee(j, courues+1, resultatDuJobEncoreIncertain(j.JobID)); !ok {
+			return gesteRepasseur{JobID: j.JobID, Essais: courues, Motif: motif}
+		}
 
-	res, e := placeLeJob(j.JobID)
-	if e != nil {
-		return gesteRepasseur{JobID: j.JobID, Essais: courues, Motif: e.Code + " : " + e.Message}
+		res, e := placeLeJob(j.JobID)
+		if e != nil {
+			geste := gesteRepasseur{JobID: j.JobID, Essais: courues, Motif: e.Code + " : " + e.Message}
+			if e.Code != "vram_insuffisante" && e.Code != "ram_insuffisante" {
+				return geste
+			}
+			if premierRefus.JobID == "" {
+				premierRefus = geste
+			}
+			continue
+		}
+		return gesteRepasseur{JobID: j.JobID, Place: true, Essais: courues + 1, Motif: res.Decision.Motif}
 	}
-	return gesteRepasseur{JobID: j.JobID, Place: true, Essais: courues + 1, Motif: res.Decision.Motif}
+	return premierRefus
 }
 
 func passeDuRepasseur() gesteRepasseur {
