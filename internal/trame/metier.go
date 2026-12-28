@@ -149,6 +149,12 @@ func Tisser(t *Trame, entree any, opts *Options) *Execution {
 			}
 			rendus, erreurNoeud = voie(ctxDe(opts, entree), fondus, recus)
 			jouees++
+			if opts.Annulee != nil && opts.Annulee() {
+				etape.MessagesRecus = len(recus)
+				etape.MessagesRendus = len(rendus)
+				arreter("la passe a été annulée", Annulee)
+				return x
+			}
 		} else {
 			for _, msg := range recus {
 				if jouees >= x.BudgetEtapes {
@@ -166,6 +172,12 @@ func Tisser(t *Trame, entree any, opts *Options) *Execution {
 
 				un, e := voie(ctxDe(opts, entree), fondus, []Message{msg})
 				jouees++
+				if opts.Annulee != nil && opts.Annulee() {
+					etape.MessagesRecus = len(recus)
+					etape.MessagesRendus = len(rendus)
+					arreter("la passe a été annulée", Annulee)
+					return x
+				}
 				if e != nil {
 					erreurNoeud = e
 					break
@@ -183,6 +195,13 @@ func Tisser(t *Trame, entree any, opts *Options) *Execution {
 		if erreurNoeud != nil {
 			etape.Etat = Echouee
 			etape.Motif = erreurNoeud.Message
+			if erreurNoeud.Code == Annulee {
+				etape.Etat = Annulee
+				x.Etapes = append(x.Etapes, etape)
+				x.Etat = Annulee
+				x.FinLe = opts.Horloge().UTC().Format(time.RFC3339)
+				return x
+			}
 			x.Etapes = append(x.Etapes, etape)
 			x.Etat = Echouee
 			x.Erreur = erreurNoeud
@@ -212,6 +231,8 @@ func ctxDe(opts *Options, entree any) *Contexte {
 		Secrets:    opts.Secrets,
 		Horloge:    opts.Horloge,
 		Endort:     opts.Endort,
+		Attendre:   opts.Attendre,
+		Annulee:    opts.Annulee,
 		Journalise: opts.Journalise,
 	}
 }

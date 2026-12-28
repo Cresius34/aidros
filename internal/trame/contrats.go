@@ -195,6 +195,7 @@ type Options struct {
 	DejaVue      func(empreinte string) bool
 	Horloge      func() time.Time
 	Endort       func(duree time.Duration)
+	Attendre     func(duree time.Duration, annulee func() bool) bool
 	Secrets      map[string]string
 	Annulee      func() bool
 	Journalise   func(ligne string)
@@ -212,6 +213,33 @@ func (o *Options) reglerDefaut() {
 	}
 	if o.Endort == nil {
 		o.Endort = func(duree time.Duration) { time.Sleep(duree) }
+		if o.Attendre == nil {
+			o.Attendre = attendreAvecCallback
+		}
+	}
+}
+
+func attendreAvecCallback(duree time.Duration, annulee func() bool) bool {
+	if annulee == nil {
+		time.Sleep(duree)
+		return false
+	}
+	if annulee() {
+		return true
+	}
+	timer := time.NewTimer(duree)
+	defer timer.Stop()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-timer.C:
+			return annulee()
+		case <-ticker.C:
+			if annulee() {
+				return true
+			}
+		}
 	}
 }
 

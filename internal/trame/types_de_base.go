@@ -131,14 +131,54 @@ func jouerTexte(_ *Contexte, reglages map[string]any, recus []Message) ([]Messag
 	return []Message{{Donnees: valeur}}, nil
 }
 
+func attendreNoeud(ctx *Contexte, duree time.Duration) bool {
+	if ctx == nil {
+		return false
+	}
+	if ctx.Attendre != nil {
+		return ctx.Attendre(duree, ctx.Annulee)
+	}
+	if ctx.Endort == nil {
+		return false
+	}
+	if ctx.Annulee == nil {
+		ctx.Endort(duree)
+		return false
+	}
+	if ctx.Annulee() {
+		return true
+	}
+	fini := make(chan struct{})
+	go func() {
+		ctx.Endort(duree)
+		close(fini)
+	}()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-fini:
+			return ctx.Annulee()
+		case <-ticker.C:
+			if ctx.Annulee() {
+				return true
+			}
+		}
+	}
+}
+
 func jouerAttendre(ctx *Contexte, reglages map[string]any, recus []Message) ([]Message, *TrameErreur) {
 	n, ok := versEntier(reglages["secondes"])
 	if !ok || n < 0 {
 		n = 1
 	}
 	duree := time.Duration(n) * time.Second
-	if ctx != nil && ctx.Endort != nil {
-		ctx.Endort(duree)
+	if ctx != nil && attendreNoeud(ctx, duree) {
+		return nil, &TrameErreur{
+			Code:       Annulee,
+			Message:    "la passe a été annulée",
+			Remediable: false,
+		}
 	}
 	if len(recus) == 0 {
 		return []Message{{Donnees: nil}}, nil

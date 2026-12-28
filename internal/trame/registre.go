@@ -18,6 +18,7 @@ type Contexte struct {
 	Secrets    map[string]string
 	Horloge    func() time.Time
 	Endort     func(duree time.Duration)
+	Attendre   func(duree time.Duration, annulee func() bool) bool
 	Annulee    func() bool
 	Journalise func(ligne string)
 }
