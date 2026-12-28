@@ -1,6 +1,7 @@
 package aidros
 
 import (
+	"bytes"
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/base64"
@@ -129,13 +130,22 @@ func (v *keyVault) unlockWith(secret string) ([]byte, string, error) {
 	if len(v.Wraps) == 0 {
 		return nil, "", errors.New("keyvault sans aucun wrap")
 	}
+	if len(v.Wraps) > vaultMaxWraps {
+		return nil, "", errors.New("keyvault avec trop de wraps")
+	}
 	for _, w := range v.Wraps {
+		if w.Kind == "" || !kdfParamsBornes(w.KDF) {
+			continue
+		}
+		if len(w.Salt) > base64.StdEncoding.EncodedLen(memSaltLen) || len(w.Box) > base64.StdEncoding.EncodedLen(memNonceLen+memDEKLen+vaultGCMTagLen) {
+			continue
+		}
 		salt, err := base64.StdEncoding.DecodeString(w.Salt)
-		if err != nil {
+		if err != nil || len(salt) != memSaltLen {
 			continue
 		}
 		box, err := base64.StdEncoding.DecodeString(w.Box)
-		if err != nil {
+		if err != nil || len(box) != memNonceLen+memDEKLen+vaultGCMTagLen {
 			continue
 		}
 		kek := deriveKEK(secret, salt, w.KDF.T, w.KDF.M, w.KDF.P)
@@ -152,9 +162,15 @@ func (v *keyVault) unlockWith(secret string) ([]byte, string, error) {
 }
 
 func (v *keyVault) validate(dek []byte) error {
+	if len(v.Check) > base64.StdEncoding.EncodedLen(memNonceLen+len(checkPlain)+vaultGCMTagLen) {
+		return errors.New("temoin du keyvault trop long")
+	}
 	check, err := base64.StdEncoding.DecodeString(v.Check)
 	if err != nil {
 		return err
+	}
+	if len(check) != memNonceLen+len(checkPlain)+vaultGCMTagLen {
+		return errors.New("temoin du keyvault invalide")
 	}
 	got, err := gcmOpen(dek, check, nil)
 	if err != nil {
@@ -207,7 +223,70 @@ func saveVault(v *keyVault) error {
 	return nil
 }
 
-func loadVault() (*keyVault, error) {
+const (
+	vaultMaxWraps      = 32
+	vaultMaxKDFTime    = 16
+	vaultMaxKDFMemory  = 256 * 1024
+	vaultMaxKDFThreads = 16
+	vaultGCMTagLen     = 16
+)
+
+var (
+	errVaultUnreadable = errors.New("keyvault présent mais illisible dans toutes les copies")
+	errVaultDivergent  = errors.New("copies du keyvault divergentes et non validables")
+)
+
+func kdfParamsBornes(k kekParams) bool {
+	t, m, p := k.T, k.M, k.P
+	if t == 0 {
+		t = argonTime
+	}
+	if m == 0 {
+		m = argonMemory
+	}
+	if p == 0 {
+		p = argonThreads
+	}
+	return t <= vaultMaxKDFTime && m <= vaultMaxKDFMemory && p <= vaultMaxKDFThreads
+}
+
+func (v *keyVault) validateStructure() error {
+	if v == nil || v.V != 1 {
+		return errors.New("keyvault de version invalide")
+	}
+	if len(v.Wraps) == 0 || len(v.Wraps) > vaultMaxWraps {
+		return errors.New("keyvault avec nombre de wraps invalide")
+	}
+	if len(v.Check) > base64.StdEncoding.EncodedLen(memNonceLen+len(checkPlain)+vaultGCMTagLen) {
+		return errors.New("temoin du keyvault trop long")
+	}
+	check, err := base64.StdEncoding.DecodeString(v.Check)
+	if err != nil || len(check) != memNonceLen+len(checkPlain)+vaultGCMTagLen {
+		return errors.New("temoin du keyvault invalide")
+	}
+	for _, w := range v.Wraps {
+		if w.Kind == "" || !kdfParamsBornes(w.KDF) {
+			return errors.New("wrap du keyvault invalide")
+		}
+		if len(w.Salt) > base64.StdEncoding.EncodedLen(memSaltLen) {
+			return errors.New("sel du keyvault trop long")
+		}
+		salt, err := base64.StdEncoding.DecodeString(w.Salt)
+		if err != nil || len(salt) != memSaltLen {
+			return errors.New("sel du keyvault invalide")
+		}
+		if len(w.Box) > base64.StdEncoding.EncodedLen(memNonceLen+memDEKLen+vaultGCMTagLen) {
+			return errors.New("wrap du keyvault trop long")
+		}
+		box, err := base64.StdEncoding.DecodeString(w.Box)
+		if err != nil || len(box) != memNonceLen+memDEKLen+vaultGCMTagLen {
+			return errors.New("wrap du keyvault invalide")
+		}
+	}
+	return nil
+}
+
+func readVaultCopies() ([]*keyVault, bool) {
 	sources := []func() ([]byte, error){
 		func() ([]byte, error) { return os.ReadFile(vaultPathPrimary()) },
 		func() ([]byte, error) { return os.ReadFile(vaultPathBackup()) },
@@ -219,9 +298,8 @@ func loadVault() (*keyVault, error) {
 			return b, nil
 		},
 	}
-	var found *keyVault
+	var copies []*keyVault
 	anyPresent := false
-	healthy := 0
 	for _, src := range sources {
 		b, err := src()
 		if err != nil || len(b) == 0 {
@@ -229,29 +307,148 @@ func loadVault() (*keyVault, error) {
 		}
 		anyPresent = true
 		var v keyVault
-		if json.Unmarshal(b, &v) == nil && v.V > 0 && len(v.Wraps) > 0 {
-			healthy++
-			if found == nil {
-				vv := v
-				found = &vv
+		if json.Unmarshal(b, &v) != nil || v.validateStructure() != nil {
+			continue
+		}
+		copies = append(copies, &v)
+	}
+	return copies, anyPresent
+}
+
+type vaultCopyGroup struct {
+	vault     *keyVault
+	canonical []byte
+	count     int
+}
+
+func groupVaultCopies(copies []*keyVault) []vaultCopyGroup {
+	var groups []vaultCopyGroup
+	for _, v := range copies {
+		canonical, err := json.Marshal(v)
+		if err != nil {
+			continue
+		}
+		found := false
+		for i := range groups {
+			if bytes.Equal(groups[i].canonical, canonical) {
+				groups[i].count++
+				found = true
+				break
 			}
+		}
+		if !found {
+			groups = append(groups, vaultCopyGroup{vault: v, canonical: canonical, count: 1})
+		}
+	}
+	return groups
+}
+
+func majorityVaultCopy(groups []vaultCopyGroup) (*keyVault, bool) {
+	var found *keyVault
+	for _, g := range groups {
+		if g.count < 2 {
+			continue
+		}
+		if found != nil {
+			return nil, false
+		}
+		found = g.vault
+	}
+	return found, found != nil
+}
+
+func loadVault() (*keyVault, error) {
+	copies, anyPresent := readVaultCopies()
+	var found *keyVault
+	var foundCanonical []byte
+	healthy := 0
+	divergent := false
+	dek, dekErr := currentDEK()
+	for _, v := range copies {
+		if dekErr == nil && v.validate(dek) != nil {
+			continue
+		}
+		canonical, err := json.Marshal(v)
+		if err != nil {
+			continue
+		}
+		healthy++
+		if found == nil {
+			found = v
+			foundCanonical = canonical
+		} else if !bytes.Equal(canonical, foundCanonical) {
+			divergent = true
 		}
 	}
 	if found == nil {
 		if anyPresent {
-			return nil, errors.New("keyvault présent mais illisible dans toutes les copies")
+			return nil, errVaultUnreadable
 		}
 		return nil, nil
 	}
-	if healthy < 3 {
+	if divergent {
+		if dekErr != nil {
+			return nil, errVaultDivergent
+		}
+		var validGroups []vaultCopyGroup
+		for _, g := range groupVaultCopies(copies) {
+			if g.vault.validate(dek) == nil {
+				validGroups = append(validGroups, g)
+			}
+		}
+		majority, ok := majorityVaultCopy(validGroups)
+		if !ok {
+			return nil, errVaultDivergent
+		}
+		found = majority
+	}
+	if healthy < 3 && !divergent && dekErr == nil {
 		_ = saveVault(found)
 	}
 	return found, nil
 }
 
+func unlockVault(secret string) (*keyVault, []byte, string, error) {
+	copies, anyPresent := readVaultCopies()
+	if len(copies) == 0 {
+		if anyPresent {
+			return nil, nil, "", errVaultUnreadable
+		}
+		return nil, nil, "", nil
+	}
+	copyCount := len(copies)
+	groups := groupVaultCopies(copies)
+	divergent := len(groups) > 1
+	if divergent {
+		majority, ok := majorityVaultCopy(groups)
+		if !ok {
+			return nil, nil, "", errVaultDivergent
+		}
+		copies = []*keyVault{majority}
+	}
+	var lastErr error
+	for _, v := range copies {
+		dek, kind, err := v.unlockWith(secret)
+		if err != nil {
+			dek, kind, err = v.unlockWith(normalizeRecovery(secret))
+		}
+		if err == nil {
+			if !divergent && copyCount < 3 {
+				_ = saveVault(v)
+			}
+			return v, dek, kind, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = errors.New("secret incorrect (aucun wrap ne correspond)")
+	}
+	return nil, nil, "", lastErr
+}
+
 func vaultExists() bool {
-	v, _ := loadVault()
-	return v != nil
+	_, anyPresent := readVaultCopies()
+	return anyPresent
 }
 
 func removeVault() {

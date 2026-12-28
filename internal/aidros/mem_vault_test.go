@@ -2,6 +2,7 @@ package aidros
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"testing"
 )
@@ -75,6 +76,7 @@ func TestVaultRecovery(t *testing.T) {
 // destruction d'une ou deux copies.
 func TestVaultPersistRedundancy(t *testing.T) {
 	testHome(t)
+	clearMemDEK()
 	v, dek, _ := newVault()
 	v.addSecretWrap(dek, wrapPassword, "principal", "pw")
 	if err := saveVault(v); err != nil {
@@ -83,20 +85,217 @@ func TestVaultPersistRedundancy(t *testing.T) {
 	// Détruit la copie primaire et la db, il reste le backup.
 	os.Remove(vaultPathPrimary())
 	putBytes(bkState, vaultDBKey, nil)
-	got, err := loadVault()
-	if err != nil {
+	if _, err := loadVault(); err != nil {
 		t.Fatalf("load après perte de 2 copies: %v", err)
+	}
+	if _, err := os.Stat(vaultPathPrimary()); !os.IsNotExist(err) {
+		t.Fatal("loadVault repaired a missing copy without a DEK")
+	}
+	got, d, _, err := unlockVault("pw")
+	if err != nil {
+		t.Fatalf("unlock après perte de 2 copies: %v", err)
 	}
 	if got == nil {
 		t.Fatal("keyvault introuvable alors que le backup existe")
 	}
-	// loadVault doit avoir réparé les copies manquantes.
+	// unlockVault doit avoir réparé les copies manquantes.
 	if _, err := os.Stat(vaultPathPrimary()); err != nil {
 		t.Fatal("la copie primaire n'a pas été réparée")
 	}
-	d, _, err := got.unlockWith("pw")
-	if err != nil || !bytes.Equal(d, dek) {
+	if !bytes.Equal(d, dek) {
 		t.Fatal("keyvault relu inutilisable")
+	}
+}
+
+func TestVaultLoadRepairsInvalidPrimaryFromHealthyBackup(t *testing.T) {
+	testHome(t)
+	clearMemDEK()
+	v, dek, err := newVault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.addSecretWrap(dek, wrapPassword, "principal", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveVault(v); err != nil {
+		t.Fatal(err)
+	}
+	backupBefore, err := os.ReadFile(vaultPathBackup())
+	if err != nil {
+		t.Fatal(err)
+	}
+	primary, err := os.ReadFile(vaultPathPrimary())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bad keyVault
+	if err := json.Unmarshal(primary, &bad); err != nil {
+		t.Fatal(err)
+	}
+	bad.Check = "!!!"
+	corrupted, err := json.Marshal(&bad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(vaultPathPrimary(), corrupted, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, d, _, err := unlockVault("pw")
+	if err != nil || got == nil {
+		t.Fatalf("unlockVault should use the healthy backup: %v", err)
+	}
+	if !bytes.Equal(d, dek) {
+		t.Fatal("the healthy backup did not unlock the original DEK")
+	}
+	backupAfter, err := os.ReadFile(vaultPathBackup())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(backupBefore, backupAfter) {
+		t.Fatal("the healthy backup was overwritten")
+	}
+	primaryAfter, err := os.ReadFile(vaultPathPrimary())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var repaired keyVault
+	if err := json.Unmarshal(primaryAfter, &repaired); err != nil {
+		t.Fatal(err)
+	}
+	if err := repaired.validateStructure(); err != nil {
+		t.Fatalf("primary was not repaired: %v", err)
+	}
+}
+
+func TestVaultLoadDoesNotOverwriteDivergentCopiesWithoutDEK(t *testing.T) {
+	testHome(t)
+	clearMemDEK()
+	first, firstDEK, err := newVault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := first.addSecretWrap(firstDEK, wrapPassword, "principal", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveVault(first); err != nil {
+		t.Fatal(err)
+	}
+	second, secondDEK, err := newVault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := second.addSecretWrap(secondDEK, wrapPassword, "principal", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	other, err := json.Marshal(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(vaultPathPrimary(), other, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	backupBefore, err := os.ReadFile(vaultPathBackup())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadVault(); err == nil {
+		t.Fatal("divergent copies must not be silently repaired without a DEK")
+	}
+	primaryAfter, err := os.ReadFile(vaultPathPrimary())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(other, primaryAfter) {
+		t.Fatal("a divergent primary was overwritten")
+	}
+	backupAfter, err := os.ReadFile(vaultPathBackup())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(backupBefore, backupAfter) {
+		t.Fatal("a divergent backup was overwritten")
+	}
+}
+
+func TestUnlockVaultUsesMajorityCopy(t *testing.T) {
+	testHome(t)
+	clearMemDEK()
+	first, firstDEK, err := newVault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := first.addSecretWrap(firstDEK, wrapPassword, "principal", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveVault(first); err != nil {
+		t.Fatal(err)
+	}
+	second, secondDEK, err := newVault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := second.addSecretWrap(secondDEK, wrapPassword, "principal", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	other, err := json.Marshal(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(vaultPathPrimary(), other, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v, dek, kind, err := unlockVault("pw")
+	if err != nil || v == nil {
+		t.Fatalf("unlockVault should use the majority copy: %v", err)
+	}
+	if kind != wrapPassword || !bytes.Equal(dek, firstDEK) {
+		t.Fatal("unlockVault selected the divergent DEK")
+	}
+	primaryAfter, err := os.ReadFile(vaultPathPrimary())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(other, primaryAfter) {
+		t.Fatal("a divergent copy was overwritten during unlock")
+	}
+}
+
+func TestVaultStructureRejectsExcessiveKDF(t *testing.T) {
+	v, dek, err := newVault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.addSecretWrap(dek, wrapPassword, "principal", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	v.V = 2
+	if err := v.validateStructure(); err == nil {
+		t.Fatal("unsupported vault version was accepted")
+	}
+	v.V = 1
+	v.Wraps[0].KDF.T = vaultMaxKDFTime + 1
+	if err := v.validateStructure(); err == nil {
+		t.Fatal("excessive KDF time was accepted")
+	}
+	if !kdfParamsBornes(kekParams{}) {
+		t.Fatal("zero KDF values should keep their documented defaults")
+	}
+	if kdfParamsBornes(kekParams{T: 1, M: vaultMaxKDFMemory + 1, P: 1}) {
+		t.Fatal("excessive KDF memory was accepted")
+	}
+	if kdfParamsBornes(kekParams{T: 1, M: 1, P: vaultMaxKDFThreads + 1}) {
+		t.Fatal("excessive KDF threads were accepted")
+	}
+}
+
+func TestVaultExistsDetectsUnreadableCopy(t *testing.T) {
+	testHome(t)
+	clearMemDEK()
+	if err := os.WriteFile(vaultPathPrimary(), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !vaultExists() {
+		t.Fatal("an unreadable vault copy must still block re-encryption")
 	}
 }
 

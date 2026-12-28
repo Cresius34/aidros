@@ -2,6 +2,7 @@ package aidros
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -969,19 +970,17 @@ func handleMemUnlock(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "secret vide"})
 		return
 	}
-	v, err := loadVault()
-	if err != nil || v == nil {
-		sendJSON(w, 400, map[string]any{"ok": false, "error": "aucun keyvault (mémoire non chiffrée ?)"})
+	v, dek, kind, err := unlockVault(req.Secret)
+	if err != nil {
+		if errors.Is(err, errVaultUnreadable) || errors.Is(err, errVaultDivergent) {
+			sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
+		} else {
+			sendJSON(w, 401, map[string]any{"ok": false, "error": "secret incorrect"})
+		}
 		return
 	}
-	dek, kind, err := v.unlockWith(req.Secret)
-	if err != nil {
-		if d2, k2, e2 := v.unlockWith(normalizeRecovery(req.Secret)); e2 == nil {
-			dek, kind, err = d2, k2, e2
-		}
-	}
-	if err != nil {
-		sendJSON(w, 401, map[string]any{"ok": false, "error": "secret incorrect"})
+	if v == nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "aucun keyvault (mémoire non chiffrée ?)"})
 		return
 	}
 	setMemDEK(dek)
@@ -1013,6 +1012,11 @@ func handleMemAddKey(w http.ResponseWriter, r *http.Request) {
 	v, _ := loadVault()
 	if v == nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "aucun coffre"})
+		return
+	}
+	copies, _ := readVaultCopies()
+	if len(groupVaultCopies(copies)) > 1 {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": errVaultDivergent.Error()})
 		return
 	}
 	if _, _, e := v.unlockWith(req.Secret); e == nil {
