@@ -6,7 +6,7 @@ self.addEventListener('push', function(e){
   try { if (e.data) data = Object.assign(data, e.data.json()); } catch (_){}
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
-    tag: data.tag || 'ajean-turn',
+    tag: data.tag || 'aidros-turn',
     renotify: true,
     icon: "data:image/svg+xml,@@MARQUE@@"
   }));

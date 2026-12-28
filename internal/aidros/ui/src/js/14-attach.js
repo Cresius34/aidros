@@ -417,12 +417,12 @@ async function attachPaths(){
   return ATTACH.filter(a=>a.state==='ok'&&a.path).map(a=>a.path);
 }
 renderAttach();
-function ajeanLocalUI(){
+function aidrosLocalUI(){
   const h=location.hostname;
   return h==='localhost' || h==='127.0.0.1' || h==='::1' || h==='[::1]';
 }
 async function openExternalLink(href){
-  if(ajeanLocalUI()){
+  if(aidrosLocalUI()){
     try{
       const ac=new AbortController(), timer=setTimeout(()=>ac.abort(),2000);
       const r=await jfetch('/api/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:href}),signal:ac.signal});

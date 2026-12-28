@@ -438,7 +438,7 @@ async function downloadExport(url){
     const blob = new Blob([text]);
     const cd = r.headers.get('Content-Disposition') || '';
     const m = cd.match(/filename="([^"]+)"/);
-    const name = m ? m[1] : 'ajean-conversation.' + (url.includes('format=json') ? 'json' : 'md');
+    const name = m ? m[1] : 'aidros-conversation.' + (url.includes('format=json') ? 'json' : 'md');
     const blobURL = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = blobURL; a.download = name;

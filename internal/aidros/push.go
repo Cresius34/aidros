@@ -32,6 +32,7 @@ const (
 	stPushVAPIDPriv = "push_vapid_priv"
 	stPushVAPIDPub  = "push_vapid_pub"
 	stPushSubs      = "push_subs"
+	stPushTurnTag   = "aidros-turn"
 )
 
 type pushSub struct {
@@ -124,7 +125,7 @@ func sendPushToAll(title, body string) {
 		fmt.Printf("[push] clés VAPID indisponibles : %v\n", err)
 		return
 	}
-	msg, _ := json.Marshal(pushPayload{Title: title, Body: body, Tag: "ajean-turn"})
+	msg, _ := json.Marshal(pushPayload{Title: title, Body: body, Tag: stPushTurnTag})
 	opts := &webpush.Options{
 		Subscriber:      "mail@nathaninline.com",
 		VAPIDPublicKey:  pub,

@@ -17400,7 +17400,7 @@ async function downloadExport(url){
     const blob = new Blob([text]);
     const cd = r.headers.get('Content-Disposition') || '';
     const m = cd.match(/filename="([^"]+)"/);
-    const name = m ? m[1] : 'ajean-conversation.' + (url.includes('format=json') ? 'json' : 'md');
+    const name = m ? m[1] : 'aidros-conversation.' + (url.includes('format=json') ? 'json' : 'md');
     const blobURL = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = blobURL; a.download = name;
@@ -22808,12 +22808,12 @@ async function attachPaths(){
   return ATTACH.filter(a=>a.state==='ok'&&a.path).map(a=>a.path);
 }
 renderAttach();
-function ajeanLocalUI(){
+function aidrosLocalUI(){
   const h=location.hostname;
   return h==='localhost' || h==='127.0.0.1' || h==='::1' || h==='[::1]';
 }
 async function openExternalLink(href){
-  if(ajeanLocalUI()){
+  if(aidrosLocalUI()){
     try{
       const ac=new AbortController(), timer=setTimeout(()=>ac.abort(),2000);
       const r=await jfetch('/api/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:href}),signal:ac.signal});

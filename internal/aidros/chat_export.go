@@ -314,7 +314,7 @@ func mdInline(v any) string {
 }
 
 func exportFilename(ext string) string {
-	return "ajean-conversation-" + time.Now().Format("2006-01-02-1504") + "." + ext
+	return "aidros-conversation-" + time.Now().Format("2006-01-02-1504") + "." + ext
 }
 
 func exportBody(o exportOpts) ([]byte, string, string, error) {
