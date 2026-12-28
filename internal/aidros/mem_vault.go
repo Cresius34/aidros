@@ -19,7 +19,10 @@ const (
 	wrapRecovery = "recovery"
 )
 
-var checkPlain = []byte("ajean-memoire-ok-v1")
+var (
+	checkPlain       = []byte("aidros-memoire-ok-v2")
+	checkPlainLegacy = []byte("ajean-memoire-ok-v1")
+)
 
 type kekParams struct {
 	T uint32 `json:"t"`
@@ -41,7 +44,14 @@ type keyVault struct {
 	Wraps []vaultWrap `json:"wraps"`
 }
 
-func vaultWrapAAD(kind string) []byte { return []byte("ajean-vault/" + kind) }
+func vaultWrapAAD(kind string) []byte { return []byte("aidros-vault/v2/" + kind) }
+
+func vaultWrapAADLegacy(kind string) []byte { return []byte("ajean-vault/" + kind) }
+
+func validVaultCheckLength(n int) bool {
+	return n == memNonceLen+len(checkPlain)+vaultGCMTagLen ||
+		n == memNonceLen+len(checkPlainLegacy)+vaultGCMTagLen
+}
 
 func vaultPathPrimary() string { return filepath.Join(AidrosHome(), ".keyvault") }
 func vaultPathBackup() string  { return filepath.Join(AidrosHome(), ".keyvault.bak") }
@@ -151,6 +161,9 @@ func (v *keyVault) unlockWith(secret string) ([]byte, string, error) {
 		kek := deriveKEK(secret, salt, w.KDF.T, w.KDF.M, w.KDF.P)
 		dek, err := gcmOpen(kek, box, vaultWrapAAD(w.Kind))
 		if err != nil {
+			dek, err = gcmOpen(kek, box, vaultWrapAADLegacy(w.Kind))
+		}
+		if err != nil {
 			continue
 		}
 		if err := v.validate(dek); err != nil {
@@ -162,21 +175,22 @@ func (v *keyVault) unlockWith(secret string) ([]byte, string, error) {
 }
 
 func (v *keyVault) validate(dek []byte) error {
-	if len(v.Check) > base64.StdEncoding.EncodedLen(memNonceLen+len(checkPlain)+vaultGCMTagLen) {
+	if len(v.Check) > base64.StdEncoding.EncodedLen(memNonceLen+len(checkPlain)+vaultGCMTagLen) &&
+		len(v.Check) > base64.StdEncoding.EncodedLen(memNonceLen+len(checkPlainLegacy)+vaultGCMTagLen) {
 		return errors.New("temoin du keyvault trop long")
 	}
 	check, err := base64.StdEncoding.DecodeString(v.Check)
 	if err != nil {
 		return err
 	}
-	if len(check) != memNonceLen+len(checkPlain)+vaultGCMTagLen {
+	if !validVaultCheckLength(len(check)) {
 		return errors.New("temoin du keyvault invalide")
 	}
 	got, err := gcmOpen(dek, check, nil)
 	if err != nil {
 		return err
 	}
-	if subtle.ConstantTimeCompare(got, checkPlain) != 1 {
+	if subtle.ConstantTimeCompare(got, checkPlain) != 1 && subtle.ConstantTimeCompare(got, checkPlainLegacy) != 1 {
 		return errors.New("témoin du keyvault invalide")
 	}
 	return nil
@@ -257,11 +271,12 @@ func (v *keyVault) validateStructure() error {
 	if len(v.Wraps) == 0 || len(v.Wraps) > vaultMaxWraps {
 		return errors.New("keyvault avec nombre de wraps invalide")
 	}
-	if len(v.Check) > base64.StdEncoding.EncodedLen(memNonceLen+len(checkPlain)+vaultGCMTagLen) {
+	if len(v.Check) > base64.StdEncoding.EncodedLen(memNonceLen+len(checkPlain)+vaultGCMTagLen) &&
+		len(v.Check) > base64.StdEncoding.EncodedLen(memNonceLen+len(checkPlainLegacy)+vaultGCMTagLen) {
 		return errors.New("temoin du keyvault trop long")
 	}
 	check, err := base64.StdEncoding.DecodeString(v.Check)
-	if err != nil || len(check) != memNonceLen+len(checkPlain)+vaultGCMTagLen {
+	if err != nil || !validVaultCheckLength(len(check)) {
 		return errors.New("temoin du keyvault invalide")
 	}
 	for _, w := range v.Wraps {

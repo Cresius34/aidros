@@ -62,6 +62,28 @@ func reencryptBucket(bucket string) error {
 	for k, v := range allKV(bucket) {
 		raw := []byte(v)
 		if looksEncrypted(raw) {
+			if hasCurrentMemPageMagic(raw) {
+				continue
+			}
+			plain, err := decodeMemContent(raw)
+			if err != nil {
+				return err
+			}
+			dek, err := currentDEK()
+			if err != nil {
+				return err
+			}
+			enc, err := encPage(dek, plain)
+			if err != nil {
+				return err
+			}
+			if err := putBytes(bucket, k, enc); err != nil {
+				return err
+			}
+			back, err := decPage(dek, getBytes(bucket, k))
+			if err != nil || string(back) != string(plain) {
+				return errors.New("vérification post-migration échouée pour " + bucket + "/" + k)
+			}
 			continue
 		}
 		if err := putStoreBytes(bucket, k, raw); err != nil {

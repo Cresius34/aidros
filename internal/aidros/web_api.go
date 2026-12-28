@@ -1049,12 +1049,19 @@ func handleMemUnlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setMemDEK(dek)
+	copies, _ := readVaultCopies()
+	if len(groupVaultCopies(copies)) == 1 {
+		if changed, migErr := v.migrateFormat(dek, req.Secret); migErr == nil && changed {
+			_ = saveVault(v)
+		}
+	}
 	resumeMemMigration()
 	reloadEncryptedStores()
 	startSlimArchives()
 	startHistSearchBackfill()
 	go aidrosConsolidateArmAtStart()
 	if memEncActive() && memUnlocked() {
+		_ = reencryptPlaintextPages()
 		_ = reencryptChatStores()
 	}
 	sendJSON(w, 200, map[string]any{"ok": true, "kind": kind, "health": memHealth()})

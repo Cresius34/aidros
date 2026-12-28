@@ -24,7 +24,10 @@ const (
 	argonThreads = 1
 )
 
-var memPageMagic = []byte("AJEANMEMv1")
+var (
+	memPageMagic       = []byte("AIDROSMEMv2")
+	memPageMagicLegacy = []byte("AJEANMEMv1")
+)
 
 var errNotEncrypted = errors.New("contenu non chiffré (magic absent)")
 
@@ -103,14 +106,31 @@ func encPage(dek, plaintext []byte) ([]byte, error) {
 	return out, nil
 }
 
-func decPage(dek, blob []byte) ([]byte, error) {
-	if !bytes.HasPrefix(blob, memPageMagic) {
-		return nil, errNotEncrypted
+func memPageMagicOf(blob []byte) ([]byte, bool) {
+	for _, magic := range [][]byte{memPageMagic, memPageMagicLegacy} {
+		if bytes.HasPrefix(blob, magic) {
+			return magic, true
+		}
 	}
-	return gcmOpen(dek, blob[len(memPageMagic):], memPageMagic)
+	return nil, false
 }
 
-func looksEncrypted(blob []byte) bool { return bytes.HasPrefix(blob, memPageMagic) }
+func hasCurrentMemPageMagic(blob []byte) bool {
+	return bytes.HasPrefix(blob, memPageMagic)
+}
+
+func decPage(dek, blob []byte) ([]byte, error) {
+	magic, ok := memPageMagicOf(blob)
+	if !ok {
+		return nil, errNotEncrypted
+	}
+	return gcmOpen(dek, blob[len(magic):], magic)
+}
+
+func looksEncrypted(blob []byte) bool {
+	_, ok := memPageMagicOf(blob)
+	return ok
+}
 
 func memCryptoSelfTest() error {
 	dek, err := randBytes(memDEKLen)

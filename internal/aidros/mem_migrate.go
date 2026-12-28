@@ -172,6 +172,31 @@ func reencryptPlaintextPages() error {
 			return fmt.Errorf("lecture %s : %w", p, err)
 		}
 		if looksEncrypted(raw) {
+			if hasCurrentMemPageMagic(raw) {
+				continue
+			}
+			plain, err := decPage(dek, raw)
+			if err != nil {
+				return fmt.Errorf("lecture de l'ancien format %s : %w", p, err)
+			}
+			enc, err := encPage(dek, plain)
+			if err != nil {
+				return fmt.Errorf("migration du format %s : %w", p, err)
+			}
+			if old, err := os.ReadFile(p); err == nil {
+				_ = memWriteFileAtomic(p+".bak", old, 0o600)
+			}
+			if err := memWriteFileVerified(p, enc, 0o600); err != nil {
+				return fmt.Errorf("écriture migrée %s : %w", p, err)
+			}
+			back, err := os.ReadFile(p)
+			if err != nil {
+				return fmt.Errorf("relecture migrée %s : %w", p, err)
+			}
+			migrated, err := decPage(dek, back)
+			if err != nil || string(migrated) != string(plain) {
+				return fmt.Errorf("vérification post-migration de %s échouée", p)
+			}
 			continue
 		}
 		enc, err := encPage(dek, raw)
