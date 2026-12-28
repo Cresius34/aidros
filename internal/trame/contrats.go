@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"time"
 )
 
@@ -34,23 +35,24 @@ const (
 )
 
 const (
-	codeTrameSansNom         = "trame_sans_nom"
-	codeNoeudSansIdentifiant = "noeud_sans_identifiant"
-	codeNoeudDoublonne       = "noeud_doublonne"
-	codeTypeInconnu          = "type_inconnu"
-	codeLienSansExtrmite     = "lien_sans_extremite"
-	codeLienVersInconnu      = "lien_vers_noeud_inconnu"
-	codeSortieInconnue       = "sortie_inconnue"
-	codeEntreeInconnue       = "entree_inconnue"
-	codeCycleDansLaTrame     = "cycle_dans_la_trame"
-	codeReglageInconnu       = "reglage_inconnu"
-	codeReglageManquant      = "reglage_manquant"
-	codeReglageIlleisible    = "reglage_illeisible"
-	codeBudgetInvalide       = "budget_invalide"
-	codeAucunExecuteur       = "aucun_executeur"
-	codeEtapeRefusee         = "etape_refusee"
-	codeTrameIlleisible      = "trame_illeisible"
-	codeEmpreinteIlleisible  = "empreinte_illeisible"
+	codeTrameSansNom          = "trame_sans_nom"
+	codeNoeudSansIdentifiant  = "noeud_sans_identifiant"
+	codeNoeudDoublonne        = "noeud_doublonne"
+	codeTypeInconnu           = "type_inconnu"
+	codeLienSansExtrmite      = "lien_sans_extremite"
+	codeLienVersInconnu       = "lien_vers_noeud_inconnu"
+	codeSortieInconnue        = "sortie_inconnue"
+	codeEntreeInconnue        = "entree_inconnue"
+	codeCycleDansLaTrame      = "cycle_dans_la_trame"
+	codeReglageInconnu        = "reglage_inconnu"
+	codeReglageManquant       = "reglage_manquant"
+	codeReglageIlleisible     = "reglage_illeisible"
+	codeBudgetInvalide        = "budget_invalide"
+	codeAucunExecuteur        = "aucun_executeur"
+	codeEtapeRefusee          = "etape_refusee"
+	codeTrameIlleisible       = "trame_illeisible"
+	codeEmpreinteIlleisible   = "empreinte_illeisible"
+	codeIdentifiantIlleisible = "identifiant_illeisible"
 )
 
 const CodeReglageManquant = codeReglageManquant
@@ -390,16 +392,18 @@ func empreinteDeLObjet(objet any) (string, error) {
 	return hex.EncodeToString(somme[:]), nil
 }
 
-func identifiantDeLaTrame(prefixe string, maintenant time.Time) string {
-	return prefixe + "-" + maintenant.UTC().Format("20060102T150405Z") + "-" + octetsHasardeux(nOctetsHasard)
+func identifiantDeLaTrame(prefixe string, maintenant time.Time) (string, error) {
+	hasard, err := octetsHasardeux(nOctetsHasard)
+	if err != nil {
+		return "", err
+	}
+	return prefixe + "-" + maintenant.UTC().Format("20060102T150405Z") + "-" + hasard, nil
 }
 
-func octetsHasardeux(n int) string {
+func octetsHasardeux(n int) (string, error) {
 	b := make([]byte, n)
-	if _, err := rand.Read(b); err != nil {
-		for i := range b {
-			b[i] = byte(i)
-		}
+	if _, err := io.ReadFull(rand.Reader, b); err != nil {
+		return "", fmt.Errorf("source aléatoire indisponible : %w", err)
 	}
-	return hex.EncodeToString(b)
+	return hex.EncodeToString(b), nil
 }

@@ -14,13 +14,20 @@ func Tisser(t *Trame, entree any, opts *Options) *Execution {
 	}
 	opts.reglerDefaut()
 	maintenant := opts.Horloge()
+	identifiant, err := identifiantDeLaTrame("x", maintenant)
 
 	x := &Execution{
 		SchemaVersion: SchemaVersion,
-		ID:            identifiantDeLaTrame("x", maintenant),
+		ID:            identifiant,
 		Etat:          EnPreparation,
 		BudgetEtapes:  opts.BudgetEtapes,
 		DebutLe:       maintenant.UTC().Format(time.RFC3339),
+	}
+	if err != nil {
+		x.Etat = Echouee
+		x.Erreur = &TrameErreur{Code: codeIdentifiantIlleisible, Message: "la passe ne peut pas porter un identifiant sans source aléatoire", Recu: err.Error(), Champ: "id", Remediable: true}
+		x.FinLe = opts.Horloge().UTC().Format(time.RFC3339)
+		return x
 	}
 
 	if t == nil {

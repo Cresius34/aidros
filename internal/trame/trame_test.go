@@ -1,6 +1,8 @@
 package trame
 
 import (
+	"crypto/rand"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -351,6 +353,34 @@ func TestLEmpreinteRefuseUneValeurNonJSON(t *testing.T) {
 	x = Tisser(bonne, func() {}, optsTest())
 	if x.Etat != Echouee || x.Erreur == nil || x.Erreur.Code != codeEmpreinteIlleisible {
 		t.Fatalf("une entrée non sérialisable doit échouer, elle rend %s : %+v", x.Etat, x.Erreur)
+	}
+}
+
+type lecteurHasardRefuse struct{}
+
+func (lecteurHasardRefuse) Read([]byte) (int, error) {
+	return 0, errors.New("hasard refusé")
+}
+
+func TestLIdentifiantRefuseUnHasardIndisponible(t *testing.T) {
+	typesDeBasePosés(t)
+	ancien := rand.Reader
+	rand.Reader = lecteurHasardRefuse{}
+	defer func() { rand.Reader = ancien }()
+
+	if _, err := octetsHasardeux(nOctetsHasard); err == nil {
+		t.Fatal("un hasard indisponible ne doit pas produire des octets déterministes")
+	}
+	if _, err := identifiantDeLaTrame("x", time.Now()); err == nil {
+		t.Fatal("un identifiant ne doit pas être fabriqué sans hasard")
+	}
+
+	x := Tisser(trameSimple([]Noeud{{ID: "a", Type: "texte", Reglages: map[string]any{"valeur": "x"}}}, nil), "un", optsTest())
+	if x.Etat != Echouee || x.Erreur == nil || x.Erreur.Code != codeIdentifiantIlleisible {
+		t.Fatalf("la passe doit échouer sans identifiant, elle rend %s : %+v", x.Etat, x.Erreur)
+	}
+	if x.ID != "" {
+		t.Errorf("une passe refusée ne doit pas porter d'identifiant, elle rend %q", x.ID)
 	}
 }
 
