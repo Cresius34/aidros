@@ -300,16 +300,46 @@ func MemContent(name string) string {
 	return string(b)
 }
 
+func sameMemFile(a, b string) bool {
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	if err != nil {
+		return false
+	}
+	return os.SameFile(ai, bi)
+}
+
 func MemSave(name, old, content string) error {
+	newFn, err := memFileName(name)
+	if err != nil {
+		return err
+	}
 	renamedFrom := ""
+	removeOld := false
+	var oldPath string
 	if old != "" {
-		if oldFn, e1 := memFileName(old); e1 == nil {
-			if newFn, e2 := memFileName(name); e2 == nil && oldFn != newFn {
-				if od, e3 := safeMemPath(old); e3 == nil {
-					_ = os.Remove(od)
-				}
-				renamedFrom = old
+		oldFn, err := memFileName(old)
+		if err != nil {
+			return err
+		}
+		if oldFn != newFn {
+			root, err := projectMemoryDirChecked(activeProjectSlug())
+			if err != nil {
+				return err
 			}
+			oldPath = filepath.Join(root, oldFn)
+			if _, err := projectMemoryPathWithin(root, oldPath); err != nil {
+				return err
+			}
+			newPath, err := safeMemPath(name)
+			if err != nil {
+				return err
+			}
+			renamedFrom = old
+			removeOld = !sameMemFile(oldPath, newPath)
 		}
 	}
 	body := strings.TrimRight(content, "\n") + "\n"
@@ -317,6 +347,11 @@ func MemSave(name, old, content string) error {
 		return err
 	}
 	if renamedFrom != "" {
+		if removeOld {
+			if err := os.Remove(oldPath); err != nil && !os.IsNotExist(err) {
+				return fmt.Errorf("ancienne page non supprimée : %w", err)
+			}
+		}
 		memIndexRename(renamedFrom, name)
 	} else {
 		memIndexAdd(name)
