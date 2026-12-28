@@ -293,6 +293,12 @@ var (
 
 var dlClient = &http.Client{
 	Timeout: 0,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if !huggingFaceTokenURL(req.URL.String()) {
+			req.Header.Del("Authorization")
+		}
+		return nil
+	},
 	Transport: &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
@@ -327,6 +333,15 @@ func dlConns() int {
 
 const dlMinChunk = 16 << 20
 
+func isHuggingFaceHost(host string) bool {
+	return strings.EqualFold(host, "huggingface.co")
+}
+
+func huggingFaceTokenURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Scheme == "https" && isHuggingFaceHost(u.Hostname())
+}
+
 func normalizeHFURL(raw string) (string, string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -339,7 +354,7 @@ func normalizeHFURL(raw string) (string, string, error) {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return "", "", fmt.Errorf("lien invalide (http/https attendu)")
 	}
-	if strings.Contains(u.Host, "huggingface.co") {
+	if isHuggingFaceHost(u.Hostname()) {
 		u.Path = strings.Replace(u.Path, "/blob/", "/resolve/", 1)
 	}
 	name := path.Base(u.Path)
@@ -357,7 +372,7 @@ func altModelName(name, dlURL, dir string) string {
 	ext := filepath.Ext(name)
 	free := func(n string) bool { _, err := os.Stat(filepath.Join(dir, n)); return err != nil }
 	owner, repo := "", ""
-	if u, err := url.Parse(dlURL); err == nil && strings.Contains(u.Host, "huggingface.co") {
+	if u, err := url.Parse(dlURL); err == nil && isHuggingFaceHost(u.Hostname()) {
 		if p := strings.Split(strings.Trim(u.Path, "/"), "/"); len(p) >= 2 {
 			owner, repo = p[0], p[1]
 		}
@@ -542,7 +557,7 @@ func dlRequest(ctx context.Context, dlURL, rng string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	if k := os.Getenv("HF_TOKEN"); k != "" {
+	if k := os.Getenv("HF_TOKEN"); k != "" && huggingFaceTokenURL(dlURL) {
 		req.Header.Set("Authorization", "Bearer "+k)
 	}
 	req.Header.Set("User-Agent", "ajean/"+Version)
