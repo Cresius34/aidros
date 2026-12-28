@@ -69,6 +69,9 @@ func setActiveProject(slug string) error {
 	if slug == "" {
 		return fmt.Errorf("slug vide")
 	}
+	if !validProjectSlug(slug) {
+		return fmt.Errorf("slug de projet invalide")
+	}
 	if err := putStr(bkState, stActiveProjectKey, slug); err != nil {
 		return err
 	}
@@ -236,7 +239,10 @@ func createProject(name string) (Project, error) {
 	for i := 2; taken[slug]; i++ {
 		slug = fmt.Sprintf("%s-%d", base, i)
 	}
-	dir := projectMemoryDir(slug)
+	dir, err := projectMemoryDirChecked(slug)
+	if err != nil {
+		return Project{}, err
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return Project{}, err
 	}
@@ -276,6 +282,10 @@ func renameProject(slug, name string) error {
 }
 
 func deleteProject(slug string) error {
+	dir, err := projectMemoryDirChecked(slug)
+	if err != nil {
+		return err
+	}
 	list := listProjects()
 	if len(list) <= 1 {
 		return fmt.Errorf("impossible de supprimer le dernier projet")
@@ -302,7 +312,7 @@ func deleteProject(slug string) error {
 		}
 		_ = deleteArchive(m.ID)
 	}
-	_ = os.RemoveAll(projectMemoryDir(slug))
+	_ = os.RemoveAll(dir)
 	if err := saveProjects(kept); err != nil {
 		return err
 	}
@@ -319,8 +329,24 @@ func withProject(slug string, fn func()) {
 }
 
 func moveMemPage(name, fromSlug, toSlug string) error {
-	if strings.TrimSpace(fromSlug) == strings.TrimSpace(toSlug) {
+	fromSlug = strings.TrimSpace(fromSlug)
+	toSlug = strings.TrimSpace(toSlug)
+	if fromSlug == "" {
+		fromSlug = activeProjectSlug()
+	}
+	if fromSlug == toSlug {
 		return fmt.Errorf("déjà dans ce projet")
+	}
+	fromDir, err := projectMemoryDirChecked(fromSlug)
+	if err != nil {
+		return err
+	}
+	toDir, err := projectMemoryDirChecked(toSlug)
+	if err != nil {
+		return err
+	}
+	if !projectExists(fromSlug) {
+		return fmt.Errorf("projet source introuvable")
 	}
 	if !projectExists(toSlug) {
 		return fmt.Errorf("projet cible introuvable")
@@ -332,17 +358,31 @@ func moveMemPage(name, fromSlug, toSlug string) error {
 	if strings.EqualFold(fn, memIndexFile) {
 		return fmt.Errorf("l'index du projet n'est pas déplaçable")
 	}
-	src := filepath.Join(projectMemoryDir(fromSlug), fn)
-	dst := filepath.Join(projectMemoryDir(toSlug), fn)
+	srcLexical := filepath.Join(fromDir, fn)
+	fi, err := os.Lstat(srcLexical)
+	if err != nil || !fi.Mode().IsRegular() {
+		return fmt.Errorf("page introuvable")
+	}
+	src, err := projectMemoryPathWithin(fromDir, srcLexical)
+	if err != nil {
+		return err
+	}
+	dstLexical := filepath.Join(toDir, fn)
+	if _, err := os.Lstat(dstLexical); err == nil {
+		return fmt.Errorf("une page du même nom existe déjà dans le projet cible")
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if err := os.MkdirAll(toDir, 0o755); err != nil {
+		return err
+	}
+	dst, err := projectMemoryPathWithin(toDir, dstLexical)
+	if err != nil {
+		return err
+	}
 	raw, err := os.ReadFile(src)
 	if err != nil {
 		return fmt.Errorf("page introuvable")
-	}
-	if _, err := os.Stat(dst); err == nil {
-		return fmt.Errorf("une page du même nom existe déjà dans le projet cible")
-	}
-	if err := os.MkdirAll(projectMemoryDir(toSlug), 0o755); err != nil {
-		return err
 	}
 	if err := memWriteFileVerified(dst, raw, 0o600); err != nil {
 		return err
@@ -370,7 +410,10 @@ func ensureDefaultProject() {
 		_ = saveProjects(stored)
 	}
 
-	genMem := projectMemoryDir(defaultProjectSlug)
+	genMem, err := projectMemoryDirChecked(defaultProjectSlug)
+	if err != nil {
+		return
+	}
 	_ = os.MkdirAll(genMem, 0o755)
 
 	oldMem := projectsRoot()

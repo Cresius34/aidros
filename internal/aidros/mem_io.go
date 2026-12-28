@@ -85,7 +85,7 @@ func writeMemFile(name string, plain []byte) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(memoryDir(), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
 	if old, err := os.ReadFile(p); err == nil {

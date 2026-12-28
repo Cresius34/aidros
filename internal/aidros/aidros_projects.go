@@ -88,11 +88,17 @@ func aidrosProjectMem(project, page string) string {
 	if !ok || estDossierMode(p.Slug) {
 		return "[erreur] projet introuvable : " + project + " (voir aidros_projects)"
 	}
-	root := projectMemoryDir(p.Slug)
+	root, err := projectMemoryDirChecked(p.Slug)
+	if err != nil {
+		return "[erreur] " + err.Error()
+	}
 	if page == "" {
 		var names []string
 		_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(strings.ToLower(d.Name()), ".md") {
+			if err != nil || d.IsDir() || d.Type()&os.ModeSymlink != 0 || !strings.HasSuffix(strings.ToLower(d.Name()), ".md") {
+				return nil
+			}
+			if _, e := projectMemoryPathWithin(root, path); e != nil {
 				return nil
 			}
 			if rel, e := filepath.Rel(root, path); e == nil {
@@ -103,8 +109,11 @@ func aidrosProjectMem(project, page string) string {
 		sort.Strings(names)
 		var b strings.Builder
 		fmt.Fprintf(&b, "Memory of project %s (read-only)\n", p.Name)
-		if txt, err := aidrosReadMemFile(filepath.Join(root, "MEMORY.md")); err == nil {
-			b.WriteString("\nIndex:\n" + txt + "\n")
+		indexPath, indexErr := projectMemoryPathWithin(root, filepath.Join(root, "MEMORY.md"))
+		if indexErr == nil {
+			if txt, err := aidrosReadMemFile(indexPath); err == nil {
+				b.WriteString("\nIndex:\n" + txt + "\n")
+			}
 		}
 		b.WriteString("\nPages:\n")
 		if len(names) == 0 {
@@ -115,12 +124,17 @@ func aidrosProjectMem(project, page string) string {
 		}
 		return b.String()
 	}
-	full, err := jeanSafeJoin(root, page)
+	pageName := strings.TrimSpace(page)
+	if !strings.HasSuffix(strings.ToLower(pageName), ".md") {
+		pageName += ".md"
+	}
+	full, err := jeanSafeJoin(root, pageName)
 	if err != nil {
 		return "[erreur] " + err.Error()
 	}
-	if !strings.HasSuffix(strings.ToLower(full), ".md") {
-		full += ".md"
+	full, err = projectMemoryPathWithin(root, full)
+	if err != nil {
+		return "[erreur] " + err.Error()
 	}
 	txt, err := aidrosReadMemFile(full)
 	if err != nil {

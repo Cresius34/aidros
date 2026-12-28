@@ -45,18 +45,11 @@ func safeMemPath(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	root, err := filepath.Abs(memoryDir())
+	root, err := projectMemoryDirChecked(activeProjectSlug())
 	if err != nil {
 		return "", err
 	}
-	abs, err := filepath.Abs(filepath.Join(root, fn))
-	if err != nil {
-		return "", err
-	}
-	if !strings.HasPrefix(abs, root+string(filepath.Separator)) {
-		return "", fmt.Errorf("path invalide")
-	}
-	return abs, nil
+	return projectMemoryPathWithin(root, filepath.Join(root, fn))
 }
 
 func titleOf(content string) string {
