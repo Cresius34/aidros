@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -1036,6 +1037,16 @@ func handleMemEncrypt(w http.ResponseWriter, r *http.Request) {
 
 func handleMemDecrypt(w http.ResponseWriter, r *http.Request) {
 	if !requirePost(w, r) {
+		return
+	}
+	var body *struct{}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10))
+	if err := dec.Decode(&body); err != nil || body == nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "corps JSON invalide"})
+		return
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "corps JSON invalide"})
 		return
 	}
 	if err := DisableMemEncryption(); err != nil {
