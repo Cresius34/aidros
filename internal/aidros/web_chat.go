@@ -3,6 +3,7 @@ package aidros
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"sort"
 	"strconv"
@@ -323,9 +324,26 @@ func handleChatHistoryClear(w http.ResponseWriter, r *http.Request) {
 	if !requirePost(w, r) {
 		return
 	}
-	var body struct{ Scope string }
-	_ = json.NewDecoder(r.Body).Decode(&body)
-	n := deleteNonFavIn(historyList(body.Scope), conv.currentID())
+	var body struct {
+		Scope *string `json:"scope"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10))
+	if err := dec.Decode(&body); err != nil || body.Scope == nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "corps JSON invalide ou scope manquant"})
+		return
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "corps JSON invalide"})
+		return
+	}
+	scope := strings.TrimSpace(*body.Scope)
+	switch scope {
+	case "", "fast", "base", "quick":
+	default:
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "scope d'historique inconnu"})
+		return
+	}
+	n := deleteNonFavIn(historyList(scope), conv.currentID())
 	sendJSON(w, 200, map[string]any{"ok": true, "deleted": n})
 }
 
