@@ -74,13 +74,30 @@ func listSnapshots() []MemSnapshot {
 }
 
 func restoreSnapshot(id string) error {
-	src := filepath.Join(snapshotsRoot(), filepath.Base(id))
+	id = strings.TrimSpace(id)
+	if id == "" || id == "." || id == ".." || id != filepath.Base(id) || strings.ContainsAny(id, `/\\`) {
+		return fmt.Errorf("identifiant de snapshot invalide")
+	}
+	src := filepath.Join(snapshotsRoot(), id)
 	entries, err := os.ReadDir(src)
 	if err != nil {
 		return fmt.Errorf("snapshot introuvable : %w", err)
 	}
-	if _, err := snapshotMemory("avant-restauration"); err != nil {
+	files := 0
+	for _, e := range entries {
+		if !e.IsDir() {
+			files++
+		}
+	}
+	if files == 0 {
+		return fmt.Errorf("snapshot vide, restauration annulée")
+	}
+	beforeID, err := snapshotMemory("avant-restauration")
+	if err != nil {
 		return fmt.Errorf("snapshot de sécurité impossible, restauration annulée : %w", err)
+	}
+	if beforeID == "" {
+		return fmt.Errorf("snapshot de sécurité impossible, restauration annulée")
 	}
 	if err := os.MkdirAll(memoryDir(), 0o755); err != nil {
 		return err
