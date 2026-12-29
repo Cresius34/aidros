@@ -2,6 +2,7 @@ package aidros
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 )
@@ -106,11 +107,23 @@ func handleProjectDelete(w http.ResponseWriter, r *http.Request) {
 	if !requirePost(w, r) {
 		return
 	}
-	var body struct {
+	var body *struct {
 		Slug string `json:"slug"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10))
+	if err := dec.Decode(&body); err != nil || body == nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "corps JSON invalide"})
+		return
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "corps JSON invalide"})
+		return
+	}
 	slug := strings.TrimSpace(body.Slug)
+	if slug == "" {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "slug de projet requis"})
+		return
+	}
 	wasActive := activeProjectSlug() == slug
 	if err := deleteProject(slug); err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
