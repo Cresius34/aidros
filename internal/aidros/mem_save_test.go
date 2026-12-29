@@ -2,7 +2,6 @@ package aidros
 
 import (
 	"os"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -87,11 +86,19 @@ func TestMemSaveCaseOnlyRenameNeSupprimePasLeFichier(t *testing.T) {
 	if got := MemContent("note.md"); got != "# nouveau\n" {
 		t.Fatalf("destination incorrecte : %q", got)
 	}
-	if runtime.GOOS == "windows" {
+	oldPath, err := safeMemPath("Note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newPath, err := safeMemPath("note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sameMemFile(oldPath, newPath) {
 		if got := MemContent("Note.md"); got != "# nouveau\n" {
-			t.Fatalf("fichier réécrit supprimé sous Windows : %q", got)
+			t.Fatalf("fichier réécrit non lisible par son ancien nom : %q", got)
 		}
 	} else if got := MemContent("Note.md"); got != "" {
-		t.Fatalf("ancienne page distincte encore présente sous Linux : %q", got)
+		t.Fatalf("ancienne page distincte encore présente : %q", got)
 	}
 }
