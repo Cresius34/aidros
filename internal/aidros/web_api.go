@@ -1068,10 +1068,18 @@ func handleMemUnlock(w http.ResponseWriter, r *http.Request) {
 	if !requirePost(w, r) {
 		return
 	}
-	var req struct {
+	var req *struct {
 		Secret string `json:"secret"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10))
+	if err := dec.Decode(&req); err != nil || req == nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "corps JSON invalide"})
+		return
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "corps JSON invalide"})
+		return
+	}
 	if strings.TrimSpace(req.Secret) == "" {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": "secret vide"})
 		return
