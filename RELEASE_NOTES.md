@@ -1,3 +1,16 @@
+# Aidros `2.4.3` — correctifs de sécurité et de robustesse
+
+## Patch note concise
+
+- Les routes de mutation exigent `POST` et refusent les corps JSON invalides ou ambigus.
+- La mémoire Aidros v2, les copies du coffre et les suppressions de projets sont validées avant toute écriture ou destruction.
+- Les trames et le cluster refusent les identifiants sans hasard, les nombres invalides et les annulations ou placements dangereux.
+- Le jeton Hugging Face est limité à `huggingface.co` et les libellés visibles portent la marque Aidros.
+
+Validation locale : tests Go, `go vet` Windows/Linux et staticcheck. Publication par le workflow `release` sur `v2.4.3`.
+
+---
+
 # Aidros `2.4.2` — lecture du moteur actif, sorties d'outils adaptées au contexte et installation MoE plus lisible
 
 ## 2.4.2 — correctifs et ajouts depuis la 2.4.0
