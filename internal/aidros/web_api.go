@@ -1023,10 +1023,18 @@ func handleMemEncrypt(w http.ResponseWriter, r *http.Request) {
 	if !requirePost(w, r) {
 		return
 	}
-	var req struct {
+	var req *struct {
 		Password string `json:"password"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10))
+	if err := dec.Decode(&req); err != nil || req == nil {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "corps JSON invalide"})
+		return
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		sendJSON(w, 400, map[string]any{"ok": false, "error": "corps JSON invalide"})
+		return
+	}
 	rec, err := EnableMemEncryption(req.Password)
 	if err != nil {
 		sendJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
