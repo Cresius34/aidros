@@ -188,9 +188,14 @@ func handleChatHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	total := len(list)
 	if limit, _ := strconv.Atoi(q.Get("limit")); limit > 0 {
+		limit = min(limit, 200)
 		off, _ := strconv.Atoi(q.Get("offset"))
 		off = max(0, min(off, total))
-		list = list[off:min(off+limit, total)]
+		fin := total
+		if limit < total-off {
+			fin = off + limit
+		}
+		list = list[off:fin]
 	}
 	names := map[string]string{}
 	defNameDefault := false
